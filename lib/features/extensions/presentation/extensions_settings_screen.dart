@@ -429,23 +429,27 @@ class _ExtensionsSettingsScreenState
   List<Widget> _buildActions(BuildContext context) {
     final l10n = context.l10n;
     return [
-      IconButton(
-        icon: const Icon(Icons.dashboard_customize_outlined),
-        tooltip: l10n.extensionsAddonsTooltip,
-        onPressed: () => context.pushSettingsAddons(),
+      AppActionButtonGroup(
+        height: 36,
+        items: [
+          AppActionItem(
+            icon: Icons.dashboard_customize_outlined,
+            tooltip: l10n.extensionsAddonsTooltip,
+            onTap: () => context.pushSettingsAddons(),
+          ),
+          AppActionItem(
+            icon: Icons.speed_rounded,
+            tooltip: l10n.extensionsTestTooltip,
+            onTap: () => context.pushSettingsExtensionsTest(),
+          ),
+          AppActionItem(
+            icon: Icons.info_outline_rounded,
+            tooltip: l10n.extensionsGuideTooltip,
+            onTap: () => ExtensionGuideSheet.show(context),
+          ),
+        ],
       ),
-      IconButton(
-        icon: const Icon(Icons.speed_rounded),
-        tooltip: l10n.extensionsTestTooltip,
-        onPressed: () => context.pushSettingsExtensionsTest(),
-      ),
-
-      IconButton(
-        icon: const Icon(Icons.info_outline_rounded),
-        tooltip: l10n.extensionsGuideTooltip,
-        onPressed: () => ExtensionGuideSheet.show(context),
-      ),
-      const SizedBox(width: 4),
+      const SizedBox(width: 8),
     ];
   }
 

@@ -4,6 +4,8 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/providers/media_source.dart';
@@ -60,150 +62,147 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
 
     return AppBottomSheet(
       title: l10n.sourceSettingsTitle(source.name),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: ListView.builder(
-              physics: const BouncingScrollPhysics(),
-              shrinkWrap: true,
-              itemCount: schema.length,
-              itemBuilder: (context, index) {
-                final theme = Theme.of(context);
-                final setting = schema[index];
-                final currentValue =
-                    settingsMap[setting.id] ?? setting.defaultValue;
+      child: Flexible(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: SettingsSection(
+            title: source.name,
+            children: schema
+                .map((setting) {
+                  final theme = Theme.of(context);
+                  final currentValue =
+                      settingsMap[setting.id] ?? setting.defaultValue;
 
-                bool isEnabled = true;
-                String? displaySubtitle = setting.description;
+                  bool isEnabled = true;
+                  String? displaySubtitle = setting.description;
 
-                if (source.id == 'animepahe') {
-                  final useWebviewBypass =
-                      settingsMap['use_webview_bypass'] ?? true;
-                  if (setting.id == 'cf_bypass_proxy' &&
-                      useWebviewBypass == true) {
-                    isEnabled = false;
-                    displaySubtitle = l10n.sourceSettingsCfInactive;
+                  if (source.id == 'animepahe') {
+                    final useWebviewBypass =
+                        settingsMap['use_webview_bypass'] ?? true;
+                    if (setting.id == 'cf_bypass_proxy' &&
+                        useWebviewBypass == true) {
+                      isEnabled = false;
+                      displaySubtitle = l10n.sourceSettingsCfInactive;
+                    }
                   }
-                }
 
-                if (setting.isBoolean) {
-                  return SettingsSwitchTile(
-                    icon: Icons.toggle_on_outlined,
-                    title: setting.name,
-                    subtitle: displaySubtitle,
-                    value: currentValue as bool? ?? false,
-                    onChanged: isEnabled
-                        ? (val) {
-                            notifier.updateSetting(
-                              setting.id,
-                              val,
-                              mediaSource: mediaSource,
-                            );
-                          }
-                        : null,
-                  );
-                } else if (setting.isSelect) {
-                  return SettingsActionTile(
-                    icon: Icons.list_alt_rounded,
-                    title: setting.name,
-                    subtitle:
-                        currentValue?.toString() ?? l10n.sourceSettingsDefault,
-                    onTap: isEnabled
-                        ? () {
-                            _showSelectSheet(
-                              context,
-                              title: setting.name,
-                              options: setting.options ?? [],
-                              currentValue: currentValue?.toString() ?? '',
-                              onChanged: (val) {
-                                notifier.updateSetting(
-                                  setting.id,
-                                  val,
-                                  mediaSource: mediaSource,
-                                );
-                              },
-                            );
-                          }
-                        : null,
-                  );
-                } else if (setting.isText) {
-                  final textSubtitle = isEnabled
-                      ? (currentValue?.toString() ?? displaySubtitle)
-                      : '${currentValue?.toString() ?? ""}\n(Inactive - In-app Cloudflare Bypass is active)';
+                  if (setting.isBoolean) {
+                    return SettingsSwitchTile(
+                      icon: Icons.toggle_on_outlined,
+                      title: setting.name,
+                      subtitle: displaySubtitle,
+                      value: currentValue as bool? ?? false,
+                      onChanged: isEnabled
+                          ? (val) {
+                              notifier.updateSetting(
+                                setting.id,
+                                val,
+                                mediaSource: mediaSource,
+                              );
+                            }
+                          : null,
+                    );
+                  } else if (setting.isSelect) {
+                    return SettingsActionTile(
+                      icon: Icons.list_alt_rounded,
+                      title: setting.name,
+                      subtitle:
+                          currentValue?.toString() ?? l10n.sourceSettingsDefault,
+                      onTap: isEnabled
+                          ? () {
+                              _showSelectSheet(
+                                context,
+                                title: setting.name,
+                                options: setting.options ?? [],
+                                currentValue: currentValue?.toString() ?? '',
+                                onChanged: (val) {
+                                  notifier.updateSetting(
+                                    setting.id,
+                                    val,
+                                    mediaSource: mediaSource,
+                                  );
+                                },
+                              );
+                            }
+                          : null,
+                    );
+                  } else if (setting.isText) {
+                    final textSubtitle = isEnabled
+                        ? (currentValue?.toString() ?? displaySubtitle)
+                        : '${currentValue?.toString() ?? ""}\n(Inactive - In-app Cloudflare Bypass is active)';
 
-                  return SettingsActionTile(
-                    icon: Icons.text_fields_rounded,
-                    title: setting.name,
-                    subtitle: textSubtitle,
-                    foregroundColor: isEnabled
-                        ? null
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.38),
-                    onTap: isEnabled
-                        ? () {
-                            _showTextEditSheet(
-                              context,
-                              title: setting.name,
-                              currentValue: currentValue?.toString() ?? '',
-                              onChanged: (val) {
-                                notifier.updateSetting(
-                                  setting.id,
-                                  val,
-                                  mediaSource: mediaSource,
-                                );
-                              },
-                            );
-                          }
-                        : () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n.sourceSettingsCfDisableHint,
+                    return SettingsActionTile(
+                      icon: Icons.text_fields_rounded,
+                      title: setting.name,
+                      subtitle: textSubtitle,
+                      foregroundColor: isEnabled
+                          ? null
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.38),
+                      onTap: isEnabled
+                          ? () {
+                              _showTextEditSheet(
+                                context,
+                                title: setting.name,
+                                currentValue: currentValue?.toString() ?? '',
+                                onChanged: (val) {
+                                  notifier.updateSetting(
+                                    setting.id,
+                                    val,
+                                    mediaSource: mediaSource,
+                                  );
+                                },
+                              );
+                            }
+                          : () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n.sourceSettingsCfDisableHint,
+                                  ),
+                                  duration: const Duration(seconds: 2),
                                 ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                  );
-                } else if (setting.isMultiSelect) {
-                  final List<String> currentList =
-                      (currentValue as List<dynamic>?)
-                          ?.map((e) => e.toString())
-                          .toList() ??
-                      [];
+                              );
+                            },
+                    );
+                  } else if (setting.isMultiSelect) {
+                    final List<String> currentList =
+                        (currentValue as List<dynamic>?)
+                            ?.map((e) => e.toString())
+                            .toList() ??
+                        [];
 
-                  return SettingsActionTile(
-                    icon: Icons.checklist_rtl_rounded,
-                    title: setting.name,
-                    subtitle: currentList.isEmpty
-                        ? l10n.commonNone
-                        : currentList.join(', '),
-                    onTap: isEnabled
-                        ? () {
-                            _showMultiSelectSheet(
-                              context,
-                              title: setting.name,
-                              options: setting.options ?? [],
-                              currentValues: currentList,
-                              onChanged: (val) {
-                                notifier.updateSetting(
-                                  setting.id,
-                                  val,
-                                  mediaSource: mediaSource,
-                                );
-                              },
-                            );
-                          }
-                        : null,
-                  );
-                }
+                    return SettingsActionTile(
+                      icon: Icons.checklist_rtl_rounded,
+                      title: setting.name,
+                      subtitle: currentList.isEmpty
+                          ? l10n.commonNone
+                          : currentList.join(', '),
+                      onTap: isEnabled
+                          ? () {
+                              _showMultiSelectSheet(
+                                context,
+                                title: setting.name,
+                                options: setting.options ?? [],
+                                currentValues: currentList,
+                                onChanged: (val) {
+                                  notifier.updateSetting(
+                                    setting.id,
+                                    val,
+                                    mediaSource: mediaSource,
+                                  );
+                                },
+                              );
+                            }
+                          : null,
+                    );
+                  }
 
-                return const SizedBox.shrink();
-              },
-            ),
+                  return null;
+                })
+                .whereType<Widget>()
+                .toList(),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -245,12 +244,14 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
             autofocus: true,
           ),
           const SizedBox(height: 16),
-          ElevatedButton(
+          AppButton(
+            label: context.l10n.commonSave,
+            variant: AppButtonVariant.primary,
+            isExpanded: true,
             onPressed: () {
               onChanged(controller.text);
               Navigator.pop(context);
             },
-            child: Text(context.l10n.commonSave),
           ),
         ],
       ),
@@ -278,48 +279,58 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
               Flexible(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: AppCardGroup(
+                    padding: EdgeInsets.zero,
                     children: options.map((option) {
                       final isSelected = selected.contains(option);
-                      return CheckboxListTile(
-                        title: Text(option),
-                        value: isSelected,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                      void toggle() {
+                        setState(() {
+                          if (!isSelected) {
+                            selected.add(option);
+                          } else if (selected.length > 1) {
+                            selected.remove(option);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.l10n.sourceSettingsMinOneOption,
+                                ),
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                          }
+                        });
+                      }
+
+                      return AppCardSurface(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              selected.add(option);
-                            } else {
-                              if (selected.length > 1) {
-                                selected.remove(option);
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      context.l10n.sourceSettingsMinOneOption,
-                                    ),
-                                    duration: const Duration(seconds: 1),
-                                  ),
-                                );
-                              }
-                            }
-                          });
-                        },
+                        onTap: toggle,
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(option)),
+                            Checkbox(
+                              value: isSelected,
+                              onChanged: (_) => toggle(),
+                            ),
+                          ],
+                        ),
                       );
                     }).toList(),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
+              AppButton(
+                label: context.l10n.commonSave,
+                variant: AppButtonVariant.primary,
+                isExpanded: true,
                 onPressed: () {
                   onChanged(selected);
                   Navigator.pop(context);
                 },
-                child: Text(context.l10n.commonSave),
               ),
             ],
           );

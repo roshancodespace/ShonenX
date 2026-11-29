@@ -12,7 +12,9 @@ import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.d
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
@@ -658,29 +660,6 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (!widget.isTv) ...[
-                          if ((widget.media.type == MediaType.ANIME ||
-                                  widget.media.type == MediaType.MANGA) &&
-                              finalEpisodes.isNotEmpty) ...[
-                            _ToolbarButton(
-                              icon: Icons.download_for_offline_outlined,
-                              tooltip: 'Batch Download',
-                              onTap: () => BatchDownloadSheet.show(
-                                context,
-                                finalEpisodes,
-                                effectiveWatchedProgress,
-                                state.source,
-                                widget.media,
-                                watchedEpisodeNumbers: historyWatchedSet,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          _ToolbarButton(
-                            icon: Icons.refresh_rounded,
-                            tooltip: 'Refresh Episodes',
-                            onTap: () => _triggerRetry(matchArgs),
-                          ),
-                          const SizedBox(width: 6),
                           _ViewModeToggle(
                             current: viewMode,
                             onChanged: (m) => ref
@@ -689,20 +668,47 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           ),
                           const SizedBox(width: 6),
                         ],
-                        _ToolbarButton(
-                          icon: _descending
-                              ? Icons.arrow_downward_rounded
-                              : Icons.arrow_upward_rounded,
-                          tooltip: _descending
-                              ? 'Sorted Newest First'
-                              : 'Sorted Oldest First',
-                          selected: _descending,
-                          onTap: () {
-                            setState(() {
-                              _descending = !_descending;
-                              _chunkIndex = 0;
-                            });
-                          },
+                        AppActionButtonGroup(
+                          height: 34,
+                          outlined: false,
+                          items: [
+                            if (!widget.isTv &&
+                                (widget.media.type == MediaType.ANIME ||
+                                    widget.media.type == MediaType.MANGA) &&
+                                finalEpisodes.isNotEmpty)
+                              AppActionItem(
+                                icon: Icons.download_for_offline_outlined,
+                                tooltip: 'Batch Download',
+                                onTap: () => BatchDownloadSheet.show(
+                                  context,
+                                  finalEpisodes,
+                                  effectiveWatchedProgress,
+                                  state.source,
+                                  widget.media,
+                                  watchedEpisodeNumbers: historyWatchedSet,
+                                ),
+                              ),
+                            if (!widget.isTv)
+                              AppActionItem(
+                                icon: Icons.refresh_rounded,
+                                tooltip: 'Refresh Episodes',
+                                onTap: () => _triggerRetry(matchArgs),
+                              ),
+                            AppActionItem(
+                              icon: _descending
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.arrow_upward_rounded,
+                              tooltip: _descending
+                                  ? 'Sorted Newest First'
+                                  : 'Sorted Oldest First',
+                              onTap: () {
+                                setState(() {
+                                  _descending = !_descending;
+                                  _chunkIndex = 0;
+                                });
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1217,60 +1223,6 @@ class _FilterMenuButtonState<T> extends State<_FilterMenuButton<T>> {
   }
 }
 
-class _ToolbarButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool selected;
-  final Color? iconColor;
-
-  const _ToolbarButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.selected = false,
-    this.iconColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Tooltip(
-      message: tooltip,
-      child: AppFocusHover(
-        onTap: onTap,
-        scaleFactor: 1.05,
-        builder: (context, isFocused, isHovered) {
-          final active = isFocused || isHovered;
-          final bg = active
-              ? cs.primary
-              : selected
-              ? cs.primaryContainer
-              : cs.surfaceContainerHighest;
-          final fg = active
-              ? cs.onPrimary
-              : selected
-              ? cs.onPrimaryContainer
-              : (iconColor ?? cs.onSurfaceVariant);
-
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOutCubic,
-            width: 34,
-            height: 34,
-            decoration: ShapeDecoration(
-              color: bg,
-              shape: const StadiumBorder(),
-            ),
-            child: Icon(icon, size: 18, color: fg),
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _ViewModeToggle extends ConsumerWidget {
   final EpisodeViewMode current;
   final ValueChanged<EpisodeViewMode> onChanged;
@@ -1289,11 +1241,14 @@ class _ViewModeToggle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
 
-    return _ToolbarButton(
-      icon: _iconForMode(current),
+    return AppIconButton(
+      icon: Icon(_iconForMode(current)),
       tooltip: 'View: ${current.displayName}',
-      iconColor: cs.primary,
-      onTap: () {
+      backgroundColor: cs.surfaceContainerHighest,
+      foregroundColor: cs.primary,
+      size: 34,
+      radius: 999,
+      onPressed: () {
         final values = EpisodeViewMode.values;
         final nextIndex = (values.indexOf(current) + 1) % values.length;
         onChanged(values[nextIndex]);

@@ -8,9 +8,11 @@ import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class ManageReposSheet extends ConsumerStatefulWidget {
   final String? managerId;
@@ -249,7 +251,6 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   ];
 
   Future<void> _confirmClearAllRepos() async {
-    final roundness = GlobalUI.uiRoundness;
     final confirmed = await AppDialog.show<bool>(
       context: context,
       title: 'Delete All Repositories?',
@@ -264,25 +265,17 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         ),
       ),
       actions: [
-        TextButton(
-          style: TextButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(roundness * 0.5),
-            ),
-          ),
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(roundness * 0.5),
-            ),
-          ),
+        AppButton(
+          label: 'Delete All',
+          variant: AppButtonVariant.destructive,
+          size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete All'),
         ),
       ],
     );
@@ -658,30 +651,15 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
             const SizedBox(height: 16),
 
             // Add Repository Button
-            FilledButton.icon(
+            AppButton(
+              label: _isLoading
+                  ? 'Adding Repository...'
+                  : 'Add to ${_getEngineName(_selectedEngineId)}',
+              icon: Icons.add_link_rounded,
+              variant: AppButtonVariant.primary,
+              isLoading: _isLoading,
+              isExpanded: true,
               onPressed: _isLoading ? null : _addRepo,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(roundness),
-                ),
-              ),
-              icon: _isLoading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, color: cs.onPrimary),
-                    )
-                  : const Icon(Icons.add_link_rounded, size: 20),
-              label: Text(
-                _isLoading
-                    ? 'Adding Repository...'
-                    : 'Add to ${_getEngineName(_selectedEngineId)}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14.5,
-                ),
-              ),
             ),
 
             const SizedBox(height: 28),
@@ -724,23 +702,12 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                 if (activeRepos.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: TextButton.icon(
+                    child: AppButton(
+                      label: 'Delete All',
+                      icon: Icons.delete_sweep_rounded,
+                      variant: AppButtonVariant.text,
+                      size: AppButtonSize.small,
                       onPressed: _isLoading ? null : _confirmClearAllRepos,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: cs.error,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(roundness * 0.5),
-                        ),
-                      ),
-                      icon: const Icon(Icons.delete_sweep_rounded, size: 16),
-                      label: const Text(
-                        'Delete All',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
                     ),
                   ),
               ],
@@ -783,88 +750,75 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                 ),
               ),
             ] else ...[
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: activeRepos.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final repo = activeRepos[index];
+              AppCardGroup(
+                padding: EdgeInsets.zero,
+                children: activeRepos.map((repo) {
                   final displayName = ExtensionAdapter.extractRepoDisplayName(
                     repo.url,
                     repo.name,
                   );
                   final engineName = _getEngineName(repo.managerId);
 
-                  return Material(
-                    color: cs.surfaceContainerHigh.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(roundness * 0.75),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: _buildRepoTitle(
-                                        context,
-                                        displayName,
-                                      ),
+                  return AppCardSurface(
+                    padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: _buildRepoTitle(
+                                      context,
+                                      displayName,
                                     ),
-                                    const SizedBox(width: 8),
-                                    _buildBadge(context, engineName, roundness),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  repo.url,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant.withValues(
-                                      alpha: 0.75,
-                                    ),
-                                    fontSize: 11.5,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  const SizedBox(width: 8),
+                                  _buildBadge(context, engineName, roundness),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                repo.url,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant.withValues(
+                                    alpha: 0.75,
+                                  ),
+                                  fontSize: 11.5,
                                 ),
-                              ],
-                            ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                          IconButton(
-                            icon: Icon(
-                              Icons.copy_rounded,
-                              size: 18,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            tooltip: 'Copy URL',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: repo.url));
-                              _showSnackBar('URL copied to clipboard');
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 20,
-                              color: cs.error,
-                            ),
-                            tooltip: 'Remove Repository',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () =>
-                                _removeRepo(repo.url, repo.managerId),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 6),
+                        AppIconButton(
+                          icon: const Icon(Icons.copy_rounded),
+                          foregroundColor: cs.onSurfaceVariant,
+                          tooltip: 'Copy URL',
+                          size: 34,
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: repo.url));
+                            _showSnackBar('URL copied to clipboard');
+                          },
+                        ),
+                        const SizedBox(width: 2),
+                        AppIconButton(
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          foregroundColor: cs.error,
+                          tooltip: 'Remove Repository',
+                          size: 34,
+                          onPressed: () =>
+                              _removeRepo(repo.url, repo.managerId),
+                        ),
+                      ],
                     ),
                   );
-                },
+                }).toList(),
               ),
             ],
             const SizedBox(height: 16),

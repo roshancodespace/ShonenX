@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/formatting.dart';
@@ -83,6 +84,10 @@ abstract class BaseEpisodeTile extends StatelessWidget {
 
   void triggerMenuAction() {
     for (final action in actions.reversed) {
+      if (action is AppIconButton && action.onPressed != null) {
+        action.onPressed!();
+        return;
+      }
       if (action is IconButton && action.onPressed != null) {
         action.onPressed!();
         return;

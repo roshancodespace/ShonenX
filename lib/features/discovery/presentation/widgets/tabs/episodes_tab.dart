@@ -18,7 +18,10 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/source_selector_list.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
@@ -128,21 +131,27 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     AppBottomSheet.show(
       context: sheetContext,
       title: '$_unitLabel ${_formatNumber(episode.number)}',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: AppCardGroup(
+        padding: EdgeInsets.zero,
         children: [
-          ListTile(
-            title: const Text('Discussion'),
-            leading: const Icon(Icons.forum_rounded),
+          AppCardSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             onTap: () {
               sheetContext.pop();
               _openDiscussion(sheetContext, episode);
             },
+            child: const Row(
+              children: [
+                Icon(Icons.forum_rounded),
+                SizedBox(width: 14),
+                Expanded(child: Text('Discussion')),
+                Icon(Icons.chevron_right_rounded, size: 20),
+              ],
+            ),
           ),
           if (widget.media.type == MediaType.ANIME)
-            ListTile(
-              title: const Text('Stream / Download'),
-              leading: const Icon(Icons.tune_rounded),
+            AppCardSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               onTap: () {
                 sheetContext.pop();
                 DownloadSheet.show(
@@ -160,11 +169,18 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   widget.media,
                 );
               },
+              child: const Row(
+                children: [
+                  Icon(Icons.tune_rounded),
+                  SizedBox(width: 14),
+                  Expanded(child: Text('Stream / Download')),
+                  Icon(Icons.chevron_right_rounded, size: 20),
+                ],
+              ),
             ),
           if (widget.media.type == MediaType.MANGA)
-            ListTile(
-              title: const Text('Download Chapter'),
-              leading: const Icon(Icons.download_rounded),
+            AppCardSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               onTap: () {
                 sheetContext.pop();
                 final sourceInfo =
@@ -192,6 +208,14 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   );
                 }
               },
+              child: const Row(
+                children: [
+                  Icon(Icons.download_rounded),
+                  SizedBox(width: 14),
+                  Expanded(child: Text('Download Chapter')),
+                  Icon(Icons.chevron_right_rounded, size: 20),
+                ],
+              ),
             ),
         ],
       ),
@@ -236,8 +260,9 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
             episodeActionsBuilder:
                 (episodeActionsContext, episode, isCurrent, isWatched) {
                   return [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    AppIconButton(
+                      size: 32,
+                      radius: 999,
                       tooltip: 'Discussion',
                       onPressed: () =>
                           _openDiscussion(episodeActionsContext, episode),
@@ -246,8 +271,9 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                         size: 18,
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    AppIconButton(
+                      size: 32,
+                      radius: 999,
                       tooltip: 'More',
                       onPressed: () => _openEpisodeMenu(
                         episodeActionsContext,
@@ -586,17 +612,12 @@ class _NoExtensionsPlaceholder extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            FilledButton.icon(
+            AppButton(
               onPressed: () => context.pushSettingsExtensions(),
-              icon: const Icon(Icons.extension_rounded),
-              label: const Text('Get extensions'),
-              style: FilledButton.styleFrom(
-                shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-              ),
+              icon: Icons.extension_rounded,
+              label: 'Get extensions',
+              variant: AppButtonVariant.primary,
+              size: AppButtonSize.medium,
             ),
           ],
         ),

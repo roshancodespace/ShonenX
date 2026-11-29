@@ -285,6 +285,7 @@ IconData _cardStyleIcon(MediaCardStyle s) => switch (s) {
   MediaCardStyle.compact => Icons.table_rows_rounded,
   MediaCardStyle.editorial => Icons.newspaper_rounded,
   MediaCardStyle.wideBanner => Icons.view_headline_rounded,
+  MediaCardStyle.frosted => Icons.blur_on_rounded,
 };
 
 String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
@@ -299,5 +300,6 @@ String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
     MediaCardStyle.compact => l10n.cardStyleCompactDesc,
     MediaCardStyle.editorial => l10n.cardStyleEditorialDesc,
     MediaCardStyle.wideBanner => l10n.cardStyleWideBannerDesc,
+    MediaCardStyle.frosted => 'Frosted glass overlay with blurred backdrop',
   };
 }

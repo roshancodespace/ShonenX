@@ -9,6 +9,7 @@ import 'styles/classic_card.dart';
 import 'styles/compact_card.dart';
 import 'styles/editorial_card.dart';
 import 'styles/expressive_card.dart';
+import 'styles/frosted_card.dart';
 import 'styles/material_card.dart';
 import 'styles/minimal_card.dart';
 import 'styles/neon_card.dart';
@@ -90,6 +91,7 @@ class CardRenderer extends StatelessWidget {
       MediaCardStyle.compact => CompactCard(content: content),
       MediaCardStyle.editorial => EditorialCard(content: content),
       MediaCardStyle.wideBanner => WideBannerCard(content: content),
+      MediaCardStyle.frosted => FrostedCard(content: content),
     };
 
     return RepaintBoundary(

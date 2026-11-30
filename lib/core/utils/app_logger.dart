@@ -27,11 +27,16 @@ class AppLogger {
 
   static int _currentLogBytes = 0;
   static const int _maxLogSizeBytes = 2 * 1024 * 1024;
+
+  // Maximum number of sessions to retain.
+  static const int maxSessions = 3;
+
   static bool _isRotating = false;
 
   static final RegExp _ansiRegex = RegExp(r'\x1B\[[0-9;]*[mK]');
 
   // ---------- ANSI ----------
+
   static const _reset = '\x1B[0m';
   static const _bold = '\x1B[1m';
 
@@ -43,6 +48,7 @@ class AppLogger {
   static const _magenta = '\x1B[35m';
 
   // ---------- Init ----------
+
   static Future<void> init() async {
     if (_enabled && _logSink != null) return;
     if (_initCompleter != null) return _initCompleter!.future;
@@ -56,13 +62,18 @@ class AppLogger {
               ? await pp.getExternalStorageDirectory()
               : null) ??
           await pp.getApplicationDocumentsDirectory();
+
       final path = p.join(dir.path, 'ShonenX', 'app_logs.txt');
 
       final file = File(path);
       await file.create(recursive: true);
 
+      // Retain only the previous sessions that fit the configured limit.
+      await _trimSessions(file);
+
       if (await file.exists()) {
         final length = await file.length();
+
         if (length >= _maxLogSizeBytes) {
           await _rotateFile(file);
         } else {
@@ -95,7 +106,40 @@ class AppLogger {
     }
   }
 
+  // ---------- Session Management ----------
+
+  static Future<void> _trimSessions(File file) async {
+    if (maxSessions < 1 || !await file.exists()) return;
+
+    final content = await file.readAsString();
+    if (content.isEmpty) return;
+
+    // Session markers are prefixed with timestamps in the log file.
+    final sessionMarkers = RegExp(
+      r'^.*=== SESSION START:.*$',
+      multiLine: true,
+    ).allMatches(content).toList();
+
+    if (sessionMarkers.isEmpty) return;
+
+    // Reserve one slot for the session about to start.
+    final keepCount = maxSessions - 1;
+
+    if (sessionMarkers.length <= keepCount) return;
+
+    if (keepCount == 0) {
+      await file.writeAsString('');
+      return;
+    }
+
+    final firstRetainedSession =
+        sessionMarkers[sessionMarkers.length - keepCount].start;
+
+    await file.writeAsString(content.substring(firstRetainedSession));
+  }
+
   // ---------- Scope ----------
+
   static ScopedLogger scope(Object context) {
     final name = context is String
         ? context
@@ -142,7 +186,9 @@ class AppLogger {
 
   static void raw(String msg, {String? cleanMsg}) {
     if (!kDebugMode) return;
+
     debugPrint(msg);
+
     if (_enabled && _logSink != null) {
       _writeLine('[RAW] ${cleanMsg ?? _stripAnsi(msg)}');
     }
@@ -184,6 +230,7 @@ class AppLogger {
 
     if (_enabled && _logSink != null) {
       final text = _buildFileMessage(fileContext, msg, error, stackTrace);
+
       _writeLine('$levelTag $text');
     }
   }
@@ -196,8 +243,10 @@ class AppLogger {
     StackTrace? s,
   ]) {
     if (!_enabled || _logSink == null) return;
+
     final cleanContext = _stripAnsi(context);
     final text = _buildFileMessage(cleanContext, msg, e, s);
+
     _writeLine('$level $text');
   }
 
@@ -208,22 +257,27 @@ class AppLogger {
     StackTrace? s,
   ]) {
     final cleanMsg = _stripAnsi(msg);
+
     if (e == null && s == null) {
       return '$context $cleanMsg';
     }
+
     final buffer = StringBuffer(context)
       ..write(' ')
       ..write(cleanMsg);
+
     if (e != null) {
       buffer
         ..write(' ')
         ..write(e);
     }
+
     if (s != null) {
       buffer
         ..write(' ')
         ..write(s);
     }
+
     return buffer.toString();
   }
 
@@ -233,6 +287,7 @@ class AppLogger {
 
     try {
       final formatted = '${DateTime.now().toIso8601String()} $line';
+
       sink.writeln(formatted);
       _currentLogBytes += formatted.length + 1;
 
@@ -246,21 +301,26 @@ class AppLogger {
 
   static void _rotateRuntime() {
     _isRotating = true;
+
     Future<void>.microtask(() async {
       try {
         final sink = _logSink;
         final file = _logFile;
+
         if (file == null) return;
 
         _logSink = null;
+
         if (sink != null) {
           await sink.flush();
           await sink.close();
         }
 
         await _rotateFile(file);
+
         _logSink = file.openWrite(mode: FileMode.write);
         _currentLogBytes = 0;
+
         _writeLine('=== LOG ROTATED: ${DateTime.now()} ===');
       } catch (e) {
         debugPrint('Runtime log rotation failed: $e');
@@ -273,9 +333,11 @@ class AppLogger {
   static Future<void> _rotateFile(File file) async {
     try {
       final oldFile = File('${file.path}.old');
+
       if (await oldFile.exists()) {
         await oldFile.delete();
       }
+
       await file.rename(oldFile.path);
       _currentLogBytes = 0;
     } catch (e) {
@@ -291,6 +353,7 @@ class AppLogger {
   }
 
   // ---------- Expose ----------
+
   static String get reset => _reset;
   static String get bold => _bold;
   static String get magenta => _magenta;
@@ -301,10 +364,13 @@ class AppLogger {
       if (_logSink != null) {
         await _logSink!.flush();
       }
+
       if (_logFile == null || !await _logFile!.exists()) {
         return 'No logs available.';
       }
+
       final content = await _logFile!.readAsString();
+
       return content.trim().isEmpty ? 'No logs available.' : content;
     } catch (e) {
       return 'No logs available.';
@@ -315,20 +381,26 @@ class AppLogger {
     try {
       final sink = _logSink;
       _logSink = null;
+
       if (sink != null) {
         await sink.flush();
         await sink.close();
       }
+
       if (_logFile != null) {
         if (await _logFile!.exists()) {
           await _logFile!.writeAsString('');
         }
+
         final oldFile = File('${_logFile!.path}.old');
+
         if (await oldFile.exists()) {
           await oldFile.delete();
         }
+
         _logSink = _logFile!.openWrite(mode: FileMode.write);
         _currentLogBytes = 0;
+
         _writeLine('=== LOGS CLEARED: ${DateTime.now()} ===');
       }
     } catch (e) {
@@ -350,6 +422,7 @@ class ScopedLogger {
 
   void d(String msg) {
     if (!kDebugMode) return;
+
     AppLogger._log(
       levelTag: '[DEBUG]',
       consoleContext: _consoleTag,
@@ -398,6 +471,7 @@ class ScopedLogger {
 
   void v(String msg) {
     if (!kDebugMode) return;
+
     AppLogger._log(
       levelTag: '[VERBOSE]',
       consoleContext: _consoleTag,
@@ -426,6 +500,7 @@ class ScopedLogger {
 
   void section(String title) {
     if (!kDebugMode) return;
+
     AppLogger.raw(
       '\n${AppLogger.magenta}${AppLogger.bold}=== $_context | $title ===${AppLogger.reset}',
       cleanMsg: '\n=== $_context | $title ===',

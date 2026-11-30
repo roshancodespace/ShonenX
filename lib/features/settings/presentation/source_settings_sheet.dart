@@ -62,146 +62,143 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
 
     return AppBottomSheet(
       title: l10n.sourceSettingsTitle(source.name),
-      child: Flexible(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: SettingsSection(
-            title: source.name,
-            children: schema
-                .map((setting) {
-                  final theme = Theme.of(context);
-                  final currentValue =
-                      settingsMap[setting.id] ?? setting.defaultValue;
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: SettingsSection(
+          title: source.name,
+          children: schema
+              .map((setting) {
+                final theme = Theme.of(context);
+                final currentValue =
+                    settingsMap[setting.id] ?? setting.defaultValue;
 
-                  bool isEnabled = true;
-                  String? displaySubtitle = setting.description;
+                bool isEnabled = true;
+                String? displaySubtitle = setting.description;
 
-                  if (source.id == 'animepahe') {
-                    final useWebviewBypass =
-                        settingsMap['use_webview_bypass'] ?? true;
-                    if (setting.id == 'cf_bypass_proxy' &&
-                        useWebviewBypass == true) {
-                      isEnabled = false;
-                      displaySubtitle = l10n.sourceSettingsCfInactive;
-                    }
+                if (source.id == 'animepahe') {
+                  final useWebviewBypass =
+                      settingsMap['use_webview_bypass'] ?? true;
+
+                  if (setting.id == 'cf_bypass_proxy' &&
+                      useWebviewBypass == true) {
+                    isEnabled = false;
+                    displaySubtitle = l10n.sourceSettingsCfInactive;
                   }
+                }
 
-                  if (setting.isBoolean) {
-                    return SettingsSwitchTile(
-                      icon: Icons.toggle_on_outlined,
-                      title: setting.name,
-                      subtitle: displaySubtitle,
-                      value: currentValue as bool? ?? false,
-                      onChanged: isEnabled
-                          ? (val) {
-                              notifier.updateSetting(
-                                setting.id,
-                                val,
-                                mediaSource: mediaSource,
-                              );
-                            }
-                          : null,
-                    );
-                  } else if (setting.isSelect) {
-                    return SettingsActionTile(
-                      icon: Icons.list_alt_rounded,
-                      title: setting.name,
-                      subtitle:
-                          currentValue?.toString() ?? l10n.sourceSettingsDefault,
-                      onTap: isEnabled
-                          ? () {
-                              _showSelectSheet(
-                                context,
-                                title: setting.name,
-                                options: setting.options ?? [],
-                                currentValue: currentValue?.toString() ?? '',
-                                onChanged: (val) {
-                                  notifier.updateSetting(
-                                    setting.id,
-                                    val,
-                                    mediaSource: mediaSource,
-                                  );
-                                },
-                              );
-                            }
-                          : null,
-                    );
-                  } else if (setting.isText) {
-                    final textSubtitle = isEnabled
-                        ? (currentValue?.toString() ?? displaySubtitle)
-                        : '${currentValue?.toString() ?? ""}\n(Inactive - In-app Cloudflare Bypass is active)';
+                if (setting.isBoolean) {
+                  return SettingsSwitchTile(
+                    icon: Icons.toggle_on_outlined,
+                    title: setting.name,
+                    subtitle: displaySubtitle,
+                    value: currentValue as bool? ?? false,
+                    onChanged: isEnabled
+                        ? (val) {
+                            notifier.updateSetting(
+                              setting.id,
+                              val,
+                              mediaSource: mediaSource,
+                            );
+                          }
+                        : null,
+                  );
+                } else if (setting.isSelect) {
+                  return SettingsActionTile(
+                    icon: Icons.list_alt_rounded,
+                    title: setting.name,
+                    subtitle:
+                        currentValue?.toString() ?? l10n.sourceSettingsDefault,
+                    onTap: isEnabled
+                        ? () {
+                            _showSelectSheet(
+                              context,
+                              title: setting.name,
+                              options: setting.options ?? [],
+                              currentValue: currentValue?.toString() ?? '',
+                              onChanged: (val) {
+                                notifier.updateSetting(
+                                  setting.id,
+                                  val,
+                                  mediaSource: mediaSource,
+                                );
+                              },
+                            );
+                          }
+                        : null,
+                  );
+                } else if (setting.isText) {
+                  final textSubtitle = isEnabled
+                      ? (currentValue?.toString() ?? displaySubtitle)
+                      : '${currentValue?.toString() ?? ""}\n(Inactive - In-app Cloudflare Bypass is active)';
 
-                    return SettingsActionTile(
-                      icon: Icons.text_fields_rounded,
-                      title: setting.name,
-                      subtitle: textSubtitle,
-                      foregroundColor: isEnabled
-                          ? null
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.38),
-                      onTap: isEnabled
-                          ? () {
-                              _showTextEditSheet(
-                                context,
-                                title: setting.name,
-                                currentValue: currentValue?.toString() ?? '',
-                                onChanged: (val) {
-                                  notifier.updateSetting(
-                                    setting.id,
-                                    val,
-                                    mediaSource: mediaSource,
-                                  );
-                                },
-                              );
-                            }
-                          : () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n.sourceSettingsCfDisableHint,
-                                  ),
-                                  duration: const Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                    );
-                  } else if (setting.isMultiSelect) {
-                    final List<String> currentList =
-                        (currentValue as List<dynamic>?)
-                            ?.map((e) => e.toString())
-                            .toList() ??
-                        [];
+                  return SettingsActionTile(
+                    icon: Icons.text_fields_rounded,
+                    title: setting.name,
+                    subtitle: textSubtitle,
+                    foregroundColor: isEnabled
+                        ? null
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.38),
+                    onTap: isEnabled
+                        ? () {
+                            _showTextEditSheet(
+                              context,
+                              title: setting.name,
+                              currentValue: currentValue?.toString() ?? '',
+                              onChanged: (val) {
+                                notifier.updateSetting(
+                                  setting.id,
+                                  val,
+                                  mediaSource: mediaSource,
+                                );
+                              },
+                            );
+                          }
+                        : () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(l10n.sourceSettingsCfDisableHint),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                  );
+                } else if (setting.isMultiSelect) {
+                  final List<String> currentList =
+                      (currentValue as List<dynamic>?)
+                          ?.map((e) => e.toString())
+                          .toList() ??
+                      [];
 
-                    return SettingsActionTile(
-                      icon: Icons.checklist_rtl_rounded,
-                      title: setting.name,
-                      subtitle: currentList.isEmpty
-                          ? l10n.commonNone
-                          : currentList.join(', '),
-                      onTap: isEnabled
-                          ? () {
-                              _showMultiSelectSheet(
-                                context,
-                                title: setting.name,
-                                options: setting.options ?? [],
-                                currentValues: currentList,
-                                onChanged: (val) {
-                                  notifier.updateSetting(
-                                    setting.id,
-                                    val,
-                                    mediaSource: mediaSource,
-                                  );
-                                },
-                              );
-                            }
-                          : null,
-                    );
-                  }
+                  return SettingsActionTile(
+                    icon: Icons.checklist_rtl_rounded,
+                    title: setting.name,
+                    subtitle: currentList.isEmpty
+                        ? l10n.commonNone
+                        : currentList.join(', '),
+                    onTap: isEnabled
+                        ? () {
+                            _showMultiSelectSheet(
+                              context,
+                              title: setting.name,
+                              options: setting.options ?? [],
+                              currentValues: currentList,
+                              onChanged: (val) {
+                                notifier.updateSetting(
+                                  setting.id,
+                                  val,
+                                  mediaSource: mediaSource,
+                                );
+                              },
+                            );
+                          }
+                        : null,
+                  );
+                }
 
-                  return null;
-                })
-                .whereType<Widget>()
-                .toList(),
-          ),
+                return null;
+              })
+              .whereType<Widget>()
+              .toList(),
         ),
       ),
     );

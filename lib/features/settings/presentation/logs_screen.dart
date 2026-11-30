@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/unified_search_bar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -30,8 +32,9 @@ class LogItem {
   final String message;
   final String? details;
   final String raw;
+  final String searchText;
 
-  const LogItem({
+  LogItem({
     required this.index,
     required this.timestamp,
     this.timeOnly,
@@ -40,10 +43,140 @@ class LogItem {
     required this.message,
     this.details,
     required this.raw,
-  });
+  }) : searchText = '$level ${context ?? ''} $message ${details ?? ''}'
+           .toLowerCase();
 
   bool get isSystem => level == 'SYSTEM';
   bool get hasDetails => details != null && details!.isNotEmpty;
+}
+
+final RegExp _logTimestampRegex = RegExp(
+  r'^(\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?))\s+(.*)$',
+);
+final RegExp _logTagRegex = RegExp(
+  r'^\[(ERROR|WARN|INFO|DEBUG|VERBOSE|SUCCESS|RAW)\]\s*(.*)$',
+);
+final RegExp _logContextRegex = RegExp(r'^\[(.*?)\]\s*(.*)$');
+
+List<LogItem> _parseLogsInBackground(String rawContent) {
+  if (rawContent.trim().isEmpty || rawContent == 'No logs available.') {
+    return [];
+  }
+
+  final rawLines = rawContent.split('\n');
+  final items = <LogItem>[];
+
+  LogItem? currentItem;
+  final detailsBuffer = StringBuffer();
+  int indexCounter = 0;
+
+  void flushCurrent() {
+    if (currentItem != null) {
+      final detailsStr = detailsBuffer.toString().trim();
+      items.add(
+        LogItem(
+          index: currentItem!.index,
+          timestamp: currentItem!.timestamp,
+          timeOnly: currentItem!.timeOnly,
+          level: currentItem!.level,
+          context: currentItem!.context,
+          message: currentItem!.message,
+          details: detailsStr.isNotEmpty ? detailsStr : null,
+          raw:
+              currentItem!.raw + (detailsStr.isNotEmpty ? '\n$detailsStr' : ''),
+        ),
+      );
+      detailsBuffer.clear();
+      currentItem = null;
+    }
+  }
+
+  for (final line in rawLines) {
+    if (line.isEmpty) continue;
+
+    final tsMatch = _logTimestampRegex.firstMatch(line);
+    if (tsMatch != null) {
+      flushCurrent();
+
+      final fullTs = tsMatch.group(1)!;
+      final timeOnly = tsMatch.group(2);
+      final rest = tsMatch.group(3) ?? '';
+
+      if (rest.startsWith('===') && rest.endsWith('===')) {
+        currentItem = LogItem(
+          index: indexCounter++,
+          timestamp: fullTs,
+          timeOnly: timeOnly,
+          level: 'SYSTEM',
+          context: null,
+          message: rest,
+          raw: line,
+        );
+        continue;
+      }
+
+      final tagMatch = _logTagRegex.firstMatch(rest);
+      if (tagMatch != null) {
+        final level = tagMatch.group(1)!;
+        final afterTag = tagMatch.group(2) ?? '';
+
+        String? context;
+        String message = afterTag;
+
+        final ctxMatch = _logContextRegex.firstMatch(afterTag);
+        if (ctxMatch != null) {
+          context = ctxMatch.group(1);
+          message = ctxMatch.group(2) ?? '';
+        } else {
+          final spaceIdx = afterTag.indexOf(' ');
+          if (spaceIdx > 0 && afterTag.substring(0, spaceIdx).contains('.')) {
+            context = afterTag.substring(0, spaceIdx);
+            message = afterTag.substring(spaceIdx + 1);
+          }
+        }
+
+        currentItem = LogItem(
+          index: indexCounter++,
+          timestamp: fullTs,
+          timeOnly: timeOnly,
+          level: level,
+          context: context,
+          message: message,
+          raw: line,
+        );
+      } else {
+        currentItem = LogItem(
+          index: indexCounter++,
+          timestamp: fullTs,
+          timeOnly: timeOnly,
+          level: 'INFO',
+          context: null,
+          message: rest,
+          raw: line,
+        );
+      }
+    } else {
+      if (currentItem != null) {
+        if (detailsBuffer.isNotEmpty) detailsBuffer.writeln();
+        detailsBuffer.write(line);
+      } else {
+        items.add(
+          LogItem(
+            index: indexCounter++,
+            timestamp: '',
+            timeOnly: null,
+            level: 'INFO',
+            context: null,
+            message: line,
+            raw: line,
+          ),
+        );
+      }
+    }
+  }
+
+  flushCurrent();
+  return items;
 }
 
 class LogsScreen extends StatefulWidget {
@@ -77,14 +210,6 @@ class _LogsScreenState extends State<LogsScreen> {
   int _debugCount = 0;
   int _verboseCount = 0;
 
-  static final RegExp _timestampRegex = RegExp(
-    r'^(\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?))\s+(.*)$',
-  );
-  static final RegExp _tagRegex = RegExp(
-    r'^\[(ERROR|WARN|INFO|DEBUG|VERBOSE|SUCCESS|RAW)\]\s*(.*)$',
-  );
-  static final RegExp _contextRegex = RegExp(r'^\[(.*?)\]\s*(.*)$');
-
   @override
   void initState() {
     super.initState();
@@ -117,10 +242,11 @@ class _LogsScreenState extends State<LogsScreen> {
   }
 
   Future<void> _loadLogs() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     final rawLogs = await AppLogger.getLogContent();
 
-    final parsed = _parseLogs(rawLogs);
+    final parsed = await compute(_parseLogsInBackground, rawLogs);
 
     int errors = 0;
     int warns = 0;
@@ -162,7 +288,9 @@ class _LogsScreenState extends State<LogsScreen> {
         _applyFilters();
       });
 
-      if (_isNearBottom && _scrollController.hasClients) {
+      if (_isNearBottom &&
+          _filteredEntries.isNotEmpty &&
+          _scrollController.hasClients) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.jumpTo(
@@ -174,132 +302,9 @@ class _LogsScreenState extends State<LogsScreen> {
     }
   }
 
-  List<LogItem> _parseLogs(String rawContent) {
-    if (rawContent.trim().isEmpty || rawContent == 'No logs available.') {
-      return [];
-    }
-
-    final rawLines = rawContent.split('\n');
-    final items = <LogItem>[];
-
-    LogItem? currentItem;
-    final detailsBuffer = StringBuffer();
-    int indexCounter = 0;
-
-    void flushCurrent() {
-      if (currentItem != null) {
-        final detailsStr = detailsBuffer.toString().trim();
-        items.add(
-          LogItem(
-            index: currentItem!.index,
-            timestamp: currentItem!.timestamp,
-            timeOnly: currentItem!.timeOnly,
-            level: currentItem!.level,
-            context: currentItem!.context,
-            message: currentItem!.message,
-            details: detailsStr.isNotEmpty ? detailsStr : null,
-            raw:
-                currentItem!.raw +
-                (detailsStr.isNotEmpty ? '\n$detailsStr' : ''),
-          ),
-        );
-        detailsBuffer.clear();
-        currentItem = null;
-      }
-    }
-
-    for (final line in rawLines) {
-      if (line.isEmpty) continue;
-
-      final tsMatch = _timestampRegex.firstMatch(line);
-      if (tsMatch != null) {
-        flushCurrent();
-
-        final fullTs = tsMatch.group(1)!;
-        final timeOnly = tsMatch.group(2);
-        final rest = tsMatch.group(3) ?? '';
-
-        if (rest.startsWith('===') && rest.endsWith('===')) {
-          currentItem = LogItem(
-            index: indexCounter++,
-            timestamp: fullTs,
-            timeOnly: timeOnly,
-            level: 'SYSTEM',
-            context: null,
-            message: rest,
-            raw: line,
-          );
-          continue;
-        }
-
-        final tagMatch = _tagRegex.firstMatch(rest);
-        if (tagMatch != null) {
-          final level = tagMatch.group(1)!;
-          final afterTag = tagMatch.group(2) ?? '';
-
-          String? context;
-          String message = afterTag;
-
-          final ctxMatch = _contextRegex.firstMatch(afterTag);
-          if (ctxMatch != null) {
-            context = ctxMatch.group(1);
-            message = ctxMatch.group(2) ?? '';
-          } else {
-            final spaceIdx = afterTag.indexOf(' ');
-            if (spaceIdx > 0 && afterTag.substring(0, spaceIdx).contains('.')) {
-              context = afterTag.substring(0, spaceIdx);
-              message = afterTag.substring(spaceIdx + 1);
-            }
-          }
-
-          currentItem = LogItem(
-            index: indexCounter++,
-            timestamp: fullTs,
-            timeOnly: timeOnly,
-            level: level,
-            context: context,
-            message: message,
-            raw: line,
-          );
-        } else {
-          currentItem = LogItem(
-            index: indexCounter++,
-            timestamp: fullTs,
-            timeOnly: timeOnly,
-            level: 'INFO',
-            context: null,
-            message: rest,
-            raw: line,
-          );
-        }
-      } else {
-        if (currentItem != null) {
-          if (detailsBuffer.isNotEmpty) detailsBuffer.writeln();
-          detailsBuffer.write(line);
-        } else {
-          items.add(
-            LogItem(
-              index: indexCounter++,
-              timestamp: '',
-              timeOnly: null,
-              level: 'INFO',
-              context: null,
-              message: line,
-              raw: line,
-            ),
-          );
-        }
-      }
-    }
-
-    flushCurrent();
-    return items;
-  }
-
   void _onSearchChanged(String query) {
-    if (mounted) setState(() {});
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 150), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 220), () {
       if (mounted) {
         setState(() {
           _searchQuery = query.trim().toLowerCase();
@@ -337,17 +342,7 @@ class _LogsScreenState extends State<LogsScreen> {
       }
 
       if (query.isNotEmpty) {
-        final matchesMessage = entry.message.toLowerCase().contains(query);
-        final matchesContext =
-            entry.context?.toLowerCase().contains(query) ?? false;
-        final matchesDetails =
-            entry.details?.toLowerCase().contains(query) ?? false;
-        final matchesLevel = entry.level.toLowerCase().contains(query);
-
-        if (!matchesMessage &&
-            !matchesContext &&
-            !matchesDetails &&
-            !matchesLevel) {
+        if (!entry.searchText.contains(query)) {
           return false;
         }
       }
@@ -631,7 +626,9 @@ class _LogsScreenState extends State<LogsScreen> {
           _buildControlBar(context),
           Expanded(
             child: _isLoading
-                ? const Center(child: AppProgressIndicator(type: AppProgressType.circular))
+                ? const Center(
+                    child: AppProgressIndicator(type: AppProgressType.circular),
+                  )
                 : _filteredEntries.isEmpty
                 ? _buildEmptyState(context)
                 : ListView.builder(
@@ -672,9 +669,6 @@ class _LogsScreenState extends State<LogsScreen> {
   }
 
   Widget _buildControlBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: Column(
@@ -699,128 +693,44 @@ class _LogsScreenState extends State<LogsScreen> {
           const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildFilterChip(
-                  context,
-                  label: 'All',
-                  count: _allEntries.length,
-                  level: LogFilterLevel.all,
+            child: AppButtonGroup<LogFilterLevel>(
+              height: 38,
+              selected: {_selectedLevel},
+              onSelectionChanged: (selected) {
+                if (selected.isEmpty) return;
+
+                setState(() => _selectedLevel = selected.first);
+                _applyFilters();
+              },
+              segments: [
+                ButtonSegment(
+                  value: LogFilterLevel.all,
+                  label: Text('All (${_allEntries.length})'),
                 ),
-                _buildFilterChip(
-                  context,
-                  label: 'Errors',
-                  count: _errorCount,
-                  level: LogFilterLevel.error,
-                  accentColor: _getLevelColor('ERROR', isDark),
+                ButtonSegment(
+                  value: LogFilterLevel.error,
+                  label: Text('Errors ($_errorCount)'),
                 ),
-                _buildFilterChip(
-                  context,
-                  label: 'Warnings',
-                  count: _warnCount,
-                  level: LogFilterLevel.warn,
-                  accentColor: _getLevelColor('WARN', isDark),
+                ButtonSegment(
+                  value: LogFilterLevel.warn,
+                  label: Text('Warnings ($_warnCount)'),
                 ),
-                _buildFilterChip(
-                  context,
-                  label: 'Info',
-                  count: _infoCount,
-                  level: LogFilterLevel.info,
-                  accentColor: _getLevelColor('INFO', isDark),
+                ButtonSegment(
+                  value: LogFilterLevel.info,
+                  label: Text('Info ($_infoCount)'),
                 ),
-                _buildFilterChip(
-                  context,
-                  label: 'Debug',
-                  count: _debugCount,
-                  level: LogFilterLevel.debug,
-                  accentColor: _getLevelColor('DEBUG', isDark),
+                ButtonSegment(
+                  value: LogFilterLevel.debug,
+                  label: Text('Debug ($_debugCount)'),
                 ),
-                _buildFilterChip(
-                  context,
-                  label: 'Verbose',
-                  count: _verboseCount,
-                  level: LogFilterLevel.verbose,
-                  accentColor: _getLevelColor('VERBOSE', isDark),
+                ButtonSegment(
+                  value: LogFilterLevel.verbose,
+                  label: Text('Verbose ($_verboseCount)'),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(
-    BuildContext context, {
-    required String label,
-    required int count,
-    required LogFilterLevel level,
-    Color? accentColor,
-  }) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textTheme = theme.textTheme;
-    final isSelected = _selectedLevel == level;
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () {
-          if (_selectedLevel != level) {
-            setState(() {
-              _selectedLevel = level;
-              _applyFilters();
-            });
-          }
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (accentColor != null
-                      ? accentColor.withValues(alpha: 0.18)
-                      : cs.secondaryContainer.withValues(alpha: 0.7))
-                : cs.surfaceContainerHigh.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(6),
-            border: isSelected && accentColor != null
-                ? Border.all(
-                    color: accentColor.withValues(alpha: 0.5),
-                    width: 1,
-                  )
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 11,
-                  color: isSelected
-                      ? (accentColor ?? cs.onSecondaryContainer)
-                      : cs.onSurfaceVariant.withValues(alpha: 0.8),
-                ),
-              ),
-              if (count > 0) ...[
-                const SizedBox(width: 4),
-                Text(
-                  '$count',
-                  style: textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected
-                        ? (accentColor ?? cs.onSecondaryContainer)
-                        : (accentColor != null
-                              ? accentColor.withValues(alpha: 0.8)
-                              : cs.onSurfaceVariant.withValues(alpha: 0.5)),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

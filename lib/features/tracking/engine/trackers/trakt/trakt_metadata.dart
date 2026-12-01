@@ -95,31 +95,34 @@ mixin TraktMetadata on BaseTracker implements RemoteTracker {
       TrackerCategory.recentlyUpdated => 'updates',
     };
 
-    return executeApi('CATEGORY | ${category.name} | ${type.displayName}', () async {
-      const limit = 20;
-      final response = await http.get(
-        '$_baseUrl/$endpoint/$segment',
-        queryParameters: {
-          'page': page.toString(),
-          'limit': limit.toString(),
-          'extended': 'full',
-          if (type == MediaType.ANIME) 'genres': 'anime',
-        },
-        headers: traktHeaders,
-        cacheDuration: cacheDuration ?? const Duration(hours: 1),
-      );
+    return executeApi(
+      'CATEGORY | ${category.name} | ${type.displayName}',
+      () async {
+        const limit = 20;
+        final response = await http.get(
+          '$_baseUrl/$endpoint/$segment',
+          queryParameters: {
+            'page': page.toString(),
+            'limit': limit.toString(),
+            'extended': 'full',
+            if (type == MediaType.ANIME) 'genres': 'anime',
+          },
+          headers: traktHeaders,
+          cacheDuration: cacheDuration ?? const Duration(hours: 1),
+        );
 
-      final dataList = response.json as List? ?? [];
-      final items = dataList
-          .whereType<Map>()
-          .map((item) => mapTraktToUnified(item, type))
-          .toList();
+        final dataList = response.json as List? ?? [];
+        final items = dataList
+            .whereType<Map>()
+            .map((item) => mapTraktToUnified(item, type))
+            .toList();
 
-      return PaginatedResult(
-        items: items,
-        hasNextPage: dataList.length >= limit,
-      );
-    });
+        return PaginatedResult(
+          items: items,
+          hasNextPage: dataList.length >= limit,
+        );
+      },
+    );
   }
 
   @override
@@ -275,7 +278,8 @@ mixin TraktMetadata on BaseTracker implements RemoteTracker {
 
     final rawStatus = json['status']?.toString().toLowerCase() ?? '';
     String status = 'Unknown';
-    if (rawStatus.contains('returning') || rawStatus.contains('in production')) {
+    if (rawStatus.contains('returning') ||
+        rawStatus.contains('in production')) {
       status = 'Ongoing';
     } else if (rawStatus.contains('ended') || rawStatus.contains('released')) {
       status = 'Completed';

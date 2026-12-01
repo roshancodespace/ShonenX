@@ -494,4 +494,3 @@ class TraktTracker extends BaseTracker
     });
   }
 }
-

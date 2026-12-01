@@ -11,10 +11,12 @@ class TrackerProfile {
   final double? meanScore;
   final int? mangaCount;
   final int? chaptersRead;
+  final double? mangaMeanScore;
   final Map<String, int>? statusCounts;
   final Map<String, int>? mangaStatusCounts;
   final DateTime? lastSyncedAt;
   final List<String>? favorites;
+  final List<String>? mangaFavorites;
 
   const TrackerProfile({
     required this.id,
@@ -29,10 +31,12 @@ class TrackerProfile {
     this.meanScore,
     this.mangaCount,
     this.chaptersRead,
+    this.mangaMeanScore,
     this.statusCounts,
     this.mangaStatusCounts,
     this.lastSyncedAt,
     this.favorites,
+    this.mangaFavorites,
   });
 
   TrackerProfile copyWith({
@@ -48,10 +52,12 @@ class TrackerProfile {
     double? meanScore,
     int? mangaCount,
     int? chaptersRead,
+    double? mangaMeanScore,
     Map<String, int>? statusCounts,
     Map<String, int>? mangaStatusCounts,
     DateTime? lastSyncedAt,
     List<String>? favorites,
+    List<String>? mangaFavorites,
   }) {
     return TrackerProfile(
       id: id ?? this.id,
@@ -66,10 +72,12 @@ class TrackerProfile {
       meanScore: meanScore ?? this.meanScore,
       mangaCount: mangaCount ?? this.mangaCount,
       chaptersRead: chaptersRead ?? this.chaptersRead,
+      mangaMeanScore: mangaMeanScore ?? this.mangaMeanScore,
       statusCounts: statusCounts ?? this.statusCounts,
       mangaStatusCounts: mangaStatusCounts ?? this.mangaStatusCounts,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       favorites: favorites ?? this.favorites,
+      mangaFavorites: mangaFavorites ?? this.mangaFavorites,
     );
   }
 
@@ -87,10 +95,12 @@ class TrackerProfile {
       'meanScore': meanScore,
       'mangaCount': mangaCount,
       'chaptersRead': chaptersRead,
+      'mangaMeanScore': mangaMeanScore,
       'statusCounts': statusCounts,
       'mangaStatusCounts': mangaStatusCounts,
       'lastSyncedAt': lastSyncedAt?.toIso8601String(),
       'favorites': favorites,
+      'mangaFavorites': mangaFavorites,
     };
   }
 
@@ -108,6 +118,7 @@ class TrackerProfile {
       meanScore: (map['meanScore'] as num?)?.toDouble(),
       mangaCount: (map['mangaCount'] as num?)?.toInt(),
       chaptersRead: (map['chaptersRead'] as num?)?.toInt(),
+      mangaMeanScore: (map['mangaMeanScore'] as num?)?.toDouble(),
       statusCounts: map['statusCounts'] != null
           ? Map<String, int>.from(map['statusCounts'] as Map)
           : null,
@@ -116,6 +127,9 @@ class TrackerProfile {
           : null,
       lastSyncedAt: DateTime.tryParse(map['lastSyncedAt']?.toString() ?? ''),
       favorites: (map['favorites'] as List?)?.map((e) => e.toString()).toList(),
+      mangaFavorites: (map['mangaFavorites'] as List?)
+          ?.map((e) => e.toString())
+          .toList(),
     );
   }
 }

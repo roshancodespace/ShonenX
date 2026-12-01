@@ -71,10 +71,7 @@ class TraktAuthenticator implements Authenticator {
     const chars =
         'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~';
     final random = Random.secure();
-    return List.generate(
-      64,
-      (_) => chars[random.nextInt(chars.length)],
-    ).join();
+    return List.generate(64, (_) => chars[random.nextInt(chars.length)]).join();
   }
 
   String _generateCodeChallenge(String verifier) {
@@ -82,7 +79,7 @@ class TraktAuthenticator implements Authenticator {
     return base64UrlEncode(digest.bytes).replaceAll('=', '');
   }
 
-  Future<String> _loginWith({
+  Future<AuthTokenBundle> _loginBundleWith({
     required String clientId,
     required String redirectUri,
     required String callbackScheme,
@@ -144,13 +141,27 @@ class TraktAuthenticator implements Authenticator {
       throw Exception('Trakt Auth Error: Failed to exchange token.');
     }
 
-    return accessToken;
+    final expiresIn = (tokenResponse.json['expires_in'] as num?)?.toInt();
+    return AuthTokenBundle(
+      accessToken: accessToken,
+      refreshToken: tokenResponse.json['refresh_token']?.toString(),
+      expiresAt: expiresIn != null
+          ? DateTime.now().add(Duration(seconds: expiresIn))
+          : null,
+      clientId: clientId,
+      clientSecret: _customClientSecret.isNotEmpty ? _customClientSecret : null,
+      redirectUri: redirectUri,
+    );
   }
 
   @override
-  Future<String> performLogin() async {
+  Future<String> performLogin() async =>
+      (await performLoginBundle()).accessToken;
+
+  @override
+  Future<AuthTokenBundle> performLoginBundle() async {
     if (authMode == TrackerAuthMode.webview) {
-      return _loginWith(
+      return _loginBundleWith(
         clientId: _mobileClientId,
         redirectUri: _traktRedirectUri,
         callbackScheme: _mobileCallbackScheme,
@@ -159,7 +170,7 @@ class TraktAuthenticator implements Authenticator {
     }
 
     if (authMode == TrackerAuthMode.browser) {
-      return _loginWith(
+      return _loginBundleWith(
         clientId: _desktopClientId,
         redirectUri: _traktRedirectUri,
         callbackScheme: _desktopCallbackScheme,
@@ -169,7 +180,7 @@ class TraktAuthenticator implements Authenticator {
 
     if (_isDesktop) {
       try {
-        return await _loginWith(
+        return await _loginBundleWith(
           clientId: _desktopClientId,
           redirectUri: _traktRedirectUri,
           callbackScheme: _desktopCallbackScheme,
@@ -183,7 +194,7 @@ class TraktAuthenticator implements Authenticator {
           'TraktAuthenticator',
           'Desktop browser auth failed ($e). Falling back to in-app WebView...',
         );
-        return _loginWith(
+        return _loginBundleWith(
           clientId: _mobileClientId,
           redirectUri: _traktRedirectUri,
           callbackScheme: _mobileCallbackScheme,
@@ -192,12 +203,48 @@ class TraktAuthenticator implements Authenticator {
       }
     }
 
-    return _loginWith(
+    return _loginBundleWith(
       clientId: _mobileClientId,
       redirectUri: _traktRedirectUri,
       callbackScheme: _mobileCallbackScheme,
       useWebview: true,
     );
   }
-}
 
+  @override
+  Future<AuthTokenBundle?> refreshToken(AuthTokenBundle current) async {
+    if (!current.canRefresh) return null;
+    final clientId = current.clientId ?? _mobileClientId;
+    final redirect = current.redirectUri ?? _traktRedirectUri;
+    final body = <String, dynamic>{
+      'refresh_token': current.refreshToken,
+      'client_id': clientId,
+      'redirect_uri': redirect,
+      'grant_type': 'refresh_token',
+      if ((current.clientSecret ?? _customClientSecret).isNotEmpty)
+        'client_secret': current.clientSecret ?? _customClientSecret,
+    };
+    final res = await _http.post(
+      'https://api.trakt.tv/oauth/token',
+      body: body,
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    );
+    final accessToken = res.json['access_token']?.toString();
+    if (accessToken == null || accessToken.isEmpty) return null;
+    final expiresIn = (res.json['expires_in'] as num?)?.toInt();
+    return AuthTokenBundle(
+      accessToken: accessToken,
+      refreshToken:
+          res.json['refresh_token']?.toString() ?? current.refreshToken,
+      expiresAt: expiresIn != null
+          ? DateTime.now().add(Duration(seconds: expiresIn))
+          : null,
+      clientId: clientId,
+      clientSecret: current.clientSecret,
+      redirectUri: redirect,
+    );
+  }
+}

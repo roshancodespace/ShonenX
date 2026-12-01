@@ -295,7 +295,11 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: AppProgressIndicator(type: AppProgressType.circular, color: Colors.white, strokeWidth: 2),
+                    child: AppProgressIndicator(
+                      type: AppProgressType.circular,
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
                   )
                 : const Text('Save Changes'),
           ),

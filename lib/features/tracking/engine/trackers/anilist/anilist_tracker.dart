@@ -196,26 +196,19 @@ class AnilistTracker extends BaseTracker
         return map.isEmpty ? null : map;
       }
 
-      List<String>? parseFavs(Map? favMap) {
-        if (favMap == null) return null;
+      List<String>? parseFavNodes(List? nodes) {
+        if (nodes == null) return null;
         final res = <String>[];
-        void addNodes(String key) {
-          final nodes = favMap[key]?['nodes'] as List?;
-          if (nodes != null) {
-            for (final n in nodes) {
-              if (n is Map) {
-                final url = n['coverImage']?['large']?.toString();
-                if (url != null) res.add(url);
-              }
-            }
+        for (final n in nodes) {
+          if (n is Map) {
+            final url = n['coverImage']?['large']?.toString();
+            if (url != null) res.add(url);
           }
         }
-
-        addNodes('anime');
-        addNodes('manga');
         return res.isEmpty ? null : res;
       }
 
+      final favs = viewer['favourites'] as Map?;
       return TrackerProfile(
         id: viewer['id']?.toString() ?? '',
         username: viewer['name'] ?? '',
@@ -229,10 +222,12 @@ class AnilistTracker extends BaseTracker
         meanScore: (animeStats?['meanScore'] as num?)?.toDouble(),
         mangaCount: (mangaStats?['count'] as num?)?.toInt(),
         chaptersRead: (mangaStats?['chaptersRead'] as num?)?.toInt(),
+        mangaMeanScore: (mangaStats?['meanScore'] as num?)?.toDouble(),
         statusCounts: parseStatuses(animeStats?['statuses'] as List?),
         mangaStatusCounts: parseStatuses(mangaStats?['statuses'] as List?),
         lastSyncedAt: DateTime.now(),
-        favorites: parseFavs(viewer['favourites'] as Map?),
+        favorites: parseFavNodes(favs?['anime']?['nodes'] as List?),
+        mangaFavorites: parseFavNodes(favs?['manga']?['nodes'] as List?),
       );
     });
   }

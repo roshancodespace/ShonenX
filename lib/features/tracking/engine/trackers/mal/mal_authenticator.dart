@@ -108,7 +108,7 @@ class MalAuthenticator implements Authenticator {
     await _secureStorage.delete(key: _authStateKey);
   }
 
-  Future<String> _loginWith({
+  Future<AuthTokenBundle> _loginBundleWith({
     required String clientId,
     required String clientSecret,
     required String redirectUri,
@@ -208,7 +208,16 @@ class MalAuthenticator implements Authenticator {
             tokenResponse.body;
         throw Exception('MyAnimeList Auth Error ($error): $message');
       }
-      return accessToken;
+      final expiresIn = (responseJson['expires_in'] as num?)?.toInt();
+      return AuthTokenBundle(
+        accessToken: accessToken,
+        refreshToken: responseJson['refresh_token']?.toString(),
+        expiresAt: expiresIn != null
+            ? DateTime.now().add(Duration(seconds: expiresIn))
+            : null,
+        clientId: clientId,
+        clientSecret: clientSecret.isNotEmpty ? clientSecret : null,
+      );
     } catch (e) {
       await _cleanupSecureStorage();
       rethrow;
@@ -216,10 +225,13 @@ class MalAuthenticator implements Authenticator {
   }
 
   @override
-  Future<String> performLogin() async {
-    // 1. Forced In-App WebView (Mobile client credentials & deep-link)
+  Future<String> performLogin() async =>
+      (await performLoginBundle()).accessToken;
+
+  @override
+  Future<AuthTokenBundle> performLoginBundle() async {
     if (authMode == TrackerAuthMode.webview) {
-      return await _loginWith(
+      return await _loginBundleWith(
         clientId: _mobileClientId,
         clientSecret: _mobileClientSecret,
         redirectUri: _mobileRedirectUri,
@@ -228,9 +240,8 @@ class MalAuthenticator implements Authenticator {
       );
     }
 
-    // 2. Forced External Browser (Desktop client credentials & localhost redirect)
     if (authMode == TrackerAuthMode.browser) {
-      return await _loginWith(
+      return await _loginBundleWith(
         clientId: _desktopClientId,
         clientSecret: _desktopClientSecret,
         redirectUri: _desktopRedirectUri,
@@ -239,10 +250,9 @@ class MalAuthenticator implements Authenticator {
       );
     }
 
-    // 3. Auto Mode: Desktop tries browser first with fallback; mobile uses WebView
     if (_isDesktop) {
       try {
-        return await _loginWith(
+        return await _loginBundleWith(
           clientId: _desktopClientId,
           clientSecret: _desktopClientSecret,
           redirectUri: _desktopRedirectUri,
@@ -257,7 +267,7 @@ class MalAuthenticator implements Authenticator {
           'MalAuthenticator',
           'Desktop browser auth failed ($e). Falling back to in-app WebView...',
         );
-        return await _loginWith(
+        return await _loginBundleWith(
           clientId: _mobileClientId,
           clientSecret: _mobileClientSecret,
           redirectUri: _mobileRedirectUri,
@@ -267,12 +277,53 @@ class MalAuthenticator implements Authenticator {
       }
     }
 
-    return await _loginWith(
+    return await _loginBundleWith(
       clientId: _mobileClientId,
       clientSecret: _mobileClientSecret,
       redirectUri: _mobileRedirectUri,
       callbackScheme: _mobileCallbackScheme,
       useWebview: true,
+    );
+  }
+
+  @override
+  Future<AuthTokenBundle?> refreshToken(AuthTokenBundle current) async {
+    if (!current.canRefresh) return null;
+    final clientId =
+        current.clientId ?? (_isDesktop ? _desktopClientId : _mobileClientId);
+    final clientSecret =
+        current.clientSecret ??
+        (_isDesktop ? _desktopClientSecret : _mobileClientSecret);
+    final bodyParams = <String, String>{
+      'client_id': clientId,
+      'grant_type': 'refresh_token',
+      'refresh_token': current.refreshToken!,
+      if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
+    };
+    final bodyString = bodyParams.entries
+        .map(
+          (e) =>
+              '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
+        )
+        .join('&');
+
+    final res = await _http.post(
+      'https://myanimelist.net/v1/oauth2/token',
+      body: bodyString,
+      headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
+    );
+    final json = res.json ?? jsonDecode(res.body) as Map<String, dynamic>;
+    final accessToken = json['access_token']?.toString();
+    if (accessToken == null || accessToken.isEmpty) return null;
+    final expiresIn = (json['expires_in'] as num?)?.toInt();
+    return AuthTokenBundle(
+      accessToken: accessToken,
+      refreshToken: json['refresh_token']?.toString() ?? current.refreshToken,
+      expiresAt: expiresIn != null
+          ? DateTime.now().add(Duration(seconds: expiresIn))
+          : null,
+      clientId: clientId,
+      clientSecret: clientSecret.isNotEmpty ? clientSecret : null,
     );
   }
 }

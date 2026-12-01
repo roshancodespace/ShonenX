@@ -20,13 +20,17 @@ class KitsuAuthenticator implements Authenticator {
   String get callbackScheme => '';
 
   @override
-  Future<String> performLogin() async {
+  Future<String> performLogin() async =>
+      (await performLoginBundle()).accessToken;
+
+  @override
+  Future<AuthTokenBundle> performLoginBundle() async {
     final context = rootNavigatorKey.currentContext;
     if (context == null) {
       throw Exception('Kitsu Auth Error: No UI context available for login.');
     }
 
-    final result = await AppDialog.show<String>(
+    final result = await AppDialog.show<AuthTokenBundle>(
       context: context,
       barrierDismissible: false,
       title: 'Login to Kitsu',
@@ -34,11 +38,38 @@ class KitsuAuthenticator implements Authenticator {
       child: const _KitsuLoginForm(),
     );
 
-    if (result == null || result.isEmpty) {
+    if (result == null || result.accessToken.isEmpty) {
       throw Exception('Kitsu login cancelled.');
     }
 
     return result;
+  }
+
+  @override
+  Future<AuthTokenBundle?> refreshToken(AuthTokenBundle current) async {
+    if (!current.canRefresh) return null;
+    final res = await HTTP().post(
+      'https://kitsu.io/api/oauth/token',
+      body: {
+        'grant_type': 'refresh_token',
+        'refresh_token': current.refreshToken,
+      },
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    );
+    final accessToken = res.json['access_token']?.toString();
+    if (accessToken == null || accessToken.isEmpty) return null;
+    final expiresIn = (res.json['expires_in'] as num?)?.toInt();
+    return AuthTokenBundle(
+      accessToken: accessToken,
+      refreshToken:
+          res.json['refresh_token']?.toString() ?? current.refreshToken,
+      expiresAt: expiresIn != null
+          ? DateTime.now().add(Duration(seconds: expiresIn))
+          : null,
+    );
   }
 }
 
@@ -96,7 +127,15 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
       final String? accessToken = json['access_token'];
 
       if (accessToken != null && accessToken.isNotEmpty) {
-        if (mounted) Navigator.of(context).pop(accessToken);
+        final expiresIn = (json['expires_in'] as num?)?.toInt();
+        final bundle = AuthTokenBundle(
+          accessToken: accessToken,
+          refreshToken: json['refresh_token']?.toString(),
+          expiresAt: expiresIn != null
+              ? DateTime.now().add(Duration(seconds: expiresIn))
+              : null,
+        );
+        if (mounted) Navigator.of(context).pop(bundle);
       } else {
         throw Exception('Failed to retrieve access token.');
       }
@@ -187,7 +226,10 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Text('Login'),
             ),

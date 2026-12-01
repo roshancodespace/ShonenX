@@ -98,11 +98,16 @@ class _AvailableTrackerRow extends StatelessWidget {
             shape: BoxShape.circle,
             color: cs.surfaceContainerHighest,
           ),
-          child: tracker.type.getIconWidget(size: 20, color: cs.onSurfaceVariant),
+          child: tracker.type.getIconWidget(
+            size: 20,
+            color: cs.onSurfaceVariant,
+          ),
         ),
         title: Text(
           tracker.type.displayName,
-          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -141,11 +146,16 @@ class _LoginTrackerRow extends ConsumerWidget {
             shape: BoxShape.circle,
             color: cs.surfaceContainerHighest,
           ),
-          child: tracker.type.getIconWidget(size: 20, color: cs.onSurfaceVariant),
+          child: tracker.type.getIconWidget(
+            size: 20,
+            color: cs.onSurfaceVariant,
+          ),
         ),
         title: Text(
           tracker.type.displayName,
-          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -238,8 +248,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                       if (deleteRemote) {
                         try {
                           await tracker.removeEntry(
-                            trackingId:
-                                trackerMapping?.trackingId ?? media.id,
+                            trackingId: trackerMapping?.trackingId ?? media.id,
                             mediaType: media.type,
                           );
                         } catch (_) {}
@@ -286,7 +295,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
       loading: () {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 20),
-          child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+          child: Center(
+            child: AppProgressIndicator(type: AppProgressType.circular),
+          ),
         );
       },
       error: (_, __) {

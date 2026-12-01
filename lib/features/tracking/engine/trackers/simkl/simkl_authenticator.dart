@@ -182,4 +182,11 @@ class SimklAuthenticator implements Authenticator {
       useWebview: true,
     );
   }
+
+  @override
+  Future<AuthTokenBundle> performLoginBundle() async =>
+      AuthTokenBundle(accessToken: await performLogin());
+
+  @override
+  Future<AuthTokenBundle?> refreshToken(AuthTokenBundle current) async => null;
 }

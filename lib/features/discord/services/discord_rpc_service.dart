@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_discord_rpc_fork/flutter_discord_rpc.dart';
 import 'package:http/http.dart' as http;
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -531,31 +530,116 @@ class DiscordRpcService {
   }
 }
 
-/// Desktop IPC wrapper around FlutterDiscordRPC.
+enum ActivityType {
+  playing(0),
+  streaming(1),
+  listening(2),
+  watching(3),
+  competing(5);
+
+  final int value;
+  const ActivityType(this.value);
+}
+
+class RPCTimestamps {
+  final int? start;
+  final int? end;
+  const RPCTimestamps({this.start, this.end});
+
+  Map<String, dynamic> toJson() => {
+    if (start != null) 'start': start,
+    if (end != null) 'end': end,
+  };
+}
+
+class RPCAssets {
+  final String? largeImage;
+  final String? largeText;
+  final String? smallImage;
+  final String? smallText;
+
+  const RPCAssets({
+    this.largeImage,
+    this.largeText,
+    this.smallImage,
+    this.smallText,
+  });
+
+  Map<String, dynamic> toJson() => {
+    if (largeImage != null) 'large_image': largeImage,
+    if (largeText != null) 'large_text': largeText,
+    if (smallImage != null) 'small_image': smallImage,
+    if (smallText != null) 'small_text': smallText,
+  };
+}
+
+class RPCButton {
+  final String label;
+  final String url;
+  const RPCButton({required this.label, required this.url});
+
+  Map<String, dynamic> toJson() => {'label': label, 'url': url};
+}
+
+class RPCActivity {
+  final String? details;
+  final String? state;
+  final RPCTimestamps? timestamps;
+  final RPCAssets? assets;
+  final List<RPCButton>? buttons;
+  final ActivityType activityType;
+
+  const RPCActivity({
+    this.details,
+    this.state,
+    this.timestamps,
+    this.assets,
+    this.buttons,
+    this.activityType = ActivityType.playing,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'type': activityType.value,
+    if (details != null && details!.isNotEmpty) 'details': details,
+    if (state != null && state!.isNotEmpty) 'state': state,
+    if (timestamps != null) 'timestamps': timestamps!.toJson(),
+    if (assets != null) 'assets': assets!.toJson(),
+    if (buttons != null && buttons!.isNotEmpty)
+      'buttons': buttons!.map((b) => b.toJson()).toList(),
+  };
+}
+
+/// Pure-Dart Discord Desktop IPC client (Unix socket on Linux/macOS, named pipe on Windows).
 class _DesktopRpc {
+  static const int _opHandshake = 0;
+  static const int _opFrame = 1;
+  static const int _opClose = 2;
+  static const int _opPing = 3;
+  static const int _opPong = 4;
+  static const Duration _retryCooldown = Duration(seconds: 30);
+
   final _log = AppLogger.scope(_DesktopRpc);
+  String? _appId;
   bool _initialized = false;
   bool _connected = false;
   DateTime? _lastConnectAttempt;
-  static const Duration _retryCooldown = Duration(seconds: 30);
+
+  Socket? _socket;
+  StreamSubscription<Uint8List>? _socketSub;
+  RandomAccessFile? _winPipe;
 
   bool get isInitialized => _initialized;
   bool get isConnected => _connected;
 
   Future<void> init(String appId) async {
     if (_initialized) return;
-    try {
-      await FlutterDiscordRPC.initialize(appId);
-      _initialized = true;
-      _log.s('Desktop IPC initialized');
-    } catch (e, s) {
-      _log.e('Failed to init Desktop IPC:', e, s);
-    }
+    _appId = appId;
+    _initialized = true;
+    _log.s('Desktop IPC initialized');
   }
 
   Future<void> connect({bool force = false}) async {
-    if (!_initialized) return;
-    if (_connected) return;
+    if (!_initialized || _connected || _appId == null) return;
 
     final now = DateTime.now();
     if (!force &&
@@ -566,44 +650,154 @@ class _DesktopRpc {
     _lastConnectAttempt = now;
 
     try {
-      await FlutterDiscordRPC.instance.connect();
+      if (Platform.isWindows) {
+        await _connectWindows();
+      } else {
+        await _connectUnix();
+      }
+      _sendFrame(_opHandshake, {'v': 1, 'client_id': _appId});
       _connected = true;
       _log.s('Desktop IPC connected');
-    } catch (e, s) {
-      _connected = false;
-      _log.e('Desktop IPC connect skipped (Discord client not running):', e, s);
+    } catch (e) {
+      _cleanupTransport();
+      _log.d('Desktop IPC connect skipped (Discord client not running): $e');
+    }
+  }
+
+  Future<void> _connectUnix() async {
+    final dirs = <String>{
+      if (Platform.environment['XDG_RUNTIME_DIR'] case final d?
+          when d.isNotEmpty) ...[
+        d,
+        '$d/app/com.discordapp.Discord',
+        '$d/snap.discord',
+      ],
+      if (Platform.environment['TMPDIR'] case final d? when d.isNotEmpty) d,
+      if (Platform.environment['TMP'] case final d? when d.isNotEmpty) d,
+      if (Platform.environment['TEMP'] case final d? when d.isNotEmpty) d,
+      '/tmp',
+    };
+
+    for (final dir in dirs) {
+      for (var i = 0; i < 10; i++) {
+        final path = '$dir/discord-ipc-$i';
+        if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+          continue;
+        }
+        try {
+          final sock = await Socket.connect(
+            InternetAddress(path, type: InternetAddressType.unix),
+            0,
+            timeout: const Duration(milliseconds: 500),
+          );
+          _socket = sock;
+          _socketSub = sock.listen(
+            _onUnixData,
+            onError: (_) => _cleanupTransport(),
+            onDone: _cleanupTransport,
+            cancelOnError: true,
+          );
+          return;
+        } catch (_) {
+          // Try next IPC socket slot.
+        }
+      }
+    }
+    throw const SocketException('No active discord-ipc socket found');
+  }
+
+  Future<void> _connectWindows() async {
+    for (var i = 0; i < 10; i++) {
+      final path =
+          r'\.\pipe\discord-ipc-'
+          '$i';
+      try {
+        _winPipe = await File(path).open(mode: FileMode.write);
+        return;
+      } catch (_) {
+        // Try next named pipe slot.
+      }
+    }
+    throw const FileSystemException('No active discord-ipc named pipe found');
+  }
+
+  void _onUnixData(Uint8List data) {
+    if (data.length < 8) return;
+    final header = ByteData.sublistView(data, 0, 8);
+    final op = header.getUint32(0, Endian.little);
+    if (op == _opPing) {
+      _sendFrame(_opPong, {});
+    } else if (op == _opClose) {
+      _cleanupTransport();
+    }
+  }
+
+  void _sendFrame(int opcode, Map<String, dynamic> payload) {
+    final body = utf8.encode(jsonEncode(payload));
+    final packet = Uint8List(8 + body.length);
+    final header = ByteData.sublistView(packet, 0, 8);
+    header.setUint32(0, opcode, Endian.little);
+    header.setUint32(4, body.length, Endian.little);
+    packet.setRange(8, packet.length, body);
+
+    if (_socket != null) {
+      _socket!.add(packet);
+    } else if (_winPipe != null) {
+      _winPipe!.writeFromSync(packet);
     }
   }
 
   void setActivity(RPCActivity activity) {
     if (!_initialized || !_connected) return;
     try {
-      FlutterDiscordRPC.instance.setActivity(activity: activity);
+      _sendFrame(_opFrame, {
+        'cmd': 'SET_ACTIVITY',
+        'args': {'pid': pid, 'activity': activity.toJson()},
+        'nonce': '${DateTime.now().microsecondsSinceEpoch}',
+      });
     } catch (e, s) {
       _log.e('Failed to set desktop activity:', e, s);
-      _connected = false;
+      _cleanupTransport();
     }
   }
 
   void clearActivity() {
     if (!_initialized || !_connected) return;
     try {
-      FlutterDiscordRPC.instance.clearActivity();
+      _sendFrame(_opFrame, {
+        'cmd': 'SET_ACTIVITY',
+        'args': {'pid': pid},
+        'nonce': '${DateTime.now().microsecondsSinceEpoch}',
+      });
     } catch (e) {
       _log.d('Failed to clear desktop activity: $e');
-      _connected = false;
+      _cleanupTransport();
     }
   }
 
   void disconnect() {
     if (!_initialized || !_connected) return;
     try {
-      FlutterDiscordRPC.instance.disconnect();
-    } catch (e, s) {
-      _log.e('Desktop IPC disconnect failed:', e, s);
+      _sendFrame(_opClose, {});
+    } catch (_) {
+      // Ignore close write errors on already-closed sockets.
     } finally {
-      _connected = false;
+      _cleanupTransport();
     }
+  }
+
+  void _cleanupTransport() {
+    _connected = false;
+    _socketSub?.cancel();
+    _socketSub = null;
+    try {
+      _socket?.destroy();
+    } catch (_) {}
+    _socket = null;
+    try {
+      _winPipe?.closeSync();
+    } catch (_) {}
+    _winPipe = null;
   }
 }
 

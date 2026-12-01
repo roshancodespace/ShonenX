@@ -500,15 +500,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
-  flutter_discord_rpc_fork:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: update_frb
-      resolved-ref: b74a8ccff41ac55b21dd5956c8c46512f7c1f278
-      url: "https://github.com/kodjodevf/flutter-discord-rpc.git"
-    source: git
-    version: "1.0.5"
   flutter_inappwebview:
     dependency: "direct overridden"
     description:

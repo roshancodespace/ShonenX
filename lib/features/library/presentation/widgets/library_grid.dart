@@ -12,6 +12,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/core/utils/responsive.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -29,9 +30,16 @@ class LibraryGridWidget extends ConsumerWidget {
     final layout = cardStyle.getScaledLayout(scale, isWideMode: isWideMode);
 
     return dynamicLibrary.when(
-      loading: () => Skeletonizer(
-        enabled: true,
-        child: GridView.builder(
+      loading: () => Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: AppProgressIndicator(type: AppProgressType.linear),
+          ),
+          Expanded(
+            child: Skeletonizer(
+              enabled: true,
+              child: GridView.builder(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
           gridDelegate: SliverGridDelegateWithMinCrossAxisExtent(
             minCrossAxisExtent: layout.width,
@@ -56,57 +64,23 @@ class LibraryGridWidget extends ConsumerWidget {
               onTap: () {},
             );
           },
-        ),
-      ),
-
-      error: (err, stack) {
-        final cs = Theme.of(context).colorScheme;
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.error_outline_rounded, size: 42, color: cs.error),
-                const SizedBox(height: 12),
-                Text(
-                  '$err',
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-                ),
-              ],
             ),
           ),
-        );
-      },
+          ),
+        ],
+      ),
+
+      error: (err, stack) => AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Failed to load library',
+        subtitle: '$err',
+      ),
       data: (entries) {
         if (entries.isEmpty) {
-          final cs = Theme.of(context).colorScheme;
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.collections_bookmark_outlined,
-                    size: 46,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.45),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    context.l10n.libraryEmptyList,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          return AppEmptyState(
+            icon: Icons.collections_bookmark_outlined,
+            title: context.l10n.libraryEmptyList,
+            subtitle: 'Items you track or save will appear here.',
           );
         }
 

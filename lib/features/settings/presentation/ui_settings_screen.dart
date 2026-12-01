@@ -6,8 +6,8 @@ import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/appearance_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/card_style_picker.dart';
 import 'package:shonenx/features/settings/presentation/widgets/episode_mode_picker.dart';
-import 'package:shonenx/features/settings/presentation/widgets/home_header_style_picker.dart';
-import 'package:shonenx/features/settings/presentation/widgets/nav_bar_style_picker.dart';
+import 'package:shonenx/core/shell/shell_prefs_provider.dart';
+import 'package:shonenx/core/shell/shell_customizer_screen.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/sheet_physics_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -89,19 +89,7 @@ class UiSettingsScreen extends ConsumerWidget {
             ],
           ),
 
-          SettingsSection(
-            title: l10n.uiSettingsHomeScreen,
-            child: SettingsActionTile(
-              icon: Icons.view_headline_rounded,
-              title: l10n.uiSettingsHeaderStyleTitle,
-              subtitle: l10n.uiSettingsHeaderStyleSubtitle,
-              trailing: SettingsValueChip(
-                label: prefs.homeHeaderStyle.displayName,
-              ),
-              onTap: () =>
-                  showHomeHeaderStyleSheet(context, ref, notifier, theme),
-            ),
-          ),
+
 
           SettingsSection(
             title: l10n.uiSettingsMediaCards,
@@ -154,11 +142,14 @@ class UiSettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: l10n.uiSettingsNavigationBar,
             child: SettingsActionTile(
-              icon: Icons.navigation_rounded,
-              title: l10n.uiSettingsNavBarTitle,
-              subtitle: l10n.uiSettingsNavBarSubtitle,
-              trailing: SettingsValueChip(label: prefs.navBarStyle.displayName),
-              onTap: () => showNavBarStyleSheet(context, ref, notifier, theme),
+              icon: Icons.dashboard_customize_rounded,
+              title: 'Shell Customizer',
+              subtitle: 'Customize layout, style, bars & blocks',
+              trailing: SettingsValueChip(
+                label:
+                    '${ref.watch(shellPrefsProvider.select((p) => p.layoutMode.label))} • ${ref.watch(shellPrefsProvider.select((p) => p.style.label))}',
+              ),
+              onTap: () => ShellCustomizerScreen.open(context),
             ),
           ),
         ],

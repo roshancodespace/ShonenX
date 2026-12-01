@@ -17,7 +17,6 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/widgets/github_star_banner.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/header/home_header.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -92,26 +91,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             parent: BouncingScrollPhysics(),
           ),
           slivers: [
-            // Top Header Bar
-            Consumer(
-              builder: (context, ref, _) {
-                final style = ref.watch(
-                  uiPrefsProvider.select((s) => s.homeHeaderStyle),
-                );
-                final isDocked = style == HomeHeaderStyle.docked;
-                return SliverToBoxAdapter(
-                  child: Padding(
-                    padding: isDocked
-                        ? const EdgeInsets.only(top: 0)
-                        : const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                    child: HomeHeader(),
-                  ),
-                );
-              },
-            ),
 
             const GithubStarBanner.sliver(),
 

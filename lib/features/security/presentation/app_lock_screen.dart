@@ -1,12 +1,14 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/services/security_service.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_dots_indicator.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_keypad.dart';
 import 'package:shonenx/shared/providers/app_lock_provider.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 
 class AppLockScreen extends ConsumerStatefulWidget {
   const AppLockScreen({super.key});
@@ -141,6 +143,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final prefs = ref.watch(securityPrefsProvider);
     final size = MediaQuery.of(context).size;
     final hasBiometrics = _isMobile && prefs.useBiometrics;
@@ -150,106 +153,75 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       onKeyEvent: _handleKeyEvent,
       autofocus: true,
       child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: cs.surface,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Lock Emblem Header
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [
-                          cs.primary.withValues(alpha: 0.25),
-                          cs.primary.withValues(alpha: 0.05),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(24),
                       ),
-                      border: Border.all(
-                        color: cs.primary.withValues(alpha: 0.3),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: cs.primary.withValues(alpha: 0.15),
-                          blurRadius: 24,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.lock_rounded,
-                      size: 36,
-                      color: cs.primary,
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  Text(
-                    'ShonenX',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: cs.onSurface,
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    'Enter PIN to unlock',
-                    style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  // PIN Dots
-                  PinDotsIndicator(
-                    pinLength: _pinLength,
-                    enteredLength: _enteredPin.length,
-                    hasError: _hasError,
-                    errorText: _errorMessage,
-                  ),
-
-                  const SizedBox(height: 36),
-
-                  // Keypad
-                  PinKeypad(
-                    buttonSize: size.height < 650 ? 62 : 72,
-                    showBiometricButton: hasBiometrics,
-                    onDigitPressed: _onDigitPressed,
-                    onDeletePressed: _onDeletePressed,
-                    onBiometricPressed: _authenticateWithBiometrics,
-                  ),
-
-                  if (hasBiometrics) ...[
-                    const SizedBox(height: 24),
-                    TextButton.icon(
-                      onPressed: _isProcessing
-                          ? null
-                          : _authenticateWithBiometrics,
-                      icon: const Icon(Icons.fingerprint_rounded, size: 20),
-                      label: const Text('Unlock with Biometrics'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: cs.primary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.lock_rounded,
+                        size: 34,
+                        color: cs.onPrimaryContainer,
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'ShonenX',
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Enter PIN to unlock',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    PinDotsIndicator(
+                      pinLength: _pinLength,
+                      enteredLength: _enteredPin.length,
+                      hasError: _hasError,
+                      errorText: _errorMessage,
+                    ),
+                    const SizedBox(height: 32),
+                    PinKeypad(
+                      buttonSize: size.height < 650 ? 60 : 68,
+                      showBiometricButton: hasBiometrics,
+                      onDigitPressed: _onDigitPressed,
+                      onDeletePressed: _onDeletePressed,
+                      onBiometricPressed: _authenticateWithBiometrics,
+                    ),
+                    if (hasBiometrics) ...[
+                      const SizedBox(height: 24),
+                      AppButton(
+                        label: 'Unlock with Biometrics',
+                        icon: Icons.fingerprint_rounded,
+                        variant: AppButtonVariant.tonal,
+                        onPressed: _isProcessing
+                            ? null
+                            : _authenticateWithBiometrics,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

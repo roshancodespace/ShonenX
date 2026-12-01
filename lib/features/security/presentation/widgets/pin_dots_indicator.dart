@@ -16,8 +16,7 @@ class PinDotsIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -30,19 +29,15 @@ class PinDotsIndicator extends StatelessWidget {
                 ? cs.error
                 : (isFilled ? cs.primary : cs.surfaceContainerHighest);
 
-            return Container(
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               margin: const EdgeInsets.symmetric(horizontal: 8),
-              width: 16,
-              height: 16,
+              width: isFilled ? 16 : 14,
+              height: isFilled ? 16 : 14,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isFilled ? dotColor : Colors.transparent,
-                border: Border.all(
-                  color: hasError
-                      ? cs.error
-                      : (isFilled ? cs.primary : cs.outlineVariant),
-                  width: 2,
-                ),
+                color: dotColor,
               ),
             );
           }),

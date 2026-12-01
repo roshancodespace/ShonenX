@@ -1,28 +1,30 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/network/doh/doh_provider.dart';
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
 import 'package:shonenx/core/services/security_service.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_input_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/providers/app_lock_provider.dart';
 import 'package:shonenx/shared/providers/doh_prefs_provider.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class SecuritySettingsScreen extends ConsumerWidget {
   const SecuritySettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final prefs = ref.watch(securityPrefsProvider);
     final dohPrefs = ref.watch(dohPrefsProvider);
     final isMobile = Platform.isAndroid || Platform.isIOS;
@@ -31,90 +33,77 @@ class SecuritySettingsScreen extends ConsumerWidget {
     return AppScaffold(
       title: context.l10n.settingsSecurity,
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 50),
         children: [
-          // Security Status Banner
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                gradient: LinearGradient(
-                  colors: [
-                    cs.primary.withValues(
-                      alpha: prefs.isAppLockEnabled ? 0.18 : 0.08,
-                    ),
-                    cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(
-                  color:
-                      (prefs.isAppLockEnabled ? cs.primary : cs.outlineVariant)
-                          .withValues(alpha: 0.3),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color:
-                          (prefs.isAppLockEnabled
-                                  ? cs.primary
-                                  : cs.surfaceContainerHighest)
-                              .withValues(alpha: 0.2),
-                    ),
-                    child: Icon(
-                      prefs.isAppLockEnabled
-                          ? Icons.shield_rounded
-                          : Icons.shield_outlined,
-                      size: 28,
-                      color: prefs.isAppLockEnabled
-                          ? cs.primary
-                          : cs.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          AppCardGroup(
+            children: [
+              Builder(
+                builder: (context) => Material(
+                  color: prefs.isAppLockEnabled
+                      ? cs.primaryContainer.withValues(alpha: 0.45)
+                      : cs.surfaceContainerLow,
+                  borderRadius: AppCardScope.radiusOf(context),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
                       children: [
-                        Text(
-                          prefs.isAppLockEnabled
-                              ? context.l10n.securityAppLockActive
-                              : context.l10n.securityAppLockDisabled,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: prefs.isAppLockEnabled
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            prefs.isAppLockEnabled
+                                ? Icons.shield_rounded
+                                : Icons.shield_outlined,
+                            size: 26,
+                            color: prefs.isAppLockEnabled
+                                ? cs.onPrimaryContainer
+                                : cs.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          prefs.isAppLockEnabled
-                              ? (isMobile && prefs.useBiometrics
-                                    ? context.l10n.securityProtectedPinBio
-                                    : context.l10n.securityProtectedPin)
-                              : context.l10n.securitySetupPinPrompt,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                prefs.isAppLockEnabled
+                                    ? context.l10n.securityAppLockActive
+                                    : context.l10n.securityAppLockDisabled,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                prefs.isAppLockEnabled
+                                    ? (isMobile && prefs.useBiometrics
+                                          ? context.l10n.securityProtectedPinBio
+                                          : context.l10n.securityProtectedPin)
+                                    : context.l10n.securitySetupPinPrompt,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
+          const SizedBox(height: 8),
 
-          // App Lock Section
           SettingsSection(
             title: context.l10n.securityAppLockSection,
             children: [
@@ -125,7 +114,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                 value: prefs.isAppLockEnabled,
                 onChanged: (enabled) async {
                   if (enabled) {
-                    // Check if PIN exists
                     if (!prefs.hasPin) {
                       final success = await PinInputSheet.show(
                         context: context,
@@ -145,7 +133,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                           .setAppLockEnabled(true);
                     }
                   } else {
-                    // Confirm with PIN before disabling
                     final verified = await PinInputSheet.show(
                       context: context,
                       flowType: PinFlowType.verify,
@@ -161,7 +148,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   }
                 },
               ),
-
               if (prefs.isAppLockEnabled) ...[
                 SettingsNavTile(
                   icon: Icons.pin_outlined,
@@ -181,7 +167,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                     }
                   },
                 ),
-
                 if (isMobile)
                   ...bioCapabilityAsync.when(
                     data: (capability) {
@@ -195,7 +180,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                           onChanged: isSupported
                               ? (useBio) async {
                                   if (useBio) {
-                                    // Authenticate once to confirm biometric enrollment works
                                     final securityService = ref.read(
                                       securityServiceProvider,
                                     );
@@ -237,7 +221,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
                     loading: () => const [],
                     error: (_, __) => const [],
                   ),
-
                 SettingsDropdownTile<LockTimeout>(
                   icon: Icons.timer_outlined,
                   title: context.l10n.securityAutoLockTimeout,
@@ -259,7 +242,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
             ],
           ),
 
-          // Privacy Section
           SettingsSection(
             title: context.l10n.securityPrivacySection,
             children: [
@@ -268,84 +250,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                 title: context.l10n.securityIncognitoMode,
                 subtitle: context.l10n.securityIncognitoSubtitle,
                 value: prefs.incognitoMode,
-                onInfoCallback: () {
-                  final theme = Theme.of(context);
-                  final cs = theme.colorScheme;
-                  final textTheme = theme.textTheme;
-
-                  AppBottomSheet.show(
-                    context: context,
-                    title: context.l10n.securityIncognitoMode,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainer,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.visibility_off_outlined,
-                                color: cs.primary,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  context.l10n.securityIncognitoSheetHeading,
-                                  style: textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            context.l10n.securityIncognitoSheetBody,
-                            style: textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: cs.secondaryContainer,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.pause_circle_outline_rounded,
-                                  size: 24,
-                                  color: cs.onSecondaryContainer,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    context.l10n.securityIncognitoSheetPauseNote,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: cs.onSecondaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            context.l10n.securityIncognitoSheetFooter,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                onInfoCallback: () => _showIncognitoInfoSheet(context),
                 onChanged: (val) {
                   ref
                       .read(securityPrefsProvider.notifier)
@@ -355,7 +260,6 @@ class SecuritySettingsScreen extends ConsumerWidget {
             ],
           ),
 
-          // Network & DNS (DoH) Section
           SettingsSection(
             title: context.l10n.securityNetworkDnsSection,
             child: SettingsDropdownTile<DohProvider>(
@@ -371,12 +275,11 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   ref.read(dohPrefsProvider.notifier).setProvider(val);
                 }
               },
-              onInfoCallback: () => _showDohInfoSheet(context, ref),
+              onInfoCallback: () => _showDohInfoSheet(context),
             ),
           ),
 
-          // Quick Actions Section
-          if (prefs.isAppLockEnabled) ...[
+          if (prefs.isAppLockEnabled)
             SettingsSection(
               title: context.l10n.securityActionsSection,
               children: [
@@ -384,9 +287,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   icon: Icons.lock_clock_outlined,
                   title: context.l10n.securityLockNow,
                   subtitle: context.l10n.securityLockNowSubtitle,
-                  onTap: () {
-                    ref.read(appLockProvider.notifier).lock();
-                  },
+                  onTap: () => ref.read(appLockProvider.notifier).lock(),
                 ),
                 SettingsActionTile(
                   icon: Icons.delete_forever_outlined,
@@ -425,88 +326,184 @@ class SecuritySettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-          ],
         ],
       ),
     );
   }
 
-  void _showDohInfoSheet(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textTheme = theme.textTheme;
+  void _showIncognitoInfoSheet(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = context.l10n;
+
+    AppBottomSheet.show(
+      context: context,
+      title: l10n.securityIncognitoMode,
+      titleIcon: Icons.visibility_off_outlined,
+      child: AppCardGroup(
+        padding: EdgeInsets.zero,
+        children: [
+          Builder(
+            builder: (context) => Material(
+              color: cs.surfaceContainerLow,
+              borderRadius: AppCardScope.radiusOf(context),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.securityIncognitoSheetHeading,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.securityIncognitoSheetBody,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Builder(
+            builder: (context) => Material(
+              color: cs.secondaryContainer.withValues(alpha: 0.65),
+              borderRadius: AppCardScope.radiusOf(context),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.pause_circle_outline_rounded,
+                      size: 22,
+                      color: cs.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.securityIncognitoSheetPauseNote,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: cs.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Builder(
+            builder: (context) => Material(
+              color: cs.surfaceContainerLow,
+              borderRadius: AppCardScope.radiusOf(context),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  l10n.securityIncognitoSheetFooter,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDohInfoSheet(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final l10n = context.l10n;
 
     AppBottomSheet.show(
       context: context,
       title: l10n.securityDohTitle,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.dns_rounded, color: cs.primary, size: 26),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    l10n.securityDohSheetHeading,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+      titleIcon: Icons.dns_outlined,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCardGroup(
+            padding: EdgeInsets.zero,
+            children: [
+              Builder(
+                builder: (context) => Material(
+                  color: cs.surfaceContainerLow,
+                  borderRadius: AppCardScope.radiusOf(context),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.securityDohSheetHeading,
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.securityDohSheetBody,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n.securityDohSheetBody,
-              style: textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.maxFinite,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: cs.secondaryContainer.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(14),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.securityDohCloudflareNote,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: cs.onSecondaryContainer,
+              Builder(
+                builder: (context) => Material(
+                  color: cs.secondaryContainer.withValues(alpha: 0.6),
+                  borderRadius: AppCardScope.radiusOf(context),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.securityDohCloudflareNote,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: cs.onSecondaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.securityDohGoogleNote,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: cs.onSecondaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.securityDohSystemNote,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: cs.onSecondaryContainer,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.securityDohGoogleNote,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: cs.onSecondaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.securityDohSystemNote,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: cs.onSecondaryContainer,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const _DohTestWidget(),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const _DohTestWidget(),
+        ],
       ),
     );
   }
@@ -554,95 +551,91 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textTheme = theme.textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final dohPrefs = ref.watch(dohPrefsProvider);
     final l10n = context.l10n;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonalIcon(
+              child: AppButton(
+                label: _isTesting
+                    ? l10n.securityTestingDns
+                    : l10n.securityTestDns,
+                icon: Icons.speed_rounded,
+                variant: AppButtonVariant.tonal,
+                isLoading: _isTesting,
+                isExpanded: true,
                 onPressed: _isTesting ? null : _runTest,
-                icon: _isTesting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
-                      )
-                    : const Icon(Icons.speed_rounded, size: 18),
-                label: Text(
-                  _isTesting ? l10n.securityTestingDns : l10n.securityTestDns,
-                ),
               ),
             ),
             const SizedBox(width: 8),
-            IconButton.filledTonal(
+            AppIconButton(
+              size: 44,
+              radius: 14,
+              backgroundColor: cs.secondaryContainer,
+              foregroundColor: cs.onSecondaryContainer,
               tooltip: l10n.securityFlushDnsCache,
               onPressed: _clearDnsCache,
-              icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+              icon: const Icon(Icons.cleaning_services_outlined),
             ),
           ],
         ),
         if (_result != null) ...[
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: _result!.success
-                  ? Colors.green.withValues(alpha: 0.12)
-                  : Colors.red.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _result!.success
-                    ? Colors.green.withValues(alpha: 0.3)
-                    : Colors.red.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _result!.success
-                      ? Icons.check_circle_rounded
-                      : Icons.error_outline_rounded,
-                  color: _result!.success ? Colors.green : Colors.red,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _result!.success
-                            ? '${dohPrefs.provider.title} (${_result!.latencyMs} ms)'
-                            : l10n.securityTestFailed,
-                        style: textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: _result!.success ? Colors.green : Colors.red,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _result!.success
-                            ? l10n.securityResolvedTo(
-                                _result!.addresses.take(3).join(', '),
-                              )
-                            : (_result!.errorMessage ?? l10n.commonUnknown),
-                        style: textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+          Material(
+            color: _result!.success
+                ? Colors.green.withValues(alpha: 0.12)
+                : cs.errorContainer.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(
+                    _result!.success
+                        ? Icons.check_circle_rounded
+                        : Icons.error_outline_rounded,
+                    color: _result!.success ? Colors.green : cs.error,
+                    size: 20,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _result!.success
+                              ? '${dohPrefs.provider.title} (${_result!.latencyMs} ms)'
+                              : l10n.securityTestFailed,
+                          style: textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: _result!.success ? Colors.green : cs.error,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _result!.success
+                              ? l10n.securityResolvedTo(
+                                  _result!.addresses.take(3).join(', '),
+                                )
+                              : (_result!.errorMessage ?? l10n.commonUnknown),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/services/security_service.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_dots_indicator.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_keypad.dart';
@@ -27,12 +27,19 @@ class PinInputSheet extends ConsumerStatefulWidget {
     String? customSubtitle,
   }) {
     final isWide = MediaQuery.of(context).size.width > 600;
+    final sheetTitle = switch (flowType) {
+      PinFlowType.setup => customTitle ?? 'Setup PIN',
+      PinFlowType.change => customTitle ?? 'Change PIN',
+      PinFlowType.verify => customTitle ?? 'Verify PIN',
+      PinFlowType.remove => customTitle ?? 'Reset Security',
+    };
 
     if (isWide) {
       return AppDialog.show<bool>(
         context: context,
+        title: sheetTitle,
         maxWidth: 360,
-        contentPadding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         wrapScrollable: false,
         showCloseButton: true,
         child: PinInputSheet(
@@ -45,10 +52,11 @@ class PinInputSheet extends ConsumerStatefulWidget {
 
     return AppBottomSheet.show<bool>(
       context: context,
-      title: '',
+      title: sheetTitle,
+      titleIcon: Icons.lock_outline_rounded,
       contentPadding: EdgeInsets.fromLTRB(
         20,
-        0,
+        4,
         20,
         MediaQuery.of(context).padding.bottom + 16,
       ),
@@ -74,9 +82,7 @@ class _PinInputSheetState extends ConsumerState<PinInputSheet> {
   String? _errorMessage;
   bool _isProcessing = false;
 
-  String get _title {
-    if (widget.customTitle != null && _step == 0) return widget.customTitle!;
-
+  String get _promptTitle {
     switch (widget.flowType) {
       case PinFlowType.setup:
         return _step == 0 ? 'Create PIN' : 'Confirm PIN';
@@ -87,7 +93,7 @@ class _PinInputSheetState extends ConsumerState<PinInputSheet> {
       case PinFlowType.verify:
         return 'Verify PIN';
       case PinFlowType.remove:
-        return 'Enter PIN';
+        return 'Confirm Reset';
     }
   }
 
@@ -232,8 +238,8 @@ class _PinInputSheetState extends ConsumerState<PinInputSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final size = MediaQuery.of(context).size;
 
     return Column(
@@ -243,62 +249,49 @@ class _PinInputSheetState extends ConsumerState<PinInputSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(_totalSteps, (index) {
-              final isStepActive = index <= _step;
-              return Container(
-                width: 24,
-                height: 4,
+              final isStepActive = index == _step;
+              final isCompleted = index < _step;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: isStepActive ? 28 : 14,
+                height: 5,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: isStepActive
+                  borderRadius: BorderRadius.circular(999),
+                  color: (isStepActive || isCompleted)
                       ? cs.primary
-                      : cs.outlineVariant.withValues(alpha: 0.35),
+                      : cs.surfaceContainerHighest,
                 ),
               );
             }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
-
-        // Lock icon badge
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: cs.primary.withValues(alpha: 0.12),
+        if (_totalSteps > 1) ...[
+          Text(
+            _promptTitle,
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
           ),
-          child: Icon(Icons.lock_outline_rounded, size: 22, color: cs.primary),
-        ),
-
-        const SizedBox(height: 10),
-
-        // Title & Subtitle
-        Text(
-          _title,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 4),
+          const SizedBox(height: 4),
+        ],
         Text(
           _subtitle,
-          style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+          style: textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontSize: 13,
+          ),
           textAlign: TextAlign.center,
         ),
-
         const SizedBox(height: 20),
-
-        // PIN Dots
         PinDotsIndicator(
           pinLength: _pinLength,
           enteredLength: _enteredPin.length,
           hasError: _hasError,
           errorText: _errorMessage,
         ),
-
         const SizedBox(height: 20),
-
-        // Keypad
         PinKeypad(
           buttonSize: size.height < 650 ? 56 : 64,
           onDigitPressed: _onDigitPressed,

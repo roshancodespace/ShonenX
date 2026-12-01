@@ -39,8 +39,22 @@ class AppLockNotifier extends Notifier<AppLockState> {
   }
 
   void lock() {
-    _log.i('App manually locked');
+    _log.i('App locked');
     state = state.copyWith(isLocked: true, clearPausedAt: true);
+  }
+
+  bool _isWithinGracePeriod(SecurityService securityService) {
+    final now = DateTime.now();
+    if (_lastUnlockedAt != null &&
+        now.difference(_lastUnlockedAt!) < const Duration(seconds: 2)) {
+      return true;
+    }
+    final lastAuth = securityService.lastAuthSuccessAt;
+    if (lastAuth != null &&
+        now.difference(lastAuth) < const Duration(seconds: 2)) {
+      return true;
+    }
+    return false;
   }
 
   void recordPaused() {
@@ -53,7 +67,18 @@ class AppLockNotifier extends Notifier<AppLockState> {
       return;
     }
 
-    state = state.copyWith(lastPausedAt: DateTime.now());
+    if (prefs.lockTimeout == LockTimeout.immediately) {
+      if (_isWithinGracePeriod(securityService)) {
+        _log.d('Ignoring immediate lock within unlock grace period');
+        return;
+      }
+      lock();
+      return;
+    }
+
+    if (state.lastPausedAt == null) {
+      state = state.copyWith(lastPausedAt: DateTime.now());
+    }
   }
 
   void checkAndLockOnResume() {
@@ -66,17 +91,8 @@ class AppLockNotifier extends Notifier<AppLockState> {
       return;
     }
 
-    final now = DateTime.now();
-    if (_lastUnlockedAt != null &&
-        now.difference(_lastUnlockedAt!) < const Duration(seconds: 2)) {
+    if (_isWithinGracePeriod(securityService)) {
       _log.d('Ignoring resume event within unlock grace period');
-      return;
-    }
-
-    final lastAuth = securityService.lastAuthSuccessAt;
-    if (lastAuth != null &&
-        now.difference(lastAuth) < const Duration(seconds: 2)) {
-      _log.d('Ignoring resume event within biometric completion grace period');
       return;
     }
 
@@ -90,7 +106,7 @@ class AppLockNotifier extends Notifier<AppLockState> {
 
     final duration = timeout.duration;
     if (duration != null) {
-      final elapsed = now.difference(lastPaused);
+      final elapsed = DateTime.now().difference(lastPaused);
       if (elapsed >= duration) {
         _log.i(
           'Auto-locking app after ${elapsed.inSeconds}s (threshold: ${duration.inSeconds}s)',

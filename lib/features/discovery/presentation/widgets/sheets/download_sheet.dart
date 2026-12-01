@@ -25,6 +25,8 @@ import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/marquee_text.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
@@ -213,9 +215,10 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
       );
     }
     if (_servers!.isEmpty) {
-      return const SizedBox(
-        height: 200,
-        child: Center(child: Text('No servers available.')),
+      return const AppEmptyState(
+        icon: Icons.dns_outlined,
+        title: 'No servers available',
+        subtitle: 'Try another source or refresh.',
       );
     }
 
@@ -268,32 +271,25 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     }
 
     return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(_servers!.length * 2 - 1, (index) {
-          if (index.isOdd) {
-            return const Divider(height: 1, indent: 20, endIndent: 20);
-          }
-
-          final i = index ~/ 2;
-          final server = _servers![i];
-          final key = _serverKey(server);
-
-          return _ServerTile(
-            server: server,
-            streams: _streamsCache[key],
-            isLoading: _loadingStreams.contains(key),
-            error: _streamErrors[key],
-            isOneDMInstalled: isOneDMInstalled,
-            streamSizes: _streamSizes,
-            onExpand: () => _loadStreams(server),
-            onRetry: () => _loadStreams(server),
-            onDownload: (stream) => _startDownload(stream, server),
-            on1DMDownload: (stream) => _start1DMDownload(stream, server),
-            onExternalPlayer: (stream) => _launchExternalPlayer(stream),
-            onCopyUrl: (stream) => _copyStreamUrl(stream),
-          );
-        }),
+      child: AppCardGroup(
+        padding: EdgeInsets.zero,
+        children: [
+          for (final server in _servers!)
+            _ServerTile(
+              server: server,
+              streams: _streamsCache[_serverKey(server)],
+              isLoading: _loadingStreams.contains(_serverKey(server)),
+              error: _streamErrors[_serverKey(server)],
+              isOneDMInstalled: isOneDMInstalled,
+              streamSizes: _streamSizes,
+              onExpand: () => _loadStreams(server),
+              onRetry: () => _loadStreams(server),
+              onDownload: (stream) => _startDownload(stream, server),
+              on1DMDownload: (stream) => _start1DMDownload(stream, server),
+              onExternalPlayer: (stream) => _launchExternalPlayer(stream),
+              onCopyUrl: (stream) => _copyStreamUrl(stream),
+            ),
+        ],
       ),
     );
   }
@@ -883,42 +879,47 @@ class _ServerTile extends StatelessWidget {
         ? '${streams!.length} streams'
         : 'Tap to load streams';
 
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-        childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        onExpansionChanged: (expanded) {
-          if (expanded) onExpand();
-        },
-        leading: CircleAvatar(
-          radius: 20,
-          backgroundColor: cs.secondaryContainer,
-          child: Icon(
-            Icons.play_circle_outline_rounded,
-            size: 20,
-            color: cs.onSecondaryContainer,
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: AppCardScope.radiusOf(context),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+          childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          onExpansionChanged: (expanded) {
+            if (expanded) onExpand();
+          },
+          leading: CircleAvatar(
+            radius: 20,
+            backgroundColor: cs.secondaryContainer,
+            child: Icon(
+              Icons.play_circle_outline_rounded,
+              size: 20,
+              color: cs.onSecondaryContainer,
+            ),
           ),
+          title: Text(
+            '${server.id.length <= 12 ? '[${server.id}] ' : ''}${server.name}',
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ServerTypeBadge(type: server.type),
+              const SizedBox(width: 8),
+            ],
+          ),
+          children: [_buildContent(context, cs)],
         ),
-        title: Text(
-          '${server.id.length <= 12 ? '[${server.id}] ' : ''}${server.name}',
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ServerTypeBadge(type: server.type),
-            const SizedBox(width: 8),
-          ],
-        ),
-        children: [_buildContent(context, cs)],
       ),
     );
   }

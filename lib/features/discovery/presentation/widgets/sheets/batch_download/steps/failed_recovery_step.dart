@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 import '../batch_download_sheet.dart';
 
@@ -54,54 +55,64 @@ class FailedRecoveryStep extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Flexible(
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: state.failedEpisodes.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: cs.outlineVariant.withValues(alpha: 0.15),
-            ),
-            itemBuilder: (context, index) {
-              final ep = state.failedEpisodes[index];
-              final reason = state.failureReasons[ep] ?? 'Unknown error';
-              final epNumStr = ep.number.toString().contains('.0')
-                  ? ep.number.toInt().toString()
-                  : ep.number.toString();
+          child: SingleChildScrollView(
+            child: AppCardGroup(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final ep in state.failedEpisodes)
+                  Builder(
+                    builder: (context) {
+                      final reason =
+                          state.failureReasons[ep] ?? 'Unknown error';
+                      final epNumStr = ep.number.toString().contains('.0')
+                          ? ep.number.toInt().toString()
+                          : ep.number.toString();
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.cancel_rounded,
-                      color: cs.error.withValues(alpha: 0.7),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Episode $epNumStr',
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                      return Material(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: AppCardScope.radiusOf(context),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            reason,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: cs.error,
-                            ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.cancel_rounded,
+                                color: cs.error.withValues(alpha: 0.7),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Episode $epNumStr',
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      reason,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: cs.error,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),

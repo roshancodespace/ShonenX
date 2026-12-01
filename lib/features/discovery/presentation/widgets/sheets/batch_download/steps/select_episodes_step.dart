@@ -1,18 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 import '../batch_download_sheet.dart';
 
-class SelectEpisodesStep extends StatelessWidget {
+class SelectEpisodesStep extends ConsumerWidget {
   final BatchDownloadSheetState state;
 
   const SelectEpisodesStep({super.key, required this.state});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final isClassic = style == SettingsStyle.classic;
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -71,10 +76,12 @@ class SelectEpisodesStep extends StatelessWidget {
           child: ListView.separated(
             shrinkWrap: true,
             itemCount: state.widget.episodes.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: cs.outlineVariant.withValues(alpha: 0.15),
-            ),
+            separatorBuilder: (_, __) => isClassic
+                ? Divider(
+                    height: 1,
+                    color: cs.outlineVariant.withValues(alpha: 0.25),
+                  )
+                : const SizedBox(height: 3),
             itemBuilder: (context, index) {
               final ep = state.widget.episodes[index];
               final isSelected = state.selectedEpisodes.contains(ep);
@@ -83,93 +90,120 @@ class SelectEpisodesStep extends StatelessWidget {
                   ? ep.number.toInt().toString()
                   : ep.number.toString();
 
-              return InkWell(
-                onTap: () {
-                  state.updateState(() {
-                    if (isSelected) {
-                      state.selectedEpisodes.remove(ep);
-                    } else {
-                      state.selectedEpisodes.add(ep);
-                    }
-                  });
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: isSelected,
-                        onChanged: (checked) {
-                          state.updateState(() {
-                            if (checked == true) {
-                              state.selectedEpisodes.add(ep);
-                            } else {
-                              state.selectedEpisodes.remove(ep);
-                            }
-                          });
-                        },
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ep.title?.isNotEmpty == true
-                                  ? '${ep.title}'
-                                  : 'Episode $epNumStr',
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                Text(
-                                  'Episode $epNumStr',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+              final total = state.widget.episodes.length;
+              final pos = total == 1
+                  ? AppCardPosition.single
+                  : index == 0
+                  ? AppCardPosition.first
+                  : index == total - 1
+                  ? AppCardPosition.last
+                  : AppCardPosition.middle;
+              final radius = isClassic
+                  ? BorderRadius.circular(10)
+                  : pos.expressiveRadius;
+
+              return Material(
+                color: isSelected
+                    ? cs.primaryContainer.withValues(alpha: 0.35)
+                    : cs.surfaceContainerLow,
+                borderRadius: radius,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    state.updateState(() {
+                      if (isSelected) {
+                        state.selectedEpisodes.remove(ep);
+                      } else {
+                        state.selectedEpisodes.add(ep);
+                      }
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ep.title?.isNotEmpty == true
+                                    ? '${ep.title}'
+                                    : 'Episode $epNumStr',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected ? cs.primary : cs.onSurface,
                                 ),
-                                if (isWatched) ...[
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Episode $epNumStr',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'Watched',
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: cs.primary,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
+                                  ),
+                                  if (isWatched) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cs.primary.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Watched',
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: cs.primary,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ],
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isSelected ? cs.primary : Colors.transparent,
+                            border: Border.all(
+                              color: isSelected
+                                  ? cs.primary
+                                  : cs.outlineVariant,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: isSelected
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  size: 13,
+                                  color: cs.onPrimary,
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );

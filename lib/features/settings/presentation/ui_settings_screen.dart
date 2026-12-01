@@ -86,6 +86,13 @@ class UiSettingsScreen extends ConsumerWidget {
                 trailing: SettingsValueChip(label: sheetPhysicsLabel),
                 onTap: () => showSheetPhysicsSheet(context, ref),
               ),
+              SettingsSwitchTile(
+                icon: Icons.fullscreen_rounded,
+                title: 'Immersive Mode',
+                subtitle: 'Hide system bars or window frame across the app',
+                value: prefs.immersiveMode,
+                onChanged: notifier.updateImmersiveMode,
+              ),
             ],
           ),
 

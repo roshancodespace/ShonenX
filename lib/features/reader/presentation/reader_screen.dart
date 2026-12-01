@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:shonenx/core/utils/immersive_mode.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -12,7 +14,6 @@ import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.d
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/features/reader/providers/reader_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
-import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
@@ -125,10 +126,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _disableImmersiveMode() {
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: SystemUiOverlay.values,
-    );
+    final appImmersive = ref.read(uiPrefsProvider).immersiveMode;
+    applyAppImmersiveMode(appImmersive);
   }
 
   void _tryEnableWakelock() {
@@ -212,9 +211,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final targetNum = next ? adjacentEps.first.number : adjacentEps.last.number;
     final candidates = adjacentEps.where((e) => e.number == targetNum).toList();
 
-    final prefScanlator = ref.read(
-      preferredScanlatorProvider(online.media.id),
-    );
+    final prefScanlator = ref.read(preferredScanlatorProvider(online.media.id));
     final target = candidates.firstWhere(
       (e) => e.scanlator == prefScanlator,
       orElse: () => candidates.first,
@@ -265,7 +262,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         sourceInfo: episodesState.source,
         onEpisodeSelected: (ep) => _navigateToEpisode(ep, episodesState.source),
         onDownloadEpisode: (ep) {
-          ref.read(downloadManagerProvider.notifier).enqueueMangaChapter(
+          ref
+              .read(downloadManagerProvider.notifier)
+              .enqueueMangaChapter(
                 media: online.media,
                 chapter: ep,
                 sourceInfo: episodesState.source,
@@ -335,8 +334,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 child: state.pages.when(
                   data: (pages) =>
                       _buildReaderView(pages, prefs, themeInfo, state),
-                  loading: () =>
-                      const Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+                  loading: () => const Center(
+                    child: AppProgressIndicator(type: AppProgressType.circular),
+                  ),
                   error: (err, _) => _buildError(err.toString(), themeInfo),
                 ),
               ),

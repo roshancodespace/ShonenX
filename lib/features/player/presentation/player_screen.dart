@@ -1,3 +1,5 @@
+import 'package:shonenx/core/utils/immersive_mode.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
@@ -138,26 +140,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _disposeSystemUI() {
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
-      overlays: SystemUiOverlay.values,
-    );
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      windowManager.isFullScreen().then((isFull) async {
-        if (isFull) {
-          await windowManager.setFullScreen(false);
-          if (Platform.isWindows) {
-            await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-          }
-        }
-      });
-    }
+    final appImmersive = ref.read(uiPrefsProvider).immersiveMode;
+    applyAppImmersiveMode(appImmersive);
   }
 
   void _startLockedIconTimer() {
@@ -281,7 +270,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   playerControllerProvider.select((s) => s.activeEpisode),
                 );
                 if (currentEpisode == null) {
-                  return const Center(child: AppProgressIndicator(type: AppProgressType.circular));
+                  return const Center(
+                    child: AppProgressIndicator(type: AppProgressType.circular),
+                  );
                 }
                 return EpisodeListPanel(
                   media: (widget.mode as PlayerModeOnline).media,

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/utils/immersive_mode.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_tiles.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
@@ -24,6 +25,7 @@ class UiPrefState {
   final bool showCardYear;
   final bool useNewUi;
   final bool sheetPhysics;
+  final bool immersiveMode;
 
   const UiPrefState({
     this.cardStyle = MediaCardStyle.classic,
@@ -39,6 +41,7 @@ class UiPrefState {
     this.showCardYear = true,
     this.useNewUi = false,
     this.sheetPhysics = true,
+    this.immersiveMode = false,
   });
 
   bool isWideCardMode(String key) => cardStyleWideModes[key] ?? false;
@@ -65,6 +68,7 @@ class UiPrefState {
     bool? showCardYear,
     bool? useNewUi,
     bool? sheetPhysics,
+    bool? immersiveMode,
   }) {
     return UiPrefState(
       cardStyle: cardStyle ?? this.cardStyle,
@@ -81,6 +85,7 @@ class UiPrefState {
       showCardYear: showCardYear ?? this.showCardYear,
       useNewUi: useNewUi ?? this.useNewUi,
       sheetPhysics: sheetPhysics ?? this.sheetPhysics,
+      immersiveMode: immersiveMode ?? this.immersiveMode,
     );
   }
 
@@ -98,6 +103,7 @@ class UiPrefState {
     'showCardYear': showCardYear,
     'useNewUi': useNewUi,
     'sheetPhysics': sheetPhysics,
+    'immersiveMode': immersiveMode,
   };
 
   factory UiPrefState.fromJson(Map<String, dynamic> json) {
@@ -138,6 +144,7 @@ class UiPrefState {
       showCardYear: json['showCardYear'] ?? true,
       useNewUi: json['useNewUi'] ?? false,
       sheetPhysics: json['sheetPhysics'] ?? true,
+      immersiveMode: json['immersiveMode'] ?? false,
     );
   }
 
@@ -161,6 +168,7 @@ class UiPrefState {
         other.showCardYear == showCardYear &&
         other.useNewUi == useNewUi &&
         other.sheetPhysics == sheetPhysics &&
+        other.immersiveMode == immersiveMode &&
         mapEquals(other.cardStyleWideModes, cardStyleWideModes);
   }
 
@@ -179,6 +187,7 @@ class UiPrefState {
     showCardYear,
     useNewUi,
     sheetPhysics,
+    immersiveMode,
   );
 }
 
@@ -193,7 +202,11 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
     final json = _storage.getString(_key);
     if (json != null) {
       try {
-        return UiPrefState.fromJson(jsonDecode(json));
+        final loaded = UiPrefState.fromJson(jsonDecode(json));
+        if (loaded.immersiveMode) {
+          Future.microtask(() => applyAppImmersiveMode(true));
+        }
+        return loaded;
       } catch (_) {}
     }
     return const UiPrefState();
@@ -282,6 +295,12 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
   void updateSettingsStyle(SettingsStyle style) {
     state = state.copyWith(settingsStyle: style);
     _saveDb();
+  }
+
+  void updateImmersiveMode(bool enabled) {
+    state = state.copyWith(immersiveMode: enabled);
+    _saveDb();
+    applyAppImmersiveMode(enabled);
   }
 
   void setSheetPhysics(bool value) {

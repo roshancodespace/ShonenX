@@ -1,3 +1,45 @@
+enum FilterControlType {
+  singleSelect,
+  multiSelect,
+  searchableMultiSelect,
+}
+
+class FilterOption {
+  final String id;
+  final String label;
+
+  const FilterOption({required this.id, required this.label});
+}
+
+class FilterGroup {
+  final String id;
+  final String label;
+  final FilterControlType type;
+  final List<FilterOption> options;
+  final String? defaultValue;
+  final bool showInQuickBrowse;
+
+  const FilterGroup({
+    required this.id,
+    required this.label,
+    required this.type,
+    required this.options,
+    this.defaultValue,
+    this.showInQuickBrowse = false,
+  });
+
+  bool get isSupported => type == FilterControlType.singleSelect
+      ? options.length > 1
+      : options.isNotEmpty;
+
+  String labelFor(String id) {
+    for (final opt in options) {
+      if (opt.id == id) return opt.label;
+    }
+    return id;
+  }
+}
+
 enum SearchSort {
   popularity('Popularity'),
   score('Rating (Highest)'),

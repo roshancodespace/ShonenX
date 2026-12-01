@@ -203,18 +203,25 @@ final routerProvider = Provider<GoRouter>((ref) {
                     state.uri.queryParameters['format'],
                   );
 
+                  final initialFilters = <String, List<String>>{
+                    if (genres.isNotEmpty) 'genre': genres,
+                    if (tags.isNotEmpty) 'tag': tags,
+                    if (sortParam != SearchSort.popularity)
+                      'sort': [sortParam.name],
+                    if (statusParam != SearchStatusFilter.all)
+                      'status': [statusParam.name],
+                    if (formatParam != SearchFormatFilter.all)
+                      'format': [formatParam.name],
+                  };
+
                   return DiscoverScreen(
                     key: ValueKey(state.uri.toString()),
                     initialQuery: query,
                     category: category,
                     type: type,
-                    initialGenres: genres,
-                    initialTags: tags,
+                    initialFilters: initialFilters,
                     source: source,
                     customTitle: state.uri.queryParameters['title'],
-                    initialSort: sortParam,
-                    initialStatus: statusParam,
-                    initialFormat: formatParam,
                   );
                 },
               ),
@@ -275,18 +282,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             state.uri.queryParameters['format'],
           );
 
+          final initialFilters = <String, List<String>>{
+            if (genres.isNotEmpty) 'genre': genres,
+            if (tags.isNotEmpty) 'tag': tags,
+            if (sortParam != SearchSort.popularity) 'sort': [sortParam.name],
+            if (statusParam != SearchStatusFilter.all)
+              'status': [statusParam.name],
+            if (formatParam != SearchFormatFilter.all)
+              'format': [formatParam.name],
+          };
+
           return DiscoverScreen(
             key: ValueKey(state.uri.toString()),
             initialQuery: query,
             category: category,
             type: type,
-            initialGenres: genres,
-            initialTags: tags,
+            initialFilters: initialFilters,
             source: source,
             customTitle: state.uri.queryParameters['title'],
-            initialSort: sortParam,
-            initialStatus: statusParam,
-            initialFormat: formatParam,
           );
         },
       ),

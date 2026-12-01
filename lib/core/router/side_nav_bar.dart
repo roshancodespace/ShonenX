@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/nav_bar_destinations.dart';
+import 'package:shonenx/core/router/nav_bar_selectables_bar.dart';
 import 'package:shonenx/core/router/nav_bar_theme.dart';
 import 'package:shonenx/core/router/nav_download_button.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
@@ -234,13 +235,21 @@ class SideNavAttachment extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final navState = ref.watch(navBarProvider);
+    final navBarStyle = ref.watch(uiPrefsProvider.select((s) => s.navBarStyle));
+    final selectables = navState.selectablesForBranch(
+      navigationShell.currentIndex,
+    );
     final Widget child =
         navState.customBar ??
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
-          child:
-              navState.topForBranch(navigationShell.currentIndex) ??
-              const SizedBox.shrink(),
+          child: selectables != null
+              ? NavBarSelectablesBar(
+                  key: ValueKey(selectables.selectedId),
+                  selectables: selectables,
+                  navBarStyle: navBarStyle,
+                )
+              : const SizedBox.shrink(),
         );
 
     return SafeArea(

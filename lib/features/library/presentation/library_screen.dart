@@ -12,7 +12,6 @@ import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/shared/widgets/media_switcher_overlay.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -21,42 +20,55 @@ class LibraryScreen extends ConsumerStatefulWidget {
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends ConsumerState<LibraryScreen>
-    with TickerProviderStateMixin {
-  late TabController _tabController;
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<MediaType> _supportedMediaTypes = [];
 
   @override
   void initState() {
     super.initState();
     _supportedMediaTypes = ref.read(primaryTrackerProvider).supportedMediaTypes;
-    final initMediaType = ref.read(libraryViewStateProvider).mediaType;
-    int initIndex = _supportedMediaTypes.indexOf(initMediaType);
-    if (initIndex == -1) initIndex = 0;
-
-    _tabController = TabController(
-      length: _supportedMediaTypes.length,
-      vsync: this,
-      initialIndex: initIndex,
-    );
-    _tabController.addListener(_handleTabChange);
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _attachOverlay();
+        _syncNavSelectables(ref.read(libraryViewStateProvider).mediaType);
       }
     });
   }
 
-  void _attachOverlay() {
+  IconData _iconFor(MediaType type) => switch (type) {
+    MediaType.ANIME => Icons.movie_outlined,
+    MediaType.MANGA => Icons.menu_book_outlined,
+    MediaType.NOVEL => Icons.menu_book_rounded,
+    MediaType.TV => Icons.tv_outlined,
+    MediaType.MOVIE => Icons.local_movies_outlined,
+  };
+
+  void _syncNavSelectables(MediaType selectedType) {
     Future.microtask(() {
+      if (!mounted) return;
       try {
         ref
             .read(navBarProvider.notifier)
-            .attachTop(
-              MediaSwitcherOverlay(
-                controller: _tabController,
-                supportedTypes: _supportedMediaTypes,
+            .setSelectables(
+              NavBarSelectables(
+                items: _supportedMediaTypes
+                    .map(
+                      (t) => NavBarSelectableItem(
+                        id: t.name,
+                        label: t == MediaType.TV ? 'TV' : t.displayName,
+                        icon: _iconFor(t),
+                      ),
+                    )
+                    .toList(),
+                selectedId: selectedType.name,
+                onSelected: (id) {
+                  final next = _supportedMediaTypes.firstWhere(
+                    (t) => t.name == id,
+                    orElse: () => selectedType,
+                  );
+                  ref
+                      .read(libraryViewStateProvider.notifier)
+                      .setMediaType(next);
+                },
               ),
               branchIndex: 2,
             );
@@ -64,58 +76,32 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     });
   }
 
-  void _rebuildTabController(List<MediaType> newTypes) {
-    if (!mounted) return;
-    _tabController.removeListener(_handleTabChange);
-    _tabController.dispose();
-    setState(() {
-      _supportedMediaTypes = newTypes;
-      _tabController = TabController(length: newTypes.length, vsync: this);
-      _tabController.addListener(_handleTabChange);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _attachOverlay();
-    });
-  }
-
   @override
   void dispose() {
     Future.microtask(() {
       try {
-        ref.read(navBarProvider.notifier).clearTop(branchIndex: 2);
+        ref.read(navBarProvider.notifier).clearSelectables(branchIndex: 2);
       } catch (_) {}
     });
-    _tabController.removeListener(_handleTabChange);
-    _tabController.dispose();
     super.dispose();
-  }
-
-  void _handleTabChange() {
-    if (_tabController.indexIsChanging) return;
-    if (_tabController.index < 0 ||
-        _tabController.index >= _supportedMediaTypes.length) {
-      return;
-    }
-
-    final mediaType = _supportedMediaTypes[_tabController.index];
-    ref.read(libraryViewStateProvider.notifier).setMediaType(mediaType);
   }
 
   @override
   Widget build(BuildContext context) {
     final viewState = ref.watch(libraryViewStateProvider);
 
-    // Watch for tracker changes
     ref.listen(primaryTrackerProvider, (previous, next) {
       if (previous?.supportedMediaTypes != next.supportedMediaTypes) {
-        _rebuildTabController(next.supportedMediaTypes);
+        setState(() => _supportedMediaTypes = next.supportedMediaTypes);
+        _syncNavSelectables(viewState.mediaType);
       }
     });
-
-    final targetIndex = _supportedMediaTypes.indexOf(viewState.mediaType);
-    if (targetIndex != -1 && _tabController.index != targetIndex) {
-      _tabController.animateTo(targetIndex);
-    }
+    ref.listen(libraryViewStateProvider.select((s) => s.mediaType), (
+      prev,
+      next,
+    ) {
+      if (prev != next) _syncNavSelectables(next);
+    });
 
     return AppScaffold(
       title: viewState.status.getLocalizedLabelForMedia(

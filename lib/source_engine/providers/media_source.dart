@@ -1,3 +1,4 @@
+import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
@@ -7,9 +8,7 @@ abstract class MediaSource {
 
   Future<List<SourceSetting>> getSettingsSchema() async => const [];
 
-  Future<List<String>> getFilterGenres() async => const [];
-
-  Future<List<String>> getFilterTags() async => const [];
+  Future<List<FilterGroup>> getFilterSchema() async => const [];
 
   Future<List<UnifiedMedia>> search(
     String query,

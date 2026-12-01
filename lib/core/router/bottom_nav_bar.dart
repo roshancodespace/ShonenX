@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/nav_bar_destinations.dart';
+import 'package:shonenx/core/router/nav_bar_selectables_bar.dart';
 import 'package:shonenx/core/router/nav_bar_theme.dart';
 import 'package:shonenx/core/router/nav_download_button.dart';
 import 'package:shonenx/core/utils/responsive.dart';
@@ -337,7 +338,10 @@ class BottomNavBar extends ConsumerWidget {
       );
     }
 
-    final attachment = navState.topForBranch(navigationShell.currentIndex);
+    final selectables = navState.selectablesForBranch(navigationShell.currentIndex);
+    final attachment = selectables != null
+        ? NavBarSelectablesBar(selectables: selectables, navBarStyle: navBarStyle)
+        : null;
     final isDocked = navBarStyle == NavBarStyle.docked;
     final bottomMargin = isDocked
         ? 0.0
@@ -386,7 +390,7 @@ class BottomNavBar extends ConsumerWidget {
                   duration: const Duration(milliseconds: 200),
                   child: attachment != null
                       ? KeyedSubtree(
-                          key: ValueKey(attachment.hashCode),
+                          key: ValueKey(selectables?.selectedId ?? attachment.hashCode),
                           child: Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: attachment,

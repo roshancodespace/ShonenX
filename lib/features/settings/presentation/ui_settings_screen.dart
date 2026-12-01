@@ -6,8 +6,8 @@ import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/appearance_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/card_style_picker.dart';
 import 'package:shonenx/features/settings/presentation/widgets/episode_mode_picker.dart';
-import 'package:shonenx/core/shell/shell_prefs_provider.dart';
-import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/home_header_style_picker.dart';
+import 'package:shonenx/features/settings/presentation/widgets/nav_bar_style_picker.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/sheet_physics_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -86,14 +86,21 @@ class UiSettingsScreen extends ConsumerWidget {
                 trailing: SettingsValueChip(label: sheetPhysicsLabel),
                 onTap: () => showSheetPhysicsSheet(context, ref),
               ),
-              SettingsSwitchTile(
-                icon: Icons.fullscreen_rounded,
-                title: 'Immersive Mode',
-                subtitle: 'Hide system bars or window frame across the app',
-                value: prefs.immersiveMode,
-                onChanged: notifier.updateImmersiveMode,
-              ),
             ],
+          ),
+
+          SettingsSection(
+            title: l10n.uiSettingsHomeScreen,
+            child: SettingsActionTile(
+              icon: Icons.view_headline_rounded,
+              title: l10n.uiSettingsHeaderStyleTitle,
+              subtitle: l10n.uiSettingsHeaderStyleSubtitle,
+              trailing: SettingsValueChip(
+                label: prefs.homeHeaderStyle.displayName,
+              ),
+              onTap: () =>
+                  showHomeHeaderStyleSheet(context, ref, notifier, theme),
+            ),
           ),
 
           SettingsSection(
@@ -103,7 +110,9 @@ class UiSettingsScreen extends ConsumerWidget {
                 icon: Icons.style_outlined,
                 title: l10n.uiSettingsCardStyleTitle,
                 subtitle: l10n.uiSettingsCardStyleSubtitle,
-                trailing: SettingsValueChip(label: prefs.cardStyle.displayName),
+                trailing: SettingsValueChip(
+                  label: prefs.cardStyle.displayName,
+                ),
                 onTap: () => showCardStyleSheet(context, ref, notifier, theme),
               ),
               SettingsActionTile(
@@ -145,14 +154,11 @@ class UiSettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: l10n.uiSettingsNavigationBar,
             child: SettingsActionTile(
-              icon: Icons.dashboard_customize_rounded,
-              title: 'Shell Customizer',
-              subtitle: 'Customize layout, style, bars & blocks',
-              trailing: SettingsValueChip(
-                label:
-                    '${ref.watch(shellPrefsProvider.select((p) => p.layoutMode.label))} • ${ref.watch(shellPrefsProvider.select((p) => p.style.label))}',
-              ),
-              onTap: () => context.pushSettingsShellCustomizer(),
+              icon: Icons.navigation_rounded,
+              title: l10n.uiSettingsNavBarTitle,
+              subtitle: l10n.uiSettingsNavBarSubtitle,
+              trailing: SettingsValueChip(label: prefs.navBarStyle.displayName),
+              onTap: () => showNavBarStyleSheet(context, ref, notifier, theme),
             ),
           ),
         ],

@@ -4,8 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/app_init.dart';
 import 'package:shonenx/core/router/complex_extra_codec.dart';
-import 'package:shonenx/core/shell/app_shell.dart';
-import 'package:shonenx/core/shell/shell_customizer_screen.dart';
+import 'package:shonenx/core/router/scaffold_with_nav_bar.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/presentation/details_screen.dart';
 import 'package:shonenx/features/onboarding/onboarding_screen.dart';
@@ -158,7 +157,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
+          return ScaffoldWithNavBar(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
@@ -204,25 +203,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     state.uri.queryParameters['format'],
                   );
 
-                  final initialFilters = <String, List<String>>{
-                    if (genres.isNotEmpty) 'genre': genres,
-                    if (tags.isNotEmpty) 'tag': tags,
-                    if (sortParam != SearchSort.popularity)
-                      'sort': [sortParam.name],
-                    if (statusParam != SearchStatusFilter.all)
-                      'status': [statusParam.name],
-                    if (formatParam != SearchFormatFilter.all)
-                      'format': [formatParam.name],
-                  };
-
                   return DiscoverScreen(
                     key: ValueKey(state.uri.toString()),
                     initialQuery: query,
                     category: category,
                     type: type,
-                    initialFilters: initialFilters,
+                    initialGenres: genres,
+                    initialTags: tags,
                     source: source,
                     customTitle: state.uri.queryParameters['title'],
+                    initialSort: sortParam,
+                    initialStatus: statusParam,
+                    initialFormat: formatParam,
                   );
                 },
               ),
@@ -283,24 +275,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             state.uri.queryParameters['format'],
           );
 
-          final initialFilters = <String, List<String>>{
-            if (genres.isNotEmpty) 'genre': genres,
-            if (tags.isNotEmpty) 'tag': tags,
-            if (sortParam != SearchSort.popularity) 'sort': [sortParam.name],
-            if (statusParam != SearchStatusFilter.all)
-              'status': [statusParam.name],
-            if (formatParam != SearchFormatFilter.all)
-              'format': [formatParam.name],
-          };
-
           return DiscoverScreen(
             key: ValueKey(state.uri.toString()),
             initialQuery: query,
             category: category,
             type: type,
-            initialFilters: initialFilters,
+            initialGenres: genres,
+            initialTags: tags,
             source: source,
             customTitle: state.uri.queryParameters['title'],
+            initialSort: sortParam,
+            initialStatus: statusParam,
+            initialFormat: formatParam,
           );
         },
       ),
@@ -435,12 +421,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'ui',
             builder: (context, state) => const UiSettingsScreen(),
-            routes: [
-              GoRoute(
-                path: 'shell',
-                builder: (context, state) => const ShellCustomizerScreen(),
-              ),
-            ],
           ),
           GoRoute(
             path: 'backup',

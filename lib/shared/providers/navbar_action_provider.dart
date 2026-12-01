@@ -1,43 +1,19 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-class NavBarSelectableItem {
-  final String id;
-  final String label;
-  final IconData icon;
-
-  const NavBarSelectableItem({
-    required this.id,
-    required this.label,
-    required this.icon,
-  });
-}
-
-class NavBarSelectables {
-  final List<NavBarSelectableItem> items;
-  final String selectedId;
-  final ValueChanged<String> onSelected;
-
-  const NavBarSelectables({
-    required this.items,
-    required this.selectedId,
-    required this.onSelected,
-  });
-}
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class NavBarState {
   final Widget? customBar;
-  final NavBarSelectables? globalSelectables;
-  final Map<int, NavBarSelectables> branchSelectables;
+  final Widget? globalTop;
+  final Map<int, Widget> branchTops;
 
   const NavBarState({
     this.customBar,
-    this.globalSelectables,
-    this.branchSelectables = const {},
+    this.globalTop,
+    this.branchTops = const {},
   });
 
-  NavBarSelectables? selectablesForBranch(int currentIndex) =>
-      globalSelectables ?? branchSelectables[currentIndex];
+  Widget? topForBranch(int currentIndex) =>
+      globalTop ?? branchTops[currentIndex];
 }
 
 class NavBarNotifier extends Notifier<NavBarState> {
@@ -46,45 +22,43 @@ class NavBarNotifier extends Notifier<NavBarState> {
 
   void replace(Widget customBar) => state = NavBarState(
     customBar: customBar,
-    globalSelectables: state.globalSelectables,
-    branchSelectables: state.branchSelectables,
+    globalTop: state.globalTop,
+    branchTops: state.branchTops,
   );
 
   void hide() => replace(const SizedBox.shrink());
 
   void restore() => state = const NavBarState();
 
-  void setSelectables(NavBarSelectables selectables, {int? branchIndex}) {
+  void attachTop(Widget widget, {int? branchIndex}) {
     if (branchIndex != null) {
       state = NavBarState(
         customBar: state.customBar,
-        globalSelectables: state.globalSelectables,
-        branchSelectables: {...state.branchSelectables, branchIndex: selectables},
+        globalTop: state.globalTop,
+        branchTops: {...state.branchTops, branchIndex: widget},
       );
     } else {
       state = NavBarState(
         customBar: state.customBar,
-        globalSelectables: selectables,
-        branchSelectables: state.branchSelectables,
+        globalTop: widget,
+        branchTops: state.branchTops,
       );
     }
   }
 
-  void clearSelectables({int? branchIndex}) {
+  void clearTop({int? branchIndex}) {
     if (branchIndex != null) {
-      if (!state.branchSelectables.containsKey(branchIndex)) return;
-      final next = Map<int, NavBarSelectables>.from(state.branchSelectables)
-        ..remove(branchIndex);
+      final next = Map<int, Widget>.from(state.branchTops)..remove(branchIndex);
       state = NavBarState(
         customBar: state.customBar,
-        globalSelectables: state.globalSelectables,
-        branchSelectables: next,
+        globalTop: state.globalTop,
+        branchTops: next,
       );
-    } else if (state.globalSelectables != null) {
+    } else {
       state = NavBarState(
         customBar: state.customBar,
-        globalSelectables: null,
-        branchSelectables: state.branchSelectables,
+        globalTop: null,
+        branchTops: state.branchTops,
       );
     }
   }

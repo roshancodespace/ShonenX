@@ -53,7 +53,9 @@ class NotificationService {
         tz.setLocalLocation(tz.getLocation('UTC'));
       }
 
-      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const android = AndroidInitializationSettings(
+        '@mipmap/ic_launcher_monochrome',
+      );
       const windows = WindowsInitializationSettings(
         appName: 'ShonenX',
         appUserModelId: 'com.example.shonenx',
@@ -222,6 +224,7 @@ class NotificationService {
     const android = AndroidNotificationDetails(
       'app_reminders',
       'App Reminders',
+      icon: '@mipmap/ic_launcher_monochrome',
       channelDescription: 'General notifications for your anime & manga',
       importance: Importance.high,
       priority: Priority.high,

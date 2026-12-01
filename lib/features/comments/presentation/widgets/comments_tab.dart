@@ -19,6 +19,11 @@ import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 class CommentsTabWidget extends ConsumerStatefulWidget {
   final UnifiedMedia media;
@@ -172,19 +177,22 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
         'Are you sure you want to log out of ${provider.displayName}?',
       ),
       actions: [
-        TextButton(onPressed: () => context.pop(), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
-          ),
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
+          onPressed: () => context.pop(),
+        ),
+        AppButton(
+          label: 'Log Out',
+          variant: AppButtonVariant.destructive,
+          size: AppButtonSize.small,
           onPressed: () async {
             context.pop();
             context.pop();
             await authService.signOut(provider);
             setState(() {});
           },
-          child: const Text('Log Out'),
         ),
       ],
     );
@@ -203,190 +211,91 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
     AppBottomSheet.show(
       context: context,
       title: 'Comment Accounts',
+      titleIcon: Icons.account_circle_outlined,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (loggedIn.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                'CONNECTED',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                  letterSpacing: 1.0,
-                ),
-              ),
+          if (loggedIn.isNotEmpty)
+            SelectionCardGroup(
+              title: 'Connected',
+              children: [
+                for (final p in loggedIn)
+                  Builder(
+                    builder: (context) {
+                      final trackerType = _mapProviderToTrackerType(p);
+                      final profile = trackerType?.getProfile(ref);
+                      final hasValidProfile =
+                          profile != null &&
+                          profile.username.isNotEmpty &&
+                          profile.username != 'Guest';
+                      final isActive = p == active;
+
+                      return SelectionCardTile(
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundImage: profile?.avatarUrl != null
+                              ? NetworkImage(profile!.avatarUrl!)
+                              : null,
+                          backgroundColor: cs.surfaceContainerHighest,
+                          child: profile?.avatarUrl == null
+                              ? Icon(
+                                  Icons.person_rounded,
+                                  size: 16,
+                                  color: cs.onSurfaceVariant,
+                                )
+                              : null,
+                        ),
+                        title: hasValidProfile
+                            ? profile.username
+                            : p.displayName,
+                        subtitle: p.displayName,
+                        isSelected: isActive,
+                        trailing: AppIconButton(
+                          icon: const Icon(Icons.logout_rounded),
+                          foregroundColor: cs.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
+                          size: 32,
+                          tooltip: 'Log Out',
+                          onPressed: () =>
+                              _confirmLogout(context, authService, p),
+                        ),
+                        onTap: isActive
+                            ? null
+                            : () {
+                                authService.switchAccount(p);
+                                context.pop();
+                                setState(() {});
+                              },
+                      );
+                    },
+                  ),
+              ],
             ),
-            for (final p in loggedIn)
-              Builder(
-                builder: (context) {
-                  final trackerType = _mapProviderToTrackerType(p);
-                  final profile = trackerType?.getProfile(ref);
-                  final hasValidProfile =
-                      profile != null &&
-                      profile.username.isNotEmpty &&
-                      profile.username != 'Guest';
-
-                  final isActive = p == active;
-
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: isActive
-                        ? null
-                        : () {
-                            authService.switchAccount(p);
-                            context.pop();
-                            setState(() {});
-                          },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundImage: profile?.avatarUrl != null
-                                ? NetworkImage(profile!.avatarUrl!)
-                                : null,
-                            backgroundColor: cs.surfaceContainerHighest,
-                            child: profile?.avatarUrl == null
-                                ? Icon(
-                                    Icons.person_rounded,
-                                    size: 18,
-                                    color: cs.onSurfaceVariant,
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      hasValidProfile
-                                          ? profile.username
-                                          : p.displayName,
-                                      style: TextStyle(
-                                        fontWeight: isActive
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        fontSize: 14,
-                                        color: cs.onSurface,
-                                      ),
-                                    ),
-                                    if (isActive) ...[
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: cs.primary,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  p.displayName,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: cs.onSurfaceVariant.withValues(
-                                      alpha: 0.8,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.logout_rounded,
-                              size: 18,
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                            ),
-                            splashRadius: 18,
-                            tooltip: 'Log Out',
-                            onPressed: () =>
-                                _confirmLogout(context, authService, p),
-                          ),
-                        ],
-                      ),
+          if (loggedIn.isNotEmpty && available.isNotEmpty)
+            const SizedBox(height: 16),
+          if (available.isNotEmpty)
+            SelectionCardGroup(
+              title: 'Connect More',
+              children: [
+                for (final provider in available)
+                  SelectionCardTile(
+                    leading: Icon(
+                      Icons.add_link_rounded,
+                      size: 18,
+                      color: cs.primary,
                     ),
-                  );
-                },
-              ),
-          ],
-          if (available.isNotEmpty) ...[
-            if (loggedIn.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Divider(height: 1),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(left: 4, top: 8, bottom: 8),
-              child: Text(
-                'CONNECT MORE',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                  letterSpacing: 1.0,
-                ),
-              ),
+                    title: 'Connect ${provider.displayName}',
+                    subtitle: 'Sign in to post & reply',
+                    isSelected: false,
+                    onTap: () {
+                      context.pop();
+                      _handleConnect(provider);
+                    },
+                  ),
+              ],
             ),
-            for (final provider in available)
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  context.pop();
-                  _handleConnect(provider);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: cs.surfaceContainerLow,
-                        child: Icon(
-                          Icons.add_link_rounded,
-                          size: 18,
-                          color: cs.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Connect ${provider.displayName}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            fontSize: 14,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -433,7 +342,9 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
+                AppButton(
+                  label: 'Go',
+                  size: AppButtonSize.small,
                   onPressed: () {
                     final num = int.tryParse(controller.text);
                     if (num != null && num > 0) {
@@ -441,7 +352,6 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                       setState(() => _selectedEpisodeNumber = num);
                     }
                   },
-                  child: const Text('Go'),
                 ),
               ],
             ),
@@ -547,29 +457,22 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        FilterChip(
-                          visualDensity: VisualDensity.compact,
-                          label: const Text('All Series'),
+                        AppChip(
+                          label: 'All Series',
                           selected: _selectedEpisodeNumber == null,
                           onSelected: (_) {
                             setState(() => _selectedEpisodeNumber = null);
                           },
                         ),
                         const SizedBox(width: 6),
-                        ActionChip(
-                          visualDensity: VisualDensity.compact,
-                          avatar: Icon(
-                            _selectedEpisodeNumber != null
-                                ? Icons.numbers_rounded
-                                : Icons.add_rounded,
-                            size: 14,
-                          ),
-                          label: Text(
-                            _selectedEpisodeNumber != null
-                                ? 'Ep $_selectedEpisodeNumber'
-                                : 'Select Episode',
-                          ),
-                          onPressed: () => _showEpisodePickerSheet(context),
+                        AppChip(
+                          icon: _selectedEpisodeNumber != null
+                              ? Icons.numbers_rounded
+                              : Icons.add_rounded,
+                          label: _selectedEpisodeNumber != null
+                              ? 'Ep $_selectedEpisodeNumber'
+                              : 'Select Episode',
+                          onTap: () => _showEpisodePickerSheet(context),
                         ),
                       ],
                     ),
@@ -629,9 +532,11 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.tonal(
+                    AppButton(
+                      label: 'Retry',
+                      variant: AppButtonVariant.tonal,
+                      size: AppButtonSize.small,
                       onPressed: () => ref.invalidate(commentsProvider(_args)),
-                      child: const Text('Retry'),
                     ),
                   ],
                 ),
@@ -639,31 +544,10 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
             ),
             data: (state) {
               if (state.comments.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        size: 48,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No comments yet',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Be the first to share your thoughts.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                return const AppEmptyState(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'No comments yet',
+                  subtitle: 'Be the first to share your thoughts.',
                 );
               }
               return ListView.separated(
@@ -684,13 +568,18 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                             ? const SizedBox(
                                 width: 24,
                                 height: 24,
-                                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                                child: AppProgressIndicator(
+                                  type: AppProgressType.circular,
+                                  strokeWidth: 2,
+                                ),
                               )
-                            : TextButton(
+                            : AppButton(
+                                label: 'Load More',
+                                variant: AppButtonVariant.text,
+                                size: AppButtonSize.small,
                                 onPressed: () => ref
                                     .read(commentsProvider(_args).notifier)
                                     .loadMore(),
-                                child: const Text('Load More'),
                               ),
                       ),
                     );
@@ -753,29 +642,19 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
               ),
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
+          AppIconButton(
             onPressed: () => ref.invalidate(commentsProvider(_args)),
-            icon: Icon(
-              Icons.refresh_rounded,
-              size: 20,
-              color: cs.onSurfaceVariant,
-            ),
+            icon: const Icon(Icons.refresh_rounded),
+            foregroundColor: cs.onSurfaceVariant,
             tooltip: 'Refresh Comments',
           ),
           const SizedBox(width: 4),
-          TextButton(
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+          AppButton(
+            label: 'Sign In',
+            variant: AppButtonVariant.text,
+            size: AppButtonSize.small,
             onPressed: () => _showAccountSelectorSheet(
               ref.read(commentumAuthServiceProvider),
-            ),
-            child: Text(
-              'Sign In',
-              style: TextStyle(fontWeight: FontWeight.w600, color: cs.primary),
             ),
           ),
         ],
@@ -843,30 +722,20 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
               ],
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
+          AppIconButton(
             onPressed: () => ref.invalidate(commentsProvider(_args)),
-            icon: Icon(
-              Icons.refresh_rounded,
-              size: 20,
-              color: cs.onSurfaceVariant,
-            ),
+            icon: const Icon(Icons.refresh_rounded),
+            foregroundColor: cs.onSurfaceVariant,
             tooltip: 'Refresh Comments',
           ),
           const SizedBox(width: 4),
-          FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
+          AppButton(
+            label: 'Switch',
+            icon: Icons.swap_horiz_rounded,
+            variant: AppButtonVariant.tonal,
+            size: AppButtonSize.small,
+            borderRadius: 20,
             onPressed: () => _showAccountSelectorSheet(authService),
-            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-            label: const Text(
-              'Switch',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
           ),
         ],
       ),

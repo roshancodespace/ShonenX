@@ -24,7 +24,10 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/marquee_text.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 class DownloadSheet extends ConsumerStatefulWidget {
   final UnifiedEpisode episode;
@@ -204,7 +207,9 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     if (_servers == null) {
       return const SizedBox(
         height: 200,
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       );
     }
     if (_servers!.isEmpty) {
@@ -310,7 +315,10 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
           child: SizedBox(
             width: 26,
             height: 26,
-            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2.5),
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2.5,
+            ),
           ),
         ),
       );
@@ -798,42 +806,36 @@ class _StreamRowItem extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              AppIconButton(
+                size: 32,
                 tooltip: 'Copy Stream Link',
-                icon: Icon(
-                  Icons.copy_rounded,
-                  size: 17,
-                  color: cs.onSurfaceVariant,
-                ),
+                foregroundColor: cs.onSurfaceVariant,
+                icon: const Icon(Icons.copy_rounded),
                 onPressed: onCopyUrl,
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              AppIconButton(
+                size: 32,
                 tooltip: 'Play in External Player',
-                icon: Icon(
-                  Icons.open_in_new_rounded,
-                  size: 17,
-                  color: cs.onSurfaceVariant,
-                ),
+                foregroundColor: cs.onSurfaceVariant,
+                icon: const Icon(Icons.open_in_new_rounded),
                 onPressed: onExternalPlayer,
               ),
               if (isOneDMInstalled && Platform.isAndroid)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
+                AppIconButton(
+                  size: 32,
                   tooltip: 'Download via 1DM',
-                  icon: Icon(
-                    Icons.cloud_download_outlined,
-                    size: 17,
-                    color: cs.primary,
-                  ),
+                  foregroundColor: cs.primary,
+                  icon: const Icon(Icons.cloud_download_outlined),
                   onPressed: on1DMDownload,
                 ),
-              const SizedBox(width: 2),
-              IconButton.filled(
-                visualDensity: VisualDensity.compact,
+              const SizedBox(width: 4),
+              AppIconButton(
+                size: 34,
+                radius: 17,
                 tooltip: 'Download',
-                icon: const Icon(Icons.download_rounded, size: 17),
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
+                icon: const Icon(Icons.download_rounded),
                 onPressed: onDownload,
               ),
             ],
@@ -929,7 +931,10 @@ class _ServerTile extends StatelessWidget {
           child: SizedBox(
             width: 22,
             height: 22,
-            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2,
+            ),
           ),
         ),
       );
@@ -1030,10 +1035,12 @@ class _ErrorState extends StatelessWidget {
             style: TextStyle(color: cs.error, fontSize: 12),
           ),
           const SizedBox(height: 10),
-          TextButton.icon(
+          AppButton(
+            label: 'Retry',
+            icon: Icons.refresh_rounded,
+            variant: AppButtonVariant.text,
+            size: AppButtonSize.small,
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('Retry'),
           ),
         ],
       ),
@@ -1079,7 +1086,10 @@ class _SubtitleSelectionSheetState extends State<_SubtitleSelectionSheet> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                TextButton(
+                AppButton(
+                  label: allSelected ? 'Deselect All' : 'Select All',
+                  variant: AppButtonVariant.text,
+                  size: AppButtonSize.small,
                   onPressed: () {
                     setState(() {
                       if (allSelected) {
@@ -1089,58 +1099,48 @@ class _SubtitleSelectionSheetState extends State<_SubtitleSelectionSheet> {
                       }
                     });
                   },
-                  child: Text(allSelected ? 'Deselect All' : 'Select All'),
                 ),
               ],
             ),
           ),
         Flexible(
-          child: ListView.builder(
-            shrinkWrap: true,
+          child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            itemCount: widget.subtitles.length,
-            itemBuilder: (context, index) {
-              final sub = widget.subtitles[index];
-              final isSelected = _selected.contains(sub);
-              return CheckboxListTile(
-                title: Text(
-                  SubtitleExtractor.formatDisplayTitle(sub),
-                  style: TextStyle(
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal,
+            child: SelectionCardGroup(
+              children: [
+                for (final sub in widget.subtitles)
+                  SelectionCardTile(
+                    title: SubtitleExtractor.formatDisplayTitle(sub),
+                    isSelected: _selected.contains(sub),
+                    onTap: () {
+                      setState(() {
+                        if (_selected.contains(sub)) {
+                          _selected.remove(sub);
+                        } else {
+                          _selected.add(sub);
+                        }
+                      });
+                    },
                   ),
-                ),
-                value: isSelected,
-                activeColor: cs.primary,
-                onChanged: (checked) {
-                  setState(() {
-                    if (checked == true) {
-                      _selected.add(sub);
-                    } else {
-                      _selected.remove(sub);
-                    }
-                  });
-                },
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              );
-            },
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            TextButton(
+            AppButton(
+              label: 'Cancel',
+              variant: AppButtonVariant.text,
+              size: AppButtonSize.small,
               onPressed: () => Navigator.of(context).pop(null),
-              child: const Text('Cancel'),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            AppButton(
+              label: 'Download',
+              size: AppButtonSize.small,
               onPressed: () => Navigator.of(context).pop(_selected.toList()),
-              child: const Text('Download'),
             ),
           ],
         ),

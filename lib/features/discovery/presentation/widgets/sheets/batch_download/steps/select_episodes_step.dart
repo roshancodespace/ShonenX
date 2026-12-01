@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 import '../batch_download_sheet.dart';
@@ -196,25 +198,7 @@ class SelectEpisodesStep extends StatelessWidget {
   }
 
   Widget _buildPresetPill(String label, VoidCallback onTap, ColorScheme cs) {
-    return Material(
-      color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-              color: cs.onSurface,
-            ),
-          ),
-        ),
-      ),
-    );
+    return AppChip(label: label, onTap: onTap);
   }
 
   void _selectAll() {
@@ -334,11 +318,15 @@ class SelectEpisodesStep extends StatelessWidget {
         },
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          label: 'Apply Range',
+          size: AppButtonSize.small,
           onPressed: () {
             final start =
                 double.tryParse(startCtrl.text.trim()) ?? initialStart;
@@ -354,7 +342,6 @@ class SelectEpisodesStep extends StatelessWidget {
             });
             Navigator.of(context).pop();
           },
-          child: const Text('Apply Range'),
         ),
       ],
     );

@@ -1,6 +1,7 @@
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class CommentComposer extends StatelessWidget {
@@ -136,27 +137,23 @@ class CommentComposer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    style: IconButton.styleFrom(
-                      backgroundColor: cs.primary,
-                      foregroundColor: cs.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(innerRadius),
-                      ),
-                    ),
-                    onPressed: isSubmitting ? null : onSubmit,
-                    icon: isSubmitting
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, color: cs.onPrimary),
-                          )
-                        : const Icon(Icons.send_rounded, size: 18),
-                  ),
+                AppIconButton(
+                  size: 40,
+                  radius: innerRadius,
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  onPressed: isSubmitting ? null : onSubmit,
+                  icon: isSubmitting
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: AppProgressIndicator(
+                            type: AppProgressType.circular,
+                            strokeWidth: 2,
+                            color: cs.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.send_rounded, size: 18),
                 ),
               ],
             ),

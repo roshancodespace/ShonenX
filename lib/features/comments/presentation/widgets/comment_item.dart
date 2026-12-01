@@ -1,5 +1,6 @@
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 
 class CommentItem extends StatelessWidget {
   final Comment comment;
@@ -189,24 +190,11 @@ class CommentItem extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: Size.zero,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: cs.onSurfaceVariant,
-                      ),
+                    AppButton(
+                      label: 'Reply',
+                      variant: AppButtonVariant.text,
+                      size: AppButtonSize.small,
                       onPressed: () => onReply(comment),
-                      child: const Text(
-                        'Reply',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                     ),
                     const Spacer(),
                     SizedBox(

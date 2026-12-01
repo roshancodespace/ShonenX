@@ -23,6 +23,7 @@ import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -737,19 +738,26 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
         'Do you want to stop queueing the remaining episodes? You can also optionally cancel the downloads that have already been started in this batch.',
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Continue',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Continue'),
         ),
-        TextButton(
+        AppButton(
+          label: 'Stop Only',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
           onPressed: () {
             isQueueingCancelled = true;
             Navigator.of(context).pop();
             Navigator.of(context).pop();
           },
-          child: const Text('Stop Only'),
         ),
-        FilledButton(
+        AppButton(
+          label: 'Stop & Cancel Downloads',
+          variant: AppButtonVariant.destructive,
+          size: AppButtonSize.small,
           onPressed: () {
             isQueueingCancelled = true;
             for (final id in queuedTaskIds) {
@@ -758,10 +766,6 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             Navigator.of(context).pop();
             Navigator.of(context).pop();
           },
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-          child: const Text('Stop & Cancel Downloads'),
         ),
       ],
     );

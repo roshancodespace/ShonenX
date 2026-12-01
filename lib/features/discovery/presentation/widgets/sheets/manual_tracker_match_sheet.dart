@@ -12,6 +12,7 @@ import 'package:shonenx/shared/widgets/manual_match_list.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class ManualTrackerMatchSheet extends ConsumerStatefulWidget {
@@ -148,8 +149,9 @@ class _ManualTrackerMatchSheetState
                         ),
                       ),
                     )
-                  : IconButton(
+                  : AppIconButton(
                       icon: const Icon(Icons.search_rounded),
+                      tooltip: 'Search',
                       onPressed: () => _search(_controller.text),
                     ),
             ),

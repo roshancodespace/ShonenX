@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../batch_download_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class QueueingStep extends StatelessWidget {
@@ -25,9 +26,14 @@ class QueueingStep extends StatelessWidget {
               SizedBox(
                 width: 64,
                 height: 64,
-                child: AppProgressIndicator(type: AppProgressType.circular, value: state.sortedSelected.isNotEmpty
+                child: AppProgressIndicator(
+                  type: AppProgressType.circular,
+                  value: state.sortedSelected.isNotEmpty
                       ? state.currentIndex / state.sortedSelected.length
-                      : null, strokeWidth: 5, trackColor: cs.surfaceContainerHighest),
+                      : null,
+                  strokeWidth: 5,
+                  trackColor: cs.surfaceContainerHighest,
+                ),
               ),
               if (state.sortedSelected.isNotEmpty)
                 Text(
@@ -52,20 +58,13 @@ class QueueingStep extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
-          TextButton.icon(
+          AppButton(
+            label: 'Cancel Queueing',
+            icon: Icons.close_rounded,
+            variant: AppButtonVariant.destructive,
+            size: AppButtonSize.small,
+            borderRadius: 14,
             onPressed: () => state.showCancelDialog(context),
-            icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text(
-              'Cancel Queueing',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: cs.error,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
           ),
         ],
       ),

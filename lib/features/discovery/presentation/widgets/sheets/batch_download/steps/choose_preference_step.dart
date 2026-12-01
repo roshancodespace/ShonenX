@@ -6,6 +6,8 @@ import 'package:shonenx/core/utils/subtitle_extractor.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 
 import '../batch_download_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class ChoosePreferenceStep extends StatelessWidget {
@@ -100,7 +102,9 @@ class ChoosePreferenceStep extends StatelessWidget {
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: AppProgressIndicator(type: AppProgressType.circular),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
                     ),
                   )
                 else if (state.availableServers!.isEmpty)
@@ -145,15 +149,8 @@ class ChoosePreferenceStep extends StatelessWidget {
                     runSpacing: 8,
                     children: state.availableServers!.map((server) {
                       final isSelected = state.selectedServer == server;
-                      return ChoiceChip(
-                        label: Text(
-                          '${server.name} • ${server.type.displayName}',
-                          style: TextStyle(
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
+                      return AppChip(
+                        label: '\${server.name} • \${server.type.displayName}',
                         selected: isSelected,
                         showCheckmark: false,
                         onSelected: (selected) {
@@ -164,16 +161,6 @@ class ChoosePreferenceStep extends StatelessWidget {
                             );
                           }
                         },
-                        selectedColor: cs.primaryContainer,
-                        backgroundColor: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.4,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(
-                            color: isSelected ? cs.primary : Colors.transparent,
-                          ),
-                        ),
                       );
                     }).toList(),
                   ),
@@ -191,7 +178,9 @@ class ChoosePreferenceStep extends StatelessWidget {
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: AppProgressIndicator(type: AppProgressType.circular),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
                     ),
                   )
                 else if (state.streamsError != null)
@@ -211,15 +200,8 @@ class ChoosePreferenceStep extends StatelessWidget {
                     runSpacing: 8,
                     children: state.availableStreams!.map((stream) {
                       final isSelected = state.selectedStream == stream;
-                      return ChoiceChip(
-                        label: Text(
-                          stream.displayTitle,
-                          style: TextStyle(
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
+                      return AppChip(
+                        label: stream.displayTitle,
                         selected: isSelected,
                         showCheckmark: false,
                         onSelected: (selected) {
@@ -229,16 +211,6 @@ class ChoosePreferenceStep extends StatelessWidget {
                             );
                           }
                         },
-                        selectedColor: cs.primaryContainer,
-                        backgroundColor: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.4,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(
-                            color: isSelected ? cs.primary : Colors.transparent,
-                          ),
-                        ),
                       );
                     }).toList(),
                   ),
@@ -259,7 +231,10 @@ class ChoosePreferenceStep extends StatelessWidget {
                       child: SizedBox(
                         width: 20,
                         height: 20,
-                        child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                        child: AppProgressIndicator(
+                          type: AppProgressType.circular,
+                          strokeWidth: 2,
+                        ),
                       ),
                     ),
                   )
@@ -283,15 +258,8 @@ class ChoosePreferenceStep extends StatelessWidget {
                         children: uniqueTemplateSubs.keys.map((subLabel) {
                           final isSelected = state.selectedSubtitleLabels
                               .contains(subLabel);
-                          return FilterChip(
-                            label: Text(
-                              subLabel,
-                              style: TextStyle(
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
+                          return AppChip(
+                            label: subLabel,
                             selected: isSelected,
                             showCheckmark: true,
                             onSelected: (selected) {
@@ -303,17 +271,6 @@ class ChoosePreferenceStep extends StatelessWidget {
                                 }
                               });
                             },
-                            selectedColor: cs.primaryContainer,
-                            backgroundColor: cs.surfaceContainerHighest
-                                .withValues(alpha: 0.4),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? cs.primary
-                                    : Colors.transparent,
-                              ),
-                            ),
                           );
                         }).toList(),
                       );
@@ -364,20 +321,14 @@ class ChoosePreferenceStep extends StatelessWidget {
                   children: [
                     if (!isFallback) ...[
                       Expanded(
-                        child: OutlinedButton(
+                        child: AppButton(
+                          label: 'Back',
+                          variant: AppButtonVariant.outlined,
+                          isExpanded: true,
+                          borderRadius: 14,
                           onPressed: () => state.updateState(
                             () => state.currentStep = BatchStep.selectEpisodes,
                           ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text('Back'),
                         ),
                       ),
                       if (isOneDMInstalled && Platform.isAndroid)
@@ -385,7 +336,12 @@ class ChoosePreferenceStep extends StatelessWidget {
                     ],
                     if (isOneDMInstalled && Platform.isAndroid)
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: AppButton(
+                          label: '1DM Batch',
+                          icon: Icons.cloud_download_outlined,
+                          variant: AppButtonVariant.outlined,
+                          isExpanded: true,
+                          borderRadius: 14,
                           onPressed:
                               (state.selectedServer == null ||
                                   state.selectedStream == null)
@@ -394,21 +350,6 @@ class ChoosePreferenceStep extends StatelessWidget {
                                   fromIndexZero: !isFallback,
                                   overrideOneDM: true,
                                 ),
-                          icon: Icon(
-                            Icons.cloud_download_outlined,
-                            size: 18,
-                            color: cs.primary,
-                          ),
-                          label: const Text('1DM Batch'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
                         ),
                       ),
                   ],

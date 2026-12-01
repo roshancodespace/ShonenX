@@ -45,24 +45,26 @@ class HTTP {
     CacheManager? cacheManager,
     DohResolver? dohResolver,
     bool verifyCertificates = true,
-  })  : _dohResolver = dohResolver ?? DohResolver.instance,
-        _client = rhttp.RhttpClient.createSync(
-          settings: rhttp.ClientSettings(
-            throwOnStatusCode: false,
-            userAgent:
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            tlsSettings: rhttp.TlsSettings(verifyCertificates: verifyCertificates),
-            timeoutSettings: const rhttp.TimeoutSettings(
-              timeout: Duration(seconds: 30),
-              connectTimeout: Duration(seconds: 15),
-            ),
-            dnsSettings: rhttp.DnsSettings.dynamic(
-              resolver: (host) =>
-                  (dohResolver ?? DohResolver.instance).resolve(host),
-            ),
-          ),
-        ),
-        _cache = cacheManager;
+  }) : _dohResolver = dohResolver ?? DohResolver.instance,
+       _client = rhttp.RhttpClient.createSync(
+         settings: rhttp.ClientSettings(
+           throwOnStatusCode: false,
+           userAgent:
+               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+           tlsSettings: rhttp.TlsSettings(
+             verifyCertificates: verifyCertificates,
+           ),
+           timeoutSettings: const rhttp.TimeoutSettings(
+             timeout: Duration(seconds: 30),
+             connectTimeout: Duration(seconds: 15),
+           ),
+           dnsSettings: rhttp.DnsSettings.dynamic(
+             resolver: (host) =>
+                 (dohResolver ?? DohResolver.instance).resolve(host),
+           ),
+         ),
+       ),
+       _cache = cacheManager;
 
   static HTTP? _instance;
   static final _log = AppLogger.scope('HTTP');
@@ -349,9 +351,11 @@ class HTTP {
     );
 
     final contentType = lowerHeaders['content-type'];
-    final responseHeaders = contentType == null
-        ? <String, String>{}
-        : {'content-type': contentType};
+    final setCookie = lowerHeaders['set-cookie'];
+    final responseHeaders = <String, String>{
+      if (contentType != null) 'content-type': contentType,
+      if (setCookie != null) 'set-cookie': setCookie,
+    };
 
     var response = HttpResponse(
       res.statusCode,

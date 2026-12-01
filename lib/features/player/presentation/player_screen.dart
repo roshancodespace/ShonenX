@@ -48,6 +48,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Timer? _lockedIconTimer;
 
   bool _isFullScreen = false;
+  bool _appImmersive = false;
   bool _isEpisodePanelOpen = false;
   Offset? _lastHoverPosition;
 
@@ -66,6 +67,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       WakelockPlus.enable();
     } catch (_) {}
+    _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _initSystemUI();
     _initDesktopWindowState();
 
@@ -145,8 +147,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    final appImmersive = ref.read(uiPrefsProvider).immersiveMode;
-    applyAppImmersiveMode(appImmersive);
+    applyAppImmersiveMode(_appImmersive);
   }
 
   void _startLockedIconTimer() {

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 
 import '../batch_download_sheet.dart';
 
@@ -107,20 +108,21 @@ class FailedRecoveryStep extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton(
+              child: AppButton(
+                label: 'Dismiss',
+                variant: AppButtonVariant.outlined,
+                isExpanded: true,
+                borderRadius: 14,
                 onPressed: () => Navigator.of(context).pop(),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text('Dismiss'),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.icon(
+              child: AppButton(
+                label: 'Retry Failed',
+                icon: Icons.refresh_rounded,
+                isExpanded: true,
+                borderRadius: 14,
                 onPressed: () {
                   final failedSet = state.failedEpisodes.toSet();
                   state.updateState(() {
@@ -130,17 +132,6 @@ class FailedRecoveryStep extends StatelessWidget {
                   });
                   state.goToChoosePreference();
                 },
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text(
-                  'Retry Failed',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
               ),
             ),
           ],

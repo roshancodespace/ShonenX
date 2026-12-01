@@ -13,6 +13,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
@@ -1132,108 +1133,78 @@ class _FilterMenuButton<T> extends StatefulWidget {
 }
 
 class _FilterMenuButtonState<T> extends State<_FilterMenuButton<T>> {
-  final GlobalKey<PopupMenuButtonState<T>> _menuKey = GlobalKey();
+  final GlobalKey<AppDropdownState<T>> _dropdownKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(GlobalUI.uiRoundness);
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        splashColor: Colors.transparent,
-      ),
-      child: PopupMenuButton<T>(
-        key: _menuKey,
-        initialValue: widget.current,
-        onSelected: widget.onSelected,
-        tooltip: '',
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.45)),
-        ),
-        color: cs.surfaceContainerHigh,
-        position: PopupMenuPosition.under,
-        itemBuilder: (context) {
-          return widget.items.map((item) {
-            final isSelected = item == widget.current;
-            return PopupMenuItem<T>(
+    return AppDropdown<T>(
+      key: _dropdownKey,
+      value: widget.current,
+      isExpanded: false,
+      compact: true,
+      openOnTap: false,
+      items: widget.items
+          .map(
+            (item) => DropdownMenuItem<T>(
               value: item,
-              child: Row(
-                children: [
-                  Text(
-                    widget.labelBuilder(item),
-                    style: TextStyle(
-                      color: isSelected ? cs.primary : cs.onSurface,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                  if (isSelected) ...[
-                    const Spacer(),
-                    Icon(Icons.check_rounded, size: 18, color: cs.primary),
-                  ],
-                ],
-              ),
-            );
-          }).toList();
-        },
-        child: AppFocusHover(
-          onTap: () => _menuKey.currentState?.showButtonMenu(),
-          scaleFactor: 1.05,
-          builder: (context, isFocused, isHovered) {
-            final active = isFocused || isHovered;
-            final bg = active
-                ? cs.primary
-                : widget.highlighted
-                ? cs.secondaryContainer
-                : cs.surfaceContainerHighest;
-            final fg = active
-                ? cs.onPrimary
-                : widget.highlighted
-                ? cs.onSecondaryContainer
-                : cs.onSurfaceVariant;
-            final iconFg = active
-                ? cs.onPrimary
-                : widget.highlighted
-                ? cs.onSecondaryContainer
-                : cs.primary;
+              child: Text(widget.labelBuilder(item)),
+            ),
+          )
+          .toList(),
+      onChanged: (val) {
+        if (val != null) widget.onSelected(val);
+      },
+      customTrigger: AppFocusHover(
+        onTap: () => _dropdownKey.currentState?.openMenu(),
+        scaleFactor: 1.05,
+        builder: (context, isFocused, isHovered) {
+          final active = isFocused || isHovered;
+          final bg = active
+              ? cs.primary
+              : widget.highlighted
+              ? cs.secondaryContainer
+              : cs.surfaceContainerHighest;
+          final fg = active
+              ? cs.onPrimary
+              : widget.highlighted
+              ? cs.onSecondaryContainer
+              : cs.onSurfaceVariant;
+          final iconFg = active
+              ? cs.onPrimary
+              : widget.highlighted
+              ? cs.onSecondaryContainer
+              : cs.primary;
 
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOutCubic,
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: ShapeDecoration(
-                color: bg,
-                shape: const StadiumBorder(),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(widget.icon, size: 15, color: iconFg),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.labelBuilder(widget.current),
-                    style: textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: fg,
-                    ),
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: ShapeDecoration(
+              color: bg,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(widget.icon, size: 15, color: iconFg),
+                const SizedBox(width: 6),
+                Text(
+                  widget.labelBuilder(widget.current),
+                  style: textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: fg,
                   ),
-                  const SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: fg),
-                ],
-              ),
-            );
-          },
-        ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: fg),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

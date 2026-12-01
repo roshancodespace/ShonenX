@@ -9,7 +9,9 @@ import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
 class EditTrackerSheet extends ConsumerStatefulWidget {
@@ -98,12 +100,14 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<TrackedStatus>(
-            initialValue: _status,
-            decoration: const InputDecoration(
-              labelText: 'Status',
-              border: OutlineInputBorder(),
-            ),
+          const Text(
+            'Status',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          AppDropdown<TrackedStatus>(
+            value: _status == TrackedStatus.unknown ? null : _status,
+            hint: 'Select Status',
             items: TrackedStatus.values
                 .where((s) => s != TrackedStatus.unknown)
                 .map(
@@ -133,131 +137,137 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton.filledTonal(
-                onPressed: _progress > 0
-                    ? () => setState(() => _progress--)
-                    : null,
+              GestureDetector(
                 onLongPress: () {
                   if (_progress > 0) {
                     setState(() => _progress = 0);
                   }
                 },
-                style: IconButton.styleFrom(
+                child: AppIconButton(
+                  size: 40,
+                  radius: 14,
                   backgroundColor: Theme.of(
                     context,
                   ).colorScheme.primaryContainer,
                   foregroundColor: Theme.of(
                     context,
-                  ).colorScheme.onErrorContainer,
+                  ).colorScheme.onPrimaryContainer,
+                  onPressed: _progress > 0
+                      ? () => setState(() => _progress--)
+                      : null,
+                  icon: const Icon(Icons.remove_rounded),
                 ),
-                icon: const Icon(Icons.remove),
               ),
               Expanded(
-                child: TextButton(
-                  onPressed: () {
-                    showModalBottomSheet(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    AppBottomSheet.show(
                       context: context,
-                      builder: (context) => AppBottomSheet(
-                        title: 'Edit Progress',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  IntrinsicWidth(
-                                    child: TextField(
-                                      canRequestFocus: true,
-                                      autofocus: true,
-                                      controller: TextEditingController(
-                                        text: _progress.toInt().toString(),
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .displayMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
-                                          ),
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        border: InputBorder.none,
-                                        isDense: true,
-                                      ),
-                                      onChanged: (v) {
-                                        if (v.isNotEmpty) {
-                                          setState(
-                                            () => _progress = double.parse(v),
-                                          );
-                                        }
-                                      },
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                      ],
+                      title: 'Edit Progress',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                IntrinsicWidth(
+                                  child: TextField(
+                                    canRequestFocus: true,
+                                    autofocus: true,
+                                    controller: TextEditingController(
+                                      text: _progress.toInt().toString(),
                                     ),
-                                  ),
-                                  Text(
-                                    '  /  ${maxEpisodes ?? '??'}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .displayMedium
                                         ?.copyWith(
+                                          fontWeight: FontWeight.bold,
                                           color: Theme.of(
                                             context,
-                                          ).colorScheme.outline,
+                                          ).colorScheme.primary,
                                         ),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      if (v.isNotEmpty) {
+                                        setState(
+                                          () => _progress = double.parse(v),
+                                        );
+                                      }
+                                    },
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              FilledButton(
-                                onPressed: () => context.pop(),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(double.infinity, 52),
                                 ),
-                                child: const Text('Save'),
-                              ),
-                            ],
-                          ),
+                                Text(
+                                  '  /  ${maxEpisodes ?? '??'}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displayMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.outline,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            AppButton(
+                              label: 'Save',
+                              size: AppButtonSize.large,
+                              isExpanded: true,
+                              onPressed: () => context.pop(),
+                            ),
+                          ],
                         ),
                       ),
                     );
                   },
-                  child: Text(
-                    '${_progress.toInt()} ${maxEpisodes != null ? '/ $maxEpisodes' : ''}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      '${_progress.toInt()} ${maxEpisodes != null ? '/ $maxEpisodes' : ''}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                 ),
               ),
-              IconButton.filledTonal(
-                onPressed: (maxEpisodes == null || _progress < maxEpisodes)
-                    ? () => setState(() => _progress++)
-                    : null,
+              GestureDetector(
                 onLongPress: () {
                   if (maxEpisodes != null) {
                     setState(() => _progress = maxEpisodes.toDouble());
                   }
                 },
-                style: IconButton.styleFrom(
+                child: AppIconButton(
+                  size: 40,
+                  radius: 14,
                   backgroundColor: Theme.of(
                     context,
                   ).colorScheme.primaryContainer,
                   foregroundColor: Theme.of(
                     context,
-                  ).colorScheme.onErrorContainer,
+                  ).colorScheme.onPrimaryContainer,
+                  onPressed: (maxEpisodes == null || _progress < maxEpisodes)
+                      ? () => setState(() => _progress++)
+                      : null,
+                  icon: const Icon(Icons.add_rounded),
                 ),
-                icon: const Icon(Icons.add),
               ),
             ],
           ),
@@ -289,19 +299,11 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
             onChanged: (val) => setState(() => _score = val),
           ),
           const SizedBox(height: 24),
-          FilledButton(
+          AppButton(
+            label: 'Save Changes',
+            isLoading: _isSaving,
+            isExpanded: true,
             onPressed: _isSaving ? null : _save,
-            child: _isSaving
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: AppProgressIndicator(
-                      type: AppProgressType.circular,
-                      color: Colors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Text('Save Changes'),
           ),
         ],
       ),

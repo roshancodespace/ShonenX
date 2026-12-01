@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Material 3 Expressive dropdown with a pill trigger, animated chevron,
 /// and a floating grouped-card menu using [OverlayPortal].
-class M3eDropdown<T> extends StatefulWidget {
+class AppDropdown<T> extends StatefulWidget {
   final T? value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
@@ -12,8 +12,9 @@ class M3eDropdown<T> extends StatefulWidget {
   final String hint;
   final bool isExpanded;
   final bool compact;
+  final Widget? customTrigger;
 
-  const M3eDropdown({
+  const AppDropdown({
     super.key,
     required this.value,
     required this.items,
@@ -22,13 +23,14 @@ class M3eDropdown<T> extends StatefulWidget {
     this.hint = 'Choose an option',
     this.isExpanded = true,
     this.compact = false,
+    this.customTrigger,
   });
 
   @override
-  State<M3eDropdown<T>> createState() => _M3eDropdownState<T>();
+  State<AppDropdown<T>> createState() => _AppDropdownState<T>();
 }
 
-class _M3eDropdownState<T> extends State<M3eDropdown<T>>
+class _AppDropdownState<T> extends State<AppDropdown<T>>
     with SingleTickerProviderStateMixin {
   final OverlayPortalController _overlayController = OverlayPortalController();
   final LayerLink _layerLink = LayerLink();
@@ -37,8 +39,9 @@ class _M3eDropdownState<T> extends State<M3eDropdown<T>>
 
   Size _triggerSize = Size.zero;
   bool _openAbove = false;
+  bool _alignRight = false;
   bool _isOpen = false;
-  double _menuWidth = 180.0;
+  double _maxMenuWidth = 320.0;
   double _menuMaxHeight = 280.0;
   double _horizontalOffset = 0.0;
 
@@ -84,19 +87,26 @@ class _M3eDropdownState<T> extends State<M3eDropdown<T>>
       final maxAllowedW = math.max(120.0, maxRight - minLeft);
 
       _triggerSize = renderBox.size;
-      _menuWidth = math.min(math.max(_triggerSize.width, 180.0), maxAllowedW);
+      final triggerCenterX = offset.dx + _triggerSize.width / 2;
+      _alignRight = triggerCenterX > screenW / 2;
+      final availableW = _alignRight
+          ? (offset.dx + _triggerSize.width) - minLeft
+          : maxRight - offset.dx;
+      _maxMenuWidth = math.min(maxAllowedW, math.max(160.0, availableW));
 
       var dx = 0.0;
-      if (offset.dx + _menuWidth > maxRight) {
-        dx = maxRight - _menuWidth - offset.dx;
-      }
-      if (offset.dx + dx < minLeft) {
+      if (_alignRight && offset.dx + _triggerSize.width > maxRight) {
+        dx = maxRight - (offset.dx + _triggerSize.width);
+      } else if (!_alignRight && offset.dx < minLeft) {
         dx = minLeft - offset.dx;
       }
       _horizontalOffset = dx;
 
       final spaceBelow =
-          screenH - media.padding.bottom - 12.0 - (offset.dy + _triggerSize.height);
+          screenH -
+          media.padding.bottom -
+          12.0 -
+          (offset.dy + _triggerSize.height);
       final spaceAbove = offset.dy - (media.padding.top + 12.0);
       final estimatedMenuH = math.min(widget.items.length * 48.0 + 16.0, 280.0);
       _openAbove = spaceBelow < estimatedMenuH && spaceAbove > spaceBelow;
@@ -193,11 +203,15 @@ class _M3eDropdownState<T> extends State<M3eDropdown<T>>
                 link: _layerLink,
                 showWhenUnlinked: false,
                 targetAnchor: _openAbove
-                    ? Alignment.topLeft
-                    : Alignment.bottomLeft,
+                    ? (_alignRight ? Alignment.topRight : Alignment.topLeft)
+                    : (_alignRight
+                          ? Alignment.bottomRight
+                          : Alignment.bottomLeft),
                 followerAnchor: _openAbove
-                    ? Alignment.bottomLeft
-                    : Alignment.topLeft,
+                    ? (_alignRight
+                          ? Alignment.bottomRight
+                          : Alignment.bottomLeft)
+                    : (_alignRight ? Alignment.topRight : Alignment.topLeft),
                 offset: Offset(_horizontalOffset, _openAbove ? -6 : 6),
                 child: FadeTransition(
                   opacity: _expandAnim,
@@ -207,50 +221,73 @@ class _M3eDropdownState<T> extends State<M3eDropdown<T>>
                       end: 1.0,
                     ).animate(_expandAnim),
                     alignment: _openAbove
-                        ? Alignment.bottomCenter
-                        : Alignment.topCenter,
+                        ? (_alignRight
+                              ? Alignment.bottomRight
+                              : Alignment.bottomLeft)
+                        : (_alignRight
+                              ? Alignment.topRight
+                              : Alignment.topLeft),
                     child: Material(
                       color: Colors.transparent,
-                      child: Container(
-                        width: _menuWidth,
-                        constraints: BoxConstraints(maxHeight: _menuMaxHeight),
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: cs.outlineVariant.withValues(alpha: 0.25),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: math.min(
+                            math.max(_triggerSize.width, 160.0),
+                            _maxMenuWidth,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.28),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
+                          maxWidth: _maxMenuWidth,
+                          maxHeight: _menuMaxHeight,
                         ),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var i = 0; i < widget.items.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 3),
-                                _M3eDropdownItem<T>(
-                                  item: widget.items[i],
-                                  isSelected:
-                                      widget.items[i].value == widget.value,
-                                  radius: _itemRadius(i, widget.items.length),
-                                  onTap: () async {
-                                    final val = widget.items[i].value;
-                                    await _closeMenu();
-                                    widget.items[i].onTap?.call();
-                                    widget.onChanged?.call(val);
-                                  },
+                        child: IntrinsicWidth(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: 0.25,
+                                ),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.28),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
                                 ),
                               ],
-                            ],
+                            ),
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < widget.items.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const SizedBox(height: 3),
+                                    _AppDropdownItem<T>(
+                                      item: widget.items[i],
+                                      isSelected:
+                                          widget.items[i].value == widget.value,
+                                      radius: _itemRadius(
+                                        i,
+                                        widget.items.length,
+                                      ),
+                                      onTap: () async {
+                                        final val = widget.items[i].value;
+                                        await _closeMenu();
+                                        widget.items[i].onTap?.call();
+                                        widget.onChanged?.call(val);
+                                      },
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -261,54 +298,60 @@ class _M3eDropdownState<T> extends State<M3eDropdown<T>>
             ],
           );
         },
-        child: Material(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: enabled ? _toggleMenu : null,
-            borderRadius: BorderRadius.circular(24),
-            child: Padding(
-              padding: widget.compact
-                  ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
-                  : const EdgeInsets.fromLTRB(16, 11, 12, 11),
-              child: Row(
-                mainAxisSize: widget.isExpanded
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
-                children: [
-                  if (widget.isExpanded)
-                    Expanded(child: _buildSelectedDisplay(cs))
-                  else
-                    Flexible(child: _buildSelectedDisplay(cs)),
-                  SizedBox(width: widget.compact ? 4 : 8),
-                  AnimatedRotation(
-                    turns: _isOpen ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: widget.compact ? 16 : 20,
-                      color: cs.onSurfaceVariant,
+        child: widget.customTrigger != null
+            ? InkWell(
+                onTap: enabled ? _toggleMenu : null,
+                borderRadius: BorderRadius.circular(999),
+                child: widget.customTrigger!,
+              )
+            : Material(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: enabled ? _toggleMenu : null,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    padding: widget.compact
+                        ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
+                        : const EdgeInsets.fromLTRB(16, 11, 12, 11),
+                    child: Row(
+                      mainAxisSize: widget.isExpanded
+                          ? MainAxisSize.max
+                          : MainAxisSize.min,
+                      children: [
+                        if (widget.isExpanded)
+                          Expanded(child: _buildSelectedDisplay(cs))
+                        else
+                          Flexible(child: _buildSelectedDisplay(cs)),
+                        SizedBox(width: widget.compact ? 4 : 8),
+                        AnimatedRotation(
+                          turns: _isOpen ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: widget.compact ? 16 : 20,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-class _M3eDropdownItem<T> extends StatelessWidget {
+class _AppDropdownItem<T> extends StatelessWidget {
   final DropdownMenuItem<T> item;
   final bool isSelected;
   final BorderRadius radius;
   final VoidCallback onTap;
 
-  const _M3eDropdownItem({
+  const _AppDropdownItem({
     required this.item,
     required this.isSelected,
     required this.radius,
@@ -359,4 +402,3 @@ class _M3eDropdownItem<T> extends StatelessWidget {
     );
   }
 }
-

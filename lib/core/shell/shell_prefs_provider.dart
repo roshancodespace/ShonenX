@@ -19,7 +19,7 @@ class ShellPrefs {
     this.primaryBar = const ShellBarConfig(
       enabled: true,
       edge: ShellEdge.left,
-      modules: [ShellModule.destinations],
+      modules: [ShellModule.destinations, ShellModule.downloads],
     ),
     this.secondaryBar = const ShellBarConfig(
       enabled: true,
@@ -91,7 +91,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
         const ShellBarConfig(
           enabled: true,
           edge: ShellEdge.left,
-          modules: [ShellModule.destinations],
+          modules: [ShellModule.destinations, ShellModule.downloads],
         );
     var secondary =
         ShellBarConfig.decode(_storage.getString(_secondaryKey)) ??

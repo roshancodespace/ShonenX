@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/theme/theme_color_resolver.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
-import 'package:shonenx/shared/widgets/m3e_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 enum _CreatorMode { seed, palette }
@@ -313,7 +313,7 @@ class _SchemeCreatorSheetState extends ConsumerState<SchemeCreatorSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 2,
-                  child: M3eDropdown<AppThemeVariant>(
+                  child: AppDropdown<AppThemeVariant>(
                     value: _variant,
                     items: AppThemeVariant.values
                         .map(

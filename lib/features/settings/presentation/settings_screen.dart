@@ -17,10 +17,10 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cs = ColorScheme.of(context);
     final l10n = context.l10n;
-    final currentLocaleDisplay =
-        ref.watch(appLocaleProvider.notifier).currentDisplayName;
+    final currentLocaleDisplay = ref
+        .watch(appLocaleProvider.notifier)
+        .currentDisplayName;
 
     return AppScaffold(
       title: l10n.settingsTitle,
@@ -170,13 +170,16 @@ class SettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: l10n.settingsIntegrations,
             child: SettingsNavTile(
-              leading: SvgIcon(
-                '''<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-                    <path d="M0 0h24v24H0z" fill="none" />
-                    <path fill="currentColor" d="M18.59 5.89c-1.23-.57-2.54-.99-3.92-1.23c-.17.3-.37.71-.5 1.04c-1.46-.22-2.91-.22-4.34 0c-.14-.33-.34-.74-.51-1.04c-1.38.24-2.69.66-3.92 1.23c-2.48 3.74-3.15 7.39-2.82 10.98c1.65 1.23 3.24 1.97 4.81 2.46c.39-.53.73-1.1 1.03-1.69c-.57-.21-1.11-.48-1.62-.79c.14-.1.27-.21.4-.31c3.13 1.46 6.52 1.46 9.61 0c.13.11.26.21.4.31c-.51.31-1.06.57-1.62.79c.3.59.64 1.16 1.03 1.69c1.57-.49 3.17-1.23 4.81-2.46c.39-4.17-.67-7.78-2.82-10.98Zm-9.75 8.78c-.94 0-1.71-.87-1.71-1.94s.75-1.94 1.71-1.94s1.72.87 1.71 1.94c0 1.06-.75 1.94-1.71 1.94m6.31 0c-.94 0-1.71-.87-1.71-1.94s.75-1.94 1.71-1.94s1.72.87 1.71 1.94c0 1.06-.75 1.94-1.71 1.94" />
-                  </svg>
-                ''',
-                color: cs.primary,
+              leading: SettingsIconBadge(
+                builder: (color) => SvgIcon(
+                  '''<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
+                      <path d="M0 0h24v24H0z" fill="none" />
+                      <path fill="currentColor" d="M18.59 5.89c-1.23-.57-2.54-.99-3.92-1.23c-.17.3-.37.71-.5 1.04c-1.46-.22-2.91-.22-4.34 0c-.14-.33-.34-.74-.51-1.04c-1.38.24-2.69.66-3.92 1.23c-2.48 3.74-3.15 7.39-2.82 10.98c1.65 1.23 3.24 1.97 4.81 2.46c.39-.53.73-1.1 1.03-1.69c-.57-.21-1.11-.48-1.62-.79c.14-.1.27-.21.4-.31c3.13 1.46 6.52 1.46 9.61 0c.13.11.26.21.4.31c-.51.31-1.06.57-1.62.79c.3.59.64 1.16 1.03 1.69c1.57-.49 3.17-1.23 4.81-2.46c.39-4.17-.67-7.78-2.82-10.98Zm-9.75 8.78c-.94 0-1.71-.87-1.71-1.94s.75-1.94 1.71-1.94s1.72.87 1.71 1.94c0 1.06-.75 1.94-1.71 1.94m6.31 0c-.94 0-1.71-.87-1.71-1.94s.75-1.94 1.71-1.94s1.72.87 1.71 1.94c0 1.06-.75 1.94-1.71 1.94" />
+                    </svg>
+                  ''',
+                  color: color,
+                  size: 22,
+                ),
               ),
               title: l10n.settingsDiscordRpc,
               subtitle: l10n.settingsDiscordRpcSubtitle,
@@ -209,9 +212,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           SettingsSection(
             title: l10n.settingsSupport,
-            children: [
-              SettingsActionTile(
-                leading: SvgIcon(
+            child: SettingsNavTile(
+              leading: SettingsIconBadge(
+                builder: (color) => SvgIcon(
                   '''<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
                       <path d="M0 0h24v24H0z" fill="none" />
                       <path fill="currentColor" d="M12 8.07v-.01c-.01 0-.03.02-.04.03h.02Zm-.02 12.51h.01s.02-.03.03-.04c-.02 0-.03.02-.05.04Zm.03.12s-.03-.02-.05-.02c.01 0 .03.01.04.02Zm2.25-.66c.23-.21.37-.51.4-.82l.78-8.29c-.35-.12-.7-.2-1.1-.2c-.69 0-1.24.24-1.88.51c-.72.31-1.53.66-2.59.66c-.44 0-.88-.06-1.31-.18l.73 7.5c.03.31.17.61.4.82s.53.33.85.33c0 0 1.04.05 1.38.05c.37 0 1.49-.05 1.49-.05c.31 0 .62-.12.85-.33M12.01 8.05l-.02-.02H12v.02Z" />
@@ -219,18 +222,17 @@ class SettingsScreen extends ConsumerWidget {
                       <path fill="currentColor" d="M6.22 7.77c0-.02.01-.05 0-.05z" />
                     </svg>
                   ''',
-                  color: ColorScheme.of(context).primary,
-                  size: 24,
-                ),
-                title: l10n.settingsSupportDevelopment,
-                subtitle: l10n.settingsSupportDevelopmentSubtitle,
-                trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => launchUrl(
-                  Uri.parse('https://buymeacoffee.com/roshan.codespace'),
-                  mode: LaunchMode.externalApplication,
+                  color: color,
+                  size: 22,
                 ),
               ),
-            ],
+              title: l10n.settingsSupportDevelopment,
+              subtitle: l10n.settingsSupportDevelopmentSubtitle,
+              onTap: () => launchUrl(
+                Uri.parse('https://buymeacoffee.com/roshan.codespace'),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
           ),
           const SizedBox(height: 40),
         ],

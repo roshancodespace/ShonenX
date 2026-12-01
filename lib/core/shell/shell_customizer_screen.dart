@@ -42,6 +42,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
     ShellModule.profile => Icons.account_circle_outlined,
     ShellModule.greeting => Icons.waving_hand_outlined,
     ShellModule.destinations => Icons.explore_outlined,
+    ShellModule.downloads => Icons.download_outlined,
     ShellModule.selectables => Icons.swap_horiz_rounded,
     ShellModule.actions => Icons.tune_rounded,
     ShellModule.spacer => Icons.space_bar_rounded,

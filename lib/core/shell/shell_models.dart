@@ -36,6 +36,7 @@ enum ShellModule {
   profile('Profile'),
   greeting('Greeting'),
   destinations('Navigation'),
+  downloads('Downloads'),
   selectables('Media Switcher'),
   actions('Actions'),
   spacer('Spacer');
@@ -125,7 +126,7 @@ class ShellPreset {
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
-        modules: [ShellModule.destinations],
+        modules: [ShellModule.destinations, ShellModule.downloads],
       ),
       secondaryBar: ShellBarConfig(
         enabled: true,
@@ -150,7 +151,7 @@ class ShellPreset {
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
-        modules: [ShellModule.destinations],
+        modules: [ShellModule.destinations, ShellModule.downloads],
       ),
       secondaryBar: ShellBarConfig(
         enabled: true,
@@ -175,7 +176,7 @@ class ShellPreset {
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
-        modules: [ShellModule.destinations],
+        modules: [ShellModule.destinations, ShellModule.downloads],
       ),
       secondaryBar: ShellBarConfig(
         enabled: true,
@@ -203,6 +204,7 @@ class ShellPreset {
         modules: [
           ShellModule.profile,
           ShellModule.destinations,
+          ShellModule.downloads,
           ShellModule.selectables,
           ShellModule.actions,
         ],
@@ -223,7 +225,7 @@ class ShellPreset {
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
-        modules: [ShellModule.destinations],
+        modules: [ShellModule.destinations, ShellModule.downloads],
       ),
       secondaryBar: ShellBarConfig(
         enabled: true,
@@ -248,7 +250,7 @@ class ShellPreset {
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
-        modules: [ShellModule.destinations],
+        modules: [ShellModule.destinations, ShellModule.downloads],
       ),
       secondaryBar: ShellBarConfig(
         enabled: true,

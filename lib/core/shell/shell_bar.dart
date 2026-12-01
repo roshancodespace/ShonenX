@@ -8,11 +8,15 @@ import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
+import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
@@ -115,20 +119,32 @@ class ShellBar extends ConsumerWidget {
           destinations: [
             for (var i = 0; i < destinations.length; i++)
               NavigationDestination(
+                icon: Icon(destinations[i].icon, color: shellTheme.inactiveFg),
+                selectedIcon: Icon(
+                  destinations[i].icon,
+                  color: shellTheme.activeFg,
+                ),
+                label: destinations[i].label,
+              ),
+            if (config.has(ShellModule.downloads))
+              NavigationDestination(
                 icon: Badge(
-                  isLabelVisible: i == 3 && activeDownloads > 0,
+                  isLabelVisible: activeDownloads > 0,
                   label: Text('$activeDownloads'),
                   child: Icon(
-                    destinations[i].icon,
+                    Icons.download_outlined,
                     color: shellTheme.inactiveFg,
                   ),
                 ),
                 selectedIcon: Badge(
-                  isLabelVisible: i == 3 && activeDownloads > 0,
+                  isLabelVisible: activeDownloads > 0,
                   label: Text('$activeDownloads'),
-                  child: Icon(destinations[i].icon, color: shellTheme.activeFg),
+                  child: Icon(
+                    Icons.download_rounded,
+                    color: shellTheme.activeFg,
+                  ),
                 ),
-                label: destinations[i].label,
+                label: context.l10n.navDownloads,
               ),
           ],
         ),
@@ -176,25 +192,39 @@ class ShellBar extends ConsumerWidget {
           destinations: [
             for (var i = 0; i < destinations.length; i++)
               NavigationRailDestination(
+                icon: Icon(
+                  destinations[i].icon,
+                  size: shellTheme.iconSize,
+                  color: shellTheme.inactiveFg,
+                ),
+                selectedIcon: Icon(
+                  destinations[i].icon,
+                  size: shellTheme.iconSize,
+                  color: shellTheme.activeFg,
+                ),
+                label: Text(destinations[i].label),
+              ),
+            if (config.has(ShellModule.downloads))
+              NavigationRailDestination(
                 icon: Badge(
-                  isLabelVisible: i == 3 && activeDownloads > 0,
+                  isLabelVisible: activeDownloads > 0,
                   label: Text('$activeDownloads'),
                   child: Icon(
-                    destinations[i].icon,
+                    Icons.download_outlined,
                     size: shellTheme.iconSize,
                     color: shellTheme.inactiveFg,
                   ),
                 ),
                 selectedIcon: Badge(
-                  isLabelVisible: i == 3 && activeDownloads > 0,
+                  isLabelVisible: activeDownloads > 0,
                   label: Text('$activeDownloads'),
                   child: Icon(
-                    destinations[i].icon,
+                    Icons.download_rounded,
                     size: shellTheme.iconSize,
                     color: shellTheme.activeFg,
                   ),
                 ),
-                label: Text(destinations[i].label),
+                label: Text(context.l10n.navDownloads),
               ),
           ],
         ),
@@ -281,6 +311,15 @@ class ShellBar extends ConsumerWidget {
       ],
     );
 
+    final discoveryPrefs = ref.watch(discoveryPrefsProvider);
+    final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
+    final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
+    final discoveryTooltip = isTrackerMode
+        ? (discoveryPrefs.metadataTrackerId == null
+              ? 'Discovery mode: Auto (${trackerTypeMeta.displayName})'
+              : 'Discovery mode: ${trackerTypeMeta.displayName}')
+        : 'Discovery mode: Extensions';
+
     Widget buildActions({bool compactMenu = false}) {
       if (compactMenu || effectiveEdge.isVertical) {
         return _ActionsMenuButton(
@@ -293,12 +332,17 @@ class ShellBar extends ConsumerWidget {
         children: [
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: 'Discovery Mode',
-            icon: Icon(
-              Icons.explore_outlined,
-              size: 20,
-              color: shellTheme.inactiveFg,
-            ),
+            tooltip: discoveryTooltip,
+            icon: isTrackerMode
+                ? trackerTypeMeta.getIconWidget(
+                    size: 20,
+                    color: shellTheme.activeFg,
+                  )
+                : Icon(
+                    Icons.extension_outlined,
+                    size: 20,
+                    color: shellTheme.inactiveFg,
+                  ),
             onPressed: previewMode
                 ? null
                 : () => DiscoveryModeSheet.show(context),
@@ -388,6 +432,19 @@ class ShellBar extends ConsumerWidget {
           return buildGreetingText();
         case ShellModule.destinations:
           return buildNavItems(vertical: vertical);
+        case ShellModule.downloads:
+          return _PillNavItem(
+            icon: activeIndex == 3
+                ? Icons.download_rounded
+                : Icons.download_outlined,
+            label: context.l10n.navDownloads,
+            active: activeIndex == 3,
+            badgeCount: activeDownloads,
+            vertical: vertical,
+            theme: shellTheme,
+            radius: BorderRadius.circular(shellTheme.innerRadius),
+            onTap: () => onDestinationTap(3),
+          );
         case ShellModule.selectables:
           if (vertical) return null;
           return buildSelectables();
@@ -445,7 +502,13 @@ class ShellBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         child: SizedBox(
           width: shellTheme.sideRailWidth - 12,
-          child: Column(mainAxisSize: MainAxisSize.min, children: verticalChildren),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: verticalChildren,
+            ),
+          ),
         ),
       );
 
@@ -492,39 +555,29 @@ class ShellBar extends ConsumerWidget {
 
         if (groups.isEmpty) return const SizedBox.shrink();
 
-        // If no spacer or narrow, render one clean island
+        final horizontalPad = isDocked ? 28.0 : (isHug ? 20.0 : 28.0);
+        final availWidth = (w - horizontalPad).clamp(0.0, double.infinity);
+
         if (groups.length == 1 || mergeIslands) {
+          final all = [for (final g in groups) ...g];
           final merged = ShellIsland(
             theme: shellTheme,
             layoutMode: layoutMode,
             edge: effectiveEdge,
             hugCurveRadius: shellPrefs.hugCurveRadius,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: groups.length > 1
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: [
-                for (var gi = 0; gi < groups.length; gi++) ...[
-                  if (gi > 0 && !(gi == 1 && groups[0].length > 1))
-                    const Spacer(),
-                  for (var wi = 0; wi < groups[gi].length; wi++) ...[
-                    if (wi > 0) const SizedBox(width: 8),
-                    if (gi == 0 &&
-                        groups.length > 1 &&
-                        groups[gi].length > 1 &&
-                        wi == groups[gi].length - 1)
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: groups[gi][wi],
-                        ),
-                      )
-                    else
-                      groups[gi][wi],
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < all.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    all[i],
                   ],
                 ],
-              ],
+              ),
             ),
           );
           if (isDocked) {
@@ -532,7 +585,10 @@ class ShellBar extends ConsumerWidget {
               radius: BorderRadius.zero,
               child: Container(
                 color: shellTheme.barColor,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 child: Align(alignment: Alignment.centerLeft, child: merged),
               ),
             );
@@ -553,37 +609,42 @@ class ShellBar extends ConsumerWidget {
           );
         }
 
-        // Multiple groups separated by Spacers -> separate ShellIslands with Spacer()!
-        final row = Row(
-          crossAxisAlignment: isHug
-              ? (effectiveEdge == ShellEdge.top
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end)
-              : CrossAxisAlignment.center,
-          children: [
-            for (var i = 0; i < groups.length; i++) ...[
-              if (i > 0) const Spacer(),
-              ShellIsland(
-                theme: shellTheme,
-                layoutMode: layoutMode,
-                edge: effectiveEdge,
-                hugCurveRadius: shellPrefs.hugCurveRadius,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var j = 0; j < groups[i].length; j++) ...[
-                      if (j > 0) const SizedBox(width: 10),
-                      groups[i][j],
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
+        final row = SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: availWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: isHug
+                  ? (effectiveEdge == ShellEdge.top
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.end)
+                  : CrossAxisAlignment.center,
+              children: [
+                for (var i = 0; i < groups.length; i++)
+                  ShellIsland(
+                    theme: shellTheme,
+                    layoutMode: layoutMode,
+                    edge: effectiveEdge,
+                    hugCurveRadius: shellPrefs.hugCurveRadius,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var j = 0; j < groups[i].length; j++) ...[
+                          if (j > 0) const SizedBox(width: 10),
+                          groups[i][j],
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
 
         if (isDocked) {
@@ -720,51 +781,78 @@ class _PillNavItem extends StatelessWidget {
   }
 }
 
-class _ActionsMenuButton extends StatelessWidget {
+class _ActionsMenuButton extends ConsumerWidget {
   final Color color;
   final bool previewMode;
 
   const _ActionsMenuButton({required this.color, required this.previewMode});
 
   @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      tooltip: 'Menu',
-      enabled: !previewMode,
-      icon: Icon(Icons.menu_rounded, color: color, size: 22),
-      onSelected: (value) {
-        switch (value) {
-          case 0:
-            DiscoveryModeSheet.show(context);
-          case 1:
-            context.pushCalendar();
-          case 2:
-            context.pushSettings();
-        }
-      },
-      itemBuilder: (context) => [
-        const PopupMenuItem(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final discoveryPrefs = ref.watch(discoveryPrefsProvider);
+    final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
+    final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
+
+    return AppDropdown<int>(
+      value: null,
+      isExpanded: false,
+      customTrigger: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(Icons.menu_rounded, color: color, size: 22),
+      ),
+      onChanged: previewMode
+          ? null
+          : (value) {
+              switch (value) {
+                case 0:
+                  DiscoveryModeSheet.show(context);
+                case 1:
+                  context.pushCalendar();
+                case 2:
+                  context.pushSettings();
+              }
+            },
+      items: [
+        DropdownMenuItem(
           value: 0,
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.explore_outlined),
-            title: Text('Discovery Mode'),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              isTrackerMode
+                  ? trackerTypeMeta.getIconWidget(size: 18, color: cs.primary)
+                  : Icon(Icons.extension_outlined, size: 18, color: cs.primary),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  isTrackerMode
+                      ? 'Discovery (${trackerTypeMeta.displayName})'
+                      : 'Discovery (Source)',
+                ),
+              ),
+            ],
           ),
         ),
-        const PopupMenuItem(
+        const DropdownMenuItem(
           value: 1,
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.calendar_month_outlined),
-            title: Text('Calendar'),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.calendar_month_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Calendar'),
+            ],
           ),
         ),
-        PopupMenuItem(
+        DropdownMenuItem(
           value: 2,
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.settings_outlined),
-            title: Text(context.l10n.settingsTitle),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.settings_outlined, size: 18),
+              const SizedBox(width: 10),
+              Text(context.l10n.settingsTitle),
+            ],
           ),
         ),
       ],

@@ -15,7 +15,7 @@ import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/m3e_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 
 import 'widgets/extension_guide_sheet.dart';
@@ -246,7 +246,7 @@ class _ExtensionsSettingsScreenState
       'Sora',
     ];
 
-    return M3eDropdown<String>(
+    return AppDropdown<String>(
       value: _selectedEngineFilter,
       isExpanded: false,
       compact: true,
@@ -278,7 +278,7 @@ class _ExtensionsSettingsScreenState
         ? _selectedLangFilter
         : 'All';
 
-    return M3eDropdown<String>(
+    return AppDropdown<String>(
       value: safeValue,
       isExpanded: false,
       compact: true,

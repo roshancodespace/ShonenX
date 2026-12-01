@@ -131,9 +131,7 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
           clean.contains('#=#') ||
           RegExp(r'^[#=\-O\s\d.%]+$').hasMatch(clean)) {
         // Still try extracting percentage before skipping
-        final pctOnly = RegExp(
-          r'(\d{1,3}(?:\.\d+)?)\s*%',
-        ).firstMatch(clean);
+        final pctOnly = RegExp(r'(\d{1,3}(?:\.\d+)?)\s*%').firstMatch(clean);
         if (pctOnly != null) {
           final pct = double.tryParse(pctOnly.group(1) ?? '');
           if (pct != null) {
@@ -246,7 +244,7 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
       final localScript = File('${Directory.current.path}/install.sh');
       final scriptCmd = localScript.existsSync()
           ? 'bash "${localScript.path}" --install --skip-deps $repoArg $tagArg'
-          : 'curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | bash -s -- --install --skip-deps $repoArg $tagArg';
+          : '(curl -fsSL "https://raw.githubusercontent.com/$repo/main/install.sh" || curl -fsSL "https://raw.githubusercontent.com/roshancodespace/ShonenX/main/install.sh") | bash -s -- --install --skip-deps $repoArg $tagArg';
 
       // Use setsid so the entire subshell and children belong to a single killable process group
       Process process;
@@ -430,7 +428,10 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
                     const SizedBox(height: 2),
                     Text(
                       'Linux 64-bit • Quick Update',
-                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -461,7 +462,10 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
 
         // Smooth progress bar
         if (_isUpdating) ...[
-          AppProgressIndicator(type: AppProgressType.linear, value: _downloadProgress > 0 ? _downloadProgress : null),
+          AppProgressIndicator(
+            type: AppProgressType.linear,
+            value: _downloadProgress > 0 ? _downloadProgress : null,
+          ),
           const SizedBox(height: 8),
         ],
 

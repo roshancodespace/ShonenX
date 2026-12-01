@@ -17,6 +17,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_pill_nav.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
@@ -105,10 +106,12 @@ class ShellBar extends ConsumerWidget {
     if (isDocked &&
         effectiveEdge.isHorizontal &&
         config.has(ShellModule.destinations) &&
-        config.modules.where((m) => m != ShellModule.spacer).length <= 2) {
+        !config.has(ShellModule.spacer) &&
+        config.modules.length <= 2) {
       return shellTheme.wrapBlur(
         radius: BorderRadius.zero,
         child: NavigationBar(
+          height: 64,
           selectedIndex: activeIndex,
           onDestinationSelected: onDestinationTap,
           backgroundColor: shellTheme.barColor,
@@ -151,11 +154,12 @@ class ShellBar extends ConsumerWidget {
       );
     }
 
-    // Material NavigationRail (vertical)
-    if (effectiveEdge.isVertical &&
+    // Docked Material NavigationRail (vertical)
+    if (isDocked &&
+        effectiveEdge.isVertical &&
         config.has(ShellModule.destinations) &&
-        (isDocked || shellTheme.useNavigationRail) &&
-        !isHug) {
+        !config.has(ShellModule.spacer) &&
+        config.modules.length <= 2) {
       final railRadius = BorderRadius.circular(shellTheme.outerRadius);
       final rail = shellTheme.wrapBlur(
         radius: isDocked ? BorderRadius.zero : railRadius,
@@ -371,18 +375,41 @@ class ShellBar extends ConsumerWidget {
       );
     }
 
+    Widget buildPill({
+      required IconData icon,
+      required String label,
+      required bool active,
+      required bool vertical,
+      required VoidCallback onTap,
+      int badgeCount = 0,
+      bool alwaysShowLabel = false,
+    }) {
+      return AppPillNavItem(
+        icon: icon,
+        label: label,
+        active: active,
+        badgeCount: badgeCount,
+        vertical: vertical,
+        alwaysShowLabel: alwaysShowLabel,
+        activeBg: shellTheme.activeBg,
+        activeFg: shellTheme.activeFg,
+        inactiveFg: shellTheme.inactiveFg,
+        radius: BorderRadius.circular(shellTheme.innerRadius),
+        iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 4,
+        showDotIndicator: shellTheme.showDotIndicator,
+        onTap: onTap,
+      );
+    }
+
     Widget buildNavItems({required bool vertical}) {
-      final radius = BorderRadius.circular(shellTheme.innerRadius);
       final children = [
         for (var i = 0; i < destinations.length; i++)
-          _PillNavItem(
+          buildPill(
             icon: destinations[i].icon,
             label: destinations[i].label,
             active: activeIndex == i,
             badgeCount: i == 3 ? activeDownloads : 0,
             vertical: vertical,
-            theme: shellTheme,
-            radius: radius,
             onTap: () => onDestinationTap(i),
           ),
       ];
@@ -393,22 +420,18 @@ class ShellBar extends ConsumerWidget {
 
     Widget? buildSelectables() {
       if (selectables == null || selectables.items.isEmpty) return null;
-      final radius = BorderRadius.circular(shellTheme.innerRadius);
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final item in selectables.items)
-              _PillNavItem(
+              buildPill(
                 icon: item.icon,
                 label: item.label,
                 active: item.id == selectables.selectedId,
-                badgeCount: 0,
                 vertical: false,
                 alwaysShowLabel: true,
-                theme: shellTheme,
-                radius: radius,
                 onTap: () => selectables.onSelected(item.id),
               ),
           ],
@@ -433,7 +456,7 @@ class ShellBar extends ConsumerWidget {
         case ShellModule.destinations:
           return buildNavItems(vertical: vertical);
         case ShellModule.downloads:
-          return _PillNavItem(
+          return buildPill(
             icon: activeIndex == 3
                 ? Icons.download_rounded
                 : Icons.download_outlined,
@@ -441,8 +464,6 @@ class ShellBar extends ConsumerWidget {
             active: activeIndex == 3,
             badgeCount: activeDownloads,
             vertical: vertical,
-            theme: shellTheme,
-            radius: BorderRadius.circular(shellTheme.innerRadius),
             onTap: () => onDestinationTap(3),
           );
         case ShellModule.selectables:
@@ -455,16 +476,21 @@ class ShellBar extends ConsumerWidget {
       }
     }
 
-    // Build ordered groups split by ShellModule.spacer
-    List<List<Widget>> splitIntoGroups({
+    // Build ordered segments: widget list (one island) or null (Spacer).
+    List<List<Widget>?> buildSegments({
       required bool vertical,
       required bool collapseActions,
       required bool hideGreeting,
     }) {
-      final groups = <List<Widget>>[[]];
+      final segments = <List<Widget>?>[];
+      var current = <Widget>[];
       for (final m in config.modules) {
         if (m == ShellModule.spacer) {
-          if (groups.last.isNotEmpty) groups.add([]);
+          if (current.isNotEmpty) {
+            segments.add(current);
+            current = <Widget>[];
+          }
+          segments.add(null);
           continue;
         }
         final w = renderModule(
@@ -473,70 +499,127 @@ class ShellBar extends ConsumerWidget {
           collapseActions: collapseActions,
           hideGreeting: hideGreeting,
         );
-        if (w != null) groups.last.add(w);
+        if (w != null) current.add(w);
       }
-      groups.removeWhere((g) => g.isEmpty);
-      return groups;
+      if (current.isNotEmpty) segments.add(current);
+      return segments;
     }
 
     if (effectiveEdge.isVertical) {
-      final groups = splitIntoGroups(
+      final segments = buildSegments(
         vertical: true,
         collapseActions: true,
         hideGreeting: true,
       );
-      final verticalChildren = <Widget>[];
-      for (var i = 0; i < groups.length; i++) {
-        if (i > 0) verticalChildren.add(const SizedBox(height: 16));
-        for (var j = 0; j < groups[i].length; j++) {
-          if (j > 0) verticalChildren.add(const SizedBox(height: 8));
-          verticalChildren.add(groups[i][j]);
+      final groups = segments.whereType<List<Widget>>().toList();
+      if (groups.isEmpty) return const SizedBox.shrink();
+      final hasSpacer = segments.contains(null);
+
+      Widget buildVerticalIsland(List<Widget> items) {
+        return ShellIsland(
+          theme: shellTheme,
+          layoutMode: layoutMode,
+          edge: effectiveEdge,
+          hugCurveRadius: shellPrefs.hugCurveRadius,
+          padding: const EdgeInsets.all(6),
+          child: SizedBox(
+            width: shellTheme.sideRailWidth - 12,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var j = 0; j < items.length; j++) ...[
+                  if (j > 0) const SizedBox(height: 8),
+                  items[j],
+                ],
+              ],
+            ),
+          ),
+        );
+      }
+
+      final Widget verticalContent;
+      if (!hasSpacer) {
+        final island = SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: buildVerticalIsland(groups.first),
+        );
+        if (isDocked) {
+          return Container(
+            width: shellTheme.sideRailWidth,
+            color: shellTheme.barColor,
+            child: Center(child: island),
+          );
+        }
+        if (isHug) {
+          return Center(widthFactor: 1.0, child: island);
+        }
+        final isLeft = effectiveEdge == ShellEdge.left;
+        final singleAlign = switch (config.alignment) {
+          ShellBarAlignment.start =>
+            isLeft ? Alignment.topLeft : Alignment.topRight,
+          ShellBarAlignment.end =>
+            isLeft ? Alignment.bottomLeft : Alignment.bottomRight,
+          ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
+            isLeft ? Alignment.centerLeft : Alignment.centerRight,
+        };
+        verticalContent = Align(alignment: singleAlign, child: island);
+      } else {
+        final mainAlign = switch (config.alignment) {
+          ShellBarAlignment.start => MainAxisAlignment.start,
+          ShellBarAlignment.center => MainAxisAlignment.center,
+          ShellBarAlignment.end => MainAxisAlignment.end,
+          ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
+        };
+        final useFlexSpacers =
+            config.alignment == ShellBarAlignment.spaceBetween;
+        verticalContent = LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    mainAxisAlignment: mainAlign,
+                    children: useFlexSpacers
+                        ? [
+                            for (final seg in segments)
+                              if (seg == null)
+                                const Spacer()
+                              else
+                                buildVerticalIsland(seg),
+                          ]
+                        : [
+                            for (var i = 0; i < groups.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 12),
+                              buildVerticalIsland(groups[i]),
+                            ],
+                          ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+        if (isDocked) {
+          return Container(
+            width: shellTheme.sideRailWidth,
+            color: shellTheme.barColor,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: verticalContent,
+          );
+        }
+        if (isHug) {
+          return Center(widthFactor: 1.0, child: verticalContent);
         }
       }
 
-      final island = ShellIsland(
-        theme: shellTheme,
-        layoutMode: layoutMode,
-        edge: effectiveEdge,
-        hugCurveRadius: shellPrefs.hugCurveRadius,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-        child: SizedBox(
-          width: shellTheme.sideRailWidth - 12,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: verticalChildren,
-            ),
-          ),
-        ),
-      );
-
-      if (isDocked) {
-        return Container(
-          width: shellTheme.sideRailWidth,
-          color: shellTheme.barColor,
-          child: Center(child: island),
-        );
-      }
-      if (isHug) {
-        return Center(widthFactor: 1.0, child: island);
-      }
       return SafeArea(
         left: effectiveEdge == ShellEdge.left,
         right: effectiveEdge == ShellEdge.right,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          child: Align(
-            alignment: shellTheme.compactSideRail
-                ? (effectiveEdge == ShellEdge.left
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight)
-                : (effectiveEdge == ShellEdge.left
-                      ? Alignment.topLeft
-                      : Alignment.topRight),
-            child: island,
-          ),
+          child: verticalContent,
         ),
       );
     }
@@ -547,25 +630,27 @@ class ShellBar extends ConsumerWidget {
         final w = constraints.maxWidth;
         final tight = w < 320;
         final mergeIslands = w < (isHug ? 410 : 320);
-        final groups = splitIntoGroups(
+        final segments = buildSegments(
           vertical: false,
           collapseActions: tight,
           hideGreeting: tight,
         );
+        final groups = segments.whereType<List<Widget>>().toList();
+        final hasSpacer = segments.contains(null);
 
         if (groups.isEmpty) return const SizedBox.shrink();
 
-        final horizontalPad = isDocked ? 28.0 : (isHug ? 20.0 : 28.0);
+        final horizontalPad = isDocked ? 24.0 : (isHug ? 20.0 : 24.0);
         final availWidth = (w - horizontalPad).clamp(0.0, double.infinity);
 
-        if (groups.length == 1 || mergeIslands) {
+        if (!hasSpacer || mergeIslands) {
           final all = [for (final g in groups) ...g];
           final merged = ShellIsland(
             theme: shellTheme,
             layoutMode: layoutMode,
             edge: effectiveEdge,
             hugCurveRadius: shellPrefs.hugCurveRadius,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.all(5),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -580,69 +665,103 @@ class ShellBar extends ConsumerWidget {
               ),
             ),
           );
+          final hAlign = switch (config.alignment) {
+            ShellBarAlignment.start => Alignment.centerLeft,
+            ShellBarAlignment.end => Alignment.centerRight,
+            ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
+              isDocked ? Alignment.centerLeft : Alignment.center,
+          };
           if (isDocked) {
             return shellTheme.wrapBlur(
               radius: BorderRadius.zero,
               child: Container(
                 color: shellTheme.barColor,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
+                  horizontal: 12,
+                  vertical: 4,
                 ),
-                child: Align(alignment: Alignment.centerLeft, child: merged),
+                child: Align(alignment: hAlign, child: merged),
               ),
             );
           }
           if (isHug) {
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Align(alignment: Alignment.topCenter, child: merged),
+              child: Align(
+                alignment: switch (config.alignment) {
+                  ShellBarAlignment.start => Alignment.topLeft,
+                  ShellBarAlignment.end => Alignment.topRight,
+                  ShellBarAlignment.center ||
+                  ShellBarAlignment.spaceBetween => Alignment.topCenter,
+                },
+                child: merged,
+              ),
             );
           }
           return SafeArea(
             top: effectiveEdge == ShellEdge.top,
             bottom: effectiveEdge == ShellEdge.bottom,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Center(heightFactor: 1.0, child: merged),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Align(alignment: hAlign, heightFactor: 1.0, child: merged),
             ),
           );
         }
+
+        final hMainAlign = switch (config.alignment) {
+          ShellBarAlignment.start => MainAxisAlignment.start,
+          ShellBarAlignment.center => MainAxisAlignment.center,
+          ShellBarAlignment.end => MainAxisAlignment.end,
+          ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
+        };
+        final useHorizontalFlex =
+            config.alignment == ShellBarAlignment.spaceBetween;
+
+        Widget buildHorizontalIsland(List<Widget> seg) => ShellIsland(
+          theme: shellTheme,
+          layoutMode: layoutMode,
+          edge: effectiveEdge,
+          hugCurveRadius: shellPrefs.hugCurveRadius,
+          padding: const EdgeInsets.all(5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var j = 0; j < seg.length; j++) ...[
+                if (j > 0) const SizedBox(width: 10),
+                seg[j],
+              ],
+            ],
+          ),
+        );
 
         final row = SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: availWidth),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: isHug
-                  ? (effectiveEdge == ShellEdge.top
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.end)
-                  : CrossAxisAlignment.center,
-              children: [
-                for (var i = 0; i < groups.length; i++)
-                  ShellIsland(
-                    theme: shellTheme,
-                    layoutMode: layoutMode,
-                    edge: effectiveEdge,
-                    hugCurveRadius: shellPrefs.hugCurveRadius,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var j = 0; j < groups[i].length; j++) ...[
-                          if (j > 0) const SizedBox(width: 10),
-                          groups[i][j],
+            child: IntrinsicWidth(
+              child: Row(
+                mainAxisAlignment: hMainAlign,
+                crossAxisAlignment: isHug
+                    ? (effectiveEdge == ShellEdge.top
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.end)
+                    : CrossAxisAlignment.center,
+                children: useHorizontalFlex
+                    ? [
+                        for (final seg in segments)
+                          if (seg == null)
+                            const Spacer()
+                          else
+                            buildHorizontalIsland(seg),
+                      ]
+                    : [
+                        for (var i = 0; i < groups.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          buildHorizontalIsland(groups[i]),
                         ],
                       ],
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         );
@@ -652,7 +771,7 @@ class ShellBar extends ConsumerWidget {
             radius: BorderRadius.zero,
             child: Container(
               color: shellTheme.barColor,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: row,
             ),
           );
@@ -667,116 +786,11 @@ class ShellBar extends ConsumerWidget {
           top: effectiveEdge == ShellEdge.top,
           bottom: effectiveEdge == ShellEdge.bottom,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: row,
           ),
         );
       },
-    );
-  }
-}
-
-class _PillNavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final int badgeCount;
-  final bool vertical;
-  final bool alwaysShowLabel;
-  final ShellTheme theme;
-  final BorderRadius radius;
-  final VoidCallback onTap;
-
-  const _PillNavItem({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.badgeCount,
-    required this.vertical,
-    this.alwaysShowLabel = false,
-    required this.theme,
-    required this.radius,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = active ? theme.activeFg : theme.inactiveFg;
-    final showLabel = alwaysShowLabel || active;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        width: vertical ? double.infinity : null,
-        padding: vertical
-            ? const EdgeInsets.symmetric(vertical: 12, horizontal: 6)
-            : EdgeInsets.symmetric(
-                horizontal: showLabel ? 14 : 12,
-                vertical: 9,
-              ),
-        decoration: BoxDecoration(
-          color: active ? theme.activeBg : Colors.transparent,
-          borderRadius: radius,
-        ),
-        child: vertical
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Badge(
-                    isLabelVisible: badgeCount > 0,
-                    label: Text('$badgeCount'),
-                    child: Icon(icon, size: theme.iconSize, color: fg),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(height: 8),
-                    RotatedBox(
-                      quarterTurns: -1,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: fg, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                  if (theme.showDotIndicator && active) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: fg,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ],
-                ],
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Badge(
-                    isLabelVisible: badgeCount > 0,
-                    label: Text('$badgeCount'),
-                    child: Icon(icon, size: theme.iconSize - 2, color: fg),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: fg,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-      ),
     );
   }
 }

@@ -7,7 +7,7 @@ import 'package:shonenx/features/settings/presentation/widgets/appearance_sheet.
 import 'package:shonenx/features/settings/presentation/widgets/card_style_picker.dart';
 import 'package:shonenx/features/settings/presentation/widgets/episode_mode_picker.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
-import 'package:shonenx/core/shell/shell_customizer_screen.dart';
+import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/sheet_physics_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -89,8 +89,6 @@ class UiSettingsScreen extends ConsumerWidget {
             ],
           ),
 
-
-
           SettingsSection(
             title: l10n.uiSettingsMediaCards,
             children: [
@@ -98,9 +96,7 @@ class UiSettingsScreen extends ConsumerWidget {
                 icon: Icons.style_outlined,
                 title: l10n.uiSettingsCardStyleTitle,
                 subtitle: l10n.uiSettingsCardStyleSubtitle,
-                trailing: SettingsValueChip(
-                  label: prefs.cardStyle.displayName,
-                ),
+                trailing: SettingsValueChip(label: prefs.cardStyle.displayName),
                 onTap: () => showCardStyleSheet(context, ref, notifier, theme),
               ),
               SettingsActionTile(
@@ -149,7 +145,7 @@ class UiSettingsScreen extends ConsumerWidget {
                 label:
                     '${ref.watch(shellPrefsProvider.select((p) => p.layoutMode.label))} • ${ref.watch(shellPrefsProvider.select((p) => p.style.label))}',
               ),
-              onTap: () => ShellCustomizerScreen.open(context),
+              onTap: () => context.pushSettingsShellCustomizer(),
             ),
           ),
         ],

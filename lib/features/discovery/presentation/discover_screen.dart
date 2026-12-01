@@ -1,3 +1,4 @@
+import 'package:shonenx/core/shell/app_shell.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -167,35 +168,37 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     Future.microtask(() {
       try {
         if (!mounted || Navigator.of(context).canPop()) return;
-        ref.read(navBarProvider.notifier).setSelectables(
-          NavBarSelectables(
-            items: _supportedMediaTypes
-                .map(
-                  (t) => NavBarSelectableItem(
-                    id: t.name,
-                    label: t == MediaType.TV ? 'TV' : t.displayName,
-                    icon: _iconFor(t),
-                  ),
-                )
-                .toList(),
-            selectedId: _selectedType.name,
-            onSelected: (id) {
-              final next = _supportedMediaTypes.firstWhere(
-                (t) => t.name == id,
-                orElse: () => _selectedType,
-              );
-              if (next != _selectedType) {
-                setState(() {
-                  _selectedType = next;
-                  _selectedSources.clear();
-                });
-                _syncNavSelectables();
-                _resetScroll();
-              }
-            },
-          ),
-          branchIndex: 1,
-        );
+        ref
+            .read(navBarProvider.notifier)
+            .setSelectables(
+              NavBarSelectables(
+                items: _supportedMediaTypes
+                    .map(
+                      (t) => NavBarSelectableItem(
+                        id: t.name,
+                        label: t == MediaType.TV ? 'TV' : t.displayName,
+                        icon: _iconFor(t),
+                      ),
+                    )
+                    .toList(),
+                selectedId: _selectedType.name,
+                onSelected: (id) {
+                  final next = _supportedMediaTypes.firstWhere(
+                    (t) => t.name == id,
+                    orElse: () => _selectedType,
+                  );
+                  if (next != _selectedType) {
+                    setState(() {
+                      _selectedType = next;
+                      _selectedSources.clear();
+                    });
+                    _syncNavSelectables();
+                    _resetScroll();
+                  }
+                },
+              ),
+              branchIndex: 1,
+            );
       } catch (_) {}
     });
   }
@@ -446,7 +449,12 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16 + ShellFloatingInsets.of(context).top,
+                16,
+                8,
+              ),
               child: UnifiedSearchBar(
                 controller: _searchController,
                 focusNode: _searchFocusNode,

@@ -104,6 +104,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
 
     return AppScaffold(
+      showBackButton: false,
       title: viewState.status.getLocalizedLabelForMedia(
         context,
         viewState.mediaType,
@@ -145,7 +146,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ],
               onSelectionChanged: (sel) {
                 if (sel.isNotEmpty) {
-                  ref.read(libraryViewStateProvider.notifier).setMode(sel.first);
+                  ref
+                      .read(libraryViewStateProvider.notifier)
+                      .setMode(sel.first);
                 }
               },
             ),
@@ -160,4 +163,3 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 }
-

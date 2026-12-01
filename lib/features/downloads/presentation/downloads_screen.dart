@@ -73,6 +73,7 @@ class DownloadsScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 2,
       child: AppScaffold(
+        showBackButton: false,
         title: context.l10n.downloadsTitle,
         barBottom: TabBar(
           indicatorColor: colors.primary,
@@ -94,7 +95,10 @@ class DownloadsScreen extends ConsumerWidget {
             // Queue Tab
             tasksAsync.when(
               loading: () => const Center(
-                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                child: AppProgressIndicator(
+                  type: AppProgressType.circular,
+                  strokeWidth: 2,
+                ),
               ),
               error: (err, _) => Center(child: Text('Error: $err')),
               data: (tasks) {
@@ -225,7 +229,9 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
                 if (status == DownloadStatus.downloading)
                   AppProgressIndicator(
                     type: AppProgressType.circular,
-                    value: (task.totalBytes > 0 || (task.isManga && task.pageUrls.isNotEmpty))
+                    value:
+                        (task.totalBytes > 0 ||
+                            (task.isManga && task.pageUrls.isNotEmpty))
                         ? task.progress
                         : null,
                     strokeWidth: 2.5,
@@ -286,11 +292,15 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
                   const SizedBox(height: 10),
                   AppProgressIndicator(
                     type: AppProgressType.linear,
-                    value: (task.totalBytes > 0 || (task.isManga && task.pageUrls.isNotEmpty))
+                    value:
+                        (task.totalBytes > 0 ||
+                            (task.isManga && task.pageUrls.isNotEmpty))
                         ? task.progress
                         : null,
                     height: 3.5,
-                    style: (status == DownloadStatus.downloading) ? AppProgressStyle.wavy : AppProgressStyle.classic,
+                    style: (status == DownloadStatus.downloading)
+                        ? AppProgressStyle.wavy
+                        : AppProgressStyle.classic,
                     color: _progressColor(status, colors),
                     trackColor: colors.surfaceContainerHighest.withValues(
                       alpha: 0.55,
@@ -830,7 +840,10 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
 
         if (entity is File) {
           if (_isVideoFile(entity.path)) {
-            final name = baseName.replaceAll(RegExp(r'\.(mp4|mkv)$', caseSensitive: false), '');
+            final name = baseName.replaceAll(
+              RegExp(r'\.(mp4|mkv)$', caseSensitive: false),
+              '',
+            );
             items.add(
               OfflineFile(
                 name,
@@ -840,7 +853,10 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
               ),
             );
           } else if (_isCbzFile(entity.path)) {
-            final name = baseName.replaceAll(RegExp(r'\.cbz$', caseSensitive: false), '');
+            final name = baseName.replaceAll(
+              RegExp(r'\.cbz$', caseSensitive: false),
+              '',
+            );
             items.add(
               OfflineFile(
                 name,
@@ -873,23 +889,47 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
           for (final sub in subEntities) {
             final subName = sub.path.split('/').last;
             if (sub is File && _isVideoFile(sub.path)) {
-              final name = subName.replaceAll(RegExp(r'\.(mp4|mkv)$', caseSensitive: false), '');
+              final name = subName.replaceAll(
+                RegExp(r'\.(mp4|mkv)$', caseSensitive: false),
+                '',
+              );
               final size = await sub.length();
               animeFiles.add(
-                OfflineFile(name, OfflineMediaType.anime, sub, size, parentTitle: baseName),
+                OfflineFile(
+                  name,
+                  OfflineMediaType.anime,
+                  sub,
+                  size,
+                  parentTitle: baseName,
+                ),
               );
               animeSize += size;
             } else if (sub is File && _isCbzFile(sub.path)) {
-              final name = subName.replaceAll(RegExp(r'\.cbz$', caseSensitive: false), '');
+              final name = subName.replaceAll(
+                RegExp(r'\.cbz$', caseSensitive: false),
+                '',
+              );
               final size = await sub.length();
               mangaFiles.add(
-                OfflineFile(name, OfflineMediaType.manga, sub, size, parentTitle: baseName),
+                OfflineFile(
+                  name,
+                  OfflineMediaType.manga,
+                  sub,
+                  size,
+                  parentTitle: baseName,
+                ),
               );
               mangaSize += size;
             } else if (sub is Directory && await _isImageChapterDir(sub)) {
               final size = await _dirSize(sub);
               mangaFiles.add(
-                OfflineFile(subName, OfflineMediaType.manga, sub, size, parentTitle: baseName),
+                OfflineFile(
+                  subName,
+                  OfflineMediaType.manga,
+                  sub,
+                  size,
+                  parentTitle: baseName,
+                ),
               );
               mangaSize += size;
             }
@@ -898,13 +938,25 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
           if (animeFiles.isNotEmpty) {
             animeFiles.sort((a, b) => a.name.compareTo(b.name));
             items.add(
-              OfflineFolder(baseName, OfflineMediaType.anime, entity, animeFiles, animeSize),
+              OfflineFolder(
+                baseName,
+                OfflineMediaType.anime,
+                entity,
+                animeFiles,
+                animeSize,
+              ),
             );
           }
           if (mangaFiles.isNotEmpty) {
             mangaFiles.sort((a, b) => a.name.compareTo(b.name));
             items.add(
-              OfflineFolder(baseName, OfflineMediaType.manga, entity, mangaFiles, mangaSize),
+              OfflineFolder(
+                baseName,
+                OfflineMediaType.manga,
+                entity,
+                mangaFiles,
+                mangaSize,
+              ),
             );
           }
         }
@@ -1039,7 +1091,12 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       future: _itemsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2));
+          return const Center(
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2,
+            ),
+          );
         }
         if (snapshot.hasError) {
           return Center(child: Text('Error: ${snapshot.error}'));
@@ -1073,15 +1130,13 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                   AppChip(
                     label: 'Anime',
                     selected: _filter == _OfflineFilter.anime,
-                    onTap: () =>
-                        setState(() => _filter = _OfflineFilter.anime),
+                    onTap: () => setState(() => _filter = _OfflineFilter.anime),
                   ),
                   const SizedBox(width: 8),
                   AppChip(
                     label: 'Manga',
                     selected: _filter == _OfflineFilter.manga,
-                    onTap: () =>
-                        setState(() => _filter = _OfflineFilter.manga),
+                    onTap: () => setState(() => _filter = _OfflineFilter.manga),
                   ),
                 ],
               ),
@@ -1100,8 +1155,9 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                       child: AppCardGroup(
                         children: items.map((item) {
                           if (item is OfflineFolder) {
-                            final sizeStr = (item.totalSizeBytes / (1024 * 1024))
-                                .toStringAsFixed(1);
+                            final sizeStr =
+                                (item.totalSizeBytes / (1024 * 1024))
+                                    .toStringAsFixed(1);
                             final unit =
                                 item.mediaType == OfflineMediaType.manga
                                 ? 'chapters'
@@ -1153,14 +1209,12 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                                         child: AppButton(
                                           label: 'Delete Folder',
                                           icon: Icons.delete_outline_rounded,
-                                          variant:
-                                              AppButtonVariant.destructive,
+                                          variant: AppButtonVariant.destructive,
                                           size: AppButtonSize.small,
-                                          onPressed: () =>
-                                              _confirmDeleteFolder(
-                                                context,
-                                                item,
-                                              ),
+                                          onPressed: () => _confirmDeleteFolder(
+                                            context,
+                                            item,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1169,12 +1223,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                               ),
                             );
                           } else if (item is OfflineFile) {
-                            return _buildFileTile(
-                              context,
-                              item,
-                              theme,
-                              colors,
-                            );
+                            return _buildFileTile(context, item, theme, colors);
                           }
                           return const SizedBox.shrink();
                         }).toList(),

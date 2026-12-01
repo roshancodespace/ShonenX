@@ -68,6 +68,26 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 }
 
+class ShellFloatingInsets extends InheritedWidget {
+  final EdgeInsets insets;
+
+  const ShellFloatingInsets({
+    super.key,
+    required this.insets,
+    required super.child,
+  });
+
+  static EdgeInsets of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ShellFloatingInsets>()
+          ?.insets ??
+      EdgeInsets.zero;
+
+  @override
+  bool updateShouldNotify(ShellFloatingInsets oldWidget) =>
+      insets != oldWidget.insets;
+}
+
 class ShellFrame extends ConsumerWidget {
   final int activeIndex;
   final ValueChanged<int> onDestinationTap;
@@ -300,7 +320,15 @@ class ShellFrame extends ConsumerWidget {
                   left: hasLeft ? railInset : 0,
                   right: hasRight ? railInset : 0,
                 ),
-                child: child,
+                child: ShellFloatingInsets(
+                  insets: EdgeInsets.only(
+                    top: activeBars.containsKey(ShellEdge.top) ? 56.0 : 0.0,
+                    bottom: activeBars.containsKey(ShellEdge.bottom)
+                        ? 62.0
+                        : 0.0,
+                  ),
+                  child: child,
+                ),
               ),
               if (activeBars.containsKey(ShellEdge.top))
                 Positioned(

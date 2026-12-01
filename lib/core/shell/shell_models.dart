@@ -45,15 +45,27 @@ enum ShellModule {
   const ShellModule(this.label);
 }
 
+enum ShellBarAlignment {
+  start('Start'),
+  center('Center'),
+  end('End'),
+  spaceBetween('Spread');
+
+  final String label;
+  const ShellBarAlignment(this.label);
+}
+
 class ShellBarConfig {
   final bool enabled;
   final ShellEdge edge;
   final List<ShellModule> modules;
+  final ShellBarAlignment alignment;
 
   const ShellBarConfig({
     this.enabled = true,
     required this.edge,
     required this.modules,
+    this.alignment = ShellBarAlignment.spaceBetween,
   });
 
   bool has(ShellModule module) => modules.contains(module);
@@ -62,21 +74,23 @@ class ShellBarConfig {
     bool? enabled,
     ShellEdge? edge,
     List<ShellModule>? modules,
+    ShellBarAlignment? alignment,
   }) {
     return ShellBarConfig(
       enabled: enabled ?? this.enabled,
       edge: edge ?? this.edge,
       modules: modules ?? this.modules,
+      alignment: alignment ?? this.alignment,
     );
   }
 
   String encode() =>
-      '${enabled ? 1 : 0}|${edge.name}|${modules.map((m) => m.name).join(',')}';
+      '${enabled ? 1 : 0}|${edge.name}|${modules.map((m) => m.name).join(',')}|${alignment.name}';
 
   static ShellBarConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     final parts = raw.split('|');
-    if (parts.length != 3) return null;
+    if (parts.length < 3) return null;
     final enabled = parts[0] == '1';
     final edge = ShellEdge.values.firstWhere(
       (e) => e.name == parts[1],
@@ -90,7 +104,18 @@ class ShellBarConfig {
         )
         .whereType<ShellModule>()
         .toList();
-    return ShellBarConfig(enabled: enabled, edge: edge, modules: modules);
+    final alignment = parts.length >= 4
+        ? ShellBarAlignment.values.firstWhere(
+            (a) => a.name == parts[3],
+            orElse: () => ShellBarAlignment.spaceBetween,
+          )
+        : ShellBarAlignment.spaceBetween;
+    return ShellBarConfig(
+      enabled: enabled,
+      edge: edge,
+      modules: modules,
+      alignment: alignment,
+    );
   }
 }
 

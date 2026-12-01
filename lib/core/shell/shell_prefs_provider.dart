@@ -106,7 +106,9 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
           ],
         );
 
-    if (primary.enabled && secondary.enabled && primary.edge == secondary.edge) {
+    if (primary.enabled &&
+        secondary.enabled &&
+        primary.edge == secondary.edge) {
       secondary = secondary.copyWith(
         edge: ShellEdge.values.firstWhere((e) => e != primary.edge),
       );
@@ -189,6 +191,16 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     _saveBars(p, s);
   }
 
+  void setBarAlignment(int barIndex, ShellBarAlignment alignment) {
+    final p = barIndex == 0
+        ? state.primaryBar.copyWith(alignment: alignment)
+        : state.primaryBar;
+    final s = barIndex == 1
+        ? state.secondaryBar.copyWith(alignment: alignment)
+        : state.secondaryBar;
+    _saveBars(p, s);
+  }
+
   void setBarEnabled(int barIndex, bool enabled) {
     var p = state.primaryBar;
     var s = state.secondaryBar;
@@ -234,12 +246,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     }
   }
 
-  void moveBarModule(
-    int fromBar,
-    int fromIndex,
-    int toBar, [
-    int? toIndex,
-  ]) {
+  void moveBarModule(int fromBar, int fromIndex, int toBar, [int? toIndex]) {
     if (fromBar == toBar) {
       final target = toIndex ?? fromIndex;
       reorderBarModules(fromBar, fromIndex, target);

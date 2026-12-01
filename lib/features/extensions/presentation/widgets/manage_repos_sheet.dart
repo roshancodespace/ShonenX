@@ -9,6 +9,7 @@ import 'package:shonenx/features/extensions/providers/extension_service_provider
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -384,39 +385,21 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     required bool isSelected,
     required double roundness,
   }) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: _isLoading
-          ? null
-          : () {
-              setState(() {
-                _selectedEngineId = id;
-                if (id == 'kotatsu') {
-                  _selectedType = bridge.ItemType.manga;
-                } else if (id == 'cloudstream') {
-                  _selectedType = bridge.ItemType.anime;
-                }
-              });
-            },
-      borderRadius: BorderRadius.circular(roundness * 0.7),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? cs.primary
-              : cs.surfaceContainerHigh.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(roundness * 0.7),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? cs.onPrimary : cs.onSurface,
-          ),
-        ),
-      ),
+    return AppChip(
+      label: label,
+      selected: isSelected,
+      showBorder: false,
+      enabled: !_isLoading,
+      onSelected: (_) {
+        setState(() {
+          _selectedEngineId = id;
+          if (id == 'kotatsu') {
+            _selectedType = bridge.ItemType.manga;
+          } else if (id == 'cloudstream') {
+            _selectedType = bridge.ItemType.anime;
+          }
+        });
+      },
     );
   }
 
@@ -485,7 +468,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                   valueListenable: _controller,
                   builder: (context, value, _) {
                     if (value.text.isNotEmpty) {
-                      return IconButton(
+                      return AppIconButton(
                         icon: Icon(
                           Icons.clear_rounded,
                           color: cs.onSurfaceVariant,
@@ -498,7 +481,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                       );
                     }
                     if (_clipboardText != null && _clipboardText!.isNotEmpty) {
-                      return IconButton(
+                      return AppIconButton(
                         icon: Icon(
                           Icons.content_paste_rounded,
                           color: cs.primary,

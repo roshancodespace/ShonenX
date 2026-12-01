@@ -15,7 +15,7 @@ class ShellPrefs {
     this.layoutMode = ShellLayoutMode.floating,
     this.style = ShellStyle.material,
     this.hugCurveRadius = 18.0,
-    this.secondaryBranches = const {0},
+    this.secondaryBranches = const {0, 1, 2},
     this.primaryBar = const ShellBarConfig(
       enabled: true,
       edge: ShellEdge.left,
@@ -83,7 +83,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     );
     final rawBranches = _storage.getStringList(_branchesKey);
     final branches = rawBranches == null
-        ? const {0}
+        ? const {0, 1, 2}
         : rawBranches.map((e) => int.tryParse(e)).whereType<int>().toSet();
 
     final primary =
@@ -188,6 +188,16 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       s = s.copyWith(edge: edge);
       if (p.edge == edge) p = p.copyWith(edge: prevEdge);
     }
+    _saveBars(p, s);
+  }
+
+  void setBarStackMode(int barIndex, ShellStackMode mode) {
+    final p = barIndex == 0
+        ? state.primaryBar.copyWith(stackMode: mode)
+        : state.primaryBar;
+    final s = barIndex == 1
+        ? state.secondaryBar.copyWith(stackMode: mode)
+        : state.secondaryBar;
     _saveBars(p, s);
   }
 

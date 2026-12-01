@@ -4,7 +4,6 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_capabilities.dart';
 import 'package:shonenx/features/tracking/providers/shonenx_metrics_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 
 class TrackerProfileStatsSection extends StatefulWidget {
@@ -52,10 +51,9 @@ class _TrackerProfileStatsSectionState
         ? '${caps.primaryMediaLabel} Status'
         : '${caps.secondaryMediaLabel ?? 'Manga'} Status';
     final hasDist = distCounts != null && distCounts.isNotEmpty;
-    final favs = effectiveTab == 0
-        ? widget.profile.favorites
-        : widget.profile.mangaFavorites;
-    final hasFavorites = favs != null && favs.isNotEmpty;
+    final hasFavorites =
+        widget.profile.favorites != null &&
+        widget.profile.favorites!.isNotEmpty;
 
     if (stats.isEmpty && !hasDist && !hasFavorites && !hasSecondary) {
       return const SizedBox.shrink();
@@ -112,12 +110,12 @@ class _TrackerProfileStatsSectionState
             height: 92,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: favs.length,
+              itemCount: widget.profile.favorites!.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (_, idx) => ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SmartImage(
-                  imageUrl: favs[idx],
+                  imageUrl: widget.profile.favorites![idx],
                   width: 62,
                   height: 92,
                   fit: BoxFit.cover,
@@ -152,61 +150,46 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
     final cs = theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: AppCardGroup(
-        padding: EdgeInsets.zero,
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppCardSurface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.analytics_outlined, size: 18, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      'ShonenX Local Telemetry',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Device-only playback & reading activity',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _TelemetryItem(
-                      icon: Icons.play_circle_outline_rounded,
-                      value: '${metrics.streamedSessions}',
-                      label: 'Sessions',
-                    ),
-                    _TelemetryItem(
-                      icon: Icons.timer_outlined,
-                      value: '${metrics.hoursWatched.toStringAsFixed(1)}h',
-                      label: 'Playtime',
-                    ),
-                    _TelemetryItem(
-                      icon: Icons.video_library_outlined,
-                      value: '${metrics.uniqueSeriesTracked}',
-                      label: 'Series',
-                    ),
-                    _TelemetryItem(
-                      icon: Icons.menu_book_rounded,
-                      value: '${metrics.chaptersRead}',
-                      label: 'Chapters',
-                    ),
-                  ],
-                ),
-              ],
+          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3)),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              'Local Activity',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _TelemetryItem(
+                icon: Icons.play_circle_outline_rounded,
+                value: '${metrics.streamedSessions}',
+                label: 'Sessions',
+              ),
+              _TelemetryItem(
+                icon: Icons.timer_outlined,
+                value: '${metrics.hoursWatched.toStringAsFixed(1)}h',
+                label: 'Playtime',
+              ),
+              _TelemetryItem(
+                icon: Icons.video_library_outlined,
+                value: '${metrics.uniqueSeriesTracked}',
+                label: 'Series',
+              ),
+              _TelemetryItem(
+                icon: Icons.menu_book_rounded,
+                value: '${metrics.chaptersRead}',
+                label: 'Chapters',
+              ),
+            ],
           ),
         ],
       ),

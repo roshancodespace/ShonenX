@@ -6,7 +6,6 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_capabilities.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_bio_renderer.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
@@ -75,6 +74,12 @@ class TrackerProfileHeader extends StatelessWidget {
         ? TrackerProfileCapabilities.rankForEpisodes(profile!.episodesWatched!)
         : null;
 
+    final metaParts = [
+      trackerType.displayName,
+      if (isPrimary) 'Primary',
+      if (rank != null) rank,
+    ];
+
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.topCenter,
@@ -83,7 +88,7 @@ class TrackerProfileHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             SizedBox(
               height: 112,
               width: double.infinity,
@@ -105,6 +110,7 @@ class TrackerProfileHeader extends StatelessWidget {
                           name,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -115,7 +121,7 @@ class TrackerProfileHeader extends StatelessWidget {
                         AppIconButton(
                           icon: Icon(
                             Icons.open_in_new_rounded,
-                            size: 18,
+                            size: 17,
                             color: cs.primary,
                           ),
                           tooltip: 'Open on ${trackerType.displayName}',
@@ -124,38 +130,31 @@ class TrackerProfileHeader extends StatelessWidget {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.center,
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppChip(
-                        label: trackerType.displayName,
-                        avatar: trackerType.getIconWidget(
-                          size: 14,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        showBorder: false,
+                      trackerType.getIconWidget(
+                        size: 13,
+                        color: cs.onSurfaceVariant,
                       ),
-                      if (isPrimary)
-                        const AppChip(
-                          label: 'Primary',
-                          icon: Icons.star_rounded,
-                          selected: true,
-                          showBorder: false,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          metaParts.join(' · '),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      if (rank != null)
-                        AppChip(
-                          label: rank,
-                          icon: Icons.military_tech_outlined,
-                          showBorder: false,
-                        ),
+                      ),
                     ],
                   ),
                   if (profile?.bio != null &&
                       profile!.bio!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     TrackerBioRenderer(bio: profile!.bio!),
                   ],
                 ],
@@ -164,7 +163,7 @@ class TrackerProfileHeader extends StatelessWidget {
           ],
         ),
         Positioned(
-          top: 112 + 6 - 42,
+          top: 112 + 4 - 42,
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,

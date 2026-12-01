@@ -18,6 +18,9 @@ class ShellTheme {
   final bool showDotIndicator;
   final double sideRailWidth;
   final double iconSize;
+  final double horizontalItemVPadding;
+  final double horizontalNavBarHeight;
+  final double floatingEdgeMargin;
 
   const ShellTheme({
     required this.barColor,
@@ -33,13 +36,25 @@ class ShellTheme {
     required this.showDotIndicator,
     required this.sideRailWidth,
     required this.iconSize,
+    this.horizontalItemVPadding = 9.0,
+    this.horizontalNavBarHeight = 70.0,
+    this.floatingEdgeMargin = 8.0,
   });
 
   factory ShellTheme.resolve(
     ShellStyle style,
     ColorScheme cs, {
     required ShellLayoutMode layoutMode,
+    double screenWidth = 1024,
   }) {
+    final isMobile = screenWidth < 600;
+    final isDesktop = screenWidth >= 1024;
+    final railW = isMobile ? 60.0 : (isDesktop ? 70.0 : 66.0);
+    final minRailW = isMobile ? 56.0 : (isDesktop ? 62.0 : 60.0);
+    final hItemVPad = isMobile ? 10.0 : (isDesktop ? 7.0 : 8.5);
+    final navH = isMobile ? 72.0 : (isDesktop ? 64.0 : 68.0);
+    final edgeMargin = isMobile ? 8.0 : (isDesktop ? 10.0 : 9.0);
+    final iconSz = isMobile ? 24.0 : (isDesktop ? 22.0 : 23.0);
     final isFloating = layoutMode == ShellLayoutMode.floating;
     final isDocked = layoutMode == ShellLayoutMode.docked;
     final isDark = cs.brightness == Brightness.dark;
@@ -74,8 +89,11 @@ class ShellTheme {
         useNavigationRail: true,
         compactSideRail: false,
         showDotIndicator: false,
-        sideRailWidth: 78,
-        iconSize: 24,
+        sideRailWidth: railW,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
       ),
       ShellStyle.materialPill => ShellTheme(
         barColor: surfaceBase,
@@ -89,8 +107,11 @@ class ShellTheme {
         useNavigationRail: false,
         compactSideRail: !isDocked,
         showDotIndicator: false,
-        sideRailWidth: 74,
-        iconSize: 25,
+        sideRailWidth: railW - 2,
+        iconSize: iconSz + 1,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
       ),
       ShellStyle.frosted => ShellTheme(
         barColor: isFloating
@@ -110,8 +131,11 @@ class ShellTheme {
         useNavigationRail: false,
         compactSideRail: !isDocked,
         showDotIndicator: false,
-        sideRailWidth: 74,
-        iconSize: 24,
+        sideRailWidth: railW - 2,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
       ),
       ShellStyle.minimal => ShellTheme(
         barColor: isFloating
@@ -127,8 +151,11 @@ class ShellTheme {
         useNavigationRail: false,
         compactSideRail: !isDocked,
         showDotIndicator: true,
-        sideRailWidth: 66,
-        iconSize: 23,
+        sideRailWidth: minRailW,
+        iconSize: iconSz - 1,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
       ),
       ShellStyle.classic => ShellTheme(
         barColor: isFloating
@@ -144,8 +171,11 @@ class ShellTheme {
         useNavigationRail: false,
         compactSideRail: false,
         showDotIndicator: false,
-        sideRailWidth: 76,
-        iconSize: 24,
+        sideRailWidth: railW,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
       ),
     };
   }

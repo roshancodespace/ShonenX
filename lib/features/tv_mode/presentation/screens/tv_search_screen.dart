@@ -16,6 +16,9 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class TvSearchScreen extends ConsumerStatefulWidget {
@@ -213,7 +216,11 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               ] else ...[
                 searchState!.when(
                   loading: () => const SliverFillRemaining(
-                    child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+                    child: Center(
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
+                    ),
                   ),
                   error: (error, _) => SliverFillRemaining(
                     child: Center(
@@ -233,9 +240,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Retry'),
+                          AppButton(
+                            label: 'Retry',
+                            icon: Icons.refresh_rounded,
+                            variant: AppButtonVariant.outlined,
                             onPressed: () =>
                                 ref.invalidate(searchProvider(searchArgs)),
                           ),
@@ -269,9 +277,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                               const SizedBox(height: 16),
-                              FilledButton.icon(
-                                icon: const Icon(Icons.close_rounded, size: 16),
-                                label: const Text('Clear Search & Filters'),
+                              AppButton(
+                                label: 'Clear Search & Filters',
+                                icon: Icons.close_rounded,
+                                variant: AppButtonVariant.primary,
                                 onPressed: _clearAllFilters,
                               ),
                             ],
@@ -358,7 +367,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   size: 20,
                 ),
                 suffixIcon: _query.isNotEmpty
-                    ? IconButton(
+                    ? AppIconButton(
                         icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: _clearSearch,
                       )
@@ -430,9 +439,11 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
           ),
         ],
         const Spacer(),
-        TextButton.icon(
-          icon: const Icon(Icons.clear_all_rounded, size: 16),
-          label: const Text('Clear All'),
+        AppButton(
+          label: 'Clear All',
+          icon: Icons.clear_all_rounded,
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
           onPressed: _clearAllFilters,
         ),
       ],
@@ -445,41 +456,14 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     required Color color,
     required VoidCallback onRemove,
   }) {
-    final radius = GlobalUI.uiRoundness;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(width: 6),
-          AppFocusHover(
-            onTap: onRemove,
-            builder: (context, isFocused, isHovered) {
-              return Icon(
-                Icons.close_rounded,
-                size: 14,
-                color: isFocused ? Colors.white : color,
-              );
-            },
-          ),
-        ],
-      ),
+    return AppChip(
+      label: label,
+      icon: icon,
+      selected: true,
+      showCheckmark: false,
+      showBorder: false,
+      onDeleted: onRemove,
+      onTap: onRemove,
     );
   }
 
@@ -490,7 +474,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 
     return filtersAsync.when(
       loading: () => const SliverFillRemaining(
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       ),
       error: (err, _) => SliverFillRemaining(
         child: Center(child: Text('Failed to load genres: $err')),
@@ -588,7 +574,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 
     return sourcesAsync.when(
       loading: () => const SliverFillRemaining(
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       ),
       error: (err, _) => SliverFillRemaining(
         child: Center(child: Text('Failed to load sources: $err')),

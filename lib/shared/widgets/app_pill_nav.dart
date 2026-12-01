@@ -13,7 +13,9 @@ class AppPillNavItem extends StatelessWidget {
   final BorderRadius? radius;
   final double iconSize;
   final bool showDotIndicator;
+  final double horizontalVPadding;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   const AppPillNavItem({
     super.key,
@@ -29,7 +31,9 @@ class AppPillNavItem extends StatelessWidget {
     this.radius,
     this.iconSize = 20,
     this.showDotIndicator = false,
+    this.horizontalVPadding = 9.0,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -44,6 +48,7 @@ class AppPillNavItem extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -52,8 +57,8 @@ class AppPillNavItem extends StatelessWidget {
         padding: vertical
             ? const EdgeInsets.symmetric(vertical: 12, horizontal: 6)
             : EdgeInsets.symmetric(
-                horizontal: showLabel ? 12 : 10,
-                vertical: 6,
+                horizontal: showLabel ? 14 : 11,
+                vertical: horizontalVPadding,
               ),
         decoration: BoxDecoration(
           color: active ? resolvedActiveBg : Colors.transparent,

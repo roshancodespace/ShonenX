@@ -18,15 +18,169 @@ import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class TrackerProfileSheet extends ConsumerStatefulWidget {
   final TrackerType trackerType;
+  final bool embeddedInAppSheet;
 
-  const TrackerProfileSheet({super.key, required this.trackerType});
+  const TrackerProfileSheet({
+    super.key,
+    required this.trackerType,
+    this.embeddedInAppSheet = false,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required TrackerType trackerType,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final selected = ValueNotifier<TrackerType>(trackerType);
+
+    return AppBottomSheet.show<void>(
+      context: context,
+      title: 'Profile',
+      useRootNavigator: true,
+      actions: [
+        ValueListenableBuilder<TrackerType>(
+          valueListenable: selected,
+          builder: (ctx, active, _) => Consumer(
+            builder: (_, ref, __) {
+              final tokens = ref.watch(authTokensProvider).value ?? const {};
+              return AppDropdown<TrackerType>(
+                value: active,
+                isExpanded: false,
+                customTrigger: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      active.getIconWidget(size: 14, color: cs.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        active.displayName,
+                        style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+                onChanged: (t) {
+                  if (t != null) selected.value = t;
+                },
+                items: [
+                  for (final t in TrackerType.values)
+                    DropdownMenuItem(
+                      value: t,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          t.getIconWidget(
+                            size: 16,
+                            color:
+                                (t == TrackerType.local ||
+                                    tokens.containsKey(t))
+                                ? cs.primary
+                                : cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(child: Text(t.displayName)),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        AppIconButton(
+          icon: Icon(Icons.info_outline_rounded, color: cs.primary, size: 22),
+          tooltip: 'Rankings & Telemetry Info',
+          onPressed: () => showRankInfoDialog(context),
+        ),
+      ],
+      child: ValueListenableBuilder<TrackerType>(
+        valueListenable: selected,
+        builder: (_, active, __) =>
+            TrackerProfileSheet(trackerType: active, embeddedInAppSheet: true),
+      ),
+    ).whenComplete(selected.dispose);
+  }
+
+  static void showRankInfoDialog(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    AppDialog.show(
+      context: context,
+      title: 'Rankings & Telemetry',
+      icon: Icon(Icons.info_outline_rounded, color: cs.primary),
+      maxWidth: 520,
+      actions: [
+        AppButton(
+          label: 'Got it',
+          size: AppButtonSize.small,
+          onPressed: () => context.pop(),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Titles unlock as your watched episode count grows across any tracker:',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          AppCardGroup(
+            padding: EdgeInsets.zero,
+            children: [
+              for (final tier in TrackerProfileCapabilities.rankTiers)
+                AppCardSurface(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tier.title,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        tier.requirement,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   ConsumerState<TrackerProfileSheet> createState() =>
@@ -49,6 +203,14 @@ class _TrackerProfileSheetState extends ConsumerState<TrackerProfileSheet> {
     _nameController = TextEditingController();
     _bioController = TextEditingController();
     _syncControllers();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrackerProfileSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trackerType != widget.trackerType) {
+      _selectTracker(widget.trackerType);
+    }
   }
 
   void _syncControllers() {
@@ -214,63 +376,6 @@ class _TrackerProfileSheetState extends ConsumerState<TrackerProfileSheet> {
     context.pop();
   }
 
-  void _showInfoDialog(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    AppDialog.show(
-      context: context,
-      title: 'Rankings & Telemetry',
-      icon: Icon(Icons.info_outline_rounded, color: cs.primary),
-      maxWidth: 520,
-      actions: [
-        AppButton(
-          label: 'Got it',
-          size: AppButtonSize.small,
-          onPressed: () => context.pop(),
-        ),
-      ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Titles unlock as your watched episode count grows across any tracker:',
-            style: TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          AppCardGroup(
-            padding: EdgeInsets.zero,
-            children: [
-              for (final tier in TrackerProfileCapabilities.rankTiers)
-                AppCardSurface(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tier.title,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text(
-                        tier.requirement,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -287,171 +392,138 @@ class _TrackerProfileSheetState extends ConsumerState<TrackerProfileSheet> {
     final isLoggedIn =
         isRemote && tokens.containsKey(_activeTracker) && profile != null;
 
+    final content = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: SingleChildScrollView(
+        key: ValueKey('${_activeTracker.id}_$_isEditing'),
+        physics: const BouncingScrollPhysics(),
+        child: _isEditing
+            ? TrackerProfileEditForm(
+                trackerType: _activeTracker,
+                nameController: _nameController,
+                bioController: _bioController,
+                avatarPath: _avatarPath,
+                bannerPath: _bannerPath,
+                onPickAvatarFile: () => _pickImage(isBanner: false),
+                onPasteAvatarUrl: () => _pasteImageUrl(isBanner: false),
+                onRemoveAvatar: () => setState(() => _avatarPath = null),
+                onPickBannerFile: () => _pickImage(isBanner: true),
+                onPasteBannerUrl: () => _pasteImageUrl(isBanner: true),
+                onRemoveBanner: () => setState(() => _bannerPath = null),
+                onCancel: () => setState(() {
+                  _syncControllers();
+                  _isEditing = false;
+                }),
+                onSave: _save,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TrackerProfileHeader(
+                    trackerType: _activeTracker,
+                    profile: profile,
+                    isPrimary: isPrimary,
+                    isRemote: isRemote,
+                    onOpenWeb: profile?.profileUrl == null
+                        ? null
+                        : () => launchUrl(
+                            Uri.parse(profile!.profileUrl!),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                  ),
+                  if (profile != null)
+                    TrackerProfileStatsSection(
+                      trackerType: _activeTracker,
+                      profile: profile,
+                    ),
+                  localMetricsAsync.when(
+                    data: (m) => TrackerLocalTelemetryCard(metrics: m),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Customize',
+                          icon: Icons.edit_outlined,
+                          variant: AppButtonVariant.tonal,
+                          isExpanded: true,
+                          onPressed: () => setState(() => _isEditing = true),
+                        ),
+                      ),
+                      if (isRemote && isLoggedIn) ...[
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppButton(
+                            label: 'Sync Profile',
+                            icon: Icons.sync_rounded,
+                            variant: AppButtonVariant.primary,
+                            isExpanded: true,
+                            isLoading: _isSyncing,
+                            onPressed: _syncRemote,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (!isPrimary) ...[
+                    const SizedBox(height: 8),
+                    AppButton(
+                      label: 'Set as Primary Tracker',
+                      icon: Icons.star_outline_rounded,
+                      variant: AppButtonVariant.text,
+                      isExpanded: true,
+                      onPressed: () {
+                        ref
+                            .read(trackingPrefsProvider.notifier)
+                            .setPrimaryTracker(_activeTracker);
+                        context.pop();
+                      },
+                    ),
+                  ],
+                  if (isRemote) ...[
+                    const SizedBox(height: 8),
+                    if (isLoggedIn)
+                      AppButton(
+                        label: 'Log Out',
+                        icon: Icons.logout_rounded,
+                        variant: AppButtonVariant.destructive,
+                        isExpanded: true,
+                        onPressed: _logout,
+                      )
+                    else
+                      AppButton(
+                        label: isLoggingIn
+                            ? 'Connecting to ${_activeTracker.displayName}...'
+                            : 'Connect ${_activeTracker.displayName}',
+                        icon: Icons.login_rounded,
+                        variant: AppButtonVariant.primary,
+                        isExpanded: true,
+                        isLoading: isLoggingIn,
+                        onPressed: _login,
+                      ),
+                  ],
+                  const SizedBox(height: 8),
+                ],
+              ),
+      ),
+    );
+
+    if (widget.embeddedInAppSheet) return content;
+
     return AppBottomSheet(
       title: _activeTracker.displayName,
       actions: [
         AppIconButton(
           icon: Icon(Icons.info_outline_rounded, color: cs.primary, size: 22),
           tooltip: 'Rankings & Telemetry Info',
-          onPressed: () => _showInfoDialog(context),
+          onPressed: () => TrackerProfileSheet.showRankInfoDialog(context),
         ),
       ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: TrackerType.values.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, idx) {
-                final t = TrackerType.values[idx];
-                final selected = t == _activeTracker;
-                final connected =
-                    t == TrackerType.local || tokens.containsKey(t);
-                return AppChip(
-                  label: t.displayName,
-                  selected: selected,
-                  showBorder: false,
-                  avatar: t.getIconWidget(
-                    size: 14,
-                    color: selected
-                        ? cs.onSecondaryContainer
-                        : (connected ? cs.primary : cs.onSurfaceVariant),
-                  ),
-                  onSelected: (_) => _selectTracker(t),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Flexible(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: SingleChildScrollView(
-                key: ValueKey('${_activeTracker.id}_$_isEditing'),
-                physics: const BouncingScrollPhysics(),
-                child: _isEditing
-                    ? TrackerProfileEditForm(
-                        trackerType: _activeTracker,
-                        nameController: _nameController,
-                        bioController: _bioController,
-                        avatarPath: _avatarPath,
-                        bannerPath: _bannerPath,
-                        onPickAvatarFile: () => _pickImage(isBanner: false),
-                        onPasteAvatarUrl: () => _pasteImageUrl(isBanner: false),
-                        onRemoveAvatar: () =>
-                            setState(() => _avatarPath = null),
-                        onPickBannerFile: () => _pickImage(isBanner: true),
-                        onPasteBannerUrl: () => _pasteImageUrl(isBanner: true),
-                        onRemoveBanner: () =>
-                            setState(() => _bannerPath = null),
-                        onCancel: () => setState(() {
-                          _syncControllers();
-                          _isEditing = false;
-                        }),
-                        onSave: _save,
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TrackerProfileHeader(
-                            trackerType: _activeTracker,
-                            profile: profile,
-                            isPrimary: isPrimary,
-                            isRemote: isRemote,
-                            onOpenWeb: profile?.profileUrl == null
-                                ? null
-                                : () => launchUrl(
-                                    Uri.parse(profile!.profileUrl!),
-                                    mode: LaunchMode.externalApplication,
-                                  ),
-                          ),
-                          if (profile != null)
-                            TrackerProfileStatsSection(
-                              trackerType: _activeTracker,
-                              profile: profile,
-                            ),
-                          localMetricsAsync.when(
-                            data: (m) => TrackerLocalTelemetryCard(metrics: m),
-                            loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
-                          ),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: AppButton(
-                                  label: 'Customize',
-                                  icon: Icons.edit_outlined,
-                                  variant: AppButtonVariant.tonal,
-                                  isExpanded: true,
-                                  onPressed: () =>
-                                      setState(() => _isEditing = true),
-                                ),
-                              ),
-                              if (isRemote && isLoggedIn) ...[
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: AppButton(
-                                    label: 'Sync Profile',
-                                    icon: Icons.sync_rounded,
-                                    variant: AppButtonVariant.primary,
-                                    isExpanded: true,
-                                    isLoading: _isSyncing,
-                                    onPressed: _syncRemote,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (!isPrimary) ...[
-                            const SizedBox(height: 8),
-                            AppButton(
-                              label: 'Set as Primary Tracker',
-                              icon: Icons.star_outline_rounded,
-                              variant: AppButtonVariant.text,
-                              isExpanded: true,
-                              onPressed: () {
-                                ref
-                                    .read(trackingPrefsProvider.notifier)
-                                    .setPrimaryTracker(_activeTracker);
-                                context.pop();
-                              },
-                            ),
-                          ],
-                          if (isRemote) ...[
-                            const SizedBox(height: 8),
-                            if (isLoggedIn)
-                              AppButton(
-                                label: 'Log Out',
-                                icon: Icons.logout_rounded,
-                                variant: AppButtonVariant.destructive,
-                                isExpanded: true,
-                                onPressed: _logout,
-                              )
-                            else
-                              AppButton(
-                                label: isLoggingIn
-                                    ? 'Connecting to ${_activeTracker.displayName}...'
-                                    : 'Connect ${_activeTracker.displayName}',
-                                icon: Icons.login_rounded,
-                                variant: AppButtonVariant.primary,
-                                isExpanded: true,
-                                isLoading: isLoggingIn,
-                                onPressed: _login,
-                              ),
-                          ],
-                          const SizedBox(height: 8),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 }

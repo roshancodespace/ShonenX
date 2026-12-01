@@ -89,6 +89,7 @@ class ShellBar extends ConsumerWidget {
       shellPrefs.style,
       cs,
       layoutMode: layoutMode,
+      screenWidth: MediaQuery.sizeOf(context).width,
     );
 
     final destinations = navBarDestinations(context);
@@ -111,7 +112,7 @@ class ShellBar extends ConsumerWidget {
       return shellTheme.wrapBlur(
         radius: BorderRadius.zero,
         child: NavigationBar(
-          height: 64,
+          height: shellTheme.horizontalNavBarHeight,
           selectedIndex: activeIndex,
           onDestinationSelected: onDestinationTap,
           backgroundColor: shellTheme.barColor,
@@ -265,13 +266,7 @@ class ShellBar extends ConsumerWidget {
     Widget buildProfile() => InkWell(
       onTap: previewMode
           ? null
-          : () => showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useRootNavigator: true,
-              useSafeArea: true,
-              builder: (_) => TrackerProfileSheet(trackerType: trackerType),
-            ),
+          : () => TrackerProfileSheet.show(context, trackerType: trackerType),
       borderRadius: BorderRadius.circular(avatarRadius),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(avatarRadius),
@@ -381,6 +376,7 @@ class ShellBar extends ConsumerWidget {
       required bool active,
       required bool vertical,
       required VoidCallback onTap,
+      VoidCallback? onLongPress,
       int badgeCount = 0,
       bool alwaysShowLabel = false,
     }) {
@@ -395,47 +391,64 @@ class ShellBar extends ConsumerWidget {
         activeFg: shellTheme.activeFg,
         inactiveFg: shellTheme.inactiveFg,
         radius: BorderRadius.circular(shellTheme.innerRadius),
-        iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 4,
+        iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 2,
+        horizontalVPadding: shellTheme.horizontalItemVPadding,
         showDotIndicator: shellTheme.showDotIndicator,
         onTap: onTap,
+        onLongPress: onLongPress,
       );
     }
 
     Widget buildNavItems({required bool vertical}) {
       final children = [
         for (var i = 0; i < destinations.length; i++)
-          buildPill(
-            icon: destinations[i].icon,
-            label: destinations[i].label,
-            active: activeIndex == i,
-            badgeCount: i == 3 ? activeDownloads : 0,
-            vertical: vertical,
-            onTap: () => onDestinationTap(i),
-          ),
+          if (i == 0)
+            _HomeNavPill(
+              previewMode: previewMode,
+              childBuilder: (onLongPress) => buildPill(
+                icon: destinations[i].icon,
+                label: destinations[i].label,
+                active: activeIndex == i,
+                badgeCount: 0,
+                vertical: vertical,
+                onTap: () => onDestinationTap(i),
+                onLongPress: onLongPress,
+              ),
+            )
+          else
+            buildPill(
+              icon: destinations[i].icon,
+              label: destinations[i].label,
+              active: activeIndex == i,
+              badgeCount: i == 3 ? activeDownloads : 0,
+              vertical: vertical,
+              onTap: () => onDestinationTap(i),
+            ),
       ];
       return vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: children)
           : Row(mainAxisSize: MainAxisSize.min, children: children);
     }
 
-    Widget? buildSelectables() {
+    Widget? buildSelectables({required bool vertical}) {
       if (selectables == null || selectables.items.isEmpty) return null;
+      final children = [
+        for (final item in selectables.items)
+          buildPill(
+            icon: item.icon,
+            label: item.label,
+            active: item.id == selectables.selectedId,
+            vertical: vertical,
+            alwaysShowLabel: !vertical,
+            onTap: () => selectables.onSelected(item.id),
+          ),
+      ];
+      if (vertical) {
+        return Column(mainAxisSize: MainAxisSize.min, children: children);
+      }
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final item in selectables.items)
-              buildPill(
-                icon: item.icon,
-                label: item.label,
-                active: item.id == selectables.selectedId,
-                vertical: false,
-                alwaysShowLabel: true,
-                onTap: () => selectables.onSelected(item.id),
-              ),
-          ],
-        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
       );
     }
 
@@ -467,8 +480,7 @@ class ShellBar extends ConsumerWidget {
             onTap: () => onDestinationTap(3),
           );
         case ShellModule.selectables:
-          if (vertical) return null;
-          return buildSelectables();
+          return buildSelectables(vertical: vertical);
         case ShellModule.actions:
           return buildActions(compactMenu: collapseActions);
         case ShellModule.spacer:
@@ -618,7 +630,10 @@ class ShellBar extends ConsumerWidget {
         left: effectiveEdge == ShellEdge.left,
         right: effectiveEdge == ShellEdge.right,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          padding: EdgeInsets.symmetric(
+            horizontal: shellTheme.floatingEdgeMargin,
+            vertical: shellTheme.floatingEdgeMargin,
+          ),
           child: verticalContent,
         ),
       );
@@ -642,6 +657,100 @@ class ShellBar extends ConsumerWidget {
 
         final horizontalPad = isDocked ? 24.0 : (isHug ? 20.0 : 24.0);
         final availWidth = (w - horizontalPad).clamp(0.0, double.infinity);
+
+        Widget buildFloatingIsland(List<Widget> items) => ShellIsland(
+          theme: shellTheme,
+          layoutMode: layoutMode,
+          edge: effectiveEdge,
+          hugCurveRadius: shellPrefs.hugCurveRadius,
+          padding: const EdgeInsets.all(5),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var j = 0; j < items.length; j++) ...[
+                  if (j > 0) const SizedBox(width: 8),
+                  items[j],
+                ],
+              ],
+            ),
+          ),
+        );
+
+        if (!isDocked &&
+            !isHug &&
+            hasSpacer &&
+            groups.length > 1 &&
+            config.stackMode != ShellStackMode.row) {
+          final overflowDir = effectiveEdge == ShellEdge.bottom
+              ? VerticalDirection.up
+              : VerticalDirection.down;
+
+          if (config.stackMode == ShellStackMode.stack) {
+            final ordered = effectiveEdge == ShellEdge.bottom
+                ? groups.reversed.toList()
+                : groups;
+            return SafeArea(
+              top: effectiveEdge == ShellEdge.top,
+              bottom: effectiveEdge == ShellEdge.bottom,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: shellTheme.floatingEdgeMargin + 2,
+                  vertical: shellTheme.floatingEdgeMargin,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < ordered.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      buildFloatingIsland(ordered[i]),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
+
+          // Auto: packs as many islands per row as fit, wrapping only the overflow.
+          final wrapAlign = switch (config.alignment) {
+            ShellBarAlignment.start => WrapAlignment.start,
+            ShellBarAlignment.center => WrapAlignment.center,
+            ShellBarAlignment.end => WrapAlignment.end,
+            ShellBarAlignment.spaceBetween => WrapAlignment.spaceBetween,
+          };
+          return SafeArea(
+            top: effectiveEdge == ShellEdge.top,
+            bottom: effectiveEdge == ShellEdge.bottom,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: shellTheme.floatingEdgeMargin + 2,
+                vertical: shellTheme.floatingEdgeMargin,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: wrapAlign,
+                  runAlignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  verticalDirection: overflowDir,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < groups.length; i++)
+                      if (i > 0 && groups[i].length > 1 && w < 540)
+                        for (final item in groups[i])
+                          buildFloatingIsland([item])
+                      else
+                        buildFloatingIsland(groups[i]),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
         if (!hasSpacer || mergeIslands) {
           final all = [for (final g in groups) ...g];
@@ -702,7 +811,10 @@ class ShellBar extends ConsumerWidget {
             top: effectiveEdge == ShellEdge.top,
             bottom: effectiveEdge == ShellEdge.bottom,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                horizontal: shellTheme.floatingEdgeMargin + 2,
+                vertical: shellTheme.floatingEdgeMargin,
+              ),
               child: Align(alignment: hAlign, heightFactor: 1.0, child: merged),
             ),
           );
@@ -786,7 +898,10 @@ class ShellBar extends ConsumerWidget {
           top: effectiveEdge == ShellEdge.top,
           bottom: effectiveEdge == ShellEdge.bottom,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: shellTheme.floatingEdgeMargin + 2,
+              vertical: shellTheme.floatingEdgeMargin,
+            ),
             child: row,
           ),
         );
@@ -866,6 +981,63 @@ class _ActionsMenuButton extends ConsumerWidget {
               const Icon(Icons.settings_outlined, size: 18),
               const SizedBox(width: 10),
               Text(context.l10n.settingsTitle),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeNavPill extends StatefulWidget {
+  final bool previewMode;
+  final Widget Function(VoidCallback? onLongPress) childBuilder;
+
+  const _HomeNavPill({required this.previewMode, required this.childBuilder});
+
+  @override
+  State<_HomeNavPill> createState() => _HomeNavPillState();
+}
+
+class _HomeNavPillState extends State<_HomeNavPill> {
+  final _menuKey = GlobalKey<AppDropdownState<int>>();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDropdown<int>(
+      key: _menuKey,
+      value: null,
+      isExpanded: false,
+      openOnTap: false,
+      customTrigger: widget.childBuilder(
+        widget.previewMode ? null : () => _menuKey.currentState?.openMenu(),
+      ),
+      onChanged: widget.previewMode
+          ? null
+          : (value) {
+              if (value == 0) context.pushSettingsHome();
+              if (value == 1) context.pushSettingsUi();
+            },
+      items: [
+        DropdownMenuItem(
+          value: 0,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.home_outlined, size: 18),
+              const SizedBox(width: 10),
+              Flexible(child: Text(context.l10n.settingsHome)),
+            ],
+          ),
+        ),
+        DropdownMenuItem(
+          value: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.view_comfortable_outlined, size: 18),
+              const SizedBox(width: 10),
+              Flexible(child: Text(context.l10n.settingsUi)),
             ],
           ),
         ),

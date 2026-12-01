@@ -46,15 +46,29 @@ class CalendarAiringCard extends ConsumerWidget {
     String countdownStr = '';
     if (timeUntil != null) {
       if (timeUntil.inDays > 0) {
-        countdownStr = '${timeUntil.inDays}d';
+        countdownStr = 'in ${timeUntil.inDays}d';
       } else if (timeUntil.inHours > 0) {
-        countdownStr = '${timeUntil.inHours}h ${timeUntil.inMinutes % 60}m';
+        countdownStr = 'in ${timeUntil.inHours}h ${timeUntil.inMinutes % 60}m';
       } else if (timeUntil.inMinutes > 0) {
-        countdownStr = '${timeUntil.inMinutes}m';
+        countdownStr = 'in ${timeUntil.inMinutes}m';
       } else {
         countdownStr = 'Now';
       }
+    } else if (isAired && entry.airingAt != null) {
+      final ago = DateTime.now().difference(entry.airingAt!);
+      if (ago.inHours < 1) {
+        countdownStr = '${ago.inMinutes.clamp(1, 59)}m ago';
+      } else if (ago.inHours < 24) {
+        countdownStr = '${ago.inHours}h ago';
+      } else {
+        countdownStr = 'Aired';
+      }
     }
+
+    final subtitleParts = [
+      if (entry.episode != null) 'Ep ${entry.episode}',
+      if (exactTimeStr.isNotEmpty) exactTimeStr,
+    ];
 
     return MediaCard(
       forceWideMode: false,
@@ -67,7 +81,7 @@ class CalendarAiringCard extends ConsumerWidget {
           mediaType: MediaType.ANIME,
         );
       },
-      subtitle: entry.episode != null ? 'Episode ${entry.episode}' : null,
+      subtitle: subtitleParts.isNotEmpty ? subtitleParts.join(' · ') : null,
       topLeftBadge: isInLibrary
           ? Container(
               padding: const EdgeInsets.all(3),
@@ -84,40 +98,53 @@ class CalendarAiringCard extends ConsumerWidget {
           : null,
       bottomLeftBadge: exactTimeStr.isNotEmpty
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(radius * 0.4),
+                color: Colors.black.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(radius * 0.45),
               ),
-              child: Text(
-                exactTimeStr,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: isAired ? Colors.white70 : Colors.white,
-                  letterSpacing: -0.2,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 10,
+                    color: isAired ? Colors.white70 : Colors.white,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    exactTimeStr,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: isAired ? Colors.white70 : Colors.white,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ],
               ),
             )
-          : const SizedBox.shrink(),
+          : null,
       bottomRightBadge: countdownStr.isNotEmpty
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(radius * 0.4),
+                color: isAired
+                    ? cs.surfaceContainerHighest.withValues(alpha: 0.92)
+                    : cs.primary.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(radius * 0.45),
               ),
               child: Text(
                 countdownStr,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w900,
-                  color: cs.onPrimary,
+                  color: isAired ? cs.onSurfaceVariant : cs.onPrimary,
                   letterSpacing: -0.2,
                 ),
               ),
             )
-          : const SizedBox.shrink(),
+          : null,
     );
   }
 }

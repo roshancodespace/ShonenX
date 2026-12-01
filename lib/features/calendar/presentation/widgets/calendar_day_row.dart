@@ -5,9 +5,9 @@ import 'package:shonenx/features/calendar/domain/models/calendar_entry.dart';
 import 'package:shonenx/features/calendar/domain/models/calendar_source.dart';
 import 'package:shonenx/features/calendar/presentation/widgets/calendar_airing_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
-import 'package:shonenx/shared/models/ui_style_enums.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
-class CalendarDayRow extends StatelessWidget {
+class CalendarDayRow extends ConsumerWidget {
   final DateTime date;
   final List<CalendarEntry> entries;
   final bool isLoading;
@@ -22,8 +22,12 @@ class CalendarDayRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
+    final cardStyle = ref.watch(uiPrefsProvider.select((s) => s.cardStyle));
+    final isWide = ref.watch(
+      uiPrefsProvider.select((s) => s.isMediaCardWide(cardStyle.name)),
+    );
     final radius = GlobalUI.uiRoundness;
 
     final now = DateTime.now();
@@ -39,7 +43,7 @@ class CalendarDayRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20.0),
       child: HorizontalSection<CalendarEntry>(
-        height: MediaCardStyle.classic.getLayout().height,
+        height: cardStyle.getLayout(isWideMode: isWide).height,
         titleWidget: Row(
           children: [
             Text(
@@ -133,7 +137,7 @@ class CalendarDayRow extends StatelessWidget {
               score: 8.5,
               source: source ?? CalendarSource.anilist,
             ),
-            style: MediaCardStyle.classic,
+            style: cardStyle,
           );
         },
         emptyWidget: Padding(
@@ -150,7 +154,7 @@ class CalendarDayRow extends StatelessWidget {
           return CalendarAiringCard(
             key: ValueKey('${entry.source.name}_${entry.id}'),
             entry: entry,
-            style: MediaCardStyle.classic,
+            style: cardStyle,
           );
         },
       ),

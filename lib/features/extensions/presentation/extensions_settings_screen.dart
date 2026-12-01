@@ -12,6 +12,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -484,33 +485,17 @@ class _ExtensionsSettingsScreenState
           crossAxisAlignment: WrapCrossAlignment.center,
           verticalDirection: VerticalDirection.up,
           children: [
-            SizedBox(
-              height: 44,
-              child: FloatingActionButton.extended(
-                heroTag: 'manage_engines_fab',
-                backgroundColor: theme.colorScheme.secondaryContainer,
-                foregroundColor: theme.colorScheme.onSecondaryContainer,
-                icon: const Icon(Icons.extension_rounded, size: 18),
-                label: Text(
-                  l10n.extensionsManageEngines,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                onPressed: () => _showManageEnginesSheet(context),
-              ),
+            AppButton(
+              label: l10n.extensionsManageEngines,
+              icon: Icons.extension_rounded,
+              variant: AppButtonVariant.tonal,
+              onPressed: () => _showManageEnginesSheet(context),
             ),
-            SizedBox(
-              height: 44,
-              child: FloatingActionButton.extended(
-                heroTag: 'add_repo_fab',
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                icon: const Icon(Icons.storage_rounded, size: 18),
-                label: Text(
-                  l10n.extensionsManageRepos,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                onPressed: () => _showManageReposSheet(context),
-              ),
+            AppButton(
+              label: l10n.extensionsManageRepos,
+              icon: Icons.storage_rounded,
+              variant: AppButtonVariant.primary,
+              onPressed: () => _showManageReposSheet(context),
             ),
           ],
         ),

@@ -55,17 +55,28 @@ enum ShellBarAlignment {
   const ShellBarAlignment(this.label);
 }
 
+enum ShellStackMode {
+  auto('Auto'),
+  row('Row'),
+  stack('Stack');
+
+  final String label;
+  const ShellStackMode(this.label);
+}
+
 class ShellBarConfig {
   final bool enabled;
   final ShellEdge edge;
   final List<ShellModule> modules;
   final ShellBarAlignment alignment;
+  final ShellStackMode stackMode;
 
   const ShellBarConfig({
     this.enabled = true,
     required this.edge,
     required this.modules,
     this.alignment = ShellBarAlignment.spaceBetween,
+    this.stackMode = ShellStackMode.auto,
   });
 
   bool has(ShellModule module) => modules.contains(module);
@@ -75,17 +86,19 @@ class ShellBarConfig {
     ShellEdge? edge,
     List<ShellModule>? modules,
     ShellBarAlignment? alignment,
+    ShellStackMode? stackMode,
   }) {
     return ShellBarConfig(
       enabled: enabled ?? this.enabled,
       edge: edge ?? this.edge,
       modules: modules ?? this.modules,
       alignment: alignment ?? this.alignment,
+      stackMode: stackMode ?? this.stackMode,
     );
   }
 
   String encode() =>
-      '${enabled ? 1 : 0}|${edge.name}|${modules.map((m) => m.name).join(',')}|${alignment.name}';
+      '${enabled ? 1 : 0}|${edge.name}|${modules.map((m) => m.name).join(',')}|${alignment.name}|${stackMode.name}';
 
   static ShellBarConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -110,11 +123,18 @@ class ShellBarConfig {
             orElse: () => ShellBarAlignment.spaceBetween,
           )
         : ShellBarAlignment.spaceBetween;
+    final stackMode = parts.length >= 5
+        ? ShellStackMode.values.firstWhere(
+            (m) => m.name == parts[4],
+            orElse: () => ShellStackMode.auto,
+          )
+        : ShellStackMode.auto;
     return ShellBarConfig(
       enabled: enabled,
       edge: edge,
       modules: modules,
       alignment: alignment,
+      stackMode: stackMode,
     );
   }
 }
@@ -147,7 +167,7 @@ class ShellPreset {
       subtitle: 'Floating Material nav + Home header',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.material,
-      secondaryBranches: {0},
+      secondaryBranches: {0, 1, 2},
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
@@ -222,7 +242,7 @@ class ShellPreset {
       subtitle: 'One unified bar with profile, nav & menu',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0},
+      secondaryBranches: {0, 1, 2},
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
@@ -246,7 +266,7 @@ class ShellPreset {
       subtitle: 'Translucent blur across floating bars',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.frosted,
-      secondaryBranches: {0},
+      secondaryBranches: {0, 1, 2},
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,
@@ -271,7 +291,7 @@ class ShellPreset {
       subtitle: 'Clean compact rail with dot indicator',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.minimal,
-      secondaryBranches: {0},
+      secondaryBranches: {0, 1, 2},
       primaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.left,

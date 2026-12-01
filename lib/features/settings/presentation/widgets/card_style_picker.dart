@@ -9,6 +9,7 @@ import 'package:shonenx/features/settings/presentation/widgets/picker_sheet_shel
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 
 final _previewHistoryEntry = HistoryEntry()
   ..mediaId = '1'
@@ -139,39 +140,38 @@ void showCardStyleSheet(
           current != MediaCardStyle.cinematic &&
           current != MediaCardStyle.wideBanner;
 
-      return Wrap(
+      return AppChipGroup(
         spacing: 8,
         runSpacing: 8,
         children: [
-          FilterChip(
-            avatar: const Icon(Icons.star_rounded, size: 16),
-            label: Text(ctx.l10n.pickerRatingsChip),
+          AppChip(
+            icon: Icons.star_rounded,
+            label: ctx.l10n.pickerRatingsChip,
+            showBorder: false,
             selected: uiState.showCardRatings,
             onSelected: (_) => notifier.toggleShowCardRatings(),
           ),
-          FilterChip(
-            avatar: const Icon(Icons.category_rounded, size: 16),
-            label: Text(ctx.l10n.detailsGenres),
+          AppChip(
+            icon: Icons.category_rounded,
+            label: ctx.l10n.detailsGenres,
+            showBorder: false,
             selected: uiState.showCardGenres,
             onSelected: (_) => notifier.toggleShowCardGenres(),
           ),
-          FilterChip(
-            avatar: const Icon(Icons.calendar_today_rounded, size: 16),
-            label: Text(ctx.l10n.pickerReleaseYearChip),
+          AppChip(
+            icon: Icons.calendar_today_rounded,
+            label: ctx.l10n.pickerReleaseYearChip,
+            showBorder: false,
             selected: uiState.showCardYear,
             onSelected: (_) => notifier.toggleShowCardYear(),
           ),
           if (canToggleWide)
-            FilterChip(
-              avatar: Icon(
-                isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
-                size: 16,
-              ),
-              label: Text(
-                isWide
-                    ? ctx.l10n.pickerWideModeChip
-                    : ctx.l10n.pickerPortraitModeChip,
-              ),
+            AppChip(
+              icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
+              label: isWide
+                  ? ctx.l10n.pickerWideModeChip
+                  : ctx.l10n.pickerPortraitModeChip,
+              showBorder: false,
               selected: isWide,
               onSelected: (_) => notifier.toggleMediaCardWide(current.name),
             ),
@@ -211,16 +211,12 @@ void showContinueWatchingSheet(
           current != MediaCardStyle.wideBanner;
       if (!canToggleWide) return const SizedBox.shrink();
       final isWide = uiState.isContinueWatchingWide(current.name);
-      return FilterChip(
-        avatar: Icon(
-          isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
-          size: 16,
-        ),
-        label: Text(
-          isWide
-              ? ctx.l10n.pickerWideModeChip
-              : ctx.l10n.pickerPortraitModeChip,
-        ),
+      return AppChip(
+        icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
+        label: isWide
+            ? ctx.l10n.pickerWideModeChip
+            : ctx.l10n.pickerPortraitModeChip,
+        showBorder: false,
         selected: isWide,
         onSelected: (_) => n.toggleContinueWatchingWide(current.name),
       );
@@ -258,16 +254,12 @@ void showContinueReadingSheet(
           current != MediaCardStyle.wideBanner;
       if (!canToggleWide) return const SizedBox.shrink();
       final isWide = uiState.isContinueReadingWide(current.name);
-      return FilterChip(
-        avatar: Icon(
-          isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
-          size: 16,
-        ),
-        label: Text(
-          isWide
-              ? ctx.l10n.pickerWideModeChip
-              : ctx.l10n.pickerPortraitModeChip,
-        ),
+      return AppChip(
+        icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
+        label: isWide
+            ? ctx.l10n.pickerWideModeChip
+            : ctx.l10n.pickerPortraitModeChip,
+        showBorder: false,
         selected: isWide,
         onSelected: (_) => n.toggleContinueReadingWide(current.name),
       );

@@ -40,32 +40,32 @@ class LibraryGridWidget extends ConsumerWidget {
             child: Skeletonizer(
               enabled: true,
               child: GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
-          gridDelegate: SliverGridDelegateWithMinCrossAxisExtent(
-            minCrossAxisExtent: layout.width,
-            childAspectRatio: layout.aspectRatio,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-          ),
-          itemCount: 12,
-          itemBuilder: (context, index) {
-            return MediaCard(
-              media: UnifiedMedia(
-                id: 'skeleton-lib-$index',
-                type: MediaType.ANIME,
-                title: const MediaTitle(english: 'Placeholder Title'),
-                cover: '',
-                format: 'TV',
-                score: 8.5,
-                year: 2026,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
+                gridDelegate: SliverGridDelegateWithMinCrossAxisExtent(
+                  minCrossAxisExtent: layout.width,
+                  childAspectRatio: layout.aspectRatio,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                ),
+                itemCount: 12,
+                itemBuilder: (context, index) {
+                  return MediaCard(
+                    media: UnifiedMedia(
+                      id: 'skeleton-lib-$index',
+                      type: MediaType.ANIME,
+                      title: const MediaTitle(english: 'Placeholder Title'),
+                      cover: '',
+                      format: 'TV',
+                      score: 8.5,
+                      year: 2026,
+                    ),
+                    tag: 'skeleton-lib-$index',
+                    style: cardStyle,
+                    onTap: () {},
+                  );
+                },
               ),
-              tag: 'skeleton-lib-$index',
-              style: cardStyle,
-              onTap: () {},
-            );
-          },
             ),
-          ),
           ),
         ],
       ),
@@ -125,6 +125,7 @@ class LibraryGridWidget extends ConsumerWidget {
               }
             },
             child: CustomScrollView(
+              clipBehavior: Clip.none,
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
@@ -132,7 +133,7 @@ class LibraryGridWidget extends ConsumerWidget {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     16,
-                    4,
+                    8,
                     16,
                     isLoadingMore ? 16 : 136,
                   ),

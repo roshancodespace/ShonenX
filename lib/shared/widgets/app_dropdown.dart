@@ -13,6 +13,7 @@ class AppDropdown<T> extends StatefulWidget {
   final bool isExpanded;
   final bool compact;
   final Widget? customTrigger;
+  final bool openOnTap;
 
   const AppDropdown({
     super.key,
@@ -24,13 +25,14 @@ class AppDropdown<T> extends StatefulWidget {
     this.isExpanded = true,
     this.compact = false,
     this.customTrigger,
+    this.openOnTap = true,
   });
 
   @override
-  State<AppDropdown<T>> createState() => _AppDropdownState<T>();
+  AppDropdownState<T> createState() => AppDropdownState<T>();
 }
 
-class _AppDropdownState<T> extends State<AppDropdown<T>>
+class AppDropdownState<T> extends State<AppDropdown<T>>
     with SingleTickerProviderStateMixin {
   final OverlayPortalController _overlayController = OverlayPortalController();
   final LayerLink _layerLink = LayerLink();
@@ -74,6 +76,8 @@ class _AppDropdownState<T> extends State<AppDropdown<T>>
       _openMenu();
     }
   }
+
+  void openMenu() => _openMenu();
 
   void _openMenu() {
     final renderBox = context.findRenderObject() as RenderBox?;

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell>
     with NavDeepLinkHandling<AppShell> {
+  DateTime? _lastBackPressed;
   @override
   void initState() {
     super.initState();
@@ -59,11 +61,36 @@ class _AppShellState extends ConsumerState<AppShell>
     }
 
     final index = widget.navigationShell.currentIndex;
-    return ShellFrame(
-      activeIndex: index,
-      onDestinationTap: (i) =>
-          widget.navigationShell.goBranch(i, initialLocation: i == index),
-      child: widget.navigationShell,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (index != 0) {
+          widget.navigationShell.goBranch(0);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackPressed == null ||
+            now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
+          _lastBackPressed = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Press back again to exit'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          return;
+        }
+        SystemNavigator.pop();
+      },
+      child: ShellFrame(
+        activeIndex: index,
+        onDestinationTap: (i) =>
+            widget.navigationShell.goBranch(i, initialLocation: i == index),
+        child: widget.navigationShell,
+      ),
     );
   }
 }
@@ -111,10 +138,12 @@ class ShellFrame extends ConsumerWidget {
     final layoutMode = shellPrefs.layoutMode;
     final isDocked = layoutMode == ShellLayoutMode.docked;
     final isHug = layoutMode == ShellLayoutMode.hug;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final shellTheme = ShellTheme.resolve(
       shellPrefs.style,
       cs,
       layoutMode: layoutMode,
+      screenWidth: screenWidth,
     );
     final navState = ref.watch(navBarProvider);
     final showSecondary =
@@ -308,7 +337,8 @@ class ShellFrame extends ConsumerWidget {
         // Floating mode
         final hasLeft = activeBars.containsKey(ShellEdge.left);
         final hasRight = activeBars.containsKey(ShellEdge.right);
-        final railInset = shellTheme.sideRailWidth + 16.0;
+        final railInset =
+            shellTheme.sideRailWidth + shellTheme.floatingEdgeMargin + 4.0;
 
         return AppScaffold(
           extendBody: true,
@@ -322,9 +352,11 @@ class ShellFrame extends ConsumerWidget {
                 ),
                 child: ShellFloatingInsets(
                   insets: EdgeInsets.only(
-                    top: activeBars.containsKey(ShellEdge.top) ? 56.0 : 0.0,
+                    top: activeBars.containsKey(ShellEdge.top)
+                        ? (screenWidth < 600 ? 68.0 : 60.0)
+                        : 0.0,
                     bottom: activeBars.containsKey(ShellEdge.bottom)
-                        ? 62.0
+                        ? (screenWidth < 600 ? 76.0 : 66.0)
                         : 0.0,
                   ),
                   child: child,

@@ -171,14 +171,7 @@ class _TvProfileButton extends ConsumerWidget {
     final avatarUrl = profile?.avatarUrl;
 
     void openProfile() {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        useRootNavigator: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => TrackerProfileSheet(trackerType: primaryTrackerType),
-      );
+      TrackerProfileSheet.show(context, trackerType: primaryTrackerType);
     }
 
     return AppFocusHover(

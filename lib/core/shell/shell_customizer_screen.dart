@@ -247,6 +247,26 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                             )
                             .toList(),
                       ),
+                      if (activeBar.edge.isHorizontal &&
+                          activeBar.has(ShellModule.spacer)) ...[
+                        const SizedBox(height: 14),
+                        _subLabel(theme, 'Multi-Island Layout'),
+                        AppChipGroup(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: ShellStackMode.values
+                              .map(
+                                (m) => AppChip(
+                                  label: m.label,
+                                  showBorder: false,
+                                  selected: activeBar.stackMode == m,
+                                  onSelected: (_) =>
+                                      notifier.setBarStackMode(_selectedBar, m),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       _subLabel(theme, 'Order (Drag to Reorder)'),
                       ReorderableListView.builder(

@@ -10,6 +10,7 @@ import 'package:shonenx/core/shell/shell_theme.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -311,6 +312,7 @@ class ShellBar extends ConsumerWidget {
     );
 
     final discoveryPrefs = ref.watch(discoveryPrefsProvider);
+    final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
     final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
     final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
     final discoveryTooltip = isTrackerMode
@@ -355,6 +357,26 @@ class ShellBar extends ConsumerWidget {
               color: shellTheme.inactiveFg,
             ),
             onPressed: previewMode ? null : () => context.pushCalendar(),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: context.l10n.settingsNotifications,
+            icon: Badge(
+              isLabelVisible: unreadNotifs > 0,
+              label: Text('$unreadNotifs'),
+              child: Icon(
+                unreadNotifs > 0
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_outlined,
+                size: 20,
+                color: unreadNotifs > 0
+                    ? shellTheme.activeFg
+                    : shellTheme.inactiveFg,
+              ),
+            ),
+            onPressed: previewMode
+                ? null
+                : () => context.pushSettingsNotifications(),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -922,13 +944,18 @@ class _ActionsMenuButton extends ConsumerWidget {
     final discoveryPrefs = ref.watch(discoveryPrefsProvider);
     final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
     final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
+    final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
 
     return AppDropdown<int>(
       value: null,
       isExpanded: false,
       customTrigger: Padding(
         padding: const EdgeInsets.all(6),
-        child: Icon(Icons.menu_rounded, color: color, size: 22),
+        child: Badge(
+          isLabelVisible: unreadNotifs > 0,
+          label: Text('$unreadNotifs'),
+          child: Icon(Icons.menu_rounded, color: color, size: 22),
+        ),
       ),
       onChanged: previewMode
           ? null
@@ -939,6 +966,8 @@ class _ActionsMenuButton extends ConsumerWidget {
                 case 1:
                   context.pushCalendar();
                 case 2:
+                  context.pushSettingsNotifications();
+                case 3:
                   context.pushSettings();
               }
             },
@@ -975,6 +1004,21 @@ class _ActionsMenuButton extends ConsumerWidget {
         ),
         DropdownMenuItem(
           value: 2,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Badge(
+                isLabelVisible: unreadNotifs > 0,
+                label: Text('$unreadNotifs'),
+                child: const Icon(Icons.notifications_outlined, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Flexible(child: Text(context.l10n.settingsNotifications)),
+            ],
+          ),
+        ),
+        DropdownMenuItem(
+          value: 3,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

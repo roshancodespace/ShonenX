@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 
 typedef NotificationConfig = ({
   String type,
@@ -10,62 +11,64 @@ typedef NotificationConfig = ({
   DateTime scheduleTime,
 });
 
-class NotifState {
-  final bool isLoading;
+class NotificationToggleState {
   final bool isScheduled;
+  final bool isLoading;
 
-  const NotifState({this.isLoading = false, this.isScheduled = false});
+  const NotificationToggleState({
+    this.isScheduled = false,
+    this.isLoading = false,
+  });
 
-  NotifState copyWith({bool? isLoading, bool? isScheduled}) => NotifState(
-    isLoading: isLoading ?? this.isLoading,
-    isScheduled: isScheduled ?? this.isScheduled,
-  );
+  NotificationToggleState copyWith({bool? isScheduled, bool? isLoading}) {
+    return NotificationToggleState(
+      isScheduled: isScheduled ?? this.isScheduled,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
 }
 
-class NotifNotifier extends Notifier<NotifState> {
-  late final NotificationService _service;
-  late final int _id;
-
+class NotificationToggleNotifier extends Notifier<NotificationToggleState> {
   final NotificationConfig arg;
+  NotificationToggleNotifier(this.arg);
 
-  NotifNotifier(this.arg);
+  String get _uid => '${arg.type}:${arg.refId}:${arg.variant}';
 
   @override
-  NotifState build() {
-    _service = NotificationService.instance;
-    _id = NotificationService.generateId(arg.type, arg.refId, arg.variant);
-
-    _init();
-    return const NotifState(isLoading: true);
-  }
-
-  Future<void> _init() async {
-    final scheduled = await _service.isScheduled(_id);
-    state = NotifState(isScheduled: scheduled, isLoading: false);
+  NotificationToggleState build() {
+    final items = ref.watch(notificationCenterProvider);
+    final isScheduled = items.any(
+      (item) => item.uid == _uid && item.isScheduledFuture,
+    );
+    return NotificationToggleState(isScheduled: isScheduled);
   }
 
   Future<void> toggle() async {
     if (state.isLoading) return;
+    final wasScheduled = state.isScheduled;
     state = state.copyWith(isLoading: true);
 
-    try {
-      if (state.isScheduled) {
-        await _service.cancel(_id);
-        state = const NotifState(isScheduled: false, isLoading: false);
-      } else {
-        final ok = await _service.schedule(
-          id: _id,
-          title: arg.title,
-          body: arg.body,
-          scheduleTime: arg.scheduleTime,
-        );
-        state = NotifState(isScheduled: ok, isLoading: false);
-      }
-    } catch (_) {
-      state = state.copyWith(isLoading: false);
+    final center = ref.read(notificationCenterProvider.notifier);
+    if (wasScheduled) {
+      await center.markSkipped(_uid);
+      state = const NotificationToggleState(isScheduled: false);
+    } else {
+      final success = await center.scheduleNotification(
+        uid: _uid,
+        category: AppNotificationCategory.reminder,
+        title: arg.title,
+        body: arg.body,
+        scheduleTime: arg.scheduleTime,
+        referenceId: arg.refId,
+      );
+      state = NotificationToggleState(isScheduled: success);
     }
   }
 }
 
 final notificationToggleProvider = NotifierProvider.autoDispose
-    .family<NotifNotifier, NotifState, NotificationConfig>(NotifNotifier.new);
+    .family<
+      NotificationToggleNotifier,
+      NotificationToggleState,
+      NotificationConfig
+    >(NotificationToggleNotifier.new);

@@ -1,196 +1,412 @@
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/notifications/providers/notification_subscriptions_provider.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 
-class NotificationsSettingsScreen extends ConsumerWidget {
+class NotificationsSettingsScreen extends ConsumerStatefulWidget {
   const NotificationsSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsSettingsScreen> createState() =>
+      _NotificationsSettingsScreenState();
+}
+
+class _NotificationsSettingsScreenState
+    extends ConsumerState<NotificationsSettingsScreen> {
+  int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(notificationCenterProvider.notifier).reconcileDue();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final items = ref.watch(notificationCenterProvider);
     final subscriptions = ref
         .watch(notificationSubscriptionsProvider)
         .values
         .toList();
-    final theme = Theme.of(context);
+    final unreadCount = ref.watch(unreadNotificationsCountProvider);
 
-    final upcoming =
-        subscriptions.where((s) {
-          final scheduledTime = s.upcomingTime?.subtract(
-            Duration(minutes: s.offsetMinutes),
-          );
-          return s.isEnabled &&
-              scheduledTime != null &&
-              scheduledTime.isAfter(DateTime.now());
-        }).toList()..sort((a, b) {
-          final timeA = a.upcomingTime!.subtract(
-            Duration(minutes: a.offsetMinutes),
-          );
-          final timeB = b.upcomingTime!.subtract(
-            Duration(minutes: b.offsetMinutes),
-          );
-          return timeA.compareTo(timeB);
-        });
+    final inboxItems = items.where((e) => e.isUnread || e.isHistory).toList();
+    final upcomingItems = items.where((e) => e.isScheduledFuture).toList()
+      ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
 
-    final l10n = context.l10n;
     return AppScaffold(
-      title: l10n.notificationsManageTitle,
-      body: subscriptions.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      title: l10n.settingsNotifications,
+      actions: [
+        if (_tab == 0 && unreadCount > 0) ...[
+          AppButton(
+            label: 'Read all',
+            icon: Icons.done_all_rounded,
+            variant: AppButtonVariant.tonal,
+            size: AppButtonSize.small,
+            onPressed: () =>
+                ref.read(notificationCenterProvider.notifier).markAllRead(),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (_tab == 0 && items.any((e) => e.isHistory))
+          AppIconButton(
+            icon: Icon(
+              Icons.delete_sweep_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            tooltip: 'Clear history',
+            onPressed: () =>
+                ref.read(notificationCenterProvider.notifier).clearHistory(),
+          ),
+        const SizedBox(width: 12),
+      ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: AppButtonGroup<int>(
+              expandSegments: true,
+              selected: {_tab},
+              segments: [
+                ButtonSegment(
+                  value: 0,
+                  label: Text(
+                    unreadCount > 0 ? 'Inbox ($unreadCount)' : 'Inbox',
+                  ),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  label: Text(
+                    upcomingItems.isNotEmpty
+                        ? 'Upcoming (${upcomingItems.length})'
+                        : 'Upcoming',
+                  ),
+                ),
+                const ButtonSegment(value: 2, label: Text('Subscriptions')),
+              ],
+              onSelectionChanged: (sel) {
+                if (sel.isNotEmpty) setState(() => _tab = sel.first);
+              },
+            ),
+          ),
+          Expanded(
+            child: switch (_tab) {
+              0 => _InboxTab(items: inboxItems),
+              1 => _UpcomingTab(items: upcomingItems),
+              _ => _SubscriptionsTab(subscriptions: subscriptions),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InboxTab extends ConsumerWidget {
+  final List<AppNotificationItem> items;
+
+  const _InboxTab({required this.items});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (items.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: 'All caught up',
+        subtitle:
+            'Missed, delivered, and skipped notifications will show up here.',
+      );
+    }
+
+    final notifier = ref.read(notificationCenterProvider.notifier);
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        AppCardGroup(
+          children: [
+            for (final item in items)
+              _NotificationTile(
+                item: item,
+                onMarkRead: item.isUnread
+                    ? () => notifier.markRead(item.uid)
+                    : null,
+                onSkip: item.isUnread
+                    ? () => notifier.markSkipped(item.uid)
+                    : null,
+                onDismiss: () => notifier.remove(item.uid),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _UpcomingTab extends ConsumerWidget {
+  final List<AppNotificationItem> items;
+
+  const _UpcomingTab({required this.items});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (items.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.schedule_rounded,
+        title: 'No upcoming notifications',
+        subtitle: 'Scheduled airing reminders and timers will appear here.',
+      );
+    }
+
+    final notifier = ref.read(notificationCenterProvider.notifier);
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        AppCardGroup(
+          children: [
+            for (final item in items)
+              _NotificationTile(
+                item: item,
+                onSkip: () => notifier.markSkipped(item.uid),
+                onDismiss: () => notifier.remove(item.uid),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SubscriptionsTab extends ConsumerWidget {
+  final List<NotificationSubscription> subscriptions;
+
+  const _SubscriptionsTab({required this.subscriptions});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    if (subscriptions.isEmpty) {
+      return AppEmptyState(
+        icon: Icons.notifications_off_outlined,
+        title: l10n.notificationsEmptyTitle,
+        subtitle: l10n.notificationsEmptySubtitle,
+      );
+    }
+
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final provider = ref.read(notificationSubscriptionsProvider.notifier);
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        AppCardGroup(
+          children: [
+            for (final sub in subscriptions)
+              AppCardSurface(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
                   children: [
-                    Icon(
-                      Icons.notifications_off_outlined,
-                      size: 64,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.5,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SmartImage(
+                        imageUrl: sub.image,
+                        width: 46,
+                        height: 66,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Container(
+                          width: 46,
+                          height: 66,
+                          color: cs.surfaceContainerHighest,
+                          child: const Icon(Icons.broken_image_rounded),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.notificationsEmptyTitle,
-                      style: theme.textTheme.titleLarge,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sub.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          AppChip(
+                            label: sub.mode == SubscriptionMode.entireSeason
+                                ? l10n.notificationsFollowingSeason
+                                : l10n.notificationsFollowingNextEp,
+                            showBorder: false,
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    Switch.adaptive(
+                      value: sub.isEnabled,
+                      onChanged: (val) =>
+                          provider.saveSubscription(sub..isEnabled = val),
+                    ),
+                    AppIconButton(
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: cs.error,
+                        size: 20,
+                      ),
+                      tooltip: 'Unsubscribe',
+                      onPressed: () => provider.deleteSubscription(sub.id),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _NotificationTile extends StatelessWidget {
+  final AppNotificationItem item;
+  final VoidCallback? onMarkRead;
+  final VoidCallback? onSkip;
+  final VoidCallback onDismiss;
+
+  const _NotificationTile({
+    required this.item,
+    this.onMarkRead,
+    this.onSkip,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final timestamp = item.scheduledAt ?? item.deliveredAt ?? item.createdAt;
+    final timeLabel = DateFormat('MMM d, HH:mm').format(timestamp);
+
+    return AppCardSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onMarkRead,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SmartImage(
+                    imageUrl: item.imageUrl!,
+                    width: 40,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        AppChip(
+                          label: item.status.label,
+                          selected: item.isUnread,
+                          showCheckmark: false,
+                          showBorder: false,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${item.category.label} · $timeLabel',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
-                      l10n.notificationsEmptySubtitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      item.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: item.isUnread
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.body,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
+              AppIconButton(
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
+                tooltip: 'Remove',
+                onPressed: onDismiss,
+              ),
+            ],
+          ),
+          if (onMarkRead != null || onSkip != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (upcoming.isNotEmpty) ...[
-                  Text(
-                    l10n.notificationsUpcoming,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                if (onSkip != null)
+                  AppButton(
+                    label: 'Skip',
+                    variant: AppButtonVariant.text,
+                    size: AppButtonSize.small,
+                    onPressed: onSkip,
                   ),
-                  const SizedBox(height: 8),
-                  ...upcoming.map(
-                    (sub) => _SubscriptionTile(subscription: sub),
+                if (onMarkRead != null) ...[
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: 'Mark Read',
+                    variant: AppButtonVariant.tonal,
+                    size: AppButtonSize.small,
+                    onPressed: onMarkRead,
                   ),
-                  const SizedBox(height: 24),
                 ],
-                Text(
-                  l10n.notificationsAllSubscriptions,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...subscriptions.map(
-                  (sub) => _SubscriptionTile(subscription: sub),
-                ),
               ],
             ),
-    );
-  }
-}
-
-class _SubscriptionTile extends ConsumerWidget {
-  final NotificationSubscription subscription;
-
-  const _SubscriptionTile({required this.subscription});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final provider = ref.read(notificationSubscriptionsProvider.notifier);
-    final scheduledTime = subscription.upcomingTime?.subtract(
-      Duration(minutes: subscription.offsetMinutes),
-    );
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SmartImage(
-            imageUrl: subscription.image,
-            width: 48,
-            height: 72,
-            fit: BoxFit.cover,
-            errorWidget: (context, url, error) => Container(
-              width: 48,
-              height: 72,
-              color: theme.colorScheme.surfaceContainerHigh,
-              child: const Icon(Icons.error),
-            ),
-          ),
-        ),
-        title: Text(
-          subscription.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(
-              subscription.mode == SubscriptionMode.entireSeason
-                  ? context.l10n.notificationsFollowingSeason
-                  : context.l10n.notificationsFollowingNextEp,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (subscription.isEnabled &&
-                scheduledTime != null &&
-                scheduledTime.isAfter(DateTime.now()))
-              Text(
-                context.l10n.notificationsNextReminder(
-                  formatDateWithTime(scheduledTime),
-                ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
           ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Switch(
-              value: subscription.isEnabled,
-              onChanged: (val) {
-                subscription.isEnabled = val;
-                provider.saveSubscription(subscription);
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                provider.deleteSubscription(subscription.id);
-              },
-            ),
-          ],
-        ),
+        ],
       ),
     );
-  }
-
-  String formatDateWithTime(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} at ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 }

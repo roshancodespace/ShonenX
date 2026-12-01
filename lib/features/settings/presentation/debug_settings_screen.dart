@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
-import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/updates/models/github_release.dart';
 import 'package:shonenx/features/updates/ui/android_update_widget.dart';
 import 'package:shonenx/features/updates/ui/linux_update_widget.dart';
@@ -128,10 +127,7 @@ class DebugSettingsScreen extends ConsumerWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: const Text('Debug Snackbar Triggered!'),
-                    action: SnackBarAction(
-                      label: 'Dismiss',
-                      onPressed: () {},
-                    ),
+                    action: SnackBarAction(label: 'Dismiss', onPressed: () {}),
                   ),
                 );
               },
@@ -144,57 +140,77 @@ class DebugSettingsScreen extends ConsumerWidget {
               SettingsActionTile(
                 icon: Icons.notification_important_outlined,
                 title: 'Immediate Notification',
-                subtitle: 'Send a notification that appears now',
+                subtitle: 'Push to OS + Notification Center Inbox',
                 onTap: () {
-                  NotificationService.instance.show(
-                    id: 999,
-                    title: 'Immediate Test',
-                    body: 'This notification was triggered manually.',
-                  );
+                  ref
+                      .read(notificationCenterProvider.notifier)
+                      .pushImmediate(
+                        uid:
+                            'debug:immediate:${DateTime.now().millisecondsSinceEpoch}',
+                        category: AppNotificationCategory.system,
+                        title: 'Immediate Test',
+                        body: 'Triggered from Debug Settings.',
+                      );
                 },
               ),
-              if (Platform.isAndroid) ...[
-                SettingsActionTile(
-                  icon: Icons.timer_outlined,
-                  title: 'Scheduled Notification (5s)',
-                  subtitle: 'Send a notification in 5 seconds',
-                  onTap: () async {
-                    final success = await NotificationService.instance.schedule(
-                      id: 1000,
-                      title: 'Scheduled Test',
-                      body: 'This notification was scheduled 5 seconds ago.',
-                      scheduleTime: DateTime.now().add(
-                        const Duration(seconds: 5),
-                      ),
-                    );
-
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            success
-                                ? 'Notification scheduled for 5s from now'
-                                : 'Failed to schedule notification',
-                          ),
+              SettingsActionTile(
+                icon: Icons.timer_outlined,
+                title: 'Scheduled Notification (10s)',
+                subtitle: 'Add to Upcoming tab & schedule OS alert in 10s',
+                onTap: () async {
+                  final scheduled = await ref
+                      .read(notificationCenterProvider.notifier)
+                      .scheduleNotification(
+                        uid:
+                            'debug:scheduled:${DateTime.now().millisecondsSinceEpoch}',
+                        category: AppNotificationCategory.reminder,
+                        title: 'Scheduled Test',
+                        body: 'This was scheduled 10 seconds ago.',
+                        scheduleTime: DateTime.now().add(
+                          const Duration(seconds: 10),
                         ),
                       );
-                    }
-                  },
-                ),
-                SettingsActionTile(
-                  icon: Icons.notifications_off_outlined,
-                  title: 'Cancel Scheduled',
-                  subtitle: 'Cancel the 5s test notification',
-                  onTap: () {
-                    NotificationService.instance.cancel(1000);
+
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Canceled scheduled test notification'),
+                      SnackBar(
+                        content: Text(
+                          scheduled
+                              ? 'Added to Upcoming & OS scheduled for 10s'
+                              : 'Added to Upcoming (OS scheduling unsupported here)',
+                        ),
                       ),
                     );
-                  },
-                ),
-              ],
+                  }
+                },
+              ),
+              SettingsActionTile(
+                icon: Icons.history_toggle_off_rounded,
+                title: 'Simulate Missed Notification',
+                subtitle: 'Create an overdue alert to test Missed badge & Skip',
+                onTap: () async {
+                  final notifier = ref.read(
+                    notificationCenterProvider.notifier,
+                  );
+                  await notifier.pushImmediate(
+                    uid:
+                        'debug:missed:${DateTime.now().millisecondsSinceEpoch}',
+                    category: AppNotificationCategory.airing,
+                    title: 'Missed Episode Alert',
+                    body: 'Episode 12 aired while you were away.',
+                    showOsNotification: false,
+                  );
+                  if (context.mounted) {
+                    context.pushSettingsNotifications();
+                  }
+                },
+              ),
+              SettingsActionTile(
+                icon: Icons.notifications_rounded,
+                title: 'Open Notification Center',
+                subtitle: 'View Inbox, Upcoming, and Subscriptions',
+                onTap: () => context.pushSettingsNotifications(),
+              ),
             ],
           ),
           SettingsSection(

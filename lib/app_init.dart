@@ -24,6 +24,7 @@ import 'package:shonenx/features/history/domain/models/read_history_entry.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
 import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 import 'package:window_manager/window_manager.dart';
@@ -142,6 +143,7 @@ class AppInit {
           HistoryEntrySchema,
           DownloadTaskSchema,
           NotificationSubscriptionSchema,
+          AppNotificationItemSchema,
 
           // Bridge
           KvEntrySchema,

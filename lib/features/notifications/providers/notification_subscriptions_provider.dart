@@ -5,7 +5,9 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/core/services/notification_service.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/notifications/providers/airing_data_repository_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
@@ -103,19 +105,22 @@ class NotificationSubscriptionsNotifier
           final scheduledTime = schedule.airingAt.subtract(
             Duration(minutes: sub.offsetMinutes),
           );
-          final notifId = NotificationService.generateId(
-            sub.type.name,
-            sub.referenceId,
-            'ep_${schedule.episode}',
-          );
 
           if (scheduledTime.isAfter(DateTime.now())) {
-            await _notificationService.schedule(
-              id: notifId,
-              title: 'New Episode Alert: ${sub.title}',
-              body: 'Episode ${schedule.episode} is arriving soon!',
-              scheduleTime: scheduledTime,
-            );
+            await ref
+                .read(notificationCenterProvider.notifier)
+                .scheduleNotification(
+                  uid:
+                      '${sub.type.name}:${sub.referenceId}:ep_${schedule.episode}',
+                  category: sub.type == SubscriptionType.mangaChapter
+                      ? AppNotificationCategory.manga
+                      : AppNotificationCategory.airing,
+                  title: 'New Episode Alert: ${sub.title}',
+                  body: 'Episode ${schedule.episode} is arriving soon!',
+                  scheduleTime: scheduledTime,
+                  imageUrl: sub.image,
+                  referenceId: sub.referenceId,
+                );
           }
         }
 
@@ -230,19 +235,22 @@ class NotificationSubscriptionsNotifier
         final scheduledTime = schedule.airingAt.subtract(
           Duration(minutes: subscription.offsetMinutes),
         );
-        final notifId = NotificationService.generateId(
-          subscription.type.name,
-          subscription.referenceId,
-          'ep_${schedule.episode}',
-        );
 
         if (scheduledTime.isAfter(DateTime.now())) {
-          await _notificationService.schedule(
-            id: notifId,
-            title: 'New Episode Alert: ${subscription.title}',
-            body: 'Episode ${schedule.episode} is arriving soon!',
-            scheduleTime: scheduledTime,
-          );
+          await ref
+              .read(notificationCenterProvider.notifier)
+              .scheduleNotification(
+                uid:
+                    '${subscription.type.name}:${subscription.referenceId}:ep_${schedule.episode}',
+                category: subscription.type == SubscriptionType.mangaChapter
+                    ? AppNotificationCategory.manga
+                    : AppNotificationCategory.airing,
+                title: 'New Episode Alert: ${subscription.title}',
+                body: 'Episode ${schedule.episode} is arriving soon!',
+                scheduleTime: scheduledTime,
+                imageUrl: subscription.image,
+                referenceId: subscription.referenceId,
+              );
         }
       }
 

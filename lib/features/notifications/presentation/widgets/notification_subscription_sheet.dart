@@ -361,7 +361,9 @@ class _NotificationSubscriptionSheetState
                               );
                             },
                             loading: () => const Center(
-                              child: AppProgressIndicator(type: AppProgressType.circular),
+                              child: AppProgressIndicator(
+                                type: AppProgressType.circular,
+                              ),
                             ),
                             error: (e, st) => Center(
                               child: Text(

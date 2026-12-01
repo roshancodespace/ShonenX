@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/notification_provider.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class NotificationToggle extends ConsumerWidget {
@@ -35,7 +36,7 @@ class NotificationToggle extends ConsumerWidget {
 
     final state = ref.watch(notificationToggleProvider(config));
 
-    return IconButton(
+    return AppIconButton(
       onPressed: state.isLoading
           ? null
           : () {
@@ -44,20 +45,23 @@ class NotificationToggle extends ConsumerWidget {
             },
       icon: state.isLoading
           ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+              width: 18,
+              height: 18,
+              child: AppProgressIndicator(
+                type: AppProgressType.circular,
+                strokeWidth: 2,
+              ),
             )
           : Icon(
               state.isScheduled
-                  ? Icons.notifications_active
+                  ? Icons.notifications_active_rounded
                   : Icons.notifications_outlined,
+              size: 20,
               color: state.isScheduled
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
       tooltip: state.isScheduled ? 'Disable reminder' : 'Enable reminder',
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
     );
   }
 }

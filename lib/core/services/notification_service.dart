@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -14,6 +15,8 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final Set<int> _scheduledIds = {};
+  final _tapController = StreamController<String?>.broadcast();
+  Stream<String?> get tapPayloads => _tapController.stream;
 
   final ScopedLogger _log = AppLogger.scope('NotificationService');
 
@@ -66,8 +69,9 @@ class NotificationService {
 
       await _plugin.initialize(
         settings: settings,
-        onDidReceiveNotificationResponse: (_) {
-          _log.d('Notification tapped by user');
+        onDidReceiveNotificationResponse: (response) {
+          _log.d('Notification tapped: ${response.payload}');
+          _tapController.add(response.payload);
         },
       );
 
@@ -134,6 +138,7 @@ class NotificationService {
     required String title,
     required String body,
     required DateTime scheduleTime,
+    String? payload,
   }) async {
     _log.d('Attempting to schedule notification [$id] for $scheduleTime');
 
@@ -169,6 +174,7 @@ class NotificationService {
         scheduledDate: tz.TZDateTime.from(scheduleTime, tz.local),
         notificationDetails: _getNotificationDetails(),
         androidScheduleMode: scheduleMode,
+        payload: payload,
       );
 
       _scheduledIds.add(id);
@@ -195,6 +201,7 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    String? payload,
   }) async {
     _log.d('Attempting to show immediate notification [$id]');
     try {
@@ -203,6 +210,7 @@ class NotificationService {
         title: title,
         body: body,
         notificationDetails: _getNotificationDetails(),
+        payload: payload,
       );
       _log.s('Successfully showed immediate notification [$id]');
     } catch (e, st) {

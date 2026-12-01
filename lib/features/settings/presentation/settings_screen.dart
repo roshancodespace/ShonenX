@@ -8,6 +8,7 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/language_selection_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
@@ -132,16 +133,28 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
 
-          if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)
-            SettingsSection(
-              title: l10n.settingsNotifications,
-              child: SettingsNavTile(
-                icon: Icons.notifications_active_outlined,
-                title: l10n.settingsNotifications,
-                subtitle: l10n.settingsNotificationsSubtitle,
-                onTap: () => context.pushSettingsNotifications(),
+          SettingsSection(
+            title: l10n.settingsNotifications,
+            child: SettingsNavTile(
+              leading: SettingsIconBadge(
+                builder: (color) {
+                  final unread = ref.watch(unreadNotificationsCountProvider);
+                  return Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text('$unread'),
+                    child: Icon(
+                      Icons.notifications_active_outlined,
+                      size: 22,
+                      color: color,
+                    ),
+                  );
+                },
               ),
+              title: l10n.settingsNotifications,
+              subtitle: l10n.settingsNotificationsSubtitle,
+              onTap: () => context.pushSettingsNotifications(),
             ),
+          ),
 
           SettingsSection(
             title: l10n.settingsMisc,

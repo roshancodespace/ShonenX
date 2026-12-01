@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:isar_community/isar.dart';
+import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
+import 'package:shonenx/shared/providers/database_provider.dart';
+
+final notificationCenterProvider =
+    NotifierProvider<NotificationCenterNotifier, List<AppNotificationItem>>(
+      NotificationCenterNotifier.new,
+    );
+
+final unreadNotificationsCountProvider = Provider<int>((ref) {
+  final items = ref.watch(notificationCenterProvider);
+  return items.where((item) => item.isUnread).length;
+});
+
+class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
+  late final Isar _isar;
+  StreamSubscription<String?>? _tapSub;
+
+  @override
+  List<AppNotificationItem> build() {
+    _isar = ref.watch(databaseProvider);
+    _tapSub?.cancel();
+    _tapSub = NotificationService.instance.tapPayloads.listen((payload) {
+      if (payload != null && payload.isNotEmpty) {
+        markRead(payload);
+      }
+    });
+    ref.onDispose(() => _tapSub?.cancel());
+    _loadAndReconcile();
+    return const [];
+  }
+
+  Future<void> _loadAndReconcile() async {
+    final items = await _isar.appNotificationItems
+        .where()
+        .sortByCreatedAtDesc()
+        .findAll();
+
+    final now = DateTime.now();
+    final due = items
+        .where(
+          (item) =>
+              item.status == AppNotificationStatus.scheduled &&
+              item.scheduledAt != null &&
+              !item.scheduledAt!.isAfter(now),
+        )
+        .toList();
+
+    if (due.isNotEmpty) {
+      await _isar.writeTxn(() async {
+        for (final item in due) {
+          item.status = AppNotificationStatus.missed;
+          item.deliveredAt = item.scheduledAt ?? now;
+          await _isar.appNotificationItems.put(item);
+        }
+      });
+    }
+
+    state = await _isar.appNotificationItems
+        .where()
+        .sortByCreatedAtDesc()
+        .findAll();
+  }
+
+  Future<void> reconcileDue() => _loadAndReconcile();
+
+  Future<bool> scheduleNotification({
+    required String uid,
+    required AppNotificationCategory category,
+    required String title,
+    required String body,
+    required DateTime scheduleTime,
+    String? imageUrl,
+    String? referenceId,
+    String? route,
+  }) async {
+    final osId = uid.hashCode;
+    final scheduled = await NotificationService.instance.schedule(
+      id: osId,
+      title: title,
+      body: body,
+      scheduleTime: scheduleTime,
+      payload: uid,
+    );
+
+    final existing = await _isar.appNotificationItems
+        .filter()
+        .uidEqualTo(uid)
+        .findFirst();
+
+    if (existing != null &&
+        (existing.status == AppNotificationStatus.skipped ||
+            existing.status == AppNotificationStatus.dismissed)) {
+      return false;
+    }
+
+    final item = (existing ?? AppNotificationItem())
+      ..uid = uid
+      ..category = category
+      ..status = AppNotificationStatus.scheduled
+      ..title = title
+      ..body = body
+      ..imageUrl = imageUrl
+      ..referenceId = referenceId
+      ..route = route
+      ..osNotificationId = osId
+      ..scheduledAt = scheduleTime
+      ..createdAt = existing?.createdAt ?? DateTime.now();
+
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.put(item);
+    });
+    await _reload();
+    return scheduled;
+  }
+
+  Future<void> pushImmediate({
+    required String uid,
+    required AppNotificationCategory category,
+    required String title,
+    required String body,
+    String? imageUrl,
+    String? referenceId,
+    String? route,
+    bool showOsNotification = true,
+  }) async {
+    final osId = uid.hashCode;
+    if (showOsNotification) {
+      await NotificationService.instance.show(
+        id: osId,
+        title: title,
+        body: body,
+        payload: uid,
+      );
+    }
+
+    final item = AppNotificationItem()
+      ..uid = uid
+      ..category = category
+      ..status = AppNotificationStatus.delivered
+      ..title = title
+      ..body = body
+      ..imageUrl = imageUrl
+      ..referenceId = referenceId
+      ..route = route
+      ..osNotificationId = osId
+      ..deliveredAt = DateTime.now()
+      ..createdAt = DateTime.now();
+
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.put(item);
+    });
+    await _reload();
+  }
+
+  Future<void> markRead(String uid) =>
+      _updateStatus(uid, AppNotificationStatus.read);
+
+  Future<void> markSkipped(String uid) async {
+    await _cancelOsForUid(uid);
+    await _updateStatus(uid, AppNotificationStatus.skipped);
+  }
+
+  Future<void> dismiss(String uid) async {
+    await _cancelOsForUid(uid);
+    await _updateStatus(uid, AppNotificationStatus.dismissed);
+  }
+
+  Future<void> remove(String uid) async {
+    await _cancelOsForUid(uid);
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.filter().uidEqualTo(uid).deleteAll();
+    });
+    await _reload();
+  }
+
+  Future<void> markAllRead() async {
+    final unread = state.where((e) => e.isUnread).toList();
+    if (unread.isEmpty) return;
+    final now = DateTime.now();
+    await _isar.writeTxn(() async {
+      for (final item in unread) {
+        item.status = AppNotificationStatus.read;
+        item.actedAt = now;
+        await _isar.appNotificationItems.put(item);
+      }
+    });
+    await _reload();
+  }
+
+  Future<void> clearHistory() async {
+    final historyIds = state
+        .where((e) => e.isHistory)
+        .map((e) => e.id)
+        .toList();
+    if (historyIds.isEmpty) return;
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.deleteAll(historyIds);
+    });
+    await _reload();
+  }
+
+  Future<void> _cancelOsForUid(String uid) async {
+    final item = await _isar.appNotificationItems
+        .filter()
+        .uidEqualTo(uid)
+        .findFirst();
+    final osId = item?.osNotificationId ?? uid.hashCode;
+    await NotificationService.instance.cancel(osId);
+  }
+
+  Future<void> _updateStatus(String uid, AppNotificationStatus status) async {
+    final item = await _isar.appNotificationItems
+        .filter()
+        .uidEqualTo(uid)
+        .findFirst();
+    if (item == null) return;
+    item.status = status;
+    item.actedAt = DateTime.now();
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.put(item);
+    });
+    await _reload();
+  }
+
+  Future<void> _reload() async {
+    state = await _isar.appNotificationItems
+        .where()
+        .sortByCreatedAtDesc()
+        .findAll();
+  }
+}

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
-import 'package:shonenx/core/shell/app_shell.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_media_row.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
@@ -62,11 +62,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     });
 
-    final shellInsets = ShellFloatingInsets.of(context);
+    final unreadNotifications = ref.watch(unreadNotificationsCountProvider);
 
     return AppScaffold(
+      actions: [
+        IconButton(
+          tooltip: context.l10n.settingsNotifications,
+          onPressed: context.pushSettingsNotifications,
+          icon: Badge(
+            isLabelVisible: unreadNotifications > 0,
+            label: Text('$unreadNotifications'),
+            child: const Icon(Icons.notifications_outlined),
+          ),
+        ),
+      ],
       body: RefreshIndicator(
-        edgeOffset: shellInsets.top,
+        edgeOffset: 0,
         onRefresh: () async {
           _hasShownOutageSheet = false;
           ref.read(discoveryTrackerErrorProvider.notifier).clear();
@@ -95,9 +106,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             parent: BouncingScrollPhysics(),
           ),
           slivers: [
-            if (shellInsets.top > 0)
-              SliverToBoxAdapter(child: SizedBox(height: shellInsets.top)),
-
             const GithubStarBanner.sliver(),
 
             // Tracker Outage Alert Banner
@@ -218,7 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             SliverToBoxAdapter(
               child: SizedBox(
-                height: shellInsets.bottom > 0 ? shellInsets.bottom + 24 : 32,
+                height: 32,
               ),
             ),
           ],

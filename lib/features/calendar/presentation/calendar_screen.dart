@@ -12,7 +12,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/shared/widgets/m3e_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -62,7 +62,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return AppScaffold(
       title: 'Airing Calendar',
       actions: [
-        M3eDropdown<CalendarSource>(
+        AppDropdown<CalendarSource>(
           value: prefs.source,
           isExpanded: false,
           items: CalendarSource.values

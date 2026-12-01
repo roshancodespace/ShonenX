@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
-import 'package:shonenx/shared/widgets/m3e_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 const _compactBreakpoint = 400.0;
@@ -113,33 +113,41 @@ class _SettingsStyleScope extends InheritedWidget {
       style != oldWidget.style;
 }
 
-class _IconBadge extends ConsumerWidget {
-  final IconData icon;
-  final Color background;
-  final Color foreground;
+class SettingsIconBadge extends ConsumerWidget {
+  final IconData? icon;
+  final Widget Function(Color color)? builder;
+  final Color? background;
+  final Color? foreground;
 
-  const _IconBadge({
-    required this.icon,
-    required this.background,
-    required this.foreground,
-  });
+  const SettingsIconBadge({
+    super.key,
+    this.icon,
+    this.builder,
+    this.background,
+    this.foreground,
+  }) : assert((icon != null) ^ (builder != null));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
     final style =
         _SettingsStyleScope.maybeOf(context) ??
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final fg = foreground ?? colors.onSecondaryContainer;
+    Widget content(Color color) =>
+        builder != null ? builder!(color) : Icon(icon, size: 22, color: color);
+
     if (style == SettingsStyle.classic) {
-      return Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary);
+      return content(colors.primary);
     }
     return SizedBox.square(
       dimension: context._isCompact ? 36 : 40,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: background,
+          color: background ?? colors.secondaryContainer,
           borderRadius: BorderRadius.circular(_badgeRadius),
         ),
-        child: Icon(icon, size: 22, color: foreground),
+        child: Center(child: content(fg)),
       ),
     );
   }
@@ -155,10 +163,10 @@ Widget? _leading(
     leading ??
     (icon == null
         ? null
-        : _IconBadge(
+        : SettingsIconBadge(
             icon: icon,
-            background: background ?? colors.secondaryContainer,
-            foreground: foreground ?? colors.onSecondaryContainer,
+            background: background,
+            foreground: foreground,
           ));
 
 class _Tile extends ConsumerStatefulWidget {
@@ -950,7 +958,7 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
                   ),
                 ),
               )
-            : M3eDropdown<T>(
+            : AppDropdown<T>(
                 value: value,
                 items: items,
                 onChanged: onChanged,

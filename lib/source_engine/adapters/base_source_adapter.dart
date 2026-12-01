@@ -1,3 +1,4 @@
+import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'dart:async';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as bridge;
@@ -316,4 +317,7 @@ abstract class BaseSourceAdapter implements MediaSource {
       throw Exception('[${sourceInfo.name}] Failed to get details');
     }
   }
+
+  @override
+  Future<List<FilterGroup>> getFilterSchema() async => const [];
 }

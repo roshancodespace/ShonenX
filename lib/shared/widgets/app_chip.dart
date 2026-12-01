@@ -9,7 +9,9 @@ class AppChip extends ConsumerStatefulWidget {
   final bool? selected;
   final ValueChanged<bool>? onSelected;
   final VoidCallback? onTap;
+  final VoidCallback? onDeleted;
   final bool showCheckmark;
+  final bool showBorder;
   final String? tooltip;
   final bool enabled;
   final EdgeInsetsGeometry? padding;
@@ -22,7 +24,9 @@ class AppChip extends ConsumerStatefulWidget {
     this.selected,
     this.onSelected,
     this.onTap,
+    this.onDeleted,
     this.showCheckmark = true,
+    this.showBorder = true,
     this.tooltip,
     this.enabled = true,
     this.padding,
@@ -46,11 +50,17 @@ class _AppChipState extends ConsumerState<AppChip> {
     final isFilter = widget.selected != null;
     final isSelected = widget.selected ?? false;
     final interactive =
-        widget.enabled && (widget.onSelected != null || widget.onTap != null);
+        widget.enabled &&
+        (widget.onSelected != null ||
+            widget.onTap != null ||
+            widget.onDeleted != null);
 
+    final unselectedBg = widget.showBorder
+        ? cs.surfaceContainerLow
+        : cs.surfaceContainerHigh;
     final bg = isSelected
         ? cs.primaryContainer
-        : (_hovered ? cs.surfaceContainerHighest : cs.surfaceContainerLow);
+        : (_hovered ? cs.surfaceContainerHighest : unselectedBg);
 
     final fg = isSelected ? cs.onPrimaryContainer : cs.onSurface;
     final iconColor = isSelected ? cs.onPrimaryContainer : cs.primary;
@@ -78,7 +88,7 @@ class _AppChipState extends ConsumerState<AppChip> {
       decoration: BoxDecoration(
         color: widget.enabled ? bg : bg.withValues(alpha: 0.5),
         borderRadius: radius,
-        border: Border.all(color: borderColor),
+        border: widget.showBorder ? Border.all(color: borderColor) : null,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -87,8 +97,10 @@ class _AppChipState extends ConsumerState<AppChip> {
               ? () {
                   if (widget.onSelected != null) {
                     widget.onSelected!(!isSelected);
+                  } else if (widget.onTap != null) {
+                    widget.onTap!.call();
                   } else {
-                    widget.onTap?.call();
+                    widget.onDeleted?.call();
                   }
                 }
               : null,
@@ -117,6 +129,10 @@ class _AppChipState extends ConsumerState<AppChip> {
                     color: widget.enabled ? fg : fg.withValues(alpha: 0.45),
                   ),
                 ),
+                if (widget.onDeleted != null) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.close_rounded, size: 15, color: iconColor),
+                ],
               ],
             ),
           ),

@@ -103,10 +103,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   SearchArgs get _currentSearchArgs => SearchArgs(
     query: _query.trim(),
     type: _selectedType,
-    genres: _selectedGenre != null ? [_selectedGenre!] : const [],
-    tags: _selectedTag != null ? [_selectedTag!] : const [],
     source: _selectedSource,
     sources: _selectedSource != null ? [_selectedSource!] : const [],
+    filters: {
+      if (_selectedGenre != null) 'genre': [_selectedGenre!],
+      if (_selectedTag != null) 'tag': [_selectedTag!],
+    },
   );
 
   @override

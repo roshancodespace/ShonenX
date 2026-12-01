@@ -34,6 +34,9 @@ import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/preset_gallery_sheet.dart';
+import 'package:shonenx/core/shell/app_shell.dart';
+import 'package:shonenx/core/shell/shell_models.dart';
+import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -69,7 +72,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _isDesktop || _isAndroidTv || _isTablet(context);
 
   int _totalPagesFor(BuildContext context) =>
-      8 +
+      9 +
       (_shouldShowExperimentalUiStep(context) ? 1 : 0) +
       (_isMobile ? 1 : 0);
 
@@ -194,6 +197,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       _buildContentFocusPage(theme, cs),
                       _buildThemePage(theme, cs),
                       _buildCardStylePage(theme, cs),
+                      _buildShellLayoutPage(theme, cs),
                       if (showExperimentalUiStep)
                         _buildExperimentalUiPage(theme, cs),
                       _buildDiscoveryGuidePage(theme, cs),
@@ -591,6 +595,96 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPressed: () => PresetGallerySheet.show(context),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildShellLayoutPage(ThemeData theme, ColorScheme cs) {
+    final shellPrefs = ref.watch(shellPrefsProvider);
+    final shellNotifier = ref.read(shellPrefsProvider.notifier);
+
+    return ShellFrame(
+      activeIndex: 0,
+      onDestinationTap: (_) {},
+      previewMode: true,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Navigation & Shell',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pick a preset or customize how bars appear.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                AppChipGroup(
+                  title: 'Presets',
+                  grouped: true,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ShellPreset.presets.map((preset) {
+                    final selected =
+                        shellPrefs.layoutMode == preset.layoutMode &&
+                        shellPrefs.style == preset.style &&
+                        shellPrefs.primaryBar.enabled ==
+                            preset.primaryBar.enabled &&
+                        shellPrefs.secondaryBar.enabled ==
+                            preset.secondaryBar.enabled;
+                    return AppChip(
+                      label: preset.label,
+                      showBorder: false,
+                      selected: selected,
+                      onSelected: (_) => shellNotifier.applyPreset(preset),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                AppButtonGroup<ShellLayoutMode>(
+                  expandSegments: true,
+                  selected: {shellPrefs.layoutMode},
+                  segments: ShellLayoutMode.values
+                      .map((m) => ButtonSegment(value: m, label: Text(m.label)))
+                      .toList(),
+                  onSelectionChanged: (sel) {
+                    if (sel.isNotEmpty) shellNotifier.setLayoutMode(sel.first);
+                  },
+                ),
+                const SizedBox(height: 12),
+                AppChipGroup(
+                  title: 'Style',
+                  grouped: true,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ShellStyle.values
+                      .map(
+                        (s) => AppChip(
+                          label: s.label,
+                          showBorder: false,
+                          selected: shellPrefs.style == s,
+                          onSelected: (_) => shellNotifier.setStyle(s),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -79,23 +79,37 @@ class ContinueHistoryResolver {
       )).future,
     );
 
-    // 4. Find the target episode/chapter
-    UnifiedEpisode? targetEpisode = episodesState.episodes.firstWhereOrNull(
-      (e) => e.number == entry.itemNumber,
-    );
+    // 4. Apply saved season & scanlator filters before matching episode/chapter
+    var filtered = List<UnifiedEpisode>.from(episodesState.episodes);
+    if (entry.season != null) {
+      final bySeason = filtered.where((e) => e.season == entry.season).toList();
+      if (bySeason.isNotEmpty) filtered = bySeason;
+    }
+    if (entry.scanlator != null && entry.scanlator!.isNotEmpty) {
+      final byScanlator = filtered
+          .where((e) => e.scanlator == entry.scanlator)
+          .toList();
+      if (byScanlator.isNotEmpty) filtered = byScanlator;
+    }
+
+    UnifiedEpisode? targetEpisode =
+        (entry.itemId != null && entry.itemId!.isNotEmpty
+            ? filtered.firstWhereOrNull((e) => e.id == entry.itemId)
+            : null) ??
+        filtered.firstWhereOrNull((e) => e.number == entry.itemNumber);
 
     if (mediaType == MediaType.ANIME) {
-      // 5. Determine progress (advance to next if fully watched)
+      // 5. Determine progress (advance to next within the same filtered list)
       final threshold = ref.read(trackingPrefsProvider).syncThreshold;
       final isWatched =
           entry.total > 0 && entry.progress >= entry.total * threshold;
       Duration? startPosition = Duration(milliseconds: entry.progress);
 
       if (isWatched && targetEpisode != null) {
-        final currentIndex = episodesState.episodes.indexOf(targetEpisode);
-        if (currentIndex != -1 &&
-            currentIndex + 1 < episodesState.episodes.length) {
-          targetEpisode = episodesState.episodes[currentIndex + 1];
+        filtered.sort((a, b) => a.number.compareTo(b.number));
+        final currentIndex = filtered.indexOf(targetEpisode);
+        if (currentIndex != -1 && currentIndex + 1 < filtered.length) {
+          targetEpisode = filtered[currentIndex + 1];
         }
         startPosition = null; // Reset position
       }

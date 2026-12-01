@@ -86,33 +86,58 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
           .whereType<Map<String, dynamic>>();
       final releases = jsonList.map(GitHubRelease.fromJson).toList();
 
-      final selected = await showModalBottomSheet<GitHubRelease>(
+      final selected = await AppBottomSheet.show<GitHubRelease>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) => AppBottomSheet(
-          title: 'Select Release',
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.6,
-            child: ListView.builder(
-              itemCount: releases.length,
-              itemBuilder: (context, index) {
-                final release = releases[index];
-                final name = release.name.isNotEmpty
-                    ? release.name
-                    : release.tagName;
-                final dateStr = release.publishedAt
-                    .toIso8601String()
-                    .split('T')
-                    .first;
-
-                return ListTile(
-                  title: Text(name),
-                  subtitle: Text(dateStr),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.pop(context, release),
-                );
-              },
+        title: 'Select Release',
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.6,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: AppCardGroup(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final release in releases)
+                  AppCardSurface(
+                    onTap: () => Navigator.pop(context, release),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                release.name.isNotEmpty
+                                    ? release.name
+                                    : release.tagName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                release.publishedAt
+                                    .toIso8601String()
+                                    .split('T')
+                                    .first,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -301,7 +326,11 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    AppProgressIndicator(type: AppProgressType.linear, value: progress > 0 ? progress : null, borderRadius: BorderRadius.circular(4)),
+                    AppProgressIndicator(
+                      type: AppProgressType.linear,
+                      value: progress > 0 ? progress : null,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                     const SizedBox(height: 16),
                   ],
                 );

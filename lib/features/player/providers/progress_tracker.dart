@@ -184,6 +184,9 @@ class ProgressTracker {
       ..sourceId = sourceInfo?.id ?? media.sourceId
       ..sourceName = sourceInfo?.name ?? media.sourceName
       ..providerId = media.providerId != media.id ? media.providerId : null
+      ..season = activeEpisode?.season
+      ..scanlator = activeEpisode?.scanlator
+      ..itemId = activeEpisode?.id
       ..lastUpdated = DateTime.now();
 
     await _ref.read(historyRepositoryProvider).saveProgress(entry);

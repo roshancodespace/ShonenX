@@ -136,12 +136,13 @@ class ReaderNotifier extends Notifier<ReaderState> {
   static Future<List<ChapterPage>> _loadOfflinePages(String path) async {
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
-      final files = Directory(path)
-          .listSync()
-          .whereType<File>()
-          .where((f) => _isImagePath(f.path))
-          .toList()
-        ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+      final files =
+          Directory(path)
+              .listSync()
+              .whereType<File>()
+              .where((f) => _isImagePath(f.path))
+              .toList()
+            ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
       return files.map((f) => ChapterPage(url: f.path)).toList();
     }
 
@@ -150,10 +151,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
       final entries = await Isolate.run(() {
         final bytes = File(path).readAsBytesSync();
         final archive = ZipDecoder().decodeBytes(bytes);
-        final imageFiles = archive
-            .where((e) => e.isFile && _isImagePath(e.name))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
+        final imageFiles =
+            archive.where((e) => e.isFile && _isImagePath(e.name)).toList()
+              ..sort((a, b) => a.name.compareTo(b.name));
         return imageFiles
             .map((e) => (name: e.name, data: Uint8List.fromList(e.content)))
             .toList();
@@ -209,6 +209,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
       ..providerId = mode.media.providerId != mode.media.id
           ? mode.media.providerId
           : null
+      ..season = mode.episode.season
+      ..scanlator = mode.episode.scanlator
+      ..itemId = mode.episode.id
       ..lastUpdated = DateTime.now();
 
     ref.read(historyRepositoryProvider).saveProgress(entry);

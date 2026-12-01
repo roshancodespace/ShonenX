@@ -37,6 +37,9 @@ class HistoryEntry {
   String? sourceId;
   String? sourceName;
   String? providerId;
+  int? season;
+  String? scanlator;
+  String? itemId;
 
   String? externalIdsJson;
 
@@ -97,6 +100,9 @@ class HistoryEntry {
       'sourceId': sourceId,
       'sourceName': sourceName,
       'providerId': providerId,
+      'season': season,
+      'scanlator': scanlator,
+      'itemId': itemId,
       'externalIdsJson': externalIdsJson,
       'lastUpdated': lastUpdated.toIso8601String(),
     };
@@ -217,6 +223,9 @@ class HistoryEntry {
       ..sourceId = m['sourceId']?.toString()
       ..sourceName = m['sourceName']?.toString()
       ..providerId = m['providerId']?.toString()
+      ..season = (m['season'] as num?)?.toInt()
+      ..scanlator = m['scanlator']?.toString()
+      ..itemId = m['itemId']?.toString()
       ..externalIdsJson = m['externalIdsJson']?.toString()
       ..lastUpdated =
           DateTime.tryParse(m['lastUpdated']?.toString() ?? '') ??

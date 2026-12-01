@@ -132,7 +132,9 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       progressText: formatTimeRemaining(
         widget.entry.total.toInt() - widget.entry.progress.toInt(),
       ),
-      badgeText: 'EP $cleanNum',
+      badgeText: widget.entry.season != null
+          ? 'S${widget.entry.season} · EP $cleanNum'
+          : 'EP $cleanNum',
       imageUrl: widget.entry.thumbnailUrl,
       fallbackIcon: Icons.play_circle_outline_rounded,
       badgeType: 'WATCHING',

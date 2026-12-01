@@ -253,7 +253,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 shape: BoxShape.circle,
               ),
               padding: const EdgeInsets.all(14),
-              child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 3, color: cs.primary),
+              child: AppProgressIndicator(
+                type: AppProgressType.circular,
+                strokeWidth: 3,
+                color: cs.primary,
+              ),
             ),
             if (message != null && message.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -290,7 +294,10 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           ? const SizedBox(
               width: 16,
               height: 16,
-              child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+              child: AppProgressIndicator(
+                type: AppProgressType.circular,
+                strokeWidth: 2,
+              ),
             )
           : const Icon(Icons.refresh_rounded, size: 18),
       label: Text(isBusy ? busyLabel : label),
@@ -346,14 +353,20 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
     final syncThreshold = ref.watch(trackingPrefsProvider).syncThreshold;
 
+    final seasonScopedHistory = _selectedSeason != null
+        ? historyEntries.where(
+            (e) => e.season == null || e.season == _selectedSeason,
+          )
+        : historyEntries;
+
     final historyWatchedSet = widget.media.type == MediaType.ANIME
-        ? historyEntries
+        ? seasonScopedHistory
               .where(
                 (e) => e.total > 0 && e.progress >= e.total * syncThreshold,
               )
               .map((e) => e.itemNumber)
               .toSet()
-        : historyEntries
+        : seasonScopedHistory
               .where(
                 (e) =>
                     e.total > 0 &&
@@ -496,8 +509,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
         if (!_hasInitializedSeason && uniqueSeasons.isNotEmpty) {
           _hasInitializedSeason = true;
+          final historySeason = historyEntries.firstOrNull?.season;
           final inferred = _inferSeasonFromMedia(widget.media);
-          if (inferred != null && uniqueSeasons.contains(inferred)) {
+          if (historySeason != null && uniqueSeasons.contains(historySeason)) {
+            _selectedSeason = historySeason;
+          } else if (inferred != null && uniqueSeasons.contains(inferred)) {
             _selectedSeason = inferred;
           } else {
             _selectedSeason = uniqueSeasons.firstOrNull;

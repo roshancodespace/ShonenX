@@ -24,61 +24,68 @@ const HistoryEntrySchema = CollectionSchema(
       name: r'externalIdsJson',
       type: IsarType.string,
     ),
+    r'itemId': PropertySchema(id: 3, name: r'itemId', type: IsarType.string),
     r'itemNumber': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'itemNumber',
       type: IsarType.double,
     ),
     r'itemTitle': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'itemTitle',
       type: IsarType.string,
     ),
     r'lastUpdated': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'lastUpdated',
       type: IsarType.dateTime,
     ),
-    r'mediaId': PropertySchema(id: 6, name: r'mediaId', type: IsarType.string),
+    r'mediaId': PropertySchema(id: 7, name: r'mediaId', type: IsarType.string),
     r'mediaIdMal': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'mediaIdMal',
       type: IsarType.string,
     ),
     r'mediaTitle': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'mediaTitle',
       type: IsarType.string,
     ),
     r'mediaType': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'mediaType',
       type: IsarType.string,
     ),
-    r'progress': PropertySchema(id: 10, name: r'progress', type: IsarType.long),
+    r'progress': PropertySchema(id: 11, name: r'progress', type: IsarType.long),
     r'providerId': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'providerId',
       type: IsarType.string,
     ),
+    r'scanlator': PropertySchema(
+      id: 13,
+      name: r'scanlator',
+      type: IsarType.string,
+    ),
+    r'season': PropertySchema(id: 14, name: r'season', type: IsarType.long),
     r'sourceId': PropertySchema(
-      id: 12,
+      id: 15,
       name: r'sourceId',
       type: IsarType.string,
     ),
     r'sourceName': PropertySchema(
-      id: 13,
+      id: 16,
       name: r'sourceName',
       type: IsarType.string,
     ),
     r'thumbnailUrl': PropertySchema(
-      id: 14,
+      id: 17,
       name: r'thumbnailUrl',
       type: IsarType.string,
     ),
-    r'total': PropertySchema(id: 15, name: r'total', type: IsarType.long),
+    r'total': PropertySchema(id: 18, name: r'total', type: IsarType.long),
     r'totalItems': PropertySchema(
-      id: 16,
+      id: 19,
       name: r'totalItems',
       type: IsarType.long,
     ),
@@ -169,6 +176,12 @@ int _historyEntryEstimateSize(
     }
   }
   {
+    final value = object.itemId;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.itemTitle;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -185,6 +198,12 @@ int _historyEntryEstimateSize(
   bytesCount += 3 + object.mediaType.length * 3;
   {
     final value = object.providerId;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.scanlator;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
@@ -219,20 +238,23 @@ void _historyEntrySerialize(
   writer.writeString(offsets[0], object.banner);
   writer.writeString(offsets[1], object.cover);
   writer.writeString(offsets[2], object.externalIdsJson);
-  writer.writeDouble(offsets[3], object.itemNumber);
-  writer.writeString(offsets[4], object.itemTitle);
-  writer.writeDateTime(offsets[5], object.lastUpdated);
-  writer.writeString(offsets[6], object.mediaId);
-  writer.writeString(offsets[7], object.mediaIdMal);
-  writer.writeString(offsets[8], object.mediaTitle);
-  writer.writeString(offsets[9], object.mediaType);
-  writer.writeLong(offsets[10], object.progress);
-  writer.writeString(offsets[11], object.providerId);
-  writer.writeString(offsets[12], object.sourceId);
-  writer.writeString(offsets[13], object.sourceName);
-  writer.writeString(offsets[14], object.thumbnailUrl);
-  writer.writeLong(offsets[15], object.total);
-  writer.writeLong(offsets[16], object.totalItems);
+  writer.writeString(offsets[3], object.itemId);
+  writer.writeDouble(offsets[4], object.itemNumber);
+  writer.writeString(offsets[5], object.itemTitle);
+  writer.writeDateTime(offsets[6], object.lastUpdated);
+  writer.writeString(offsets[7], object.mediaId);
+  writer.writeString(offsets[8], object.mediaIdMal);
+  writer.writeString(offsets[9], object.mediaTitle);
+  writer.writeString(offsets[10], object.mediaType);
+  writer.writeLong(offsets[11], object.progress);
+  writer.writeString(offsets[12], object.providerId);
+  writer.writeString(offsets[13], object.scanlator);
+  writer.writeLong(offsets[14], object.season);
+  writer.writeString(offsets[15], object.sourceId);
+  writer.writeString(offsets[16], object.sourceName);
+  writer.writeString(offsets[17], object.thumbnailUrl);
+  writer.writeLong(offsets[18], object.total);
+  writer.writeLong(offsets[19], object.totalItems);
 }
 
 HistoryEntry _historyEntryDeserialize(
@@ -246,20 +268,23 @@ HistoryEntry _historyEntryDeserialize(
   object.cover = reader.readStringOrNull(offsets[1]);
   object.externalIdsJson = reader.readStringOrNull(offsets[2]);
   object.id = id;
-  object.itemNumber = reader.readDouble(offsets[3]);
-  object.itemTitle = reader.readStringOrNull(offsets[4]);
-  object.lastUpdated = reader.readDateTime(offsets[5]);
-  object.mediaId = reader.readString(offsets[6]);
-  object.mediaIdMal = reader.readStringOrNull(offsets[7]);
-  object.mediaTitle = reader.readString(offsets[8]);
-  object.mediaType = reader.readString(offsets[9]);
-  object.progress = reader.readLong(offsets[10]);
-  object.providerId = reader.readStringOrNull(offsets[11]);
-  object.sourceId = reader.readStringOrNull(offsets[12]);
-  object.sourceName = reader.readStringOrNull(offsets[13]);
-  object.thumbnailUrl = reader.readStringOrNull(offsets[14]);
-  object.total = reader.readLong(offsets[15]);
-  object.totalItems = reader.readLongOrNull(offsets[16]);
+  object.itemId = reader.readStringOrNull(offsets[3]);
+  object.itemNumber = reader.readDouble(offsets[4]);
+  object.itemTitle = reader.readStringOrNull(offsets[5]);
+  object.lastUpdated = reader.readDateTime(offsets[6]);
+  object.mediaId = reader.readString(offsets[7]);
+  object.mediaIdMal = reader.readStringOrNull(offsets[8]);
+  object.mediaTitle = reader.readString(offsets[9]);
+  object.mediaType = reader.readString(offsets[10]);
+  object.progress = reader.readLong(offsets[11]);
+  object.providerId = reader.readStringOrNull(offsets[12]);
+  object.scanlator = reader.readStringOrNull(offsets[13]);
+  object.season = reader.readLongOrNull(offsets[14]);
+  object.sourceId = reader.readStringOrNull(offsets[15]);
+  object.sourceName = reader.readStringOrNull(offsets[16]);
+  object.thumbnailUrl = reader.readStringOrNull(offsets[17]);
+  object.total = reader.readLong(offsets[18]);
+  object.totalItems = reader.readLongOrNull(offsets[19]);
   return object;
 }
 
@@ -277,32 +302,38 @@ P _historyEntryDeserializeProp<P>(
     case 2:
       return (reader.readStringOrNull(offset)) as P;
     case 3:
-      return (reader.readDouble(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 4:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDouble(offset)) as P;
     case 5:
-      return (reader.readDateTime(offset)) as P;
-    case 6:
-      return (reader.readString(offset)) as P;
-    case 7:
       return (reader.readStringOrNull(offset)) as P;
-    case 8:
+    case 6:
+      return (reader.readDateTime(offset)) as P;
+    case 7:
       return (reader.readString(offset)) as P;
+    case 8:
+      return (reader.readStringOrNull(offset)) as P;
     case 9:
       return (reader.readString(offset)) as P;
     case 10:
-      return (reader.readLong(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 11:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 12:
       return (reader.readStringOrNull(offset)) as P;
     case 13:
       return (reader.readStringOrNull(offset)) as P;
     case 14:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 15:
-      return (reader.readLong(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 16:
+      return (reader.readStringOrNull(offset)) as P;
+    case 17:
+      return (reader.readStringOrNull(offset)) as P;
+    case 18:
+      return (reader.readLong(offset)) as P;
+    case 19:
       return (reader.readLongOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1398,6 +1429,168 @@ extension HistoryEntryQueryFilter
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'itemId'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'itemId'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition> itemIdEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition> itemIdBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'itemId',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'itemId',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition> itemIdMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'itemId',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'itemId', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  itemIdIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'itemId', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
   itemNumberEqualTo(double value, {double epsilon = Query.epsilon}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -2483,6 +2676,238 @@ extension HistoryEntryQueryFilter
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'scanlator'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'scanlator'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'scanlator',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'scanlator',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'scanlator',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'scanlator', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  scanlatorIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'scanlator', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  seasonIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'season'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  seasonIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'season'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition> seasonEqualTo(
+    int? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'season', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  seasonGreaterThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'season',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  seasonLessThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'season',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition> seasonBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'season',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
   sourceIdIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -3136,6 +3561,18 @@ extension HistoryEntryQuerySortBy
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByItemId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'itemId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByItemIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'itemId', Sort.desc);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByItemNumber() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'itemNumber', Sort.asc);
@@ -3246,6 +3683,30 @@ extension HistoryEntryQuerySortBy
   sortByProviderIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'providerId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByScanlator() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'scanlator', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByScanlatorDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'scanlator', Sort.desc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortBySeason() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'season', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortBySeasonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'season', Sort.desc);
     });
   }
 
@@ -3365,6 +3826,18 @@ extension HistoryEntryQuerySortThenBy
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByItemId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'itemId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByItemIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'itemId', Sort.desc);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByItemNumber() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'itemNumber', Sort.asc);
@@ -3478,6 +3951,30 @@ extension HistoryEntryQuerySortThenBy
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByScanlator() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'scanlator', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByScanlatorDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'scanlator', Sort.desc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenBySeason() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'season', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenBySeasonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'season', Sort.desc);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenBySourceId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'sourceId', Sort.asc);
@@ -3570,6 +4067,14 @@ extension HistoryEntryQueryWhereDistinct
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctByItemId({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'itemId', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctByItemNumber() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'itemNumber');
@@ -3633,6 +4138,20 @@ extension HistoryEntryQueryWhereDistinct
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'providerId', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctByScanlator({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'scanlator', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctBySeason() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'season');
     });
   }
 
@@ -3700,6 +4219,12 @@ extension HistoryEntryQueryProperty
     });
   }
 
+  QueryBuilder<HistoryEntry, String?, QQueryOperations> itemIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'itemId');
+    });
+  }
+
   QueryBuilder<HistoryEntry, double, QQueryOperations> itemNumberProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'itemNumber');
@@ -3751,6 +4276,18 @@ extension HistoryEntryQueryProperty
   QueryBuilder<HistoryEntry, String?, QQueryOperations> providerIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'providerId');
+    });
+  }
+
+  QueryBuilder<HistoryEntry, String?, QQueryOperations> scanlatorProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'scanlator');
+    });
+  }
+
+  QueryBuilder<HistoryEntry, int?, QQueryOperations> seasonProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'season');
     });
   }
 

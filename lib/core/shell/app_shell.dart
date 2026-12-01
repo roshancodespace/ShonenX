@@ -61,10 +61,8 @@ class _AppShellState extends ConsumerState<AppShell>
     final index = widget.navigationShell.currentIndex;
     return ShellFrame(
       activeIndex: index,
-      onDestinationTap: (i) => widget.navigationShell.goBranch(
-        i,
-        initialLocation: i == index,
-      ),
+      onDestinationTap: (i) =>
+          widget.navigationShell.goBranch(i, initialLocation: i == index),
       child: widget.navigationShell,
     );
   }
@@ -200,13 +198,12 @@ class ShellFrame extends ConsumerWidget {
           final hasBottom = activeBars.containsKey(ShellEdge.bottom);
           final hasLeft = activeBars.containsKey(ShellEdge.left);
           final hasRight = activeBars.containsKey(ShellEdge.right);
-          final pad = MediaQuery.paddingOf(context);
           final rHug = shellPrefs.hugCurveRadius;
 
-          final topStrip = hasTop ? pad.top + 6 : 0.0;
-          final bottomStrip = hasBottom ? pad.bottom + 6 : 0.0;
-          final leftStrip = hasLeft ? pad.left + 6 : 0.0;
-          final rightStrip = hasRight ? pad.right + 6 : 0.0;
+          final topStrip = hasTop ? 6.0 : 0.0;
+          final bottomStrip = hasBottom ? 6.0 : 0.0;
+          final leftStrip = hasLeft ? 6.0 : 0.0;
+          final rightStrip = hasRight ? 6.0 : 0.0;
 
           final contentTopPad = hasTop ? 64.0 : 0.0;
           final contentBottomPad = hasBottom ? 64.0 : 0.0;
@@ -300,9 +297,6 @@ class ShellFrame extends ConsumerWidget {
             children: [
               Padding(
                 padding: EdgeInsets.only(
-                  top: activeBars.containsKey(ShellEdge.top)
-                      ? MediaQuery.paddingOf(context).top + 68
-                      : 0,
                   left: hasLeft ? railInset : 0,
                   right: hasRight ? railInset : 0,
                 ),
@@ -343,4 +337,3 @@ class ShellFrame extends ConsumerWidget {
     );
   }
 }
-

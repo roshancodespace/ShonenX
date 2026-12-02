@@ -27,7 +27,9 @@ import 'package:shonenx/features/player/engine/media_kit/media_kit_engine.dart';
 import 'package:shonenx/features/player/engine/better_player/better_player_engine.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
+import 'package:shonenx/features/player/utils/episode_navigation.dart';
 import 'package:shonenx/features/player/utils/screenshot_helper.dart';
+import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.dart';
 import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -934,8 +936,11 @@ class PlayerController extends Notifier<PlayerState> {
         ).selectAsync((s) => s.episodes),
       );
 
-      final episodes = _filterByActiveSeason(allEpisodes, state.activeEpisode!);
-      final currentIndex = _findEpisodeIndex(episodes, state.activeEpisode!);
+      final episodes = _resolveSeasonEpisodes(
+        allEpisodes,
+        state.activeEpisode!,
+      );
+      final currentIndex = findEpisodeIndex(episodes, state.activeEpisode!);
       if (currentIndex == -1) return;
 
       final targetIndex = currentIndex + (forward ? 1 : -1);
@@ -953,8 +958,11 @@ class PlayerController extends Notifier<PlayerState> {
 
     final allEpisodes = _getEpisodesList();
     if (allEpisodes != null) {
-      final episodes = _filterByActiveSeason(allEpisodes, state.activeEpisode!);
-      final idx = _findEpisodeIndex(episodes, state.activeEpisode!);
+      final episodes = _resolveSeasonEpisodes(
+        allEpisodes,
+        state.activeEpisode!,
+      );
+      final idx = findEpisodeIndex(episodes, state.activeEpisode!);
       if (idx != -1) return idx < episodes.length - 1;
     }
 
@@ -970,35 +978,29 @@ class PlayerController extends Notifier<PlayerState> {
 
     final allEpisodes = _getEpisodesList();
     if (allEpisodes != null) {
-      final episodes = _filterByActiveSeason(allEpisodes, state.activeEpisode!);
-      final idx = _findEpisodeIndex(episodes, state.activeEpisode!);
+      final episodes = _resolveSeasonEpisodes(
+        allEpisodes,
+        state.activeEpisode!,
+      );
+      final idx = findEpisodeIndex(episodes, state.activeEpisode!);
       if (idx != -1) return idx > 0;
     }
 
     return state.activeEpisode!.number > 1;
   }
 
-  List<UnifiedEpisode> _filterByActiveSeason(
-    List<UnifiedEpisode> episodes,
+  List<UnifiedEpisode> _resolveSeasonEpisodes(
+    List<UnifiedEpisode> allEpisodes,
     UnifiedEpisode active,
   ) {
-    final seasonFiltered = episodes
-        .where((e) => e.season == active.season)
-        .toList();
-    if (seasonFiltered.isEmpty) return episodes;
-    seasonFiltered.sort((a, b) => a.number.compareTo(b.number));
-    return seasonFiltered;
-  }
-
-  // Find episode by ID, or fallback to matching episode number (handles float numbers like 12.5)
-  int _findEpisodeIndex(List<UnifiedEpisode> episodes, UnifiedEpisode target) {
-    int index = episodes.indexWhere((e) => e.id == target.id);
-    if (index == -1) {
-      index = episodes.indexWhere(
-        (e) => (e.number - target.number).abs() < 0.01,
-      );
-    }
-    return index;
+    final preferredScanlator = _media != null
+        ? ref.read(preferredScanlatorProvider(_media!.id))
+        : null;
+    return resolveSeasonEpisodes(
+      allEpisodes,
+      active,
+      preferredScanlator: preferredScanlator,
+    );
   }
 
   List<UnifiedEpisode>? _getEpisodesList() {

@@ -36,20 +36,15 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
     final theme = Theme.of(context);
 
     final media = widget.controller.media;
-    final episodes = media != null
-        ? ref.watch(
-                episodesListProvider(
-                  MediaArgs.fromMedia(media),
-                ).select((s) => s.value?.episodes),
-              ) ??
-              []
-        : [];
-    final isFirst = episodes.isEmpty
-        ? !widget.controller.hasPrevEpisode
-        : widget.playerState.activeEpisode?.number == episodes.first.number;
-    final isLast = episodes.isEmpty
-        ? !widget.controller.hasNextEpisode
-        : widget.playerState.activeEpisode?.number == episodes.last.number;
+    if (media != null) {
+      ref.watch(
+        episodesListProvider(
+          MediaArgs.fromMedia(media),
+        ).select((s) => s.value?.episodes),
+      );
+    }
+    final isFirst = !widget.controller.hasPrevEpisode;
+    final isLast = !widget.controller.hasNextEpisode;
 
     return ListenableBuilder(
       listenable: widget.engine.statusNotifier,

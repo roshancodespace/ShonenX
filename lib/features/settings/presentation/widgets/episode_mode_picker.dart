@@ -6,7 +6,6 @@ import 'package:shonenx/features/settings/presentation/widgets/picker_sheet_shel
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 
 void showEpisodeModeSheet(
   BuildContext context,
@@ -14,42 +13,19 @@ void showEpisodeModeSheet(
   UiPrefsNotifier notifier,
   ThemeData theme,
 ) {
-  final cs = theme.colorScheme;
   final l10n = context.l10n;
 
-  AppBottomSheet.show(
+  showUiStylePickerSheet<EpisodeViewMode>(
     context: context,
     title: l10n.episodeModeTitle,
-    child: UiSettingsSheetLayout(
-      preview: Consumer(
-        builder: (_, r, _) {
-          final current = r.watch(
-            uiPrefsProvider.select((s) => s.episodeViewMode),
-          );
-          return EpisodeModePreview(mode: current);
-        },
-      ),
-      optionsTitle: l10n.episodeModePreset,
-      options: Consumer(
-        builder: (_, r, _) {
-          final current = r.watch(
-            uiPrefsProvider.select((s) => s.episodeViewMode),
-          );
-          final options = EpisodeViewMode.values
-              .map(
-                (mode) => PickerOption(
-                  icon: _episodeModeIcon(mode),
-                  title: mode.displayName,
-                  subtitle: _episodeModeDesc(context, mode),
-                  selected: current == mode,
-                  onTap: () => notifier.updateEpisodeViewMode(mode),
-                ),
-              )
-              .toList();
-          return PickerOptionsGrid(options: options, selectedColor: cs.primary);
-        },
-      ),
-    ),
+    optionsTitle: l10n.episodeModePreset,
+    values: EpisodeViewMode.values,
+    selector: (s) => s.episodeViewMode,
+    iconOf: _episodeModeIcon,
+    labelOf: (m) => m.displayName,
+    descriptionOf: _episodeModeDesc,
+    onSelected: (n, mode) => n.updateEpisodeViewMode(mode),
+    previewBuilder: (_, _, current) => EpisodeModePreview(mode: current),
   );
 }
 

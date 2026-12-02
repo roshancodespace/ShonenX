@@ -51,10 +51,10 @@ class ShellTheme {
     final isDesktop = screenWidth >= 1024;
     final railW = isMobile ? 60.0 : (isDesktop ? 70.0 : 66.0);
     final minRailW = isMobile ? 56.0 : (isDesktop ? 62.0 : 60.0);
-    final hItemVPad = isMobile ? 10.0 : (isDesktop ? 7.0 : 8.5);
+    final hItemVPad = isMobile ? 8.0 : (isDesktop ? 7.0 : 7.5);
     final navH = isMobile ? 72.0 : (isDesktop ? 64.0 : 68.0);
     final edgeMargin = isMobile ? 8.0 : (isDesktop ? 10.0 : 9.0);
-    final iconSz = isMobile ? 24.0 : (isDesktop ? 22.0 : 23.0);
+    final iconSz = isMobile ? 22.0 : (isDesktop ? 21.0 : 22.0);
     final isFloating = layoutMode == ShellLayoutMode.floating;
     final isDocked = layoutMode == ShellLayoutMode.docked;
     final isDark = cs.brightness == Brightness.dark;

@@ -638,18 +638,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   grouped: true,
                   spacing: 8,
                   runSpacing: 8,
-                  children: ShellPreset.presets.map((preset) {
-                    final selected =
-                        shellPrefs.layoutMode == preset.layoutMode &&
-                        shellPrefs.style == preset.style &&
-                        shellPrefs.primaryBar.enabled ==
-                            preset.primaryBar.enabled &&
-                        shellPrefs.secondaryBar.enabled ==
-                            preset.secondaryBar.enabled;
+                  children: ShellPreset.forWidth(
+                    MediaQuery.sizeOf(context).width,
+                  ).map((preset) {
                     return AppChip(
                       label: preset.label,
                       showBorder: false,
-                      selected: selected,
+                      selected: preset.matches(shellPrefs),
                       onSelected: (_) => shellNotifier.applyPreset(preset),
                     );
                   }).toList(),

@@ -6,6 +6,7 @@ import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
@@ -19,8 +20,9 @@ class ShellCustomizerScreen extends ConsumerStatefulWidget {
 
 class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
   late final ShellPrefs _initialPrefs;
+  int _tab = 0; // 0: Presets, 1: Look, 2: Bars
   int _selectedBar = 0;
-  int _previewTab = 0;
+  int _previewBranch = 0;
 
   @override
   void initState() {
@@ -28,59 +30,44 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
     _initialPrefs = ref.read(shellPrefsProvider);
   }
 
-  IconData _moduleIcon(ShellModule m) => switch (m) {
-    ShellModule.logo => Icons.auto_awesome_rounded,
-    ShellModule.profile => Icons.account_circle_outlined,
-    ShellModule.greeting => Icons.waving_hand_outlined,
-    ShellModule.destinations => Icons.explore_outlined,
-    ShellModule.downloads => Icons.download_outlined,
-    ShellModule.selectables => Icons.swap_horiz_rounded,
-    ShellModule.actions => Icons.tune_rounded,
-    ShellModule.spacer => Icons.space_bar_rounded,
-  };
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final shellPrefs = ref.watch(shellPrefsProvider);
     final notifier = ref.read(shellPrefsProvider.notifier);
-    final destinations = navBarDestinations(context);
-
-    final activeBar = _selectedBar == 0
-        ? shellPrefs.primaryBar
-        : shellPrefs.secondaryBar;
 
     return ShellFrame(
-      activeIndex: _previewTab,
-      onDestinationTap: (i) => setState(() => _previewTab = i),
+      activeIndex: _previewBranch,
+      onDestinationTap: (i) => setState(() => _previewBranch = i),
       previewMode: true,
-      highlightedBarIndex: _selectedBar,
+      highlightedBarIndex: _tab == 2 ? _selectedBar : null,
       child: Builder(
         builder: (context) {
-          final shellInsets = ShellFloatingInsets.of(context);
+          final insets = ShellFloatingInsets.of(context);
           return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16 + shellInsets.top,
-                  20,
-                  80 + shellInsets.bottom,
-                ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16 + insets.top,
+                16,
+                24 + insets.bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Header
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Shell Customizer',
-                            style: theme.textTheme.headlineSmall?.copyWith(
+                            'Shell',
+                            style: theme.textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
+                              letterSpacing: -0.5,
                             ),
                           ),
                         ),
@@ -93,288 +80,40 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                             Navigator.of(context, rootNavigator: true).pop();
                           },
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         AppButton(
                           label: 'Done',
                           icon: Icons.check_rounded,
                           size: AppButtonSize.small,
-                          onPressed: () =>
-                              Navigator.of(context, rootNavigator: true).pop(),
+                          onPressed: () => Navigator.of(
+                            context,
+                            rootNavigator: true,
+                          ).pop(),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 3-tab switcher
+                    AppButtonGroup<int>(
+                      expandSegments: true,
+                      selected: {_tab},
+                      segments: const [
+                        ButtonSegment(value: 0, label: Text('Presets')),
+                        ButtonSegment(value: 1, label: Text('Look')),
+                        ButtonSegment(value: 2, label: Text('Bars')),
+                      ],
+                      onSelectionChanged: (sel) {
+                        if (sel.isNotEmpty) setState(() => _tab = sel.first);
+                      },
                     ),
                     const SizedBox(height: 20),
 
-                    _sectionTitle(theme, 'Presets'),
-                    AppChipGroup(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: ShellPreset.presets.map((preset) {
-                        final selected =
-                            shellPrefs.layoutMode == preset.layoutMode &&
-                            shellPrefs.style == preset.style &&
-                            shellPrefs.primaryBar.enabled ==
-                                preset.primaryBar.enabled &&
-                            shellPrefs.secondaryBar.enabled ==
-                                preset.secondaryBar.enabled;
-                        return AppChip(
-                          label: preset.label,
-                          showBorder: false,
-                          selected: selected,
-                          onSelected: (_) => notifier.applyPreset(preset),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 22),
-
-                    _sectionTitle(theme, 'Layout & Style'),
-                    AppButtonGroup<ShellLayoutMode>(
-                      expandSegments: true,
-                      selected: {shellPrefs.layoutMode},
-                      segments: ShellLayoutMode.values
-                          .map(
-                            (m) =>
-                                ButtonSegment(value: m, label: Text(m.label)),
-                          )
-                          .toList(),
-                      onSelectionChanged: (sel) {
-                        if (sel.isNotEmpty) notifier.setLayoutMode(sel.first);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    AppChipGroup(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: ShellStyle.values
-                          .map(
-                            (s) => AppChip(
-                              label: s.label,
-                              showBorder: false,
-                              selected: shellPrefs.style == s,
-                              onSelected: (_) => notifier.setStyle(s),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    if (shellPrefs.layoutMode == ShellLayoutMode.hug) ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Hug Curve', style: theme.textTheme.titleSmall),
-                          Text(
-                            '${shellPrefs.hugCurveRadius.round()} px',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: cs.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      AppSlider(
-                        value: shellPrefs.hugCurveRadius,
-                        min: 6,
-                        max: 28,
-                        divisions: 22,
-                        onChanged: notifier.setHugCurveRadius,
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-
-                    _sectionTitle(theme, 'Bars & Blocks'),
-                    AppButtonGroup<int>(
-                      expandSegments: true,
-                      selected: {_selectedBar},
-                      segments: const [
-                        ButtonSegment(value: 0, label: Text('Primary Bar')),
-                        ButtonSegment(value: 1, label: Text('Secondary Bar')),
-                      ],
-                      onSelectionChanged: (sel) {
-                        if (sel.isNotEmpty) {
-                          setState(() => _selectedBar = sel.first);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Text(
-                          'Enabled',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        Switch(
-                          value: activeBar.enabled,
-                          onChanged: (v) =>
-                              notifier.setBarEnabled(_selectedBar, v),
-                        ),
-                      ],
-                    ),
-                    if (activeBar.enabled) ...[
-                      const SizedBox(height: 10),
-                      _subLabel(theme, 'Edge'),
-                      AppChipGroup(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: ShellEdge.values
-                            .map(
-                              (e) => AppChip(
-                                label: e.label,
-                                showBorder: false,
-                                selected: activeBar.edge == e,
-                                onSelected: (_) =>
-                                    notifier.setBarEdge(_selectedBar, e),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      _subLabel(theme, 'Alignment'),
-                      AppChipGroup(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: ShellBarAlignment.values
-                            .map(
-                              (a) => AppChip(
-                                label: a.label,
-                                showBorder: false,
-                                selected: activeBar.alignment == a,
-                                onSelected: (_) =>
-                                    notifier.setBarAlignment(_selectedBar, a),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      if (activeBar.edge.isHorizontal &&
-                          activeBar.has(ShellModule.spacer)) ...[
-                        const SizedBox(height: 14),
-                        _subLabel(theme, 'Multi-Island Layout'),
-                        AppChipGroup(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: ShellStackMode.values
-                              .map(
-                                (m) => AppChip(
-                                  label: m.label,
-                                  showBorder: false,
-                                  selected: activeBar.stackMode == m,
-                                  onSelected: (_) =>
-                                      notifier.setBarStackMode(_selectedBar, m),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      _subLabel(theme, 'Order (Drag to Reorder)'),
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        buildDefaultDragHandles: false,
-                        itemCount: activeBar.modules.length,
-                        onReorder: (oldIdx, newIdx) => notifier
-                            .reorderBarModules(_selectedBar, oldIdx, newIdx),
-                        itemBuilder: (context, index) {
-                          final m = activeBar.modules[index];
-                          return Container(
-                            key: ValueKey('$_selectedBar-$index-${m.name}'),
-                            margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                ReorderableDragStartListener(
-                                  index: index,
-                                  child: Icon(
-                                    Icons.drag_indicator_rounded,
-                                    size: 20,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Icon(
-                                  _moduleIcon(m),
-                                  size: 18,
-                                  color: cs.primary,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    m.label,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(999),
-                                  onTap: () => notifier.removeBarModuleAt(
-                                    _selectedBar,
-                                    index,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      size: 18,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _subLabel(theme, 'Add Block'),
-                      AppChipGroup(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: ShellModule.values
-                            .where(
-                              (m) =>
-                                  m == ShellModule.spacer || !activeBar.has(m),
-                            )
-                            .map(
-                              (m) => AppChip(
-                                label: m.label,
-                                icon: Icons.add_rounded,
-                                showBorder: false,
-                                onTap: () =>
-                                    notifier.addBarModule(_selectedBar, m),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      if (_selectedBar == 1) ...[
-                        const SizedBox(height: 16),
-                        _subLabel(theme, 'Show On Tabs'),
-                        AppChipGroup(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (var i = 0; i < destinations.length; i++)
-                              AppChip(
-                                label: destinations[i].label,
-                                icon: destinations[i].icon,
-                                showBorder: false,
-                                selected: shellPrefs.showsSecondaryOn(i),
-                                onSelected: (_) =>
-                                    notifier.toggleSecondaryBranch(i),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
+                    if (_tab == 0)
+                      _buildPresetsTab(context, shellPrefs, notifier),
+                    if (_tab == 1) _buildLookTab(theme, shellPrefs, notifier),
+                    if (_tab == 2)
+                      _buildBarsTab(context, theme, shellPrefs, notifier),
                   ],
                 ),
               ),
@@ -385,29 +124,345 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
     );
   }
 
-  Widget _sectionTitle(ThemeData theme, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.2,
+  Widget _buildPresetsTab(
+    BuildContext context,
+    ShellPrefs shellPrefs,
+    ShellPrefsNotifier notifier,
+  ) {
+    final presets = ShellPreset.forWidth(MediaQuery.sizeOf(context).width);
+    return AppCardGroup(
+      children: [
+        for (final preset in presets)
+          _PresetTile(
+            preset: preset,
+            selected: preset.matches(shellPrefs),
+            onTap: () => notifier.applyPreset(preset),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildLookTab(
+    ThemeData theme,
+    ShellPrefs shellPrefs,
+    ShellPrefsNotifier notifier,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FieldLabel('Layout'),
+        AppButtonGroup<ShellLayoutMode>(
+          expandSegments: true,
+          selected: {shellPrefs.layoutMode},
+          segments: ShellLayoutMode.values
+              .map((m) => ButtonSegment(value: m, label: Text(m.label)))
+              .toList(),
+          onSelectionChanged: (sel) {
+            if (sel.isNotEmpty) notifier.setLayoutMode(sel.first);
+          },
+        ),
+        const SizedBox(height: 16),
+
+        _FieldLabel('Style'),
+        AppChipGroup(
+          spacing: 8,
+          runSpacing: 8,
+          children: ShellStyle.values
+              .map(
+                (s) => AppChip(
+                  label: s.label,
+                  showBorder: false,
+                  selected: shellPrefs.style == s,
+                  onSelected: (_) => notifier.setStyle(s),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+
+        _SliderHeader(
+          label: 'Primary Bar Thickness',
+          value: '${shellPrefs.primaryBar.thickness.round()} px',
+        ),
+        AppSlider(
+          value: shellPrefs.primaryBar.thickness,
+          min: 38,
+          max: 68,
+          divisions: 30,
+          onChanged: (v) => notifier.setBarThickness(0, v),
+        ),
+        if (shellPrefs.secondaryBar.enabled) ...[
+          const SizedBox(height: 8),
+          _SliderHeader(
+            label: 'Secondary Bar Thickness',
+            value: '${shellPrefs.secondaryBar.thickness.round()} px',
+          ),
+          AppSlider(
+            value: shellPrefs.secondaryBar.thickness,
+            min: 38,
+            max: 68,
+            divisions: 30,
+            onChanged: (v) => notifier.setBarThickness(1, v),
+          ),
+        ],
+
+        if (shellPrefs.layoutMode == ShellLayoutMode.hug) ...[
+          const SizedBox(height: 12),
+          _SliderHeader(
+            label: 'Hug Curve',
+            value: '${shellPrefs.hugCurveRadius.round()} px',
+          ),
+          AppSlider(
+            value: shellPrefs.hugCurveRadius,
+            min: 6,
+            max: 28,
+            divisions: 22,
+            onChanged: notifier.setHugCurveRadius,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildBarsTab(
+    BuildContext context,
+    ThemeData theme,
+    ShellPrefs shellPrefs,
+    ShellPrefsNotifier notifier,
+  ) {
+    final activeBar = shellPrefs.barAt(_selectedBar);
+    final destinations = navBarDestinations(context);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: AppButtonGroup<int>(
+                expandSegments: true,
+                selected: {_selectedBar},
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Primary')),
+                  ButtonSegment(value: 1, label: Text('Secondary')),
+                ],
+                onSelectionChanged: (sel) {
+                  if (sel.isNotEmpty) setState(() => _selectedBar = sel.first);
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Switch(
+              value: activeBar.enabled,
+              onChanged: (v) => notifier.setBarEnabled(_selectedBar, v),
+            ),
+          ],
+        ),
+        if (activeBar.enabled) ...[
+          const SizedBox(height: 16),
+          _FieldLabel('Position'),
+          AppChipGroup(
+            spacing: 8,
+            runSpacing: 8,
+            children: ShellEdge.values
+                .map(
+                  (e) => AppChip(
+                    label: e.label,
+                    showBorder: false,
+                    selected: activeBar.edge == e,
+                    onSelected: (_) => notifier.setBarEdge(_selectedBar, e),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 16),
+
+          _SliderHeader(
+            label: 'Thickness',
+            value: '${activeBar.thickness.round()} px',
+          ),
+          AppSlider(
+            value: activeBar.thickness,
+            min: 38,
+            max: 68,
+            divisions: 30,
+            onChanged: (v) => notifier.setBarThickness(_selectedBar, v),
+          ),
+          const SizedBox(height: 12),
+
+          _FieldLabel('Blocks'),
+          AppChipGroup(
+            spacing: 8,
+            runSpacing: 8,
+            children: ShellModule.values
+                .where((m) => m != ShellModule.spacer)
+                .map(
+                  (m) => AppChip(
+                    label: m.label,
+                    showBorder: false,
+                    selected: activeBar.has(m),
+                    onSelected: (_) => notifier.toggleBarModule(_selectedBar, m),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 16),
+
+          _FieldLabel('Alignment'),
+          AppChipGroup(
+            spacing: 8,
+            runSpacing: 8,
+            children: ShellBarAlignment.values
+                .map(
+                  (a) => AppChip(
+                    label: a.label,
+                    showBorder: false,
+                    selected: activeBar.alignment == a,
+                    onSelected: (_) =>
+                        notifier.setBarAlignment(_selectedBar, a),
+                  ),
+                )
+                .toList(),
+          ),
+
+          if (_selectedBar == 1) ...[
+            const SizedBox(height: 16),
+            _FieldLabel('Show On Tabs'),
+            AppChipGroup(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < destinations.length; i++)
+                  AppChip(
+                    label: destinations[i].label,
+                    icon: destinations[i].icon,
+                    showBorder: false,
+                    selected: shellPrefs.showsSecondaryOn(i),
+                    onSelected: (_) => notifier.toggleSecondaryBranch(i),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _PresetTile extends StatelessWidget {
+  final ShellPreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _PresetTile({
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    final radius = AppCardScope.radiusOf(context);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: radius,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? cs.primaryContainer : cs.surfaceContainerLow,
+          borderRadius: radius,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    preset.label,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    preset.subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: selected
+                          ? cs.onPrimaryContainer.withValues(alpha: 0.8)
+                          : cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: cs.onPrimaryContainer,
+              ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _subLabel(ThemeData theme, String text) {
+class _FieldLabel extends StatelessWidget {
+  final String text;
+
+  const _FieldLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.primary,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w700,
         ),
       ),
+    );
+  }
+}
+
+class _SliderHeader extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _SliderHeader({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
     );
   }
 }

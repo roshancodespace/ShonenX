@@ -3,18 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
-import 'package:shonenx/core/utils/responsive.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:shonenx/shared/widgets/app_media_grid.dart';
 
 class LibraryGridWidget extends ConsumerWidget {
   const LibraryGridWidget({super.key});
@@ -23,51 +19,13 @@ class LibraryGridWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final viewState = ref.watch(libraryViewStateProvider);
     final dynamicLibrary = ref.watch(dynamicLibraryProvider);
-    final uiState = ref.watch(uiPrefsProvider);
-    final cardStyle = uiState.cardStyle;
-    final isWideMode = uiState.isMediaCardWide(cardStyle.name);
-    final scale = ref.watch(themePrefsProvider).uiScaleFactor;
-    final layout = cardStyle.getScaledLayout(scale, isWideMode: isWideMode);
 
     return dynamicLibrary.when(
-      loading: () => Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: AppProgressIndicator(type: AppProgressType.linear),
-          ),
-          Expanded(
-            child: Skeletonizer(
-              enabled: true,
-              child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
-                gridDelegate: SliverGridDelegateWithMinCrossAxisExtent(
-                  minCrossAxisExtent: layout.width,
-                  childAspectRatio: layout.aspectRatio,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                ),
-                itemCount: 12,
-                itemBuilder: (context, index) {
-                  return MediaCard(
-                    media: UnifiedMedia(
-                      id: 'skeleton-lib-$index',
-                      type: MediaType.ANIME,
-                      title: const MediaTitle(english: 'Placeholder Title'),
-                      cover: '',
-                      format: 'TV',
-                      score: 8.5,
-                      year: 2026,
-                    ),
-                    tag: 'skeleton-lib-$index',
-                    style: cardStyle,
-                    onTap: () {},
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+      loading: () => AppMediaGrid(
+        itemCount: 0,
+        isLoading: true,
+        skeletonTagPrefix: 'skeleton-lib',
+        itemBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
 
       error: (err, stack) => AppEmptyState(
@@ -124,27 +82,19 @@ class LibraryGridWidget extends ConsumerWidget {
                 );
               }
             },
-            child: CustomScrollView(
-              clipBehavior: Clip.none,
+            child: AppMediaGrid(
+              itemCount: entries.length,
+              isLoadingMore: isLoadingMore,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                isLoadingMore ? 16 : 136,
+              ),
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    8,
-                    16,
-                    isLoadingMore ? 16 : 136,
-                  ),
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithMinCrossAxisExtent(
-                      minCrossAxisExtent: layout.width,
-                      childAspectRatio: layout.aspectRatio,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                    ),
-                    delegate: SliverChildBuilderDelegate((context, index) {
+              itemBuilder: (context, index, cardStyle) {
                       final entry = entries[index];
                       final mediaType = entry.type != null
                           ? MediaType.fromId(entry.type!)
@@ -183,22 +133,7 @@ class LibraryGridWidget extends ConsumerWidget {
                           );
                         },
                       );
-                    }, childCount: entries.length),
-                  ),
-                ),
-                if (isLoadingMore)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 8, bottom: 136),
-                      child: Center(
-                        child: AppProgressIndicator(
-                          type: AppProgressType.circular,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              },
             ),
           ),
         );

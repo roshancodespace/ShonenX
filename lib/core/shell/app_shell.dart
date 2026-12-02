@@ -32,6 +32,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell>
     with NavDeepLinkHandling<AppShell> {
   DateTime? _lastBackPressed;
+
   @override
   void initState() {
     super.initState();
@@ -115,7 +116,7 @@ class ShellFloatingInsets extends InheritedWidget {
       insets != oldWidget.insets;
 }
 
-class ShellFrame extends ConsumerWidget {
+class ShellFrame extends ConsumerStatefulWidget {
   final int activeIndex;
   final ValueChanged<int> onDestinationTap;
   final Widget child;
@@ -132,12 +133,32 @@ class ShellFrame extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShellFrame> createState() => _ShellFrameState();
+}
+
+class _ShellFrameState extends ConsumerState<ShellFrame> {
+  double? _measuredTopHeight;
+  double? _measuredBottomHeight;
+
+  void _updateBarHeight(ShellEdge edge, double height) {
+    if (edge == ShellEdge.top) {
+      if (_measuredTopHeight == null ||
+          (_measuredTopHeight! - height).abs() > 0.5) {
+        setState(() => _measuredTopHeight = height);
+      }
+    } else if (edge == ShellEdge.bottom) {
+      if (_measuredBottomHeight == null ||
+          (_measuredBottomHeight! - height).abs() > 0.5) {
+        setState(() => _measuredBottomHeight = height);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final shellPrefs = ref.watch(shellPrefsProvider);
     final layoutMode = shellPrefs.layoutMode;
-    final isDocked = layoutMode == ShellLayoutMode.docked;
-    final isHug = layoutMode == ShellLayoutMode.hug;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final shellTheme = ShellTheme.resolve(
       shellPrefs.style,
@@ -147,19 +168,32 @@ class ShellFrame extends ConsumerWidget {
     );
     final navState = ref.watch(navBarProvider);
     final showSecondary =
-        previewMode || shellPrefs.showsSecondaryOn(activeIndex);
+        widget.previewMode || shellPrefs.showsSecondaryOn(widget.activeIndex);
 
     return ResponsiveHandler(
       breakpoints: _shellBreakpoints,
       builder: (context, r) {
         final isDesktop = r.isDesktop || r.isTabletLandscape;
 
-        final secondaryEdge = shellPrefs.secondaryBar.edge;
-        var primaryEdge = shellPrefs.primaryBar.edge;
+        final secondaryEdge = shellPrefs.secondaryBar.edge.resolve(
+          isDesktop: isDesktop,
+          mobileEdge: ShellEdge.top,
+          desktopEdge: ShellEdge.top,
+        );
+        var primaryEdge = shellPrefs.primaryBar.edge.resolve(
+          isDesktop: isDesktop,
+          mobileEdge: ShellEdge.bottom,
+          desktopEdge: ShellEdge.left,
+        );
         if (!isDesktop &&
             primaryEdge.isVertical &&
             (!showSecondary || secondaryEdge != ShellEdge.bottom)) {
           primaryEdge = ShellEdge.bottom;
+        }
+        if (showSecondary && primaryEdge == secondaryEdge) {
+          primaryEdge = secondaryEdge == ShellEdge.bottom
+              ? ShellEdge.left
+              : ShellEdge.bottom;
         }
 
         final activeBars = <ShellEdge, (int index, ShellBarConfig config)>{
@@ -172,24 +206,32 @@ class ShellFrame extends ConsumerWidget {
 
         Widget barFor(ShellEdge edge) {
           final entry = activeBars[edge]!;
-          return ShellBar(
+          final bar = ShellBar(
             config: entry.$2,
             effectiveEdge: edge,
-            activeIndex: activeIndex,
-            onDestinationTap: onDestinationTap,
-            previewMode: previewMode,
-            isHighlighted: highlightedBarIndex == entry.$1,
+            shellTheme: shellTheme,
+            shellPrefs: shellPrefs,
+            activeIndex: widget.activeIndex,
+            onDestinationTap: widget.onDestinationTap,
+            previewMode: widget.previewMode,
+            isHighlighted: widget.highlightedBarIndex == entry.$1,
           );
+          if (layoutMode == ShellLayoutMode.floating && edge.isHorizontal) {
+            return _BarHeightReporter(
+              onHeightChanged: (h) => _updateBarHeight(edge, h),
+              child: bar,
+            );
+          }
+          return bar;
         }
 
-        final hasCustomBar = navState.customBar != null;
-        if (hasCustomBar) {
+        if (navState.customBar != null) {
           return AppScaffold(
             extendBody: true,
             body: Stack(
               fit: StackFit.expand,
               children: [
-                child,
+                widget.child,
                 SafeArea(
                   child: Align(
                     alignment: Alignment.bottomCenter,
@@ -201,199 +243,277 @@ class ShellFrame extends ConsumerWidget {
           );
         }
 
-        if (isDocked) {
-          final hasTop = activeBars.containsKey(ShellEdge.top);
-          final hasBottom = activeBars.containsKey(ShellEdge.bottom);
-          final hasLeft = activeBars.containsKey(ShellEdge.left);
-          final hasRight = activeBars.containsKey(ShellEdge.right);
-
-          final canvasRadius = BorderRadius.only(
-            topLeft: Radius.circular(hasTop && hasLeft ? 18 : 0),
-            topRight: Radius.circular(hasTop && hasRight ? 18 : 0),
-            bottomLeft: Radius.circular(hasBottom && hasLeft ? 18 : 0),
-            bottomRight: Radius.circular(hasBottom && hasRight ? 18 : 0),
-          );
-
-          return AppScaffold(
-            extendBody: false,
-            body: ColoredBox(
-              color: shellTheme.barColor,
-              child: Column(
-                children: [
-                  if (hasTop) barFor(ShellEdge.top),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (hasLeft) barFor(ShellEdge.left),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: canvasRadius,
-                            child: child,
-                          ),
-                        ),
-                        if (hasRight) barFor(ShellEdge.right),
-                      ],
-                    ),
-                  ),
-                  if (hasBottom) barFor(ShellEdge.bottom),
-                ],
-              ),
+        return switch (layoutMode) {
+          ShellLayoutMode.docked =>
+            _buildDocked(shellTheme, activeBars, barFor),
+          ShellLayoutMode.hug =>
+            _buildHug(context, shellPrefs, shellTheme, activeBars, barFor),
+          ShellLayoutMode.floating => _buildFloating(
+              screenWidth,
+              shellTheme,
+              activeBars,
+              barFor,
             ),
-          );
-        }
-
-        if (isHug) {
-          final hasTop = activeBars.containsKey(ShellEdge.top);
-          final hasBottom = activeBars.containsKey(ShellEdge.bottom);
-          final hasLeft = activeBars.containsKey(ShellEdge.left);
-          final hasRight = activeBars.containsKey(ShellEdge.right);
-          final rHug = shellPrefs.hugCurveRadius;
-
-          final topStrip = hasTop ? 6.0 : 0.0;
-          final bottomStrip = hasBottom ? 6.0 : 0.0;
-          final leftStrip = hasLeft ? 6.0 : 0.0;
-          final rightStrip = hasRight ? 6.0 : 0.0;
-
-          final contentTopPad = hasTop ? 64.0 : 0.0;
-          final contentBottomPad = hasBottom ? 64.0 : 0.0;
-          final contentLeftPad = hasLeft ? shellTheme.sideRailWidth - 6 : 0.0;
-          final contentRightPad = hasRight ? shellTheme.sideRailWidth - 6 : 0.0;
-
-          return AppScaffold(
-            extendBody: false,
-            body: ColoredBox(
-              color: shellTheme.barColor,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned(
-                    top: topStrip,
-                    bottom: bottomStrip,
-                    left: leftStrip,
-                    right: rightStrip,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(
-                          (hasTop || hasLeft) ? rHug : 0,
-                        ),
-                        topRight: Radius.circular(
-                          (hasTop || hasRight) ? rHug : 0,
-                        ),
-                        bottomLeft: Radius.circular(
-                          (hasBottom || hasLeft) ? rHug : 0,
-                        ),
-                        bottomRight: Radius.circular(
-                          (hasBottom || hasRight) ? rHug : 0,
-                        ),
-                      ),
-                      child: ColoredBox(
-                        color: Theme.of(context).scaffoldBackgroundColor,
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            top: contentTopPad,
-                            bottom: contentBottomPad,
-                            left: contentLeftPad,
-                            right: contentRightPad,
-                          ),
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (hasTop)
-                    Positioned(
-                      top: topStrip,
-                      left: leftStrip,
-                      right: rightStrip,
-                      child: barFor(ShellEdge.top),
-                    ),
-                  if (hasBottom)
-                    Positioned(
-                      bottom: bottomStrip,
-                      left: leftStrip,
-                      right: rightStrip,
-                      child: barFor(ShellEdge.bottom),
-                    ),
-                  if (hasLeft)
-                    Positioned(
-                      top: topStrip,
-                      bottom: bottomStrip,
-                      left: leftStrip,
-                      child: barFor(ShellEdge.left),
-                    ),
-                  if (hasRight)
-                    Positioned(
-                      top: topStrip,
-                      bottom: bottomStrip,
-                      right: rightStrip,
-                      child: barFor(ShellEdge.right),
-                    ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        // Floating mode
-        final hasLeft = activeBars.containsKey(ShellEdge.left);
-        final hasRight = activeBars.containsKey(ShellEdge.right);
-        final railInset =
-            shellTheme.sideRailWidth + shellTheme.floatingEdgeMargin + 4.0;
-
-        return AppScaffold(
-          extendBody: true,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(
-                  left: hasLeft ? railInset : 0,
-                  right: hasRight ? railInset : 0,
-                ),
-                child: ShellFloatingInsets(
-                  insets: EdgeInsets.only(
-                    top: activeBars.containsKey(ShellEdge.top)
-                        ? (screenWidth < 600 ? 68.0 : 60.0)
-                        : 0.0,
-                    bottom: activeBars.containsKey(ShellEdge.bottom)
-                        ? (screenWidth < 600 ? 76.0 : 66.0)
-                        : 0.0,
-                  ),
-                  child: child,
-                ),
-              ),
-              if (activeBars.containsKey(ShellEdge.top))
-                Positioned(
-                  top: 0,
-                  left: hasLeft ? railInset : 0,
-                  right: hasRight ? railInset : 0,
-                  child: barFor(ShellEdge.top),
-                ),
-              if (activeBars.containsKey(ShellEdge.bottom))
-                Positioned(
-                  bottom: 0,
-                  left: hasLeft ? railInset : 0,
-                  right: hasRight ? railInset : 0,
-                  child: barFor(ShellEdge.bottom),
-                ),
-              if (hasLeft)
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  child: barFor(ShellEdge.left),
-                ),
-              if (hasRight)
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  child: barFor(ShellEdge.right),
-                ),
-            ],
-          ),
-        );
+        };
       },
     );
   }
+
+  Widget _buildDocked(
+    ShellTheme shellTheme,
+    Map<ShellEdge, (int, ShellBarConfig)> activeBars,
+    Widget Function(ShellEdge) barFor,
+  ) {
+    final hasTop = activeBars.containsKey(ShellEdge.top);
+    final hasBottom = activeBars.containsKey(ShellEdge.bottom);
+    final hasLeft = activeBars.containsKey(ShellEdge.left);
+    final hasRight = activeBars.containsKey(ShellEdge.right);
+
+    final canvasRadius = BorderRadius.only(
+      topLeft: Radius.circular(hasTop && hasLeft ? 18 : 0),
+      topRight: Radius.circular(hasTop && hasRight ? 18 : 0),
+      bottomLeft: Radius.circular(hasBottom && hasLeft ? 18 : 0),
+      bottomRight: Radius.circular(hasBottom && hasRight ? 18 : 0),
+    );
+
+    return AppScaffold(
+      extendBody: false,
+      body: ColoredBox(
+        color: shellTheme.barColor,
+        child: Column(
+          children: [
+            if (hasTop) barFor(ShellEdge.top),
+            Expanded(
+              child: Row(
+                children: [
+                  if (hasLeft) barFor(ShellEdge.left),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: canvasRadius,
+                      child: widget.child,
+                    ),
+                  ),
+                  if (hasRight) barFor(ShellEdge.right),
+                ],
+              ),
+            ),
+            if (hasBottom) barFor(ShellEdge.bottom),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHug(
+    BuildContext context,
+    ShellPrefs shellPrefs,
+    ShellTheme shellTheme,
+    Map<ShellEdge, (int, ShellBarConfig)> activeBars,
+    Widget Function(ShellEdge) barFor,
+  ) {
+    final hasTop = activeBars.containsKey(ShellEdge.top);
+    final hasBottom = activeBars.containsKey(ShellEdge.bottom);
+    final hasLeft = activeBars.containsKey(ShellEdge.left);
+    final hasRight = activeBars.containsKey(ShellEdge.right);
+    final rHug = shellPrefs.hugCurveRadius;
+
+    final topStrip = hasTop ? 6.0 : 0.0;
+    final bottomStrip = hasBottom ? 6.0 : 0.0;
+    final leftStrip = hasLeft ? 6.0 : 0.0;
+    final rightStrip = hasRight ? 6.0 : 0.0;
+
+    return AppScaffold(
+      extendBody: false,
+      body: ColoredBox(
+        color: shellTheme.barColor,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              top: topStrip,
+              bottom: bottomStrip,
+              left: leftStrip,
+              right: rightStrip,
+              child: ClipRRect(
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular((hasTop || hasLeft) ? rHug : 0),
+                  topRight: Radius.circular((hasTop || hasRight) ? rHug : 0),
+                  bottomLeft: Radius.circular(
+                    (hasBottom || hasLeft) ? rHug : 0,
+                  ),
+                  bottomRight: Radius.circular(
+                    (hasBottom || hasRight) ? rHug : 0,
+                  ),
+                ),
+                child: ColoredBox(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: hasTop ? 64.0 : 0.0,
+                      bottom: hasBottom ? 64.0 : 0.0,
+                      left: hasLeft
+                          ? activeBars[ShellEdge.left]!.$2.thickness + 10
+                          : 0.0,
+                      right: hasRight
+                          ? activeBars[ShellEdge.right]!.$2.thickness + 10
+                          : 0.0,
+                    ),
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ),
+            if (hasTop)
+              Positioned(
+                top: topStrip,
+                left: leftStrip,
+                right: rightStrip,
+                child: barFor(ShellEdge.top),
+              ),
+            if (hasBottom)
+              Positioned(
+                bottom: bottomStrip,
+                left: leftStrip,
+                right: rightStrip,
+                child: barFor(ShellEdge.bottom),
+              ),
+            if (hasLeft)
+              Positioned(
+                top: topStrip,
+                bottom: bottomStrip,
+                left: leftStrip,
+                child: barFor(ShellEdge.left),
+              ),
+            if (hasRight)
+              Positioned(
+                top: topStrip,
+                bottom: bottomStrip,
+                right: rightStrip,
+                child: barFor(ShellEdge.right),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFloating(
+    double screenWidth,
+    ShellTheme shellTheme,
+    Map<ShellEdge, (int, ShellBarConfig)> activeBars,
+    Widget Function(ShellEdge) barFor,
+  ) {
+    final hasTop = activeBars.containsKey(ShellEdge.top);
+    final hasBottom = activeBars.containsKey(ShellEdge.bottom);
+    final hasLeft = activeBars.containsKey(ShellEdge.left);
+    final hasRight = activeBars.containsKey(ShellEdge.right);
+    final leftInset = hasLeft
+        ? activeBars[ShellEdge.left]!.$2.thickness +
+              16 +
+              shellTheme.floatingEdgeMargin +
+              4.0
+        : 0.0;
+    final rightInset = hasRight
+        ? activeBars[ShellEdge.right]!.$2.thickness +
+              16 +
+              shellTheme.floatingEdgeMargin +
+              4.0
+        : 0.0;
+
+    final topInset = hasTop
+        ? (_measuredTopHeight ?? (screenWidth < 600 ? 68.0 : 60.0))
+        : 0.0;
+    final bottomInset = hasBottom
+        ? (_measuredBottomHeight ?? (screenWidth < 600 ? 76.0 : 66.0))
+        : 0.0;
+
+    return AppScaffold(
+      extendBody: true,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(left: leftInset, right: rightInset),
+            child: ShellFloatingInsets(
+              insets: EdgeInsets.only(top: topInset, bottom: bottomInset),
+              child: widget.child,
+            ),
+          ),
+          if (hasTop)
+            Positioned(
+              top: 0,
+              left: leftInset,
+              right: rightInset,
+              child: barFor(ShellEdge.top),
+            ),
+          if (hasBottom)
+            Positioned(
+              bottom: 0,
+              left: leftInset,
+              right: rightInset,
+              child: barFor(ShellEdge.bottom),
+            ),
+          if (hasLeft)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              left: 0,
+              child: barFor(ShellEdge.left),
+            ),
+          if (hasRight)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              child: barFor(ShellEdge.right),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarHeightReporter extends StatefulWidget {
+  final ValueChanged<double> onHeightChanged;
+  final Widget child;
+
+  const _BarHeightReporter({
+    required this.onHeightChanged,
+    required this.child,
+  });
+
+  @override
+  State<_BarHeightReporter> createState() => _BarHeightReporterState();
+}
+
+class _BarHeightReporterState extends State<_BarHeightReporter> {
+  double? _lastHeight;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleMeasure();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BarHeightReporter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleMeasure();
+  }
+
+  void _scheduleMeasure() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderBox = context.findRenderObject() as RenderBox?;
+      if (renderBox == null || !renderBox.hasSize) return;
+      final h = renderBox.size.height;
+      if (_lastHeight == null || (_lastHeight! - h).abs() > 0.5) {
+        _lastHeight = h;
+        widget.onHeightChanged(h);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

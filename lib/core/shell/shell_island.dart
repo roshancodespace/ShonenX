@@ -8,6 +8,7 @@ class ShellIsland extends StatelessWidget {
   final ShellLayoutMode layoutMode;
   final ShellEdge edge;
   final double hugCurveRadius;
+  final double minHeight;
   final EdgeInsetsGeometry padding;
 
   const ShellIsland({
@@ -17,12 +18,19 @@ class ShellIsland extends StatelessWidget {
     required this.layoutMode,
     required this.edge,
     this.hugCurveRadius = 18.0,
+    this.minHeight = 48.0,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
   });
 
   @override
   Widget build(BuildContext context) {
-    final inner = Padding(padding: padding, child: child);
+    Widget inner = Padding(padding: padding, child: child);
+    if (edge.isHorizontal && layoutMode != ShellLayoutMode.docked) {
+      inner = ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Center(widthFactor: 1.0, child: inner),
+      );
+    }
 
     if (layoutMode == ShellLayoutMode.docked) return inner;
 
@@ -51,7 +59,7 @@ class ShellIsland extends StatelessWidget {
           borderRadius: radius,
           boxShadow: theme.shadow,
         ),
-        child: inner,
+        child: ClipRRect(borderRadius: radius, child: inner),
       ),
     );
   }
@@ -77,6 +85,8 @@ class _HugIslandPainter extends CustomPainter {
     final path = Path();
 
     switch (edge) {
+      case ShellEdge.auto:
+        return;
       case ShellEdge.top:
         path.moveTo(0, 0);
         path.arcToPoint(

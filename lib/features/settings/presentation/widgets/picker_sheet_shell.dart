@@ -1,5 +1,66 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+
+void showUiStylePickerSheet<T>({
+  required BuildContext context,
+  required String title,
+  required String optionsTitle,
+  required List<T> values,
+  required T Function(UiPrefState) selector,
+  required IconData Function(T) iconOf,
+  required String Function(T) labelOf,
+  required String Function(BuildContext, T) descriptionOf,
+  required void Function(UiPrefsNotifier, T) onSelected,
+  required Widget Function(BuildContext, UiPrefState, T) previewBuilder,
+  String? togglesTitle,
+  Widget Function(BuildContext, WidgetRef, UiPrefState)? togglesBuilder,
+}) {
+  final cs = Theme.of(context).colorScheme;
+
+  AppBottomSheet.show(
+    context: context,
+    title: title,
+    child: UiSettingsSheetLayout(
+      preview: Consumer(
+        builder: (ctx, r, _) {
+          final uiState = r.watch(uiPrefsProvider);
+          return previewBuilder(ctx, uiState, selector(uiState));
+        },
+      ),
+      optionsTitle: optionsTitle,
+      options: Consumer(
+        builder: (ctx, r, _) {
+          final notifier = r.read(uiPrefsProvider.notifier);
+          final current = r.watch(uiPrefsProvider.select(selector));
+          return PickerOptionsGrid(
+            options: [
+              for (final value in values)
+                PickerOption(
+                  icon: iconOf(value),
+                  title: labelOf(value),
+                  subtitle: descriptionOf(ctx, value),
+                  selected: current == value,
+                  onTap: () => onSelected(notifier, value),
+                ),
+            ],
+            selectedColor: cs.primary,
+          );
+        },
+      ),
+      togglesTitle: togglesTitle,
+      toggles: togglesBuilder == null
+          ? null
+          : Consumer(
+              builder: (ctx, r, _) =>
+                  togglesBuilder(ctx, r, r.watch(uiPrefsProvider)),
+            ),
+    ),
+  );
+}
 
 class UiSettingsSheetLayout extends StatelessWidget {
   final Widget preview;
@@ -107,21 +168,22 @@ class PickerOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final radius = AppCardScope.radiusOf(context);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: radius,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
                 ? selectedColor.withValues(alpha: 0.15)
                 : cs.surfaceContainerLow.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: radius,
           ),
           child: Row(
             children: [
@@ -187,27 +249,18 @@ class PickerOptionsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisExtent: 58,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: options.length,
-      itemBuilder: (context, index) {
-        final option = options[index];
-        return PickerOptionCard(
-          selected: option.selected,
-          icon: option.icon,
-          title: option.title,
-          subtitle: option.subtitle,
-          selectedColor: selectedColor,
-          onTap: option.onTap,
-        );
-      },
+    return AppCardGroup(
+      children: [
+        for (final option in options)
+          PickerOptionCard(
+            selected: option.selected,
+            icon: option.icon,
+            title: option.title,
+            subtitle: option.subtitle,
+            selectedColor: selectedColor,
+            onTap: option.onTap,
+          ),
+      ],
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
 class AppActionItem {
   final IconData icon;
@@ -136,8 +137,9 @@ class _AppActionButton extends StatefulWidget {
 }
 
 class _AppActionButtonState extends State<_AppActionButton> {
-  bool _pressed = false;
+  final bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
 
   BorderRadius _resolveRadius() {
     if (widget.isClassic) return BorderRadius.zero;
@@ -177,21 +179,19 @@ class _AppActionButtonState extends State<_AppActionButton> {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: radius,
-        border: widget.outlined
+        border: _focused
+            ? Border.all(color: cs.primary, width: 2)
+            : widget.outlined
             ? Border.all(color: widget.borderColor ?? cs.outlineVariant)
             : null,
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: widget.item.onTap,
-          onLongPress: widget.item.onLongPress,
-          borderRadius: radius,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          onHighlightChanged: (v) => setState(() => _pressed = v),
-          onHover: (v) => setState(() => _hovered = v),
-          child: Padding(
+      child: AppFocusHover(
+        onTap: widget.item.onTap,
+        onLongPress: widget.item.onLongPress,
+        scaleFactor: 1.0,
+        onHoverChange: (v) => setState(() => _hovered = v),
+        onFocusChange: (v) => setState(() => _focused = v),
+        child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: widget.item.label != null ? 12 : 10,
             ),
@@ -219,7 +219,6 @@ class _AppActionButtonState extends State<_AppActionButton> {
               ],
             ),
           ),
-        ),
       ),
     );
 
@@ -330,8 +329,9 @@ class _ExpressiveSegmentButton extends StatefulWidget {
 }
 
 class _ExpressiveSegmentButtonState extends State<_ExpressiveSegmentButton> {
-  bool _pressed = false;
+  final bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
 
   BorderRadius _resolveRadius() {
     const pill = Radius.circular(20);
@@ -374,19 +374,27 @@ class _ExpressiveSegmentButtonState extends State<_ExpressiveSegmentButton> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: widget.height,
-      decoration: BoxDecoration(color: bg, borderRadius: radius),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: radius,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          onHighlightChanged: widget.enabled
-              ? (v) => setState(() => _pressed = v)
-              : null,
-          onHover: widget.enabled ? (v) => setState(() => _hovered = v) : null,
-          child: Padding(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: radius,
+        border: _focused
+            ? Border.all(
+                color: widget.isSelected ? cs.onPrimary : cs.primary,
+                width: 2,
+              )
+            : null,
+      ),
+      child: AppFocusHover(
+        onTap: widget.onTap,
+        canRequestFocus: widget.enabled,
+        scaleFactor: 1.0,
+        onHoverChange: widget.enabled
+            ? (v) => setState(() => _hovered = v)
+            : null,
+        onFocusChange: widget.enabled
+            ? (v) => setState(() => _focused = v)
+            : null,
+        child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: IconTheme(
               data: IconThemeData(color: fg, size: 17),
@@ -414,7 +422,6 @@ class _ExpressiveSegmentButtonState extends State<_ExpressiveSegmentButton> {
               ),
             ),
           ),
-        ),
       ),
     );
   }

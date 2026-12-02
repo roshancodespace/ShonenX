@@ -244,16 +244,24 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
         }
 
         return switch (layoutMode) {
-          ShellLayoutMode.docked =>
-            _buildDocked(shellTheme, activeBars, barFor),
-          ShellLayoutMode.hug =>
-            _buildHug(context, shellPrefs, shellTheme, activeBars, barFor),
+          ShellLayoutMode.docked => _buildDocked(
+            shellTheme,
+            activeBars,
+            barFor,
+          ),
+          ShellLayoutMode.hug => _buildHug(
+            context,
+            shellPrefs,
+            shellTheme,
+            activeBars,
+            barFor,
+          ),
           ShellLayoutMode.floating => _buildFloating(
-              screenWidth,
-              shellTheme,
-              activeBars,
-              barFor,
-            ),
+            screenWidth,
+            shellTheme,
+            activeBars,
+            barFor,
+          ),
         };
       },
     );

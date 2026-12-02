@@ -42,6 +42,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/privacy_policy_dialog.dart';
 
@@ -163,20 +164,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             : 0.0,
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeInOut,
-                        child: IgnorePointer(
-                          ignoring:
+                        child: ExcludeFocus(
+                          excluding:
                               !(_currentIndex > 0 &&
                                   _currentIndex < totalPages - 1),
-                          child: TextButton(
-                            onPressed: _finishOnboarding,
-                            style: TextButton.styleFrom(
-                              foregroundColor: cs.onSurfaceVariant,
-                            ),
-                            child: const Text(
-                              'Skip',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                          child: IgnorePointer(
+                            ignoring:
+                                !(_currentIndex > 0 &&
+                                    _currentIndex < totalPages - 1),
+                            child: TextButton(
+                              onPressed: _finishOnboarding,
+                              style: TextButton.styleFrom(
+                                foregroundColor: cs.onSurfaceVariant,
+                              ),
+                              child: const Text(
+                                'Skip',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           ),
@@ -495,42 +501,47 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 final isSelected = themePrefs.flexScheme == scheme.$1;
                 return Tooltip(
                   message: scheme.$2,
-                  child: InkWell(
+                  child: AppFocusHover(
                     onTap: () => notifier.setStandardScheme(scheme.$1),
-                    borderRadius: BorderRadius.circular(24),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: scheme.$3,
-                        shape: BoxShape.circle,
-                        border: isSelected
-                            ? Border.all(color: cs.onSurface, width: 3)
-                            : Border.all(
-                                color: cs.outlineVariant.withValues(alpha: 0.4),
-                                width: 1.5,
-                              ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: scheme.$3.withValues(alpha: 0.4),
-                                  blurRadius: 10,
-                                  spreadRadius: 2,
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: isSelected
-                          ? const Center(
-                              child: Icon(
-                                Icons.check_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            )
-                          : null,
-                    ),
+                    scaleFactor: 1.08,
+                    builder: (context, isFocused, isHovered) =>
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: scheme.$3,
+                            shape: BoxShape.circle,
+                            border: isFocused
+                                ? Border.all(color: cs.primary, width: 3)
+                                : isSelected
+                                ? Border.all(color: cs.onSurface, width: 3)
+                                : Border.all(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                    width: 1.5,
+                                  ),
+                            boxShadow: (isSelected || isFocused)
+                                ? [
+                                    BoxShadow(
+                                      color: scheme.$3.withValues(alpha: 0.4),
+                                      blurRadius: 10,
+                                      spreadRadius: 2,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: isSelected
+                              ? const Center(
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                )
+                              : null,
+                        ),
                   ),
                 );
               }).toList(),

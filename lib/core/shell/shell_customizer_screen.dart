@@ -8,6 +8,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
 class ShellCustomizerScreen extends ConsumerStatefulWidget {
@@ -369,14 +370,19 @@ class _PresetTile extends StatelessWidget {
 
     final radius = AppCardScope.radiusOf(context);
 
-    return InkWell(
+    return AppFocusHover(
       onTap: onTap,
-      borderRadius: radius,
-      child: Container(
+      scaleFactor: 1.0,
+      builder: (context, isFocused, isHovered) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? cs.primaryContainer : cs.surfaceContainerLow,
+          color: selected
+              ? cs.primaryContainer
+              : isHovered
+              ? cs.surfaceContainer
+              : cs.surfaceContainerLow,
           borderRadius: radius,
+          border: isFocused ? Border.all(color: cs.primary, width: 2) : null,
         ),
         child: Row(
           children: [

@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -200,8 +201,6 @@ class _Tile extends ConsumerStatefulWidget {
 
 class _TileState extends ConsumerState<_Tile> {
   bool _pressed = false;
-  bool _hovered = false;
-  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -210,28 +209,14 @@ class _TileState extends ConsumerState<_Tile> {
         _SettingsStyleScope.maybeOf(context) ??
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
-
     final radius = isClassic
         ? BorderRadius.circular(10)
         : (_pressed
               ? BorderRadius.circular(_outerRadius)
               : _GroupPosition.of(context).radius);
-    final overlay = _pressed
-        ? 0.12
-        : (_hovered || _focused)
-        ? 0.08
-        : 0.0;
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);
-    final fill = overlay == 0
-        ? base
-        : (base == Colors.transparent
-              ? colors.onSurface.withValues(alpha: overlay)
-              : Color.alphaBlend(
-                  colors.onSurface.withValues(alpha: overlay),
-                  base,
-                ));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -239,39 +224,39 @@ class _TileState extends ConsumerState<_Tile> {
         final control = widget.control?.call(narrow);
         final stacked = narrow && widget.stackWhenNarrow && control != null;
 
-        return AnimatedContainer(
-          duration: _morphDuration,
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(color: fill, borderRadius: radius),
-          foregroundDecoration: _focused
-              ? BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(color: colors.primary, width: 2),
-                )
-              : null,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: widget.onTap,
-              onLongPress: widget.onLongPress,
-              canRequestFocus: widget.onTap != null,
-              borderRadius: radius,
-              splashFactory: NoSplash.splashFactory,
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              onHighlightChanged: widget.onTap == null
-                  ? null
-                  : (v) => setState(() => _pressed = v),
-              onHover: widget.onTap == null
-                  ? null
-                  : (v) => setState(() => _hovered = v),
-              onFocusChange: widget.onTap == null
-                  ? null
-                  : (v) => setState(
-                      () => _focused =
-                          v &&
-                          FocusManager.instance.highlightMode ==
-                              FocusHighlightMode.traditional,
-                    ),
+        return AppFocusHover(
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          canRequestFocus: widget.onTap != null,
+          scaleFactor: 1.0,
+          onHighlightChanged: widget.onTap == null
+              ? null
+              : (v) => setState(() => _pressed = v),
+          builder: (context, isFocused, isHovered) {
+            final overlay = _pressed
+                ? 0.12
+                : (isHovered || isFocused)
+                ? 0.08
+                : 0.0;
+            final fill = overlay == 0
+                ? base
+                : (base == Colors.transparent
+                      ? colors.onSurface.withValues(alpha: overlay)
+                      : Color.alphaBlend(
+                          colors.onSurface.withValues(alpha: overlay),
+                          base,
+                        ));
+
+            return AnimatedContainer(
+              duration: _morphDuration,
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(color: fill, borderRadius: radius),
+              foregroundDecoration: isFocused
+                  ? BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.all(color: colors.primary, width: 2),
+                    )
+                  : null,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: isClassic ? 52.0 : _minTileHeight,
@@ -328,8 +313,8 @@ class _TileState extends ConsumerState<_Tile> {
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

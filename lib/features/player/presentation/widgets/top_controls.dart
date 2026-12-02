@@ -43,7 +43,9 @@ class TopControls extends ConsumerWidget {
 
     final animeTitle = mode is PlayerModeOnline
         ? (mode as PlayerModeOnline).media.title.getPreferedTitle
-        : (mode as PlayerModeOffline).title ?? 'Local Media';
+        : (mode as PlayerModeOffline).media?.title.getPreferedTitle ??
+              (mode as PlayerModeOffline).title ??
+              'Local Media';
 
     final episodeNumber = playerState.activeEpisode?.number;
     final formattedEp = formatEpisodeNumber(episodeNumber);

@@ -227,6 +227,26 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
+                SettingsDropdownTile<OfflinePlaybackMode>(
+                  icon: Icons.offline_pin_outlined,
+                  title: 'When Episode is Downloaded',
+                  subtitle:
+                      'Choose how downloaded episodes open from media pages',
+                  value: prefs.offlinePlaybackMode,
+                  items: OfflinePlaybackMode.values
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text(m.displayName),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      prefsNotifier.setOfflinePlaybackMode(value);
+                    }
+                  },
+                ),
               ],
             ),
             SettingsSection(
@@ -286,6 +306,26 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
+                SettingsDropdownTile<OfflinePlaybackMode>(
+                  icon: Icons.offline_pin_outlined,
+                  title: 'When Episode is Downloaded',
+                  subtitle:
+                      'Choose how downloaded episodes open from media pages',
+                  value: prefs.offlinePlaybackMode,
+                  items: OfflinePlaybackMode.values
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text(m.displayName),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      prefsNotifier.setOfflinePlaybackMode(value);
+                    }
+                  },
+                ),
               ],
             ),
             SettingsSection(

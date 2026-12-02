@@ -9,6 +9,8 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
+import 'package:shonenx/shared/models/unified_episode.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
@@ -1015,7 +1017,12 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     return items;
   }
 
-  void _openItem(OfflineFile item) {
+  double _parseEpisodeNumber(String name, int fallback) {
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(name);
+    return double.tryParse(match?.group(1) ?? '') ?? fallback.toDouble();
+  }
+
+  void _openItem(OfflineFile item, {List<OfflineFile>? siblings}) {
     if (item.mediaType == OfflineMediaType.manga) {
       context.pushReader(
         ReaderModeOffline(
@@ -1026,8 +1033,47 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       );
       return;
     }
+
+    final tasks = ref.read(downloadTasksProvider).value ?? const <DownloadTask>[];
+    final taskByPath = {for (final t in tasks) t.savePath: t};
+    final matchedTask = taskByPath[item.entity.path];
+
+    final files = siblings ?? [item];
+    final episodes = <UnifiedEpisode>[];
+    final filePaths = <String, String>{};
+    UnifiedEpisode? activeEp;
+
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      final t = taskByPath[f.entity.path];
+      final epNum = t?.episodeNumber ?? _parseEpisodeNumber(f.name, i + 1);
+      final ep = UnifiedEpisode(
+        id: f.entity.path,
+        number: epNum,
+        title: t?.chapterTitle.isNotEmpty == true ? t!.chapterTitle : f.name,
+      );
+      episodes.add(ep);
+      filePaths[ep.id] = f.entity.path;
+      if (f.entity.path == item.entity.path) activeEp = ep;
+    }
+
+    final title =
+        matchedTask?.mediaTitle ?? item.parentTitle ?? item.name;
+    final media = UnifiedMedia(
+      id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
+      type: MediaType.ANIME,
+      title: MediaTitle(english: title),
+    );
+
     context.pushPlayer(
-      PlayerModeOffline(filePath: item.entity.path, title: item.name),
+      PlayerModeOffline(
+        filePath: item.entity.path,
+        title: item.name,
+        media: media,
+        episode: activeEp,
+        episodes: episodes,
+        episodeFilePaths: filePaths,
+      ),
     );
   }
 
@@ -1240,6 +1286,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                                         fileItem,
                                         theme,
                                         colors,
+                                        siblings: item.files,
                                       ),
                                     const SizedBox(height: 8),
                                     Padding(
@@ -1283,12 +1330,13 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     BuildContext context,
     OfflineFile item,
     ThemeData theme,
-    ColorScheme colors,
-  ) {
+    ColorScheme colors, {
+    List<OfflineFile>? siblings,
+  }) {
     final sizeStr = (item.sizeBytes / (1024 * 1024)).toStringAsFixed(1);
 
     return AppCardSurface(
-      onTap: () => _openItem(item),
+      onTap: () => _openItem(item, siblings: siblings),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
@@ -1330,7 +1378,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
               size: 20,
             ),
             onSelected: (val) {
-              if (val == 'play') _openItem(item);
+              if (val == 'play') _openItem(item, siblings: siblings);
               if (val == 'external' && item.file != null) {
                 _openExternal(item.file!);
               }

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 
 class NavBarDestination {
@@ -17,15 +17,15 @@ List<NavBarDestination> navBarDestinations(BuildContext context) {
   final l10n = context.l10n;
   return [
     NavBarDestination(
-      CupertinoIcons.house,
+      Icons.home_outlined,
       l10n.navHome,
-      activeIcon: CupertinoIcons.house_fill,
+      activeIcon: Icons.home_rounded,
     ),
-    NavBarDestination(CupertinoIcons.search, l10n.navSearch),
+    NavBarDestination(Icons.search_rounded, l10n.navSearch),
     NavBarDestination(
-      CupertinoIcons.collections,
+      Icons.library_books_outlined,
       l10n.navLibrary,
-      activeIcon: CupertinoIcons.collections_solid,
+      activeIcon: Icons.library_books_rounded,
     ),
   ];
 }

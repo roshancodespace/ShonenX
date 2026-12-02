@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
@@ -287,9 +286,7 @@ class ShellDownloadsModule extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeDownloads = activeDownloadsCount(ref);
     final active = activeIndex == 3;
-    final icon = active
-        ? CupertinoIcons.arrow_down_circle_fill
-        : CupertinoIcons.arrow_down_circle;
+    final icon = active ? Icons.download_rounded : Icons.download_outlined;
 
     if (shellTheme.useNavigationRail) {
       return _MaterialNavItem(
@@ -516,7 +513,9 @@ List<ShellActionSpec> _buildShellActions(
         isLabelVisible: unreadNotifs > 0,
         label: Text('$unreadNotifs'),
         child: Icon(
-          unreadNotifs > 0 ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
+          unreadNotifs > 0
+              ? Icons.notifications_active_outlined
+              : Icons.notifications_outlined,
           size: 20,
           color: unreadNotifs > 0 ? shellTheme.activeFg : shellTheme.inactiveFg,
         ),
@@ -524,7 +523,7 @@ List<ShellActionSpec> _buildShellActions(
       menuIcon: Badge(
         isLabelVisible: unreadNotifs > 0,
         label: Text('$unreadNotifs'),
-        child: const Icon(CupertinoIcons.bell, size: 18),
+        child: const Icon(Icons.notifications_outlined, size: 18),
       ),
       onTap: () => context.pushSettingsNotifications(),
     ),
@@ -533,19 +532,23 @@ List<ShellActionSpec> _buildShellActions(
       tooltip: 'Calendar',
       menuLabel: 'Calendar',
       icon: Icon(
-        CupertinoIcons.calendar,
+        Icons.calendar_month_outlined,
         size: 20,
         color: shellTheme.inactiveFg,
       ),
-      menuIcon: const Icon(CupertinoIcons.calendar, size: 18),
+      menuIcon: const Icon(Icons.calendar_month_outlined, size: 18),
       onTap: () => context.pushCalendar(),
     ),
     ShellActionSpec(
       id: 3,
       tooltip: context.l10n.settingsTitle,
       menuLabel: context.l10n.settingsTitle,
-      icon: Icon(CupertinoIcons.gear, size: 20, color: shellTheme.inactiveFg),
-      menuIcon: const Icon(CupertinoIcons.gear, size: 18),
+      icon: Icon(
+        Icons.settings_outlined,
+        size: 20,
+        color: shellTheme.inactiveFg,
+      ),
+      menuIcon: const Icon(Icons.settings_outlined, size: 18),
       onTap: () => context.pushSettings(),
     ),
   ];

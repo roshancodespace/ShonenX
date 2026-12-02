@@ -34,6 +34,7 @@ abstract class BaseEpisodeTile extends StatelessWidget {
   final MediaType mediaType;
   final bool isCurrent;
   final bool isWatched;
+  final bool isDownloaded;
   final bool isFiller;
   final VoidCallback onTap;
   final VoidCallback? onSecondaryTap;
@@ -51,6 +52,7 @@ abstract class BaseEpisodeTile extends StatelessWidget {
     this.mediaType = MediaType.ANIME,
     required this.isCurrent,
     required this.isWatched,
+    this.isDownloaded = false,
     this.isFiller = false,
     required this.onTap,
     this.onSecondaryTap,
@@ -233,6 +235,7 @@ class EpisodeClassicTile extends BaseEpisodeTile {
     super.mediaType = MediaType.ANIME,
     required super.isCurrent,
     required super.isWatched,
+    super.isDownloaded = false,
     required super.onTap,
     super.isFiller = false,
     super.imageFadeDirection = EpisodeImageFadeDirection.left,
@@ -336,6 +339,14 @@ class EpisodeClassicTile extends BaseEpisodeTile {
                                   backgroundColor: Colors.amber.shade700
                                       .withValues(alpha: 0.18),
                                   foregroundColor: Colors.amber.shade700,
+                                ),
+                              ],
+                              if (isDownloaded) ...[
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.download_done_rounded,
+                                  size: 14,
+                                  color: cs.primary,
                                 ),
                               ],
                               if (isCurrent) ...[
@@ -450,6 +461,7 @@ class EpisodeGridTile extends BaseEpisodeTile {
     super.mediaType = MediaType.ANIME,
     required super.isCurrent,
     required super.isWatched,
+    super.isDownloaded = false,
     required super.onTap,
     super.onSecondaryTap,
     super.onLongPress,
@@ -590,6 +602,23 @@ class EpisodeGridTile extends BaseEpisodeTile {
                 right: 0,
                 child: Container(height: 3, color: Colors.amber.shade600),
               ),
+            if (isDownloaded)
+              Positioned(
+                top: 7,
+                right: 7,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.download_done_rounded,
+                    size: 13,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+              ),
             if (isCurrent)
               Positioned(
                 top: 7,
@@ -665,6 +694,7 @@ class EpisodeBoxTile extends BaseEpisodeTile {
     super.mediaType = MediaType.ANIME,
     required super.isCurrent,
     required super.isWatched,
+    super.isDownloaded = false,
     required super.onTap,
     super.isFiller = false,
     super.actions = const [],
@@ -767,6 +797,16 @@ class EpisodeBoxTile extends BaseEpisodeTile {
                   ),
                 ),
               ),
+            if (isDownloaded)
+              Positioned(
+                bottom: 3,
+                right: 3,
+                child: Icon(
+                  Icons.download_done_rounded,
+                  size: 11,
+                  color: isCurrent ? cs.onPrimary : cs.primary,
+                ),
+              ),
           ],
         ),
       ),
@@ -781,6 +821,7 @@ class EpisodeCompactTile extends BaseEpisodeTile {
     super.mediaType = MediaType.ANIME,
     required super.isCurrent,
     required super.isWatched,
+    super.isDownloaded = false,
     required super.onTap,
     super.isFiller = false,
     super.actions = const [],
@@ -916,6 +957,10 @@ class EpisodeCompactTile extends BaseEpisodeTile {
                   ],
                 ),
               ),
+              if (isDownloaded) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.download_done_rounded, size: 17, color: cs.primary),
+              ],
               if (isWatched) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.check_circle_rounded, size: 18, color: dimColor),
@@ -946,6 +991,7 @@ class EpisodeCoverTile extends BaseEpisodeTile {
     super.mediaType = MediaType.ANIME,
     required super.isCurrent,
     required super.isWatched,
+    super.isDownloaded = false,
     required super.onTap,
     super.onSecondaryTap,
     super.onLongPress,
@@ -1081,16 +1127,33 @@ class EpisodeCoverTile extends BaseEpisodeTile {
                             ),
                           ),
                         ],
-                        if (isFiller)
-                          Positioned(
-                            top: 5,
-                            left: 5,
-                            child: _StatusPill(
-                              label: 'FILLER',
-                              backgroundColor: Colors.amber.shade700,
-                              foregroundColor: Colors.black,
-                            ),
-                          ),
+                            if (isFiller)
+                              Positioned(
+                                top: 5,
+                                left: 5,
+                                child: _StatusPill(
+                                  label: 'FILLER',
+                                  backgroundColor: Colors.amber.shade700,
+                                  foregroundColor: Colors.black,
+                                ),
+                              ),
+                            if (isDownloaded)
+                              Positioned(
+                                bottom: 5,
+                                right: 5,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    color: cs.primaryContainer,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Icon(
+                                    Icons.download_done_rounded,
+                                    size: 12,
+                                    color: cs.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
                       ],
                     ),
                   ),

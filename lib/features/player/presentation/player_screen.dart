@@ -246,7 +246,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _toggleEpisodePanel() {
-    if (widget.mode is! PlayerModeOnline) return;
+    final controller = ref.read(playerControllerProvider.notifier);
+    final hasOfflineList =
+        controller.offlineEpisodes != null &&
+        controller.offlineEpisodes!.isNotEmpty;
+    if (widget.mode is! PlayerModeOnline && !hasOfflineList) return;
     if (_isEpisodePanelOpen) {
       Navigator.of(context).pop();
       return;
@@ -275,15 +279,61 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: AppProgressIndicator(type: AppProgressType.circular),
                   );
                 }
-                return EpisodeListPanel(
-                  media: (widget.mode as PlayerModeOnline).media,
-                  currentEpisodeNumber: currentEpisode.number,
-                  onEpisodeTap: (episode, sourceInfo) {
-                    Navigator.of(context).pop();
-                    ref
-                        .read(playerControllerProvider.notifier)
-                        .loadEpisode(episode);
-                  },
+                if (widget.mode is PlayerModeOnline) {
+                  return EpisodeListPanel(
+                    media: (widget.mode as PlayerModeOnline).media,
+                    currentEpisodeNumber: currentEpisode.number,
+                    onEpisodeTap: (episode, sourceInfo) {
+                      Navigator.of(context).pop();
+                      ref
+                          .read(playerControllerProvider.notifier)
+                          .loadEpisode(episode);
+                    },
+                  );
+                }
+                final offlineList = controller.offlineEpisodes ?? const [];
+                final cs = Theme.of(context).colorScheme;
+                return SafeArea(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: offlineList.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final ep = offlineList[index];
+                      final isActive = ep.id == currentEpisode.id;
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        tileColor: isActive
+                            ? cs.primaryContainer
+                            : cs.surfaceContainerLow,
+                        leading: Icon(
+                          isActive
+                              ? Icons.play_arrow_rounded
+                              : Icons.download_done_rounded,
+                          color: isActive ? cs.onPrimaryContainer : cs.primary,
+                        ),
+                        title: Text(
+                          ep.title ?? 'Episode ${ep.number.toInt()}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: isActive
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: isActive
+                                ? cs.onPrimaryContainer
+                                : cs.onSurface,
+                          ),
+                        ),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          controller.loadEpisode(ep);
+                        },
+                      );
+                    },
+                  ),
                 );
               },
             ),

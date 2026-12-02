@@ -19,6 +19,8 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
+import 'package:shonenx/features/downloads/domain/models/download_task.dart';
+import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
@@ -917,6 +919,17 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         }
 
         final fallbackThumbnailUrl = widget.media.banner ?? widget.media.cover;
+        final downloadTasks =
+            ref.watch(downloadTasksProvider).value ?? const <DownloadTask>[];
+        final isManga = widget.media.type != MediaType.ANIME;
+        final mediaIdStr = widget.media.id.toString();
+        final downloadedNums = {
+          for (final t in downloadTasks)
+            if (t.status == DownloadStatus.completed &&
+                t.isManga == isManga &&
+                t.mediaId == mediaIdStr)
+              t.episodeNumber,
+        };
 
         Widget buildItem(BuildContext context, int i) {
           final ep = episodes[i];
@@ -924,6 +937,9 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           final isWatched =
               effectiveWatchedProgress >= ep.number ||
               historyWatchedSet.contains(ep.number);
+          final isDownloaded = downloadedNums.any(
+            (n) => (n - ep.number).abs() < 0.01,
+          );
           final actions =
               widget.episodeActionsBuilder?.call(
                 context,
@@ -940,6 +956,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 mediaType: widget.media.type,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
+                isDownloaded: isDownloaded,
                 imageFadeDirection: widget.imageFadeDirection,
                 imageFadeStops: widget.imageFadeStops,
                 imageOpacity: widget.imageOpacity,
@@ -955,6 +972,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 mediaType: widget.media.type,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
+                isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 actions: actions,
@@ -966,6 +984,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 mediaType: widget.media.type,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
+                isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 actions: actions,
@@ -977,6 +996,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 mediaType: widget.media.type,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
+                isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 actions: actions,
@@ -989,6 +1009,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isCurrent: isCurrent,
                 isFiller: ep.isFiller,
                 isWatched: isWatched,
+                isDownloaded: isDownloaded,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 onTap: () => widget.onEpisodeTap(ep, source),
               );

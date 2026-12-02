@@ -310,7 +310,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
               );
             },
           ),
-        if (widget.mode is PlayerModeOnline)
+        if (widget.mode is PlayerModeOnline ||
+            (widget.controller.offlineEpisodes?.isNotEmpty ?? false))
           AppActionItem(
             icon: Icons.format_list_bulleted_rounded,
             tooltip: 'Episodes',
@@ -338,7 +339,9 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           controller: widget.controller,
         ),
 
-        if (widget.playerState.servers.length > 1 && !isCompact) ...[
+        if ((widget.playerState.servers.length > 1 ||
+                widget.playerState.availableLocalPath != null) &&
+            !isCompact) ...[
           PlayerBottomSheetTrigger<VideoServer>(
             value: widget.playerState.activeServer,
             items: widget.playerState.servers,
@@ -347,6 +350,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
               widget.controller.changeServer(v);
             },
             displayText: (() {
+              if (widget.playerState.isUsingLocalFile) return 'Offline';
               final server = widget.playerState.activeServer;
               if (server == null) return 'Default';
               if (server.id.length <= 20) return server.id;
@@ -607,15 +611,54 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     final sortedGroupKeys = groups.keys.toList()
       ..sort((a, b) => a.index.compareTo(b.index));
 
+    final hasLocal = widget.playerState.availableLocalPath != null;
+    final canOnline = widget.controller.canSwitchToOnline;
+
     AppBottomSheet.show(
       context: context,
-      title: 'Servers',
+      title: 'Playback Source & Servers',
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (hasLocal || canOnline) ...[
+              SelectionCardGroup(
+                title: 'PLAYBACK SOURCE',
+                children: [
+                  if (hasLocal)
+                    SelectionCardTile(
+                      title: 'Downloaded File (Offline)',
+                      subtitle: 'Save bandwidth · Play from device',
+                      isSelected: widget.playerState.isUsingLocalFile,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        if (!widget.playerState.isUsingLocalFile) {
+                          widget.controller.switchPlaybackSource(
+                            useLocal: true,
+                          );
+                        }
+                      },
+                    ),
+                  if (canOnline)
+                    SelectionCardTile(
+                      title: 'Online Stream',
+                      subtitle: 'Stream from extension servers',
+                      isSelected: !widget.playerState.isUsingLocalFile,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        if (widget.playerState.isUsingLocalFile) {
+                          widget.controller.switchPlaybackSource(
+                            useLocal: false,
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+              if (sortedGroupKeys.isNotEmpty) const SizedBox(height: 14),
+            ],
             for (int gi = 0; gi < sortedGroupKeys.length; gi++) ...[
               if (gi > 0) const SizedBox(height: 14),
               SelectionCardGroup(
@@ -663,17 +706,71 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                         playerControllerProvider.select((s) => s.activeEpisode),
                       );
                       if (currentEpisode == null) {
-                        return const Center(child: AppProgressIndicator(type: AppProgressType.circular));
+                        return const Center(
+                          child: AppProgressIndicator(
+                            type: AppProgressType.circular,
+                          ),
+                        );
                       }
-                      return EpisodeListPanel(
-                        media: (widget.mode as PlayerModeOnline).media,
-                        currentEpisodeNumber: currentEpisode.number,
-                        onEpisodeTap: (episode, sourceInfo) {
-                          Navigator.of(context).pop();
-                          ref
-                              .read(playerControllerProvider.notifier)
-                              .loadEpisode(episode);
-                        },
+                      if (widget.mode is PlayerModeOnline ||
+            (widget.controller.offlineEpisodes?.isNotEmpty ?? false)) {
+                        return EpisodeListPanel(
+                          media: (widget.mode as PlayerModeOnline).media,
+                          currentEpisodeNumber: currentEpisode.number,
+                          onEpisodeTap: (episode, sourceInfo) {
+                            Navigator.of(context).pop();
+                            ref
+                                .read(playerControllerProvider.notifier)
+                                .loadEpisode(episode);
+                          },
+                        );
+                      }
+                      final offlineList =
+                          widget.controller.offlineEpisodes ?? const [];
+                      final cs = Theme.of(context).colorScheme;
+                      return SafeArea(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: offlineList.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 6),
+                          itemBuilder: (context, index) {
+                            final ep = offlineList[index];
+                            final isActive = ep.id == currentEpisode.id;
+                            return ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              tileColor: isActive
+                                  ? cs.primaryContainer
+                                  : cs.surfaceContainerLow,
+                              leading: Icon(
+                                isActive
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.download_done_rounded,
+                                color: isActive
+                                    ? cs.onPrimaryContainer
+                                    : cs.primary,
+                              ),
+                              title: Text(
+                                ep.title ?? 'Episode ${ep.number.toInt()}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: isActive
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isActive
+                                      ? cs.onPrimaryContainer
+                                      : cs.onSurface,
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                widget.controller.loadEpisode(ep);
+                              },
+                            );
+                          },
+                        ),
                       );
                     },
                   ),

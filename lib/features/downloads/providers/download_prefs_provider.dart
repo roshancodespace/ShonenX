@@ -68,6 +68,22 @@ enum MangaDownloadFormat {
   }
 }
 
+enum OfflinePlaybackMode {
+  ask('Always Ask'),
+  preferLocal('Prefer Downloaded'),
+  preferStream('Prefer Streaming');
+
+  final String displayName;
+  const OfflinePlaybackMode(this.displayName);
+
+  factory OfflinePlaybackMode.fromString(String? value) {
+    return OfflinePlaybackMode.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => OfflinePlaybackMode.ask,
+    );
+  }
+}
+
 class DownloadPrefs {
   final String downloadPath;
   final FileNameFormat fileNameFormat;
@@ -80,6 +96,7 @@ class DownloadPrefs {
   final RemuxerPreference remuxerPreference;
   final MangaDownloadFormat mangaFormat;
   final int concurrentMangaPages;
+  final OfflinePlaybackMode offlinePlaybackMode;
 
   const DownloadPrefs({
     required this.downloadPath,
@@ -93,6 +110,7 @@ class DownloadPrefs {
     this.remuxerPreference = RemuxerPreference.builtin,
     this.mangaFormat = MangaDownloadFormat.folder,
     this.concurrentMangaPages = 4,
+    this.offlinePlaybackMode = OfflinePlaybackMode.ask,
   });
 
   /// Returns the base directory for Anime or Manga downloads.
@@ -114,6 +132,7 @@ class DownloadPrefs {
     RemuxerPreference? remuxerPreference,
     MangaDownloadFormat? mangaFormat,
     int? concurrentMangaPages,
+    OfflinePlaybackMode? offlinePlaybackMode,
   }) {
     return DownloadPrefs(
       downloadPath: downloadPath ?? this.downloadPath,
@@ -127,6 +146,7 @@ class DownloadPrefs {
       remuxerPreference: remuxerPreference ?? this.remuxerPreference,
       mangaFormat: mangaFormat ?? this.mangaFormat,
       concurrentMangaPages: concurrentMangaPages ?? this.concurrentMangaPages,
+      offlinePlaybackMode: offlinePlaybackMode ?? this.offlinePlaybackMode,
     );
   }
 
@@ -143,6 +163,9 @@ class DownloadPrefs {
       remuxerPreference: RemuxerPreference.fromString(map['remuxerPreference']),
       mangaFormat: MangaDownloadFormat.fromString(map['mangaFormat']),
       concurrentMangaPages: map['concurrentMangaPages'] ?? 4,
+      offlinePlaybackMode: OfflinePlaybackMode.fromString(
+        map['offlinePlaybackMode'],
+      ),
     );
   }
 
@@ -159,6 +182,7 @@ class DownloadPrefs {
       'remuxerPreference': remuxerPreference.name,
       'mangaFormat': mangaFormat.name,
       'concurrentMangaPages': concurrentMangaPages,
+      'offlinePlaybackMode': offlinePlaybackMode.name,
     };
   }
 }
@@ -225,6 +249,12 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
   Future<void> setWifiOnly(bool value) async {
     final prefs = ref.read(sharedPreferencesProvider);
     state = AsyncData(state.value!.copyWith(wifiOnly: value));
+    await prefs.setString(_key, jsonEncode(state.value!.toMap()));
+  }
+
+  Future<void> setOfflinePlaybackMode(OfflinePlaybackMode mode) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    state = AsyncData(state.value!.copyWith(offlinePlaybackMode: mode));
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/e
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_match_sheet.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
+import 'package:shonenx/features/downloads/domain/models/download_task.dart';
+import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
@@ -56,7 +60,25 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
 
   String get _unitLabel => _isReading ? 'Chapter' : 'Episode';
 
-  void _onEpisodeTap(UnifiedEpisode episode, SourceInfo sourceInfo) {
+  DownloadTask? _findCompletedDownload(UnifiedEpisode episode) {
+    final tasks = ref.read(downloadTasksProvider).value;
+    if (tasks == null) return null;
+    final mediaId = widget.media.id.toString();
+    for (final t in tasks) {
+      if (t.status == DownloadStatus.completed &&
+          t.isManga == _isReading &&
+          t.mediaId == mediaId &&
+          (t.episodeNumber - episode.number).abs() < 0.01) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _onEpisodeTap(
+    UnifiedEpisode episode,
+    SourceInfo sourceInfo,
+  ) async {
     final entries =
         ref.read(historyForMediaProvider(widget.media.id)).value ?? [];
     final entry = entries
@@ -97,12 +119,84 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
       startPosition = null;
     }
 
+    final downloaded = _findCompletedDownload(episode);
+    final hasLocalFile =
+        downloaded != null && File(downloaded.savePath).existsSync();
+
+    String? localFilePath;
+    if (hasLocalFile) {
+      final mode =
+          ref.read(downloadPrefsProvider).value?.offlinePlaybackMode ??
+          OfflinePlaybackMode.ask;
+      switch (mode) {
+        case OfflinePlaybackMode.preferLocal:
+          localFilePath = downloaded.savePath;
+        case OfflinePlaybackMode.preferStream:
+          localFilePath = null;
+        case OfflinePlaybackMode.ask:
+          final useLocal = await _askPlaybackSource(episode);
+          if (!mounted || useLocal == null) return;
+          localFilePath = useLocal ? downloaded.savePath : null;
+      }
+    }
+
+    if (!mounted) return;
     context.pushPlayer(
       PlayerModeOnline(
         media: widget.media,
         episode: episode,
         sourceInfo: sourceInfo,
         startPosition: startPosition,
+        localFilePath: localFilePath,
+      ),
+    );
+  }
+
+  Future<bool?> _askPlaybackSource(UnifiedEpisode episode) {
+    final epLabel = _formatNumber(episode.number);
+    return AppBottomSheet.show<bool>(
+      context: context,
+      title: 'Episode $epLabel is Downloaded',
+      titleIcon: Icons.offline_pin_outlined,
+      child: AppCardGroup(
+        padding: EdgeInsets.zero,
+        children: [
+          AppCardSurface(
+            onTap: () => Navigator.of(context).pop(true),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: const Row(
+              children: [
+                Icon(Icons.download_done_rounded),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Play Downloaded'),
+                      Text(
+                        'Save bandwidth — you can switch to stream anytime in player',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 20),
+              ],
+            ),
+          ),
+          AppCardSurface(
+            onTap: () => Navigator.of(context).pop(false),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: const Row(
+              children: [
+                Icon(Icons.wifi_rounded),
+                SizedBox(width: 14),
+                Expanded(child: Text('Stream Online')),
+                Icon(Icons.chevron_right_rounded, size: 20),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -217,9 +311,96 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                 ],
               ),
             ),
+          if (_findCompletedDownload(episode) case final downloadedTask?)
+            AppCardSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              onTap: () {
+                sheetContext.pop();
+                _confirmDeleteDownload(context, episode, downloadedTask);
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.delete_outline_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'Delete Download',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 20),
+                ],
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDeleteDownload(
+    BuildContext context,
+    UnifiedEpisode episode,
+    DownloadTask task,
+  ) async {
+    final epLabel = _formatNumber(episode.number);
+    final confirmed = await AppBottomSheet.show<bool>(
+      context: context,
+      title: 'Delete $_unitLabel $epLabel?',
+      titleIcon: Icons.delete_outline_rounded,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'This will remove the downloaded file from your device.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Cancel',
+                  variant: AppButtonVariant.tonal,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  label: 'Delete',
+                  variant: AppButtonVariant.destructive,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final file = File(task.savePath);
+      if (await file.exists()) {
+        await file.delete();
+      } else {
+        final dir = Directory(task.savePath);
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
+    } catch (_) {}
+
+    await ref.read(downloadManagerProvider.notifier).cancelDownload(task.id);
+    if (mounted) {
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(content: Text('Deleted $_unitLabel $epLabel download')),
+      );
+    }
   }
 
   @override

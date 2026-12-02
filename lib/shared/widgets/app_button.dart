@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 enum AppButtonVariant { primary, tonal, outlined, text, destructive }
@@ -38,8 +39,9 @@ class AppButton extends ConsumerStatefulWidget {
 }
 
 class _AppButtonState extends ConsumerState<AppButton> {
-  bool _pressed = false;
+  final bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -105,70 +107,66 @@ class _AppButtonState extends ConsumerState<AppButton> {
                   ? Icon(widget.icon, size: iconSize, color: effectiveFg)
                   : null));
 
-    final content = AnimatedScale(
-      scale: (!isClassic && _pressed && enabled) ? 0.97 : 1.0,
-      duration: const Duration(milliseconds: 160),
+    final content = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        height: height,
-        padding: EdgeInsets.symmetric(horizontal: hPad),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(radius),
-          border: borderColor != null
-              ? Border.all(
-                  color: enabled
-                      ? borderColor
-                      : cs.onSurface.withValues(alpha: 0.12),
-                )
-              : null,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: enabled ? widget.onPressed : null,
-            borderRadius: BorderRadius.circular(radius),
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            onHighlightChanged: enabled
-                ? (v) => setState(() => _pressed = v)
-                : null,
-            onHover: enabled ? (v) => setState(() => _hovered = v) : null,
-            child: Row(
-              mainAxisSize: widget.isExpanded
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (leadingWidget != null) ...[
-                  leadingWidget,
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      color: effectiveFg,
-                      letterSpacing: 0.1,
-                    ),
-                  ),
+      height: height,
+      padding: EdgeInsets.symmetric(horizontal: hPad),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(radius),
+        border: _focused
+            ? Border.all(
+                color: widget.variant == AppButtonVariant.primary
+                    ? cs.onSurface
+                    : cs.primary,
+                width: 2,
+              )
+            : borderColor != null
+            ? Border.all(
+                color: enabled
+                    ? borderColor
+                    : cs.onSurface.withValues(alpha: 0.12),
+              )
+            : null,
+      ),
+      child: AppFocusHover(
+        onTap: enabled ? widget.onPressed : null,
+        canRequestFocus: enabled,
+        scaleFactor: isClassic ? 1.0 : 0.97,
+        onHoverChange: enabled ? (v) => setState(() => _hovered = v) : null,
+        onFocusChange: enabled ? (v) => setState(() => _focused = v) : null,
+        child: Row(
+          mainAxisSize: widget.isExpanded
+              ? MainAxisSize.max
+              : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (leadingWidget != null) ...[
+              leadingWidget,
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: effectiveFg,
+                  letterSpacing: 0.1,
                 ),
-                if (widget.trailing != null) ...[
-                  const SizedBox(width: 6),
-                  IconTheme(
-                    data: IconThemeData(color: effectiveFg, size: iconSize),
-                    child: widget.trailing!,
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
+            if (widget.trailing != null) ...[
+              const SizedBox(width: 6),
+              IconTheme(
+                data: IconThemeData(color: effectiveFg, size: iconSize),
+                child: widget.trailing!,
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
 class AppChip extends ConsumerStatefulWidget {
   final String label;
@@ -37,8 +38,9 @@ class AppChip extends ConsumerStatefulWidget {
 }
 
 class _AppChipState extends ConsumerState<AppChip> {
-  bool _pressed = false;
+  final bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -88,32 +90,32 @@ class _AppChipState extends ConsumerState<AppChip> {
       decoration: BoxDecoration(
         color: widget.enabled ? bg : bg.withValues(alpha: 0.5),
         borderRadius: radius,
-        border: widget.showBorder ? Border.all(color: borderColor) : null,
+        border: _focused
+            ? Border.all(
+                color: isSelected ? cs.onPrimaryContainer : cs.primary,
+                width: 2,
+              )
+            : widget.showBorder
+            ? Border.all(color: borderColor)
+            : null,
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: interactive
-              ? () {
-                  if (widget.onSelected != null) {
-                    widget.onSelected!(!isSelected);
-                  } else if (widget.onTap != null) {
-                    widget.onTap!.call();
-                  } else {
-                    widget.onDeleted?.call();
-                  }
+      child: AppFocusHover(
+        onTap: interactive
+            ? () {
+                if (widget.onSelected != null) {
+                  widget.onSelected!(!isSelected);
+                } else if (widget.onTap != null) {
+                  widget.onTap!.call();
+                } else {
+                  widget.onDeleted?.call();
                 }
-              : null,
-          borderRadius: radius,
-          splashFactory: isClassic ? null : NoSplash.splashFactory,
-          overlayColor: isClassic
-              ? null
-              : const WidgetStatePropertyAll(Colors.transparent),
-          onHighlightChanged: interactive
-              ? (v) => setState(() => _pressed = v)
-              : null,
-          onHover: interactive ? (v) => setState(() => _hovered = v) : null,
-          child: Padding(
+              }
+            : null,
+        canRequestFocus: interactive,
+        scaleFactor: 1.0,
+        onHoverChange: interactive ? (v) => setState(() => _hovered = v) : null,
+        onFocusChange: interactive ? (v) => setState(() => _focused = v) : null,
+        child: Padding(
             padding:
                 widget.padding ??
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -136,7 +138,6 @@ class _AppChipState extends ConsumerState<AppChip> {
               ],
             ),
           ),
-        ),
       ),
     );
 

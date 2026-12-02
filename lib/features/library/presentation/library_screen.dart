@@ -42,7 +42,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     MediaType.MOVIE => Icons.local_movies_outlined,
   };
 
-  void _syncNavSelectables(MediaType selectedType) {
+  void _syncNavSelectables(MediaType selectedType, {LibraryMode? mode}) {
+    final effectiveMode = mode ?? ref.read(libraryViewStateProvider).mode;
+    final types = effectiveMode == LibraryMode.local
+        ? MediaType.values
+        : _supportedMediaTypes;
     Future.microtask(() {
       if (!mounted) return;
       try {
@@ -50,7 +54,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             .read(navBarProvider.notifier)
             .setSelectables(
               NavBarSelectables(
-                items: _supportedMediaTypes
+                items: types
                     .map(
                       (t) => NavBarSelectableItem(
                         id: t.name,
@@ -61,7 +65,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     .toList(),
                 selectedId: selectedType.name,
                 onSelected: (id) {
-                  final next = _supportedMediaTypes.firstWhere(
+                  final next = types.firstWhere(
                     (t) => t.name == id,
                     orElse: () => selectedType,
                   );
@@ -101,6 +105,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       next,
     ) {
       if (prev != next) _syncNavSelectables(next);
+    });
+    ref.listen(libraryViewStateProvider.select((s) => s.mode), (prev, next) {
+      if (prev != next) _syncNavSelectables(viewState.mediaType, mode: next);
     });
 
     return AppScaffold(
@@ -154,8 +161,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
           ),
       ],
-      body: Column(
-        children: const [
+      body: const Column(
+        children: [
           LibraryFiltersWidget(),
           Expanded(child: LibraryGridWidget()),
         ],

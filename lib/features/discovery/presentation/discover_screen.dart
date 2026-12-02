@@ -451,7 +451,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                16 + ShellFloatingInsets.of(context).top,
+                ShellFloatingInsets.of(context).top > 0
+                    ? ShellFloatingInsets.of(context).top + 4
+                    : 16,
                 16,
                 8,
               ),

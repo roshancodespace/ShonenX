@@ -15,6 +15,7 @@ class AppFocusHover extends StatefulWidget {
   final GestureTapDownCallback? onSecondaryTapDown;
   final ValueChanged<bool>? onFocusChange;
   final ValueChanged<bool>? onHoverChange;
+  final ValueChanged<bool>? onHighlightChanged;
   final bool autofocus;
   final bool canRequestFocus;
   final bool requestFocusOnTap;
@@ -41,6 +42,7 @@ class AppFocusHover extends StatefulWidget {
     this.onSecondaryTapDown,
     this.onFocusChange,
     this.onHoverChange,
+    this.onHighlightChanged,
     this.autofocus = false,
     this.canRequestFocus = true,
     this.requestFocusOnTap = false,
@@ -221,6 +223,15 @@ class _AppFocusHoverState extends State<AppFocusHover> {
       },
       child: GestureDetector(
         behavior: widget.behavior,
+        onTapDown: widget.onTap != null
+            ? (_) => widget.onHighlightChanged?.call(true)
+            : null,
+        onTapUp: widget.onTap != null
+            ? (_) => widget.onHighlightChanged?.call(false)
+            : null,
+        onTapCancel: widget.onTap != null
+            ? () => widget.onHighlightChanged?.call(false)
+            : null,
         onTap: () {
           if (widget.requestFocusOnTap &&
               !_node.hasFocus &&

@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
 enum ShellLayoutMode {
   floating('Floating'),
   docked('Docked'),
@@ -19,6 +23,7 @@ enum ShellStyle {
 }
 
 enum ShellEdge {
+  auto('Auto'),
   top('Top'),
   bottom('Bottom'),
   left('Left'),
@@ -28,7 +33,17 @@ enum ShellEdge {
   const ShellEdge(this.label);
 
   bool get isHorizontal => this == top || this == bottom;
-  bool get isVertical => !isHorizontal;
+  bool get isVertical => this == left || this == right;
+
+  /// Resolves [ShellEdge.auto] to a concrete edge based on screen form factor.
+  ShellEdge resolve({
+    required bool isDesktop,
+    ShellEdge mobileEdge = ShellEdge.bottom,
+    ShellEdge desktopEdge = ShellEdge.left,
+  }) {
+    if (this != auto) return this;
+    return isDesktop ? desktopEdge : mobileEdge;
+  }
 }
 
 enum ShellModule {
@@ -70,6 +85,7 @@ class ShellBarConfig {
   final List<ShellModule> modules;
   final ShellBarAlignment alignment;
   final ShellStackMode stackMode;
+  final double thickness;
 
   const ShellBarConfig({
     this.enabled = true,
@@ -77,6 +93,7 @@ class ShellBarConfig {
     required this.modules,
     this.alignment = ShellBarAlignment.spaceBetween,
     this.stackMode = ShellStackMode.auto,
+    this.thickness = 48.0,
   });
 
   bool has(ShellModule module) => modules.contains(module);
@@ -87,6 +104,7 @@ class ShellBarConfig {
     List<ShellModule>? modules,
     ShellBarAlignment? alignment,
     ShellStackMode? stackMode,
+    double? thickness,
   }) {
     return ShellBarConfig(
       enabled: enabled ?? this.enabled,
@@ -94,47 +112,175 @@ class ShellBarConfig {
       modules: modules ?? this.modules,
       alignment: alignment ?? this.alignment,
       stackMode: stackMode ?? this.stackMode,
+      thickness: thickness ?? this.thickness,
     );
   }
 
-  String encode() =>
-      '${enabled ? 1 : 0}|${edge.name}|${modules.map((m) => m.name).join(',')}|${alignment.name}|${stackMode.name}';
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShellBarConfig &&
+          enabled == other.enabled &&
+          edge == other.edge &&
+          alignment == other.alignment &&
+          stackMode == other.stackMode &&
+          thickness == other.thickness &&
+          listEquals(modules, other.modules);
+
+  @override
+  int get hashCode => Object.hash(
+    enabled,
+    edge,
+    alignment,
+    stackMode,
+    thickness,
+    Object.hashAll(modules),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'edge': edge.name,
+    'modules': modules.map((m) => m.name).toList(),
+    'alignment': alignment.name,
+    'stackMode': stackMode.name,
+    'thickness': thickness,
+  };
+
+  String encode() => jsonEncode(toJson());
 
   static ShellBarConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
+
+    if (raw.startsWith('{')) {
+      try {
+        final map = jsonDecode(raw) as Map<String, dynamic>;
+        final modulesRaw = (map['modules'] as List<dynamic>?) ?? const [];
+        return ShellBarConfig(
+          enabled: map['enabled'] as bool? ?? true,
+          edge: _enumByName(
+            ShellEdge.values,
+            map['edge'] as String?,
+            ShellEdge.auto,
+          ),
+          modules: modulesRaw
+              .map((e) => _nullableEnumByName(ShellModule.values, e as String?))
+              .whereType<ShellModule>()
+              .toList(),
+          alignment: _enumByName(
+            ShellBarAlignment.values,
+            map['alignment'] as String?,
+            ShellBarAlignment.spaceBetween,
+          ),
+          stackMode: _enumByName(
+            ShellStackMode.values,
+            map['stackMode'] as String?,
+            ShellStackMode.auto,
+          ),
+          thickness: ((map['thickness'] as num?)?.toDouble() ?? 48.0).clamp(
+            38.0,
+            68.0,
+          ),
+        );
+      } catch (_) {
+        return null;
+      }
+    }
+
+    // Legacy pipe-delimited format fallback
     final parts = raw.split('|');
     if (parts.length < 3) return null;
-    final enabled = parts[0] == '1';
-    final edge = ShellEdge.values.firstWhere(
-      (e) => e.name == parts[1],
-      orElse: () => ShellEdge.left,
-    );
-    final modules = parts[2]
-        .split(',')
-        .where((s) => s.isNotEmpty)
-        .map(
-          (name) => ShellModule.values.where((m) => m.name == name).firstOrNull,
-        )
-        .whereType<ShellModule>()
-        .toList();
-    final alignment = parts.length >= 4
-        ? ShellBarAlignment.values.firstWhere(
-            (a) => a.name == parts[3],
-            orElse: () => ShellBarAlignment.spaceBetween,
-          )
-        : ShellBarAlignment.spaceBetween;
-    final stackMode = parts.length >= 5
-        ? ShellStackMode.values.firstWhere(
-            (m) => m.name == parts[4],
-            orElse: () => ShellStackMode.auto,
-          )
-        : ShellStackMode.auto;
     return ShellBarConfig(
-      enabled: enabled,
-      edge: edge,
-      modules: modules,
-      alignment: alignment,
-      stackMode: stackMode,
+      enabled: parts[0] == '1',
+      edge: _enumByName(ShellEdge.values, parts[1], ShellEdge.auto),
+      modules: parts[2]
+          .split(',')
+          .where((s) => s.isNotEmpty)
+          .map((name) => _nullableEnumByName(ShellModule.values, name))
+          .whereType<ShellModule>()
+          .toList(),
+      alignment: parts.length >= 4
+          ? _enumByName(
+              ShellBarAlignment.values,
+              parts[3],
+              ShellBarAlignment.spaceBetween,
+            )
+          : ShellBarAlignment.spaceBetween,
+      stackMode: parts.length >= 5
+          ? _enumByName(ShellStackMode.values, parts[4], ShellStackMode.auto)
+          : ShellStackMode.auto,
+    );
+  }
+}
+
+T _enumByName<T extends Enum>(List<T> values, String? name, T fallback) {
+  if (name == null) return fallback;
+  return values.where((e) => e.name == name).firstOrNull ?? fallback;
+}
+
+T? _nullableEnumByName<T extends Enum>(List<T> values, String? name) {
+  if (name == null) return null;
+  return values.where((e) => e.name == name).firstOrNull;
+}
+
+class ShellPrefs {
+  final ShellLayoutMode layoutMode;
+  final ShellStyle style;
+  final double hugCurveRadius;
+  final Set<int> secondaryBranches;
+  final ShellBarConfig primaryBar;
+  final ShellBarConfig secondaryBar;
+
+  static const defaultPrimaryBar = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.auto,
+    modules: [ShellModule.destinations, ShellModule.downloads],
+  );
+
+  static const defaultSecondaryBar = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.top,
+    modules: [
+      ShellModule.profile,
+      ShellModule.greeting,
+      ShellModule.spacer,
+      ShellModule.selectables,
+      ShellModule.spacer,
+      ShellModule.actions,
+    ],
+  );
+
+  const ShellPrefs({
+    this.layoutMode = ShellLayoutMode.floating,
+    this.style = ShellStyle.material,
+    this.hugCurveRadius = 18.0,
+    this.secondaryBranches = const {0, 1, 2},
+    this.primaryBar = defaultPrimaryBar,
+    this.secondaryBar = defaultSecondaryBar,
+  });
+
+  bool showsSecondaryOn(int branchIndex) =>
+      secondaryBar.enabled && secondaryBranches.contains(branchIndex);
+
+  ShellBarConfig barAt(int index) => index == 0 ? primaryBar : secondaryBar;
+
+  ShellPrefs updateBar(int index, ShellBarConfig bar) =>
+      index == 0 ? copyWith(primaryBar: bar) : copyWith(secondaryBar: bar);
+
+  ShellPrefs copyWith({
+    ShellLayoutMode? layoutMode,
+    ShellStyle? style,
+    double? hugCurveRadius,
+    Set<int>? secondaryBranches,
+    ShellBarConfig? primaryBar,
+    ShellBarConfig? secondaryBar,
+  }) {
+    return ShellPrefs(
+      layoutMode: layoutMode ?? this.layoutMode,
+      style: style ?? this.style,
+      hugCurveRadius: hugCurveRadius ?? this.hugCurveRadius,
+      secondaryBranches: secondaryBranches ?? this.secondaryBranches,
+      primaryBar: primaryBar ?? this.primaryBar,
+      secondaryBar: secondaryBar ?? this.secondaryBar,
     );
   }
 }
@@ -160,86 +306,170 @@ class ShellPreset {
     required this.secondaryBar,
   });
 
-  static const List<ShellPreset> presets = [
+  bool matches(ShellPrefs prefs) =>
+      prefs.layoutMode == layoutMode &&
+      prefs.style == style &&
+      prefs.primaryBar == primaryBar &&
+      prefs.secondaryBar == secondaryBar &&
+      setEquals(prefs.secondaryBranches, secondaryBranches);
+
+  static const _mobilePrimary = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.bottom,
+    stackMode: ShellStackMode.stack,
+    modules: [
+      ShellModule.destinations,
+      ShellModule.downloads,
+      ShellModule.spacer,
+      ShellModule.selectables,
+    ],
+  );
+
+  static const _mobileSecondary = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.top,
+    modules: [
+      ShellModule.profile,
+      ShellModule.greeting,
+      ShellModule.spacer,
+      ShellModule.actions,
+    ],
+  );
+
+  static const _desktopPrimary = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.left,
+    modules: [ShellModule.destinations, ShellModule.downloads],
+  );
+
+  static const _desktopSecondary = ShellBarConfig(
+    enabled: true,
+    edge: ShellEdge.top,
+    modules: [
+      ShellModule.profile,
+      ShellModule.greeting,
+      ShellModule.spacer,
+      ShellModule.selectables,
+      ShellModule.spacer,
+      ShellModule.actions,
+    ],
+  );
+
+  static List<ShellPreset> forWidth(double width) =>
+      width >= 900 ? desktopPresets : mobilePresets;
+
+  static const List<ShellPreset> mobilePresets = [
     ShellPreset(
-      id: 'default',
+      id: 'mobile_default',
       label: 'Default',
-      subtitle: 'Floating Material nav + Home header',
+      subtitle: 'Floating bottom nav + compact top header',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.material,
       secondaryBranches: {0, 1, 2},
-      primaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.left,
-        modules: [ShellModule.destinations, ShellModule.downloads],
-      ),
-      secondaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.top,
-        modules: [
-          ShellModule.profile,
-          ShellModule.greeting,
-          ShellModule.spacer,
-          ShellModule.selectables,
-          ShellModule.spacer,
-          ShellModule.actions,
-        ],
-      ),
+      primaryBar: _mobilePrimary,
+      secondaryBar: _mobileSecondary,
     ),
     ShellPreset(
-      id: 'dashboard',
+      id: 'mobile_dashboard',
       label: 'Dashboard',
-      subtitle: 'Docked rail + persistent top bar on all tabs',
+      subtitle: 'Docked bottom bar + persistent header',
       layoutMode: ShellLayoutMode.docked,
       style: ShellStyle.material,
       secondaryBranches: {0, 1, 2, 3},
-      primaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.left,
-        modules: [ShellModule.destinations, ShellModule.downloads],
-      ),
-      secondaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.top,
-        modules: [
-          ShellModule.profile,
-          ShellModule.greeting,
-          ShellModule.spacer,
-          ShellModule.selectables,
-          ShellModule.spacer,
-          ShellModule.actions,
-        ],
-      ),
+      primaryBar: _mobilePrimary,
+      secondaryBar: _mobileSecondary,
     ),
     ShellPreset(
-      id: 'm3_hug',
+      id: 'mobile_m3_hug',
       label: 'M3 Hug',
-      subtitle: 'Edge-hugging islands with concave fillets',
+      subtitle: 'Edge-hugging bottom & top islands',
       layoutMode: ShellLayoutMode.hug,
+      style: ShellStyle.materialPill,
+      secondaryBranches: {0, 1, 2},
+      primaryBar: _mobilePrimary,
+      secondaryBar: _mobileSecondary,
+    ),
+    ShellPreset(
+      id: 'mobile_single_bar',
+      label: 'Single Bar',
+      subtitle: 'Compact bottom bar with profile, nav & menu',
+      layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
       secondaryBranches: {0, 1, 2},
       primaryBar: ShellBarConfig(
         enabled: true,
-        edge: ShellEdge.left,
-        modules: [ShellModule.destinations, ShellModule.downloads],
-      ),
-      secondaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.top,
+        edge: ShellEdge.bottom,
         modules: [
           ShellModule.profile,
-          ShellModule.greeting,
-          ShellModule.spacer,
+          ShellModule.destinations,
+          ShellModule.downloads,
           ShellModule.selectables,
-          ShellModule.spacer,
           ShellModule.actions,
         ],
       ),
+      secondaryBar: ShellBarConfig(
+        enabled: false,
+        edge: ShellEdge.top,
+        modules: [],
+      ),
     ),
     ShellPreset(
-      id: 'single_bar',
+      id: 'mobile_frosted',
+      label: 'Frosted Glass',
+      subtitle: 'Translucent blur across floating bars',
+      layoutMode: ShellLayoutMode.floating,
+      style: ShellStyle.frosted,
+      secondaryBranches: {0, 1, 2},
+      primaryBar: _mobilePrimary,
+      secondaryBar: _mobileSecondary,
+    ),
+    ShellPreset(
+      id: 'mobile_minimal',
+      label: 'Minimal',
+      subtitle: 'Clean compact bar with dot indicator',
+      layoutMode: ShellLayoutMode.floating,
+      style: ShellStyle.minimal,
+      secondaryBranches: {0, 1, 2},
+      primaryBar: _mobilePrimary,
+      secondaryBar: _mobileSecondary,
+    ),
+  ];
+
+  static const List<ShellPreset> desktopPresets = [
+    ShellPreset(
+      id: 'desktop_default',
+      label: 'Default',
+      subtitle: 'Floating left rail + full top header',
+      layoutMode: ShellLayoutMode.floating,
+      style: ShellStyle.material,
+      secondaryBranches: {0, 1, 2},
+      primaryBar: _desktopPrimary,
+      secondaryBar: _desktopSecondary,
+    ),
+    ShellPreset(
+      id: 'desktop_dashboard',
+      label: 'Dashboard',
+      subtitle: 'Docked rail + persistent header on all tabs',
+      layoutMode: ShellLayoutMode.docked,
+      style: ShellStyle.material,
+      secondaryBranches: {0, 1, 2, 3},
+      primaryBar: _desktopPrimary,
+      secondaryBar: _desktopSecondary,
+    ),
+    ShellPreset(
+      id: 'desktop_m3_hug',
+      label: 'M3 Hug',
+      subtitle: 'Edge-hugging rail & header with concave fillets',
+      layoutMode: ShellLayoutMode.hug,
+      style: ShellStyle.materialPill,
+      secondaryBranches: {0, 1, 2},
+      primaryBar: _desktopPrimary,
+      secondaryBar: _desktopSecondary,
+    ),
+    ShellPreset(
+      id: 'desktop_single_bar',
       label: 'Single Bar',
-      subtitle: 'One unified bar with profile, nav & menu',
+      subtitle: 'One unified left rail with profile, nav & menu',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
       secondaryBranches: {0, 1, 2},
@@ -261,42 +491,23 @@ class ShellPreset {
       ),
     ),
     ShellPreset(
-      id: 'frosted',
+      id: 'desktop_frosted',
       label: 'Frosted Glass',
-      subtitle: 'Translucent blur across floating bars',
+      subtitle: 'Translucent blur across floating rail & header',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.frosted,
       secondaryBranches: {0, 1, 2},
-      primaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.left,
-        modules: [ShellModule.destinations, ShellModule.downloads],
-      ),
-      secondaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.top,
-        modules: [
-          ShellModule.profile,
-          ShellModule.greeting,
-          ShellModule.spacer,
-          ShellModule.selectables,
-          ShellModule.spacer,
-          ShellModule.actions,
-        ],
-      ),
+      primaryBar: _desktopPrimary,
+      secondaryBar: _desktopSecondary,
     ),
     ShellPreset(
-      id: 'minimal',
+      id: 'desktop_minimal',
       label: 'Minimal',
       subtitle: 'Clean compact rail with dot indicator',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.minimal,
       secondaryBranches: {0, 1, 2},
-      primaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.left,
-        modules: [ShellModule.destinations, ShellModule.downloads],
-      ),
+      primaryBar: _desktopPrimary,
       secondaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.top,
@@ -310,4 +521,6 @@ class ShellPreset {
       ),
     ),
   ];
+
+  static const List<ShellPreset> presets = mobilePresets;
 }

@@ -8,7 +8,6 @@ import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/settings/presentation/widgets/picker_sheet_shell.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 
 final _previewHistoryEntry = HistoryEntry()
@@ -49,47 +48,19 @@ void _showCardStylePickerSheet({
   previewBuilder,
   Widget Function(BuildContext, WidgetRef, UiPrefState)? togglesBuilder,
 }) {
-  final cs = Theme.of(context).colorScheme;
-
-  AppBottomSheet.show(
+  showUiStylePickerSheet<MediaCardStyle>(
     context: context,
     title: title,
-    child: UiSettingsSheetLayout(
-      preview: Consumer(
-        builder: (ctx, r, _) {
-          final uiState = r.watch(uiPrefsProvider);
-          final current = getStyle(uiState);
-          final isWide = getIsWide(uiState, current.name);
-          return previewBuilder(ctx, uiState, current, isWide);
-        },
-      ),
-      optionsTitle: optionsTitle,
-      options: Consumer(
-        builder: (_, r, _) {
-          final notifier = r.read(uiPrefsProvider.notifier);
-          final uiState = r.watch(uiPrefsProvider);
-          final current = getStyle(uiState);
-          final options = MediaCardStyle.values
-              .map(
-                (style) => PickerOption(
-                  icon: _cardStyleIcon(style),
-                  title: style.displayName,
-                  subtitle: _cardStyleDesc(context, style),
-                  selected: current == style,
-                  onTap: () => onSelectStyle(notifier, style),
-                ),
-              )
-              .toList();
-          return PickerOptionsGrid(options: options, selectedColor: cs.primary);
-        },
-      ),
-      toggles: togglesBuilder != null
-          ? Consumer(
-              builder: (ctx, r, _) =>
-                  togglesBuilder(ctx, r, r.watch(uiPrefsProvider)),
-            )
-          : null,
-    ),
+    optionsTitle: optionsTitle,
+    values: MediaCardStyle.values,
+    selector: getStyle,
+    iconOf: _cardStyleIcon,
+    labelOf: (s) => s.displayName,
+    descriptionOf: _cardStyleDesc,
+    onSelected: onSelectStyle,
+    previewBuilder: (ctx, uiState, current) =>
+        previewBuilder(ctx, uiState, current, getIsWide(uiState, current.name)),
+    togglesBuilder: togglesBuilder,
   );
 }
 

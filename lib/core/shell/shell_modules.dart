@@ -1,0 +1,603 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/core/router/nav_bar_destinations.dart';
+import 'package:shonenx/core/shell/shell_models.dart';
+import 'package:shonenx/core/shell/shell_theme.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
+import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
+import 'package:shonenx/features/downloads/providers/download_provider.dart';
+import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
+import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/shared/providers/navbar_action_provider.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_pill_nav.dart';
+import 'package:shonenx/shared/widgets/tracker_avatar.dart';
+import 'package:shonenx/source_engine/source_engine_provider.dart';
+
+const String shellLogoSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 621" width="344" height="621"><path d="M 159.2 515.84Q 166.12 520.83 167.49 521.49C 172.06 523.67 180.09 528.8 184.78 531.41Q 219.92 550.94 256.51 573.47A 1.26 1.25 -65 0 1 257.04 574.94C 255.87 578.46 254.22 582.5 252.75 585.21Q 244.45 600.59 237.19 614.43A 1.33 1.33 31.71 0 1 235.24 614.89C 227.06 608.94 218.45 604.55 210.01 599.29C 193.4 588.93 176.06 579.32 155.06 567.44Q 147.18 562.98 109.83 540.2C 97.04 532.4 86.29 526.57 73.9 519.4C 67.14 515.48 59.22 509.59 54.8 506.16Q 54.63 506.03 53.92 505.17A 0.91 0.91 67.15 0 1 54.52 503.69C 60.1 503.08 64.95 502.84 71.02 501.17Q 72.33 500.81 89.35 496.55Q 101.66 493.46 119.05 486.77Q 137.28 479.76 159.61 468.85Q 169.97 463.78 194.14 448.57Q 198.69 445.7 203.85 441.87C 219.98 429.89 235.19 416.97 246.26 404Q 250.1 399.5 260.39 386.16Q 280.24 360.41 289.24 329.69C 290.71 324.68 291.56 318.79 293.35 313.14A 0.5 0.49 88.01 0 0 292.7 312.53Q 290.93 313.24 289.53 314.32Q 275.18 325.41 259.57 331.8Q 253.98 334.09 246.22 336.73Q 239.58 339 232.5 340.59Q 212.63 345.05 192.01 345.14C 163.09 345.26 137.23 342.19 111.5 345.5Q 101.69 346.76 85.79 351.67C 80.44 353.33 73.16 356.98 69.08 359.11Q 63.45 362.04 54.21 367.96C 38.89 377.77 24.21 389.7 11.41 401.64A 0.81 0.8 -24.97 0 1 10.06 401.15Q 9.21 394.22 7.25 384.01C 5.72 376.06 5.82 365.35 5.83 356.96C 5.86 341.18 8.01 324.22 11.39 308.04Q 14.69 292.21 19.24 279.7C 22.19 271.57 25.72 262.08 29.61 254.31Q 32.87 247.81 35.45 242.42Q 39.76 233.38 50.97 216.26C 53.81 211.94 56.73 208.45 61.34 202.34Q 76.35 182.46 86.83 172.09Q 96.85 162.16 116.13 146.15Q 131.98 132.99 154.15 121.9Q 162.54 117.71 167.51 115.15Q 175.65 110.95 184.9 107.93A 0.32 0.32 54.25 0 0 184.99 107.37Q 182.33 105.39 178.73 103.35C 172.05 99.55 165.01 94.17 157.69 90.11Q 146.18 83.73 135.21 77.62Q 111.34 64.32 87.3 50.43Q 84.4 48.75 81.78 46.31A 0.63 0.62 -53.26 0 1 81.67 45.54Q 85.61 38.72 86.2 37.41Q 87.74 33.95 99.41 6.47A 1.75 1.74 27.99 0 1 101.97 5.69C 114.9 14.13 130.42 22.13 141.64 29.15C 151.11 35.08 168.97 44.59 182.1 52.6Q 190.98 58.01 199.78 62.68C 210.79 68.52 220.93 75.29 231.78 81.46Q 252.65 93.31 277 108.02Q 284.11 112.32 290.07 118.21A 0.91 0.91 47.25 0 1 290.02 119.55C 287.31 121.87 284.93 122.89 280.88 123.51Q 247.19 128.65 215.87 140.86Q 212.75 142.08 201.12 147.24C 181.62 155.89 163.5 166.89 146.05 179.81C 138.72 185.24 130.26 192.64 122.61 200.38C 114.38 208.71 105.26 217.66 97.8 227.79Q 83.36 247.43 73.61 265.09Q 64.38 281.83 59.62 297.32Q 54.45 314.15 54.24 315.49Q 53.81 318.24 53.72 319.52A 0.38 0.38 77.97 0 0 54.27 319.88Q 63.41 315.06 73.47 310.47Q 81.63 306.75 89.01 305.29Q 97.8 303.54 98.69 303.33Q 104.48 301.98 108.42 301.7C 113.46 301.34 123.39 299.54 130.57 299.45Q 149.37 299.21 168.51 300.3Q 184.06 301.19 199.89 300.28Q 217.38 299.27 230.8 295.3Q 255.83 287.87 275.41 273.42Q 297.99 256.74 317.97 233.19C 320.97 229.66 323.49 227 326.37 223.13Q 327.87 221.12 331.33 217.94A 0.78 0.78 40.63 0 1 332.29 217.87Q 333.59 218.76 334.03 220.38Q 337.96 234.72 338.76 240.26C 339.88 248.14 341.36 254.57 341.61 261.32Q 342.17 276.24 341.73 293.34Q 341.55 300.31 340.36 307.22Q 340.27 307.75 338.3 321.06Q 337.3 327.8 333.27 342.67Q 330.48 353.01 326 363.61Q 316.75 385.56 308.39 399.67Q 304.94 405.5 298.25 415.44Q 293.4 422.66 286.92 430.38Q 266.06 455.23 239.53 474.52Q 238.21 475.47 228.14 482.31C 214.59 491.51 200.62 498.95 184.69 505.92Q 176.14 509.67 169.38 511.59C 165.34 512.74 162.76 514.23 159.29 515.31A 0.3 0.3 -35.58 0 0 159.2 515.84Z" fill="#ff0000"/></svg>';
+
+int activeDownloadsCount(WidgetRef ref) {
+  final tasks = ref.watch(downloadTasksProvider).value ?? [];
+  return tasks
+      .where((t) => t.status.name == 'downloading' || t.status.name == 'pending')
+      .length;
+}
+
+class ShellPill extends StatelessWidget {
+  final ShellTheme shellTheme;
+  final IconData icon;
+  final String label;
+  final bool active;
+  final bool vertical;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final int badgeCount;
+  final bool alwaysShowLabel;
+
+  const ShellPill({
+    super.key,
+    required this.shellTheme,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.vertical,
+    required this.onTap,
+    this.onLongPress,
+    this.badgeCount = 0,
+    this.alwaysShowLabel = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPillNavItem(
+      icon: icon,
+      label: label,
+      active: active,
+      badgeCount: badgeCount,
+      vertical: vertical,
+      alwaysShowLabel: alwaysShowLabel,
+      activeBg: shellTheme.activeBg,
+      activeFg: shellTheme.activeFg,
+      inactiveFg: shellTheme.inactiveFg,
+      radius: BorderRadius.circular(shellTheme.innerRadius),
+      iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 2,
+      horizontalVPadding: shellTheme.horizontalItemVPadding,
+      showDotIndicator: shellTheme.showDotIndicator,
+      onTap: onTap,
+      onLongPress: onLongPress,
+    );
+  }
+}
+
+class ShellProfileModule extends ConsumerWidget {
+  final ShellStyle style;
+  final bool previewMode;
+
+  const ShellProfileModule({
+    super.key,
+    required this.style,
+    required this.previewMode,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profiles = ref.watch(trackerProfileProvider);
+    final trackerType = ref.watch(primaryTrackerProvider.select((s) => s.type));
+    final avatarUrl = profiles[trackerType]?.avatarUrl;
+    final avatarRadius = style == ShellStyle.classic ? 10.0 : 999.0;
+
+    return InkWell(
+      onTap: previewMode
+          ? null
+          : () => TrackerProfileSheet.show(context, trackerType: trackerType),
+      borderRadius: BorderRadius.circular(avatarRadius),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(avatarRadius),
+        child: TrackerAvatarWidget(imageUrl: avatarUrl, size: 32),
+      ),
+    );
+  }
+}
+
+class ShellGreetingModule extends ConsumerWidget {
+  const ShellGreetingModule({super.key});
+
+  ({String label, IconData icon}) _greeting(BuildContext context) {
+    final hour = DateTime.now().hour;
+    if (hour < 12) {
+      return (label: context.l10n.homeGoodMorning, icon: Icons.wb_twilight);
+    }
+    if (hour < 17) {
+      return (
+        label: context.l10n.homeGoodAfternoon,
+        icon: Icons.wb_sunny_outlined,
+      );
+    }
+    return (
+      label: context.l10n.homeGoodEvening,
+      icon: Icons.dark_mode_outlined,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final profiles = ref.watch(trackerProfileProvider);
+    final trackerType = ref.watch(primaryTrackerProvider.select((s) => s.type));
+    final rawName = profiles[trackerType]?.username;
+    final username = (rawName != null && rawName.isNotEmpty)
+        ? rawName
+        : 'Guest';
+    final greeting = _greeting(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(greeting.icon, size: 11, color: cs.primary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  greeting.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            username,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+              height: 1.15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ShellDestinationsModule extends ConsumerWidget {
+  final ShellTheme shellTheme;
+  final int activeIndex;
+  final ValueChanged<int> onDestinationTap;
+  final bool vertical;
+  final bool previewMode;
+
+  const ShellDestinationsModule({
+    super.key,
+    required this.shellTheme,
+    required this.activeIndex,
+    required this.onDestinationTap,
+    required this.vertical,
+    required this.previewMode,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final destinations = navBarDestinations(context);
+    final activeDownloads = activeDownloadsCount(ref);
+
+    final children = [
+      for (var i = 0; i < destinations.length; i++)
+        if (i == 0)
+          _HomeNavPill(
+            previewMode: previewMode,
+            childBuilder: (onLongPress) => ShellPill(
+              shellTheme: shellTheme,
+              icon: destinations[i].icon,
+              label: destinations[i].label,
+              active: activeIndex == i,
+              vertical: vertical,
+              onTap: () => onDestinationTap(i),
+              onLongPress: onLongPress,
+            ),
+          )
+        else
+          ShellPill(
+            shellTheme: shellTheme,
+            icon: destinations[i].icon,
+            label: destinations[i].label,
+            active: activeIndex == i,
+            badgeCount: i == 3 ? activeDownloads : 0,
+            vertical: vertical,
+            onTap: () => onDestinationTap(i),
+          ),
+    ];
+
+    return vertical
+        ? Column(mainAxisSize: MainAxisSize.min, children: children)
+        : Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+}
+
+class ShellDownloadsModule extends ConsumerWidget {
+  final ShellTheme shellTheme;
+  final int activeIndex;
+  final ValueChanged<int> onDestinationTap;
+  final bool vertical;
+
+  const ShellDownloadsModule({
+    super.key,
+    required this.shellTheme,
+    required this.activeIndex,
+    required this.onDestinationTap,
+    required this.vertical,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeDownloads = activeDownloadsCount(ref);
+    return ShellPill(
+      shellTheme: shellTheme,
+      icon: activeIndex == 3
+          ? Icons.download_rounded
+          : Icons.download_outlined,
+      label: context.l10n.navDownloads,
+      active: activeIndex == 3,
+      badgeCount: activeDownloads,
+      vertical: vertical,
+      onTap: () => onDestinationTap(3),
+    );
+  }
+}
+
+class ShellSelectablesModule extends ConsumerWidget {
+  final ShellTheme shellTheme;
+  final int activeIndex;
+  final bool vertical;
+  final bool previewMode;
+
+  const ShellSelectablesModule({
+    super.key,
+    required this.shellTheme,
+    required this.activeIndex,
+    required this.vertical,
+    this.previewMode = false,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectables = ref
+        .watch(navBarProvider)
+        .selectablesForBranch(activeIndex);
+    if (selectables == null || selectables.items.isEmpty) {
+      if (!previewMode) return const SizedBox.shrink();
+      final previewItems = [
+        ShellPill(
+          shellTheme: shellTheme,
+          icon: Icons.movie_outlined,
+          label: 'Anime',
+          active: true,
+          vertical: vertical,
+          alwaysShowLabel: !vertical,
+          onTap: () {},
+        ),
+        ShellPill(
+          shellTheme: shellTheme,
+          icon: Icons.menu_book_outlined,
+          label: 'Manga',
+          active: false,
+          vertical: vertical,
+          alwaysShowLabel: !vertical,
+          onTap: () {},
+        ),
+      ];
+      return vertical
+          ? Column(mainAxisSize: MainAxisSize.min, children: previewItems)
+          : Row(mainAxisSize: MainAxisSize.min, children: previewItems);
+    }
+
+    final children = [
+      for (final item in selectables.items)
+        ShellPill(
+          shellTheme: shellTheme,
+          icon: item.icon,
+          label: item.label,
+          active: item.id == selectables.selectedId,
+          vertical: vertical,
+          alwaysShowLabel: !vertical,
+          onTap: () => selectables.onSelected(item.id),
+        ),
+    ];
+
+    if (vertical) {
+      return Column(mainAxisSize: MainAxisSize.min, children: children);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+class ShellActionSpec {
+  final int id;
+  final String tooltip;
+  final String menuLabel;
+  final Widget icon;
+  final Widget menuIcon;
+  final VoidCallback onTap;
+
+  const ShellActionSpec({
+    required this.id,
+    required this.tooltip,
+    required this.menuLabel,
+    required this.icon,
+    required this.menuIcon,
+    required this.onTap,
+  });
+}
+
+List<ShellActionSpec> _buildShellActions(
+  BuildContext context,
+  WidgetRef ref,
+  ShellTheme shellTheme,
+) {
+  final cs = Theme.of(context).colorScheme;
+  final discoveryPrefs = ref.watch(discoveryPrefsProvider);
+  final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
+  final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
+  final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
+  final discoveryTooltip = isTrackerMode
+      ? (discoveryPrefs.metadataTrackerId == null
+            ? 'Discovery mode: Auto (${trackerTypeMeta.displayName})'
+            : 'Discovery mode: ${trackerTypeMeta.displayName}')
+      : 'Discovery mode: Extensions';
+
+  return [
+    ShellActionSpec(
+      id: 0,
+      tooltip: discoveryTooltip,
+      menuLabel: isTrackerMode
+          ? 'Discovery (${trackerTypeMeta.displayName})'
+          : 'Discovery (Source)',
+      icon: isTrackerMode
+          ? trackerTypeMeta.getIconWidget(size: 20, color: shellTheme.activeFg)
+          : Icon(
+              Icons.extension_outlined,
+              size: 20,
+              color: shellTheme.inactiveFg,
+            ),
+      menuIcon: isTrackerMode
+          ? trackerTypeMeta.getIconWidget(size: 18, color: cs.primary)
+          : Icon(Icons.extension_outlined, size: 18, color: cs.primary),
+      onTap: () => DiscoveryModeSheet.show(context),
+    ),
+    ShellActionSpec(
+      id: 2,
+      tooltip: context.l10n.settingsNotifications,
+      menuLabel: context.l10n.settingsNotifications,
+      icon: Badge(
+        isLabelVisible: unreadNotifs > 0,
+        label: Text('$unreadNotifs'),
+        child: Icon(
+          unreadNotifs > 0
+              ? Icons.notifications_active_outlined
+              : Icons.notifications_outlined,
+          size: 20,
+          color: unreadNotifs > 0 ? shellTheme.activeFg : shellTheme.inactiveFg,
+        ),
+      ),
+      menuIcon: Badge(
+        isLabelVisible: unreadNotifs > 0,
+        label: Text('$unreadNotifs'),
+        child: const Icon(Icons.notifications_outlined, size: 18),
+      ),
+      onTap: () => context.pushSettingsNotifications(),
+    ),
+    ShellActionSpec(
+      id: 1,
+      tooltip: 'Calendar',
+      menuLabel: 'Calendar',
+      icon: Icon(
+        Icons.calendar_month_outlined,
+        size: 20,
+        color: shellTheme.inactiveFg,
+      ),
+      menuIcon: const Icon(Icons.calendar_month_outlined, size: 18),
+      onTap: () => context.pushCalendar(),
+    ),
+    ShellActionSpec(
+      id: 3,
+      tooltip: context.l10n.settingsTitle,
+      menuLabel: context.l10n.settingsTitle,
+      icon: Icon(
+        Icons.settings_outlined,
+        size: 20,
+        color: shellTheme.inactiveFg,
+      ),
+      menuIcon: const Icon(Icons.settings_outlined, size: 18),
+      onTap: () => context.pushSettings(),
+    ),
+  ];
+}
+
+class ShellActionsModule extends ConsumerWidget {
+  final ShellTheme shellTheme;
+  final int maxInlineActions;
+  final bool previewMode;
+
+  const ShellActionsModule({
+    super.key,
+    required this.shellTheme,
+    required this.maxInlineActions,
+    required this.previewMode,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = _buildShellActions(context, ref, shellTheme);
+    final inlineCount = maxInlineActions.clamp(0, all.length);
+    final inline = all.take(inlineCount).toList();
+    final overflow = all.skip(inlineCount).toList();
+
+    if (inline.isEmpty) {
+      return ShellActionsMenuButton(
+        color: shellTheme.inactiveFg,
+        previewMode: previewMode,
+        actions: overflow,
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final a in inline)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: a.tooltip,
+            icon: a.icon,
+            onPressed: previewMode ? null : a.onTap,
+          ),
+        if (overflow.isNotEmpty)
+          ShellActionsMenuButton(
+            color: shellTheme.inactiveFg,
+            previewMode: previewMode,
+            actions: overflow,
+          ),
+      ],
+    );
+  }
+}
+
+class ShellActionsMenuButton extends ConsumerWidget {
+  final Color color;
+  final bool previewMode;
+  final List<ShellActionSpec>? actions;
+
+  const ShellActionsMenuButton({
+    super.key,
+    required this.color,
+    required this.previewMode,
+    this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
+    final items = actions ??
+        _buildShellActions(
+          context,
+          ref,
+          ShellTheme.resolve(
+            ShellStyle.material,
+            Theme.of(context).colorScheme,
+            layoutMode: ShellLayoutMode.floating,
+          ),
+        );
+    final showBadge =
+        unreadNotifs > 0 && items.any((a) => a.id == 2);
+
+    return AppDropdown<int>(
+      value: null,
+      isExpanded: false,
+      customTrigger: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Badge(
+          isLabelVisible: showBadge,
+          label: Text('$unreadNotifs'),
+          child: Icon(Icons.menu_rounded, color: color, size: 22),
+        ),
+      ),
+      onChanged: previewMode
+          ? null
+          : (value) {
+              final match = items.where((a) => a.id == value).firstOrNull;
+              match?.onTap();
+            },
+      items: [
+        for (final a in items)
+          DropdownMenuItem(
+            value: a.id,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                a.menuIcon,
+                const SizedBox(width: 10),
+                Flexible(child: Text(a.menuLabel)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HomeNavPill extends StatefulWidget {
+  final bool previewMode;
+  final Widget Function(VoidCallback? onLongPress) childBuilder;
+
+  const _HomeNavPill({required this.previewMode, required this.childBuilder});
+
+  @override
+  State<_HomeNavPill> createState() => _HomeNavPillState();
+}
+
+class _HomeNavPillState extends State<_HomeNavPill> {
+  final _menuKey = GlobalKey<AppDropdownState<int>>();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDropdown<int>(
+      key: _menuKey,
+      value: null,
+      isExpanded: false,
+      openOnTap: false,
+      customTrigger: widget.childBuilder(
+        widget.previewMode ? null : () => _menuKey.currentState?.openMenu(),
+      ),
+      onChanged: widget.previewMode
+          ? null
+          : (value) {
+              if (value == 0) context.pushSettingsHome();
+              if (value == 1) context.pushSettingsUi();
+            },
+      items: [
+        DropdownMenuItem(
+          value: 0,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.home_outlined, size: 18),
+              const SizedBox(width: 10),
+              Flexible(child: Text(context.l10n.settingsHome)),
+            ],
+          ),
+        ),
+        DropdownMenuItem(
+          value: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.view_comfortable_outlined, size: 18),
+              const SizedBox(width: 10),
+              Flexible(child: Text(context.l10n.settingsUi)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

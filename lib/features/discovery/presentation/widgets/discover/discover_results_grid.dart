@@ -2,13 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
-import 'package:shonenx/core/utils/responsive.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:shonenx/shared/widgets/app_media_grid.dart';
 
 class DiscoverResultsGrid extends ConsumerWidget {
   final AsyncValue<dynamic>? searchState;
@@ -73,99 +70,25 @@ class DiscoverResultsGrid extends ConsumerWidget {
       );
     }
 
-    final style = ref.watch(uiPrefsProvider.select((s) => s.cardStyle));
-    final isWideMode = ref.watch(
-      uiPrefsProvider.select((s) => s.isMediaCardWide(style.name)),
-    );
-    final layout = style.getScaledLayout(
-      GlobalUI.uiScaleFactor,
-      isWideMode: isWideMode,
-    );
-
-    final gridDelegate = SliverGridDelegateWithMinCrossAxisExtent(
-      minCrossAxisExtent: layout.width,
-      childAspectRatio: layout.aspectRatio,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-    );
-
-    if (isLoading) {
-      return Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: AppProgressIndicator(type: AppProgressType.linear),
-          ),
-          Expanded(
-            child: Skeletonizer(
-              enabled: true,
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
-                gridDelegate: gridDelegate,
-                itemCount: 12,
-                itemBuilder: (context, index) => MediaCard(
-                  media: UnifiedMedia(
-                    id: 'skeleton-$index',
-                    type: MediaType.ANIME,
-                    title: const MediaTitle(english: 'Placeholder Title'),
-                    format: 'TV',
-                    score: 8.5,
-                    year: 2026,
-                  ),
-                  tag: 'skeleton-$index',
-                  style: style,
-                  onTap: () {},
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return CustomScrollView(
-      clipBehavior: Clip.none,
-      controller: scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
+    return AppMediaGrid(
+      itemCount: items.length,
+      isLoading: isLoading,
+      isLoadingMore: isLoadingMore && hasNextPage,
+      scrollController: scrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
-          sliver: SliverGrid(
-            gridDelegate: gridDelegate,
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final media = items[index];
-              return MediaCard(
-                media: media,
-                tag: 'browse-${media.id}',
-                style: style,
-                onTap: () => context.pushDetails(
-                  mediaType: media.type,
-                  media: media,
-                  tag: 'browse-${media.id}',
-                ),
-              );
-            }, childCount: items.length),
+      itemBuilder: (context, index, style) {
+        final media = items[index];
+        return MediaCard(
+          media: media,
+          tag: 'browse-${media.id}',
+          style: style,
+          onTap: () => context.pushDetails(
+            mediaType: media.type,
+            media: media,
+            tag: 'browse-${media.id}',
           ),
-        ),
-        if (isLoadingMore && hasNextPage)
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: AppProgressIndicator(
-                    type: AppProgressType.circular,
-                    strokeWidth: 2.5,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+        );
+      },
     );
   }
 }

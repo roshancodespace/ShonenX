@@ -142,6 +142,16 @@ enum MediaCardStyle {
       continueWatching: ComponentLayout(width: 214, height: 182),
       continueReading: ComponentLayout(width: 144, height: 240),
     ),
+  ),
+
+  liquidGlass(
+    'Liquid Glass',
+    LayoutVariants(
+      normal: ComponentLayout(width: 144, height: 244),
+      wideContinue: ComponentLayout(width: 368, height: 122),
+      continueWatching: ComponentLayout(width: 214, height: 182),
+      continueReading: ComponentLayout(width: 144, height: 240),
+    ),
   );
 
   final String displayName;

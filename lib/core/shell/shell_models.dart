@@ -15,6 +15,7 @@ enum ShellStyle {
   material('Material'),
   materialPill('Material Pill'),
   frosted('Frosted'),
+  liquidGlass('Liquid Glass'),
   minimal('Minimal'),
   classic('Classic');
 
@@ -264,7 +265,7 @@ class ShellPrefs {
 
   const ShellPrefs({
     this.layoutMode = ShellLayoutMode.floating,
-    this.style = ShellStyle.material,
+    this.style = ShellStyle.materialPill,
     this.navLabelMode = ShellNavLabelMode.selected,
     this.hugCurveRadius = 18.0,
     this.secondaryBranches = const {0, 1, 2},
@@ -379,7 +380,7 @@ class ShellPreset {
       label: 'Default',
       subtitle: 'Floating bottom nav + compact top header',
       layoutMode: ShellLayoutMode.floating,
-      style: ShellStyle.material,
+      style: ShellStyle.materialPill,
       secondaryBranches: {0, 1, 2},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
@@ -456,7 +457,7 @@ class ShellPreset {
       label: 'Default',
       subtitle: 'Floating left rail + full top header',
       layoutMode: ShellLayoutMode.floating,
-      style: ShellStyle.material,
+      style: ShellStyle.materialPill,
       secondaryBranches: {0, 1, 2},
       primaryBar: _desktopPrimary,
       secondaryBar: _desktopSecondary,

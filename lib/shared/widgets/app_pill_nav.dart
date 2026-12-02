@@ -48,12 +48,18 @@ class AppPillNavItem extends StatelessWidget {
     final showLabel = !hideLabel && (alwaysShowLabel || active);
     final borderRadius = radius ?? BorderRadius.circular(999);
 
+    final iconWidget = Badge(
+      isLabelVisible: badgeCount > 0,
+      label: Text('$badgeCount'),
+      child: Icon(icon, size: iconSize, color: fg),
+    );
+
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         width: vertical ? double.infinity : null,
         padding: vertical
@@ -70,24 +76,38 @@ class AppPillNavItem extends StatelessWidget {
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Badge(
-                    isLabelVisible: badgeCount > 0,
-                    label: Text('$badgeCount'),
-                    child: Icon(icon, size: iconSize, color: fg),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(height: 8),
-                    RotatedBox(
-                      quarterTurns: -1,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                  iconWidget,
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, t, child) {
+                      if (t <= 0.01) return const SizedBox.shrink();
+                      return ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: t.clamp(0.0, 1.0),
+                          child: Opacity(
+                            opacity: t.clamp(0.0, 1.0),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: RotatedBox(
+                        quarterTurns: -1,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                   if (showDotIndicator && active) ...[
                     const SizedBox(height: 6),
                     Container(
@@ -104,21 +124,39 @@ class AppPillNavItem extends StatelessWidget {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Badge(
-                    isLabelVisible: badgeCount > 0,
-                    label: Text('$badgeCount'),
-                    child: Icon(icon, size: iconSize, color: fg),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: fg,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  iconWidget,
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, t, child) {
+                      if (t <= 0.01) return const SizedBox.shrink();
+                      return ClipRect(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: t.clamp(0.0, 1.0),
+                          child: Opacity(
+                            opacity: t.clamp(0.0, 1.0),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: fg,
+                          fontWeight: active
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
       ),

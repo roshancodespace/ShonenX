@@ -73,7 +73,7 @@ class ShellBar extends StatelessWidget {
 
   /// Splits [config.modules] into stacks (separated by [ShellModule.stackBreak]),
   /// where each stack is a list of widget groups separated by `null` ([ShellModule.spacer]).
-  List<List<List<Widget>?>> _buildStacks(
+  List<List<List<({ShellModule module, Widget widget})>?>> _buildStacks(
     BuildContext context, {
     required bool vertical,
     required int maxInlineActions,
@@ -83,14 +83,14 @@ class ShellBar extends StatelessWidget {
         !config.has(ShellModule.stackBreak) &&
         config.stackMode == ShellStackMode.stack;
 
-    final stacks = <List<List<Widget>?>>[];
-    var segments = <List<Widget>?>[];
-    var current = <Widget>[];
+    final stacks = <List<List<({ShellModule module, Widget widget})>?>>[];
+    var segments = <List<({ShellModule module, Widget widget})>?>[];
+    var current = <({ShellModule module, Widget widget})>[];
 
     void flushGroup() {
       if (current.isNotEmpty) {
         segments.add(current);
-        current = <Widget>[];
+        current = <({ShellModule module, Widget widget})>[];
       }
     }
 
@@ -99,7 +99,7 @@ class ShellBar extends StatelessWidget {
       if (segments.any((s) => s != null && s.isNotEmpty)) {
         stacks.add(segments);
       }
-      segments = <List<Widget>?>[];
+      segments = <List<({ShellModule module, Widget widget})>?>[];
     }
 
     for (final m in config.modules) {
@@ -120,19 +120,23 @@ class ShellBar extends StatelessWidget {
         maxInlineActions: maxInlineActions,
         hideGreeting: hideGreeting,
       );
-      if (w != null) current.add(w);
+      if (w != null) current.add((module: m, widget: w));
     }
     flushStack();
     return stacks;
   }
 
+  static bool _isAdjacentNav(ShellModule a, ShellModule b) =>
+      (a == ShellModule.destinations && b == ShellModule.downloads) ||
+      (a == ShellModule.downloads && b == ShellModule.destinations);
+
   ShellIsland _buildIsland(
-    List<Widget> items, {
+    List<({ShellModule module, Widget widget})> items, {
     required bool vertical,
     bool scrollable = false,
     ShellLayoutMode? overrideMode,
   }) {
-    final gap = vertical ? 8.0 : 10.0;
+    final defaultGap = vertical ? 8.0 : 10.0;
     final content = vertical
         ? SizedBox(
             width: config.thickness + 4,
@@ -140,8 +144,10 @@ class ShellBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) SizedBox(height: gap),
-                  items[i],
+                  if (i > 0 &&
+                      !_isAdjacentNav(items[i - 1].module, items[i].module))
+                    SizedBox(height: defaultGap),
+                  items[i].widget,
                 ],
               ],
             ),
@@ -150,8 +156,10 @@ class ShellBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) SizedBox(width: gap),
-                items[i],
+                if (i > 0 &&
+                    !_isAdjacentNav(items[i - 1].module, items[i].module))
+                  SizedBox(width: defaultGap),
+                items[i].widget,
               ],
             ],
           );
@@ -229,10 +237,12 @@ class ShellBar extends StatelessWidget {
   }
 
   Widget _buildVerticalColumn(
-    List<List<Widget>?> segments, {
+    List<List<({ShellModule module, Widget widget})>?> segments, {
     ShellLayoutMode? overrideMode,
   }) {
-    final groups = segments.whereType<List<Widget>>().toList();
+    final groups = segments
+        .whereType<List<({ShellModule module, Widget widget})>>()
+        .toList();
     final hasSpacer = segments.contains(null);
 
     if (!hasSpacer || groups.length == 1) {
@@ -362,7 +372,9 @@ class ShellBar extends StatelessWidget {
       );
       if (stackIndex >= stacks.length) return const SizedBox.shrink();
       final segments = stacks[stackIndex];
-      final groups = segments.whereType<List<Widget>>().toList();
+      final groups = segments
+          .whereType<List<({ShellModule module, Widget widget})>>()
+          .toList();
       final hasSpacer = segments.contains(null);
 
       Widget buildMergedIsland() {
@@ -386,8 +398,8 @@ class ShellBar extends StatelessWidget {
         final hAlign = switch (config.alignment) {
           ShellBarAlignment.start => Alignment.centerLeft,
           ShellBarAlignment.end => Alignment.centerRight,
-          ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
-            _isDocked ? Alignment.centerLeft : Alignment.center,
+          ShellBarAlignment.center ||
+          ShellBarAlignment.spaceBetween => Alignment.center,
         };
         return Align(alignment: hAlign, heightFactor: 1.0, child: merged);
       }
@@ -427,7 +439,10 @@ class ShellBar extends StatelessWidget {
     final baseSegments = baseStacks[stackIndex];
     final baseHasMultiIsland =
         baseSegments.contains(null) &&
-        baseSegments.whereType<List<Widget>>().length > 1;
+        baseSegments
+                .whereType<List<({ShellModule module, Widget widget})>>()
+                .length >
+            1;
 
     if (variants.length == 1 && !baseHasMultiIsland) {
       return buildVariant(variants.first, forceMerged: true);

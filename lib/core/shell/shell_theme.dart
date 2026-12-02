@@ -22,6 +22,7 @@ class ShellTheme {
   final double horizontalNavBarHeight;
   final double floatingEdgeMargin;
   final ShellNavLabelMode navLabelMode;
+  final bool useLiquidGlass;
 
   const ShellTheme({
     required this.barColor,
@@ -41,6 +42,7 @@ class ShellTheme {
     this.horizontalNavBarHeight = 70.0,
     this.floatingEdgeMargin = 8.0,
     this.navLabelMode = ShellNavLabelMode.selected,
+    this.useLiquidGlass = false,
   });
 
   factory ShellTheme.resolve(
@@ -86,8 +88,8 @@ class ShellTheme {
         activeBg: cs.secondaryContainer,
         activeFg: cs.onSecondaryContainer,
         inactiveFg: cs.onSurfaceVariant,
-        outerRadius: 999,
-        innerRadius: 999,
+        outerRadius: 24,
+        innerRadius: 16,
         shadow: floatingShadow,
         useNavigationRail: true,
         compactSideRail: false,
@@ -142,6 +144,32 @@ class ShellTheme {
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
+      ),
+      ShellStyle.liquidGlass => ShellTheme(
+        barColor: isFloating
+            ? (isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : cs.surface.withValues(alpha: 0.42))
+            : cs.surfaceContainer.withValues(alpha: 0.72),
+        blurSigma: isFloating ? null : 24,
+        activeBg: isDark
+            ? Colors.white.withValues(alpha: 0.18)
+            : cs.primary.withValues(alpha: 0.18),
+        activeFg: isDark ? Colors.white : cs.primary,
+        inactiveFg: isDark ? Colors.white70 : cs.onSurfaceVariant,
+        outerRadius: 24,
+        innerRadius: 16,
+        shadow: floatingShadow,
+        useNavigationRail: false,
+        compactSideRail: !isDocked,
+        showDotIndicator: false,
+        sideRailWidth: railW - 2,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
+        useLiquidGlass: true,
       ),
       ShellStyle.minimal => ShellTheme(
         barColor: isFloating

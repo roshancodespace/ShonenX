@@ -22,7 +22,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     );
     final style = ShellStyle.values.firstWhere(
       (e) => e.name == _storage.getString(_styleKey),
-      orElse: () => ShellStyle.material,
+      orElse: () => ShellStyle.materialPill,
     );
     final navLabelMode = ShellNavLabelMode.values.firstWhere(
       (e) => e.name == _storage.getString(_navLabelModeKey),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/nav_deep_links.dart';
 import 'package:shonenx/core/router/nav_startup_tasks.dart';
@@ -476,48 +477,46 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
         ? (_measuredBottomHeight ?? (screenWidth < 600 ? 76.0 : 66.0))
         : 0.0;
 
+    final content = Padding(
+      padding: EdgeInsets.only(left: leftInset, right: rightInset),
+      child: ShellFloatingInsets(
+        insets: EdgeInsets.only(top: topInset, bottom: bottomInset),
+        child: widget.child,
+      ),
+    );
+
+    final bars = [
+      if (hasTop)
+        Positioned(
+          top: 0,
+          left: leftInset,
+          right: rightInset,
+          child: barFor(ShellEdge.top),
+        ),
+      if (hasBottom)
+        Positioned(
+          bottom: 0,
+          left: leftInset,
+          right: rightInset,
+          child: barFor(ShellEdge.bottom),
+        ),
+      if (hasLeft)
+        Positioned(top: 0, bottom: 0, left: 0, child: barFor(ShellEdge.left)),
+      if (hasRight)
+        Positioned(top: 0, bottom: 0, right: 0, child: barFor(ShellEdge.right)),
+    ];
+
     return AppScaffold(
       extendBody: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(left: leftInset, right: rightInset),
-            child: ShellFloatingInsets(
-              insets: EdgeInsets.only(top: topInset, bottom: bottomInset),
-              child: widget.child,
-            ),
-          ),
-          if (hasTop)
-            Positioned(
-              top: 0,
-              left: leftInset,
-              right: rightInset,
-              child: barFor(ShellEdge.top),
-            ),
-          if (hasBottom)
-            Positioned(
-              bottom: 0,
-              left: leftInset,
-              right: rightInset,
-              child: barFor(ShellEdge.bottom),
-            ),
-          if (hasLeft)
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              child: barFor(ShellEdge.left),
-            ),
-          if (hasRight)
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: 0,
-              child: barFor(ShellEdge.right),
-            ),
-        ],
-      ),
+      body: shellTheme.useLiquidGlass
+          ? LiquidGlassView(
+              pixelRatio: 0.65,
+              realTimeCapture: true,
+              refreshRate: LiquidGlassRefreshRate.medium,
+              backgroundWidget: content,
+              child: Stack(fit: StackFit.expand, children: bars),
+            )
+          : Stack(fit: StackFit.expand, children: [content, ...bars]),
     );
   }
 }

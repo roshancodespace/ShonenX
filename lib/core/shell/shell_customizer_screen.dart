@@ -307,14 +307,9 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
           ),
           const SizedBox(height: 12),
 
-          _FieldLabel('Blocks'),
           ShellModulesEditor(
             modules: activeBar.modules,
-            onToggleModule: (m) => notifier.toggleBarModule(_selectedBar, m),
-            onAddSpacer: () =>
-                notifier.addBarModule(_selectedBar, ShellModule.spacer),
-            onAddStackBreak: () =>
-                notifier.addBarModule(_selectedBar, ShellModule.stackBreak),
+            onAddModule: (m) => notifier.addBarModule(_selectedBar, m),
             onRemoveAt: (index) =>
                 notifier.removeBarModuleAt(_selectedBar, index),
             onReorder: (oldIndex, newIndex) =>

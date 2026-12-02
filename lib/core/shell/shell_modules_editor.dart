@@ -1,27 +1,99 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
+import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 
-/// Modular editor for toggling, adding separators ([ShellModule.spacer],
-/// [ShellModule.stackBreak]), and reordering [ShellModule]s in a single bar.
+/// Modular editor for adding, removing, and reordering [ShellModule]s in a bar.
 class ShellModulesEditor extends StatelessWidget {
   final List<ShellModule> modules;
-  final ValueChanged<ShellModule> onToggleModule;
-  final VoidCallback onAddSpacer;
-  final VoidCallback onAddStackBreak;
+  final ValueChanged<ShellModule> onAddModule;
   final ValueChanged<int> onRemoveAt;
   final void Function(int oldIndex, int newIndex) onReorder;
 
   const ShellModulesEditor({
     super.key,
     required this.modules,
-    required this.onToggleModule,
-    required this.onAddSpacer,
-    required this.onAddStackBreak,
+    required this.onAddModule,
     required this.onRemoveAt,
     required this.onReorder,
   });
+
+  List<ShellModule> get _addableModules => [
+    for (final m in ShellModule.values)
+      if (m.isBreak || !modules.contains(m)) m,
+  ];
+
+  Future<void> _showAddSheet(BuildContext context) async {
+    final options = _addableModules;
+    final picked = await AppBottomSheet.show<ShellModule>(
+      context: context,
+      title: 'Add Block',
+      titleIcon: Icons.widgets_outlined,
+      child: Builder(
+        builder: (ctx) {
+          final theme = Theme.of(ctx);
+          final cs = theme.colorScheme;
+          return SingleChildScrollView(
+            child: AppCardGroup(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final m in options)
+                  AppCardSurface(
+                    onTap: () => Navigator.of(ctx).pop(m),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _iconFor(m),
+                          size: 20,
+                          color: m.isBreak
+                              ? (m == ShellModule.stackBreak
+                                    ? cs.tertiary
+                                    : cs.primary)
+                              : cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                m.label,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (_subtitleFor(m) case final sub?)
+                                Text(
+                                  sub,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.add_rounded,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (picked != null) onAddModule(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,45 +104,38 @@ class ShellModulesEditor extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppChipGroup(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            for (final m in ShellModule.values)
-              if (!m.isBreak)
-                AppChip(
-                  label: m.label,
-                  icon: _iconFor(m),
-                  showBorder: false,
-                  selected: modules.contains(m),
-                  onSelected: (_) => onToggleModule(m),
+            Expanded(
+              child: Text(
+                'Blocks',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
                 ),
-            AppChip(
-              label: '+ Spacer',
-              icon: _iconFor(ShellModule.spacer),
-              showBorder: true,
-              selected: false,
-              onSelected: (_) => onAddSpacer(),
+              ),
             ),
-            AppChip(
-              label: '+ New Row',
-              icon: _iconFor(ShellModule.stackBreak),
-              showBorder: true,
-              selected: false,
-              onSelected: (_) => onAddStackBreak(),
+            AppButton(
+              label: 'Add',
+              icon: Icons.add_rounded,
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.tonal,
+              onPressed: () => _showAddSheet(context),
             ),
           ],
         ),
-        if (modules.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Order',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+        const SizedBox(height: 8),
+        if (modules.isEmpty)
+          AppCardSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Text(
+              'No blocks yet — tap Add to build this bar.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+          )
+        else
           AppCardGroup(
             padding: EdgeInsets.zero,
             children: [
@@ -85,7 +150,6 @@ class ShellModulesEditor extends StatelessWidget {
                 ),
             ],
           ),
-        ],
       ],
     );
   }
@@ -114,11 +178,7 @@ class _ModuleOrderTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final isBreak = module.isBreak;
     final accent = module == ShellModule.stackBreak ? cs.tertiary : cs.primary;
-    final subtitle = switch (module) {
-      ShellModule.spacer => 'Splits into separate islands',
-      ShellModule.stackBreak => 'Starts a new stacked row/column',
-      _ => null,
-    };
+    final subtitle = _subtitleFor(module);
 
     return AppCardSurface(
       color: isBreak ? accent.withValues(alpha: 0.12) : null,
@@ -176,6 +236,12 @@ class _ModuleOrderTile extends StatelessWidget {
     );
   }
 }
+
+String? _subtitleFor(ShellModule module) => switch (module) {
+  ShellModule.spacer => 'Splits into separate islands',
+  ShellModule.stackBreak => 'Starts a new stacked row/column',
+  _ => null,
+};
 
 IconData _iconFor(ShellModule module) => switch (module) {
   ShellModule.logo => Icons.auto_awesome_rounded,

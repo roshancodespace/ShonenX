@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
@@ -26,7 +27,9 @@ const String shellLogoSvg =
 int activeDownloadsCount(WidgetRef ref) {
   final tasks = ref.watch(downloadTasksProvider).value ?? [];
   return tasks
-      .where((t) => t.status.name == 'downloading' || t.status.name == 'pending')
+      .where(
+        (t) => t.status.name == 'downloading' || t.status.name == 'pending',
+      )
       .length;
 }
 
@@ -202,6 +205,10 @@ class ShellDestinationsModule extends ConsumerWidget {
     final destinations = navBarDestinations(context);
     final activeDownloads = activeDownloadsCount(ref);
 
+    if (shellTheme.useNavigationRail) {
+      return _buildMaterialNav(destinations, activeDownloads);
+    }
+
     final children = [
       for (var i = 0; i < destinations.length; i++)
         if (i == 0)
@@ -209,7 +216,9 @@ class ShellDestinationsModule extends ConsumerWidget {
             previewMode: previewMode,
             childBuilder: (onLongPress) => ShellPill(
               shellTheme: shellTheme,
-              icon: destinations[i].icon,
+              icon: activeIndex == i
+                  ? destinations[i].activeIcon
+                  : destinations[i].icon,
               label: destinations[i].label,
               active: activeIndex == i,
               vertical: vertical,
@@ -220,13 +229,38 @@ class ShellDestinationsModule extends ConsumerWidget {
         else
           ShellPill(
             shellTheme: shellTheme,
-            icon: destinations[i].icon,
+            icon: activeIndex == i
+                ? destinations[i].activeIcon
+                : destinations[i].icon,
             label: destinations[i].label,
             active: activeIndex == i,
             badgeCount: i == 3 ? activeDownloads : 0,
             vertical: vertical,
             onTap: () => onDestinationTap(i),
           ),
+    ];
+
+    return vertical
+        ? Column(mainAxisSize: MainAxisSize.min, children: children)
+        : Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+
+  Widget _buildMaterialNav(
+    List<NavBarDestination> destinations,
+    int activeDownloads,
+  ) {
+    final children = [
+      for (var i = 0; i < destinations.length; i++)
+        _MaterialNavItem(
+          shellTheme: shellTheme,
+          icon: activeIndex == i
+              ? destinations[i].activeIcon
+              : destinations[i].icon,
+          label: destinations[i].label,
+          active: activeIndex == i,
+          badgeCount: 0,
+          onTap: () => onDestinationTap(i),
+        ),
     ];
 
     return vertical
@@ -252,16 +286,102 @@ class ShellDownloadsModule extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeDownloads = activeDownloadsCount(ref);
+    final active = activeIndex == 3;
+    final icon = active
+        ? CupertinoIcons.arrow_down_circle_fill
+        : CupertinoIcons.arrow_down_circle;
+
+    if (shellTheme.useNavigationRail) {
+      return _MaterialNavItem(
+        shellTheme: shellTheme,
+        icon: icon,
+        label: context.l10n.navDownloads,
+        active: active,
+        badgeCount: activeDownloads,
+        onTap: () => onDestinationTap(3),
+      );
+    }
+
     return ShellPill(
       shellTheme: shellTheme,
-      icon: activeIndex == 3
-          ? Icons.download_rounded
-          : Icons.download_outlined,
+      icon: icon,
       label: context.l10n.navDownloads,
-      active: activeIndex == 3,
+      active: active,
       badgeCount: activeDownloads,
       vertical: vertical,
       onTap: () => onDestinationTap(3),
+    );
+  }
+}
+
+class _MaterialNavItem extends StatelessWidget {
+  final ShellTheme shellTheme;
+  final IconData icon;
+  final String label;
+  final bool active;
+  final int badgeCount;
+  final VoidCallback onTap;
+
+  const _MaterialNavItem({
+    required this.shellTheme,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.badgeCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final showLabel = switch (shellTheme.navLabelMode) {
+      ShellNavLabelMode.selected => active,
+      ShellNavLabelMode.always => true,
+      ShellNavLabelMode.hidden => false,
+    };
+    final fg = active ? shellTheme.activeFg : shellTheme.inactiveFg;
+    final indicatorColor = shellTheme.activeBg == Colors.transparent
+        ? Colors.transparent
+        : shellTheme.activeBg;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: 56,
+              height: 32,
+              decoration: BoxDecoration(
+                color: active ? indicatorColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: Badge(
+                isLabelVisible: badgeCount > 0,
+                label: Text('$badgeCount'),
+                child: Icon(icon, size: shellTheme.iconSize, color: fg),
+              ),
+            ),
+            if (showLabel) ...[
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -396,9 +516,7 @@ List<ShellActionSpec> _buildShellActions(
         isLabelVisible: unreadNotifs > 0,
         label: Text('$unreadNotifs'),
         child: Icon(
-          unreadNotifs > 0
-              ? Icons.notifications_active_outlined
-              : Icons.notifications_outlined,
+          unreadNotifs > 0 ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
           size: 20,
           color: unreadNotifs > 0 ? shellTheme.activeFg : shellTheme.inactiveFg,
         ),
@@ -406,7 +524,7 @@ List<ShellActionSpec> _buildShellActions(
       menuIcon: Badge(
         isLabelVisible: unreadNotifs > 0,
         label: Text('$unreadNotifs'),
-        child: const Icon(Icons.notifications_outlined, size: 18),
+        child: const Icon(CupertinoIcons.bell, size: 18),
       ),
       onTap: () => context.pushSettingsNotifications(),
     ),
@@ -415,23 +533,19 @@ List<ShellActionSpec> _buildShellActions(
       tooltip: 'Calendar',
       menuLabel: 'Calendar',
       icon: Icon(
-        Icons.calendar_month_outlined,
+        CupertinoIcons.calendar,
         size: 20,
         color: shellTheme.inactiveFg,
       ),
-      menuIcon: const Icon(Icons.calendar_month_outlined, size: 18),
+      menuIcon: const Icon(CupertinoIcons.calendar, size: 18),
       onTap: () => context.pushCalendar(),
     ),
     ShellActionSpec(
       id: 3,
       tooltip: context.l10n.settingsTitle,
       menuLabel: context.l10n.settingsTitle,
-      icon: Icon(
-        Icons.settings_outlined,
-        size: 20,
-        color: shellTheme.inactiveFg,
-      ),
-      menuIcon: const Icon(Icons.settings_outlined, size: 18),
+      icon: Icon(CupertinoIcons.gear, size: 20, color: shellTheme.inactiveFg),
+      menuIcon: const Icon(CupertinoIcons.gear, size: 18),
       onTap: () => context.pushSettings(),
     ),
   ];
@@ -500,7 +614,8 @@ class ShellActionsMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
-    final items = actions ??
+    final items =
+        actions ??
         _buildShellActions(
           context,
           ref,
@@ -510,8 +625,7 @@ class ShellActionsMenuButton extends ConsumerWidget {
             layoutMode: ShellLayoutMode.floating,
           ),
         );
-    final showBadge =
-        unreadNotifs > 0 && items.any((a) => a.id == 2);
+    final showBadge = unreadNotifs > 0 && items.any((a) => a.id == 2);
 
     return AppDropdown<int>(
       value: null,
@@ -605,9 +719,6 @@ class _HomeNavPillState extends State<_HomeNavPill> {
   }
 }
 
-
-/// ShonenX-specific module and docked Material nav builders passed into the
-/// decoupled [ShellBar].
 class ShonenxShellModules {
   const ShonenxShellModules._();
 
@@ -843,6 +954,7 @@ class ShonenxShellModules {
       horizontalNavBarHeight: config.thickness + 16,
       floatingEdgeMargin: base.floatingEdgeMargin,
       navLabelMode: base.navLabelMode,
+      useLiquidGlass: base.useLiquidGlass,
     );
   }
 }

@@ -9,6 +9,8 @@ import 'package:shonenx/shared/widgets/card/styles/classic_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/compact_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/editorial_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/expressive_card.dart';
+import 'package:shonenx/shared/widgets/card/styles/frosted_card.dart';
+import 'package:shonenx/shared/widgets/card/styles/liquid_glass_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/material_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/minimal_card.dart';
 import 'package:shonenx/shared/widgets/card/styles/neon_card.dart';
@@ -206,9 +208,11 @@ void main() {
       MediaCardStyle.compact: CompactCard,
       MediaCardStyle.editorial: EditorialCard,
       MediaCardStyle.wideBanner: WideBannerCard,
+      MediaCardStyle.frosted: FrostedCard,
+      MediaCardStyle.liquidGlass: LiquidGlassCard,
     };
-    expect(expected.length, 9);
-    expect(expected.values.toSet().length, 9);
+    expect(expected.length, 11);
+    expect(expected.values.toSet().length, 11);
 
     for (final style in MediaCardStyle.values) {
       await tester.pumpWidget(renderCard(style));

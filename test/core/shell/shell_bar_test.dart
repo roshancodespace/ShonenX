@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_bar.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
+import 'package:shonenx/shared/widgets/app_pill_nav.dart';
 
 void main() {
   Widget buildShellBar({
@@ -166,5 +167,44 @@ void main() {
     await tester.pumpWidget(buildActionsBar(180));
     final narrowBox = tester.renderObject<RenderBox>(find.byType(ShellBar));
     expect(narrowBox.size.width, lessThanOrEqualTo(180.0));
+  });
+
+  testWidgets('AppPillNavItem renders active state and label cleanly', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AppPillNavItem(
+            icon: Icons.home_outlined,
+            label: 'Home',
+            active: true,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('centers docked single-island rows when alignment is spaceBetween', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildShellBar(
+        edge: ShellEdge.bottom,
+        layoutMode: ShellLayoutMode.docked,
+        config: const ShellBarConfig(
+          edge: ShellEdge.bottom,
+          alignment: ShellBarAlignment.spaceBetween,
+          modules: [ShellModule.destinations],
+        ),
+      ),
+    );
+
+    final barCenterX = tester.getCenter(find.byType(ShellBar)).dx;
+    final itemCenterX = tester.getCenter(find.text('destinations')).dx;
+    expect(itemCenterX, closeTo(barCenterX, 1.0));
   });
 }

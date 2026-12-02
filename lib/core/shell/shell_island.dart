@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
@@ -49,6 +50,41 @@ class ShellIsland extends StatelessWidget {
           radius: ear,
         ),
         child: Padding(padding: pad, child: inner),
+      );
+    }
+
+    if (theme.useLiquidGlass) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(theme.outerRadius),
+          boxShadow: theme.shadow,
+        ),
+        child: LiquidGlassLens(
+          style: LiquidGlassStyle(
+            shape: LiquidGlassShape.continuousRoundedRectangle(
+              cornerRadius: theme.outerRadius,
+            ),
+            specular: const LiquidGlassLight.specular(
+              thickness: 4.5,
+              sharpness: 0.55,
+              angle: 39,
+              spread: 0.85,
+              intensity: 1.0,
+            ),
+            glow: const LiquidGlassLight.glow(
+              thickness: 8,
+              angle: 129,
+              spread: 0.5,
+              intensity: 0.45,
+            ),
+            refractionIndex: 1.03,
+            refractionWidth: 20,
+            blur: 4,
+            saturation: 1.3,
+            color: theme.barColor,
+          ),
+          child: inner,
+        ),
       );
     }
 

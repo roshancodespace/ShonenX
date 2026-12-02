@@ -249,6 +249,7 @@ IconData _cardStyleIcon(MediaCardStyle s) => switch (s) {
   MediaCardStyle.editorial => Icons.newspaper_rounded,
   MediaCardStyle.wideBanner => Icons.view_headline_rounded,
   MediaCardStyle.frosted => Icons.blur_on_rounded,
+  MediaCardStyle.liquidGlass => Icons.water_drop_outlined,
 };
 
 String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
@@ -263,6 +264,8 @@ String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
     MediaCardStyle.compact => l10n.cardStyleCompactDesc,
     MediaCardStyle.editorial => l10n.cardStyleEditorialDesc,
     MediaCardStyle.wideBanner => l10n.cardStyleWideBannerDesc,
-    MediaCardStyle.frosted => 'Frosted glass overlay with blurred backdrop',
+    MediaCardStyle.frosted => 'Frosted glass frame with blurred backdrop',
+    MediaCardStyle.liquidGlass =>
+      'Refractive liquid glass with specular rim lighting',
   };
 }

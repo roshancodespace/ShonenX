@@ -1,18 +1,31 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 
 class NavBarDestination {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
 
-  const NavBarDestination(this.icon, this.label);
+  const NavBarDestination(
+    this.icon,
+    this.label, {
+    IconData? activeIcon,
+  }) : activeIcon = activeIcon ?? icon;
 }
 
 List<NavBarDestination> navBarDestinations(BuildContext context) {
   final l10n = context.l10n;
   return [
-    NavBarDestination(Icons.home_outlined, l10n.navHome),
-    NavBarDestination(Icons.search_rounded, l10n.navSearch),
-    NavBarDestination(Icons.library_books_outlined, l10n.navLibrary),
+    NavBarDestination(
+      CupertinoIcons.house,
+      l10n.navHome,
+      activeIcon: CupertinoIcons.house_fill,
+    ),
+    NavBarDestination(CupertinoIcons.search, l10n.navSearch),
+    NavBarDestination(
+      CupertinoIcons.collections,
+      l10n.navLibrary,
+      activeIcon: CupertinoIcons.collections_solid,
+    ),
   ];
 }

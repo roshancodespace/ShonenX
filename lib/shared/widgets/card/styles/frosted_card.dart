@@ -68,8 +68,8 @@ class FrostedCard extends StatelessWidget {
   Widget _buildPortrait(ThemeData theme, _GlassPalette glass) {
     final cs = theme.colorScheme;
     final radius = GlobalUI.uiRoundness;
-    const inset = 7.0;
-    final panelRadius = (radius - inset).clamp(8.0, 999.0);
+    const inset = 6.0;
+    final innerRadius = (radius - inset).clamp(8.0, 999.0);
 
     return _frame(
       theme: theme,
@@ -79,83 +79,131 @@ class FrostedCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          CardMediaStack(
-            content: content,
-            styleName: 'frosted',
-            thumbWidth: content.width,
-            thumbHeight: content.height,
-            radiusOverride: 0,
+          // Blurred full-bleed cover behind the frosted glass shell
+          ImageFiltered(
+            imageFilter: _glassFilter(sigma: 18, saturation: 1.35),
+            child: CardMediaStack(
+              content: content,
+              styleName: 'frosted_bg',
+              thumbWidth: content.width,
+              thumbHeight: content.height,
+              radiusOverride: 0,
+            ),
+          ),
+          // Frosted glass tint & sheen across the entire card frame
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [glass.tintStart, glass.tintEnd],
+              ),
+            ),
           ),
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.5, 1.0],
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.34),
-                    ],
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.85, -1.05),
+                    radius: 1.2,
+                    colors: [glass.sheen, Colors.transparent],
                   ),
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: inset,
-            right: inset,
-            bottom: inset,
+          // Crisp poster inset inside the frosted glass frame
+          Padding(
+            padding: const EdgeInsets.all(inset),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(panelRadius),
-              child: BackdropFilter(
-                filter: _glassFilter(sigma: 18, saturation: 1.4),
-                child: _GlassRim(
-                  radius: panelRadius,
-                  strokeWidth: 1.0,
-                  colors: glass.rim,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [glass.tintStart, glass.tintEnd],
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            content.media.title.getPreferedTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.1,
-                              color: cs.onSurface,
-                              height: 1.2,
-                            ),
+              borderRadius: BorderRadius.circular(innerRadius),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CardMediaStack(
+                    content: content,
+                    styleName: 'frosted',
+                    thumbWidth: content.width - inset * 2,
+                    thumbHeight: content.height - inset * 2,
+                    radiusOverride: 0,
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.48, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.36),
+                            ],
                           ),
-                          if (content.resolvedSubtitle != null) ...[
-                            const SizedBox(height: 4),
-                            PortraitMetadataRow(
-                              media: content.media,
-                              showRatings: content.showRatings,
-                              showYear: content.showYear,
-                              showGenres: content.showGenres,
-                              subtitle: content.subtitle,
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  Positioned(
+                    left: 5,
+                    right: 5,
+                    bottom: 5,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        (innerRadius - 5).clamp(6.0, 999.0),
+                      ),
+                      child: BackdropFilter(
+                        filter: _glassFilter(sigma: 16, saturation: 1.4),
+                        child: _GlassRim(
+                          radius: (innerRadius - 5).clamp(6.0, 999.0),
+                          strokeWidth: 1.0,
+                          colors: glass.rim,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [glass.tintStart, glass.tintEnd],
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    content.media.title.getPreferedTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.1,
+                                      color: cs.onSurface,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  if (content.resolvedSubtitle != null) ...[
+                                    const SizedBox(height: 4),
+                                    PortraitMetadataRow(
+                                      media: content.media,
+                                      showRatings: content.showRatings,
+                                      showYear: content.showYear,
+                                      showGenres: content.showGenres,
+                                      subtitle: content.subtitle,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -175,66 +223,84 @@ class FrostedCard extends StatelessWidget {
       glass: glass,
       radius: radius,
       shadowScale: 0.5,
-      child: BackdropFilter(
-        filter: _glassFilter(sigma: 20, saturation: 1.45),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [glass.tintStart, glass.tintEnd],
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: 0.45,
+            child: ImageFiltered(
+              imageFilter: _glassFilter(sigma: 22, saturation: 1.45),
+              child: CardMediaStack(
+                content: content,
+                styleName: 'frosted_wide_bg',
+                thumbWidth: content.width,
+                thumbHeight: content.height,
+                radiusOverride: 0,
+              ),
             ),
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.95, -1.15),
-                        radius: 1.25,
-                        colors: [glass.sheen, Colors.transparent],
-                      ),
-                    ),
-                  ),
+          BackdropFilter(
+            filter: _glassFilter(sigma: 20, saturation: 1.45),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [glass.tintStart, glass.tintEnd],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(inset),
-                child: Row(
-                  children: [
-                    CardMediaStack(
-                      content: content,
-                      styleName: 'frosted_wide',
-                      thumbWidth: thumbW,
-                      thumbHeight: content.height - inset * 2,
-                      radiusOverride: thumbRadius,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: WideMetadataColumn(
-                          media: content.media,
-                          showRatings: content.showRatings,
-                          showYear: content.showYear,
-                          showGenres: content.showGenres,
-                          subtitle: content.subtitle,
-                          height: content.height - 20,
-                          progress: content.progress,
-                          progressText: content.progressText,
-                          topRightBadge: content.topRightBadge,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(-0.95, -1.15),
+                            radius: 1.25,
+                            colors: [glass.sheen, Colors.transparent],
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(inset),
+                    child: Row(
+                      children: [
+                        CardMediaStack(
+                          content: content,
+                          styleName: 'frosted_wide',
+                          thumbWidth: thumbW,
+                          thumbHeight: content.height - inset * 2,
+                          radiusOverride: thumbRadius,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: WideMetadataColumn(
+                              media: content.media,
+                              showRatings: content.showRatings,
+                              showYear: content.showYear,
+                              showGenres: content.showGenres,
+                              subtitle: content.subtitle,
+                              height: content.height - 20,
+                              progress: content.progress,
+                              progressText: content.progressText,
+                              topRightBadge: content.topRightBadge,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

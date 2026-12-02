@@ -242,10 +242,21 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
     }
 
     if (mounted && !isQueueingCancelled) {
-      setState(() {
-        currentIndex = total;
-        currentQueueStatus = 'Queued $successCount/$total chapters.';
-      });
+      if (failedEpisodes.isNotEmpty) {
+        setState(() {
+          currentIndex = total;
+          currentStep = BatchStep.failedRecovery;
+        });
+      } else {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Successfully queued $successCount of $total chapters for download!',
+            ),
+          ),
+        );
+      }
     }
   }
 

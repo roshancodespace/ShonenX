@@ -16,6 +16,7 @@ import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -70,11 +71,53 @@ class DownloadsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    final tasks = tasksAsync.value ?? const <DownloadTask>[];
+    final hasActive = tasks.any(
+      (t) =>
+          t.status == DownloadStatus.downloading ||
+          t.status == DownloadStatus.pending,
+    );
+    final hasUnfinished = tasks.any(
+      (t) => t.status != DownloadStatus.completed,
+    );
+    final hasCompleted = tasks.any(
+      (t) => t.status == DownloadStatus.completed,
+    );
+    final notifier = ref.read(downloadManagerProvider.notifier);
+    final queueActions = [
+      if (hasActive)
+        AppActionItem(
+          icon: Icons.pause_rounded,
+          tooltip: 'Pause All',
+          onTap: notifier.pauseAllDownloads,
+        ),
+      if (hasUnfinished)
+        AppActionItem(
+          icon: Icons.delete_sweep_outlined,
+          label: 'Clear Unfinished',
+          tooltip: 'Clear unfinished downloads',
+          onTap: notifier.clearUnfinishedDownloads,
+        ),
+      if (hasCompleted)
+        AppActionItem(
+          icon: Icons.done_all_rounded,
+          tooltip: 'Clear Completed',
+          onTap: notifier.clearCompletedDownloads,
+        ),
+    ];
+
     return DefaultTabController(
       length: 2,
       child: AppScaffold(
         showBackButton: false,
         title: context.l10n.downloadsTitle,
+        actions: [
+          if (queueActions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: AppActionButtonGroup(items: queueActions),
+            ),
+        ],
         barBottom: TabBar(
           indicatorColor: colors.primary,
           indicatorSize: TabBarIndicatorSize.tab,

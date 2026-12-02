@@ -47,6 +47,8 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
   final Map<int, StreamSubscription> _progressSubs = {};
   final Set<int> _cancelledMangaTasks = {};
   final List<int> _mangaQueue = [];
+  final Map<int, ({SourceInfo sourceInfo, String chapterId})>
+  _pendingMangaMeta = {};
   int _activeMangaDownloads = 0;
 
   DownloadRepository get repo => ref.read(downloadRepositoryProvider);
@@ -131,20 +133,24 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     SourceInfo? sourceInfo,
     String? chapterId,
   }) {
+    if (sourceInfo != null && chapterId != null) {
+      _pendingMangaMeta[task.id] = (
+        sourceInfo: sourceInfo,
+        chapterId: chapterId,
+      );
+    }
     if (_mangaQueue.contains(task.id)) return;
     _mangaQueue.add(task.id);
-    _pumpMangaQueue(sourceInfo: sourceInfo, chapterId: chapterId);
+    _pumpMangaQueue();
   }
 
-  Future<void> _pumpMangaQueue({
-    SourceInfo? sourceInfo,
-    String? chapterId,
-  }) async {
+  Future<void> _pumpMangaQueue() async {
     final prefs = await ref.read(downloadPrefsProvider.future);
     final maxConcurrent = prefs.concurrentDownloads.clamp(1, 5);
 
     while (_activeMangaDownloads < maxConcurrent && _mangaQueue.isNotEmpty) {
       final nextId = _mangaQueue.removeAt(0);
+      final meta = _pendingMangaMeta.remove(nextId);
       final task = await repo.getTaskById(nextId);
       if (task == null ||
           task.status == DownloadStatus.paused ||
@@ -155,8 +161,8 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       unawaited(
         _startMangaDownload(
           task,
-          sourceInfo: sourceInfo,
-          chapterId: chapterId,
+          sourceInfo: meta?.sourceInfo,
+          chapterId: meta?.chapterId,
         ).whenComplete(() {
           _activeMangaDownloads = (_activeMangaDownloads - 1).clamp(0, 999);
           _pumpMangaQueue();
@@ -192,7 +198,12 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
               type: SourceType.extension,
               mediaType: MediaType.MANGA,
             );
-        final effectiveChapterId = chapterId ?? task.url.split('/').last;
+        final prefix = 'manga://${task.sourceId}/${task.mediaId}/';
+        final effectiveChapterId =
+            chapterId ??
+            (task.url.startsWith(prefix)
+                ? task.url.substring(prefix.length)
+                : task.url.split('/').last);
         final pages = await ref
             .read(mangaSourceProvider(effectiveSource))
             .getPages(effectiveChapterId);
@@ -664,10 +675,43 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     final task = await repo.getTaskById(taskId);
     if (task != null && task.isManga) {
       _cancelledMangaTasks.add(taskId);
+      _mangaQueue.remove(taskId);
+      _pendingMangaMeta.remove(taskId);
       await NotificationService.instance.cancelDownloadNotification(taskId);
     } else {
       _manager.cancel(taskId.toString());
     }
     await repo.deleteTask(taskId);
+  }
+
+  Future<void> clearUnfinishedDownloads() async {
+    final unfinished = await repo.getUnfinishedTasks();
+    if (unfinished.isEmpty) return;
+    for (final task in unfinished) {
+      if (task.isManga) {
+        _cancelledMangaTasks.add(task.id);
+        _mangaQueue.remove(task.id);
+        _pendingMangaMeta.remove(task.id);
+        await NotificationService.instance.cancelDownloadNotification(task.id);
+      } else {
+        _manager.cancel(task.id.toString());
+      }
+    }
+    await repo.deleteTasks(unfinished.map((t) => t.id).toList());
+  }
+
+  Future<void> clearCompletedDownloads() async {
+    final completed = await repo.getCompletedTasks();
+    await repo.deleteTasks(completed.map((t) => t.id).toList());
+  }
+
+  Future<void> pauseAllDownloads() async {
+    final unfinished = await repo.getUnfinishedTasks();
+    for (final task in unfinished) {
+      if (task.status == DownloadStatus.downloading ||
+          task.status == DownloadStatus.pending) {
+        await pauseDownload(task.id);
+      }
+    }
   }
 }

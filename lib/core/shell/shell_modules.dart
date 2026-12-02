@@ -16,6 +16,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_pill_nav.dart';
+import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
@@ -55,13 +56,15 @@ class ShellPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelMode = shellTheme.navLabelMode;
     return AppPillNavItem(
       icon: icon,
       label: label,
       active: active,
       badgeCount: badgeCount,
       vertical: vertical,
-      alwaysShowLabel: alwaysShowLabel,
+      alwaysShowLabel: alwaysShowLabel || labelMode == ShellNavLabelMode.always,
+      hideLabel: !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
       activeBg: shellTheme.activeBg,
       activeFg: shellTheme.activeFg,
       inactiveFg: shellTheme.inactiveFg,
@@ -598,6 +601,248 @@ class _HomeNavPillState extends State<_HomeNavPill> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// ShonenX-specific module and docked Material nav builders passed into the
+/// decoupled [ShellBar].
+class ShonenxShellModules {
+  const ShonenxShellModules._();
+
+  static Widget? buildModule({
+    required BuildContext context,
+    required WidgetRef ref,
+    required ShellModule module,
+    required ShellBarConfig config,
+    required ShellTheme shellTheme,
+    required ShellStyle style,
+    required int activeIndex,
+    required ValueChanged<int> onDestinationTap,
+    required bool vertical,
+    required int maxInlineActions,
+    required bool hideGreeting,
+    required bool previewMode,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final effectiveTheme = _effectiveTheme(shellTheme, config);
+
+    switch (module) {
+      case ShellModule.logo:
+        return SvgIcon(shellLogoSvg, size: 22, color: cs.primary);
+      case ShellModule.profile:
+        return ShellProfileModule(style: style, previewMode: previewMode);
+      case ShellModule.greeting:
+        if (vertical || hideGreeting) return null;
+        return const ShellGreetingModule();
+      case ShellModule.destinations:
+        return ShellDestinationsModule(
+          shellTheme: effectiveTheme,
+          activeIndex: activeIndex,
+          onDestinationTap: onDestinationTap,
+          vertical: vertical,
+          previewMode: previewMode,
+        );
+      case ShellModule.downloads:
+        return ShellDownloadsModule(
+          shellTheme: effectiveTheme,
+          activeIndex: activeIndex,
+          onDestinationTap: onDestinationTap,
+          vertical: vertical,
+        );
+      case ShellModule.selectables:
+        final selectables = ref
+            .watch(navBarProvider)
+            .selectablesForBranch(activeIndex);
+        if (!previewMode &&
+            (selectables == null || selectables.items.isEmpty)) {
+          return null;
+        }
+        return ShellSelectablesModule(
+          shellTheme: effectiveTheme,
+          activeIndex: activeIndex,
+          vertical: vertical,
+          previewMode: previewMode,
+        );
+      case ShellModule.actions:
+        return ShellActionsModule(
+          shellTheme: effectiveTheme,
+          maxInlineActions: maxInlineActions,
+          previewMode: previewMode,
+        );
+      case ShellModule.spacer:
+      case ShellModule.stackBreak:
+        return null;
+    }
+  }
+
+  static Widget buildDockedNav({
+    required BuildContext context,
+    required WidgetRef ref,
+    required ShellBarConfig config,
+    required ShellEdge effectiveEdge,
+    required ShellTheme shellTheme,
+    required int activeIndex,
+    required ValueChanged<int> onDestinationTap,
+    required bool previewMode,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final destinations = navBarDestinations(context);
+    final activeDownloads = activeDownloadsCount(ref);
+    final indicatorColor = shellTheme.activeBg == Colors.transparent
+        ? Colors.transparent
+        : shellTheme.activeBg;
+
+    if (effectiveEdge.isHorizontal) {
+      return shellTheme.wrapBlur(
+        radius: BorderRadius.zero,
+        child: NavigationBar(
+          height: (config.thickness + 16).clamp(52.0, 84.0),
+          selectedIndex: activeIndex,
+          onDestinationSelected: onDestinationTap,
+          backgroundColor: shellTheme.barColor,
+          indicatorColor: indicatorColor,
+          elevation: 0,
+          labelBehavior: switch (shellTheme.navLabelMode) {
+            ShellNavLabelMode.selected =>
+              NavigationDestinationLabelBehavior.onlyShowSelected,
+            ShellNavLabelMode.always =>
+              NavigationDestinationLabelBehavior.alwaysShow,
+            ShellNavLabelMode.hidden =>
+              NavigationDestinationLabelBehavior.alwaysHide,
+          },
+          destinations: [
+            for (var i = 0; i < destinations.length; i++)
+              NavigationDestination(
+                icon: Icon(destinations[i].icon, color: shellTheme.inactiveFg),
+                selectedIcon: Icon(
+                  destinations[i].icon,
+                  color: shellTheme.activeFg,
+                ),
+                label: destinations[i].label,
+              ),
+            if (config.has(ShellModule.downloads))
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: activeDownloads > 0,
+                  label: Text('$activeDownloads'),
+                  child: Icon(
+                    Icons.download_outlined,
+                    color: shellTheme.inactiveFg,
+                  ),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: activeDownloads > 0,
+                  label: Text('$activeDownloads'),
+                  child: Icon(
+                    Icons.download_rounded,
+                    color: shellTheme.activeFg,
+                  ),
+                ),
+                label: context.l10n.navDownloads,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return shellTheme.wrapBlur(
+      radius: BorderRadius.zero,
+      child: NavigationRail(
+        selectedIndex: activeIndex,
+        onDestinationSelected: onDestinationTap,
+        backgroundColor: shellTheme.barColor,
+        indicatorColor: indicatorColor,
+        groupAlignment: 0.0,
+        labelType: switch (shellTheme.navLabelMode) {
+          ShellNavLabelMode.selected => NavigationRailLabelType.selected,
+          ShellNavLabelMode.always => NavigationRailLabelType.all,
+          ShellNavLabelMode.hidden => NavigationRailLabelType.none,
+        },
+        minWidth: config.thickness + 16,
+        leading: config.has(ShellModule.logo)
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: SvgIcon(shellLogoSvg, size: 24, color: cs.primary),
+              )
+            : null,
+        trailing: config.has(ShellModule.actions)
+            ? Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ShellActionsMenuButton(
+                      color: shellTheme.inactiveFg,
+                      previewMode: previewMode,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        destinations: [
+          for (var i = 0; i < destinations.length; i++)
+            NavigationRailDestination(
+              icon: Icon(
+                destinations[i].icon,
+                size: shellTheme.iconSize,
+                color: shellTheme.inactiveFg,
+              ),
+              selectedIcon: Icon(
+                destinations[i].icon,
+                size: shellTheme.iconSize,
+                color: shellTheme.activeFg,
+              ),
+              label: Text(destinations[i].label),
+            ),
+          if (config.has(ShellModule.downloads))
+            NavigationRailDestination(
+              icon: Badge(
+                isLabelVisible: activeDownloads > 0,
+                label: Text('$activeDownloads'),
+                child: Icon(
+                  Icons.download_outlined,
+                  size: shellTheme.iconSize,
+                  color: shellTheme.inactiveFg,
+                ),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: activeDownloads > 0,
+                label: Text('$activeDownloads'),
+                child: Icon(
+                  Icons.download_rounded,
+                  size: shellTheme.iconSize,
+                  color: shellTheme.activeFg,
+                ),
+              ),
+              label: Text(context.l10n.navDownloads),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static ShellTheme _effectiveTheme(ShellTheme base, ShellBarConfig config) {
+    final vPad = ((config.thickness - 30) / 2).clamp(4.0, 16.0);
+    return ShellTheme(
+      barColor: base.barColor,
+      blurSigma: base.blurSigma,
+      activeBg: base.activeBg,
+      activeFg: base.activeFg,
+      inactiveFg: base.inactiveFg,
+      outerRadius: base.outerRadius,
+      innerRadius: base.innerRadius,
+      shadow: base.shadow,
+      useNavigationRail: base.useNavigationRail,
+      compactSideRail: base.compactSideRail,
+      showDotIndicator: base.showDotIndicator,
+      sideRailWidth: config.thickness + 16,
+      iconSize: base.iconSize,
+      horizontalItemVPadding: vPad,
+      horizontalNavBarHeight: config.thickness + 16,
+      floatingEdgeMargin: base.floatingEdgeMargin,
+      navLabelMode: base.navLabelMode,
     );
   }
 }

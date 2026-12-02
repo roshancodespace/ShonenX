@@ -21,6 +21,7 @@ class ShellTheme {
   final double horizontalItemVPadding;
   final double horizontalNavBarHeight;
   final double floatingEdgeMargin;
+  final ShellNavLabelMode navLabelMode;
 
   const ShellTheme({
     required this.barColor,
@@ -39,6 +40,7 @@ class ShellTheme {
     this.horizontalItemVPadding = 9.0,
     this.horizontalNavBarHeight = 70.0,
     this.floatingEdgeMargin = 8.0,
+    this.navLabelMode = ShellNavLabelMode.selected,
   });
 
   factory ShellTheme.resolve(
@@ -46,6 +48,7 @@ class ShellTheme {
     ColorScheme cs, {
     required ShellLayoutMode layoutMode,
     double screenWidth = 1024,
+    ShellNavLabelMode navLabelMode = ShellNavLabelMode.selected,
   }) {
     final isMobile = screenWidth < 600;
     final isDesktop = screenWidth >= 1024;
@@ -94,6 +97,7 @@ class ShellTheme {
         horizontalItemVPadding: hItemVPad,
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
       ),
       ShellStyle.materialPill => ShellTheme(
         barColor: surfaceBase,
@@ -112,6 +116,7 @@ class ShellTheme {
         horizontalItemVPadding: hItemVPad,
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
       ),
       ShellStyle.frosted => ShellTheme(
         barColor: isFloating
@@ -136,6 +141,7 @@ class ShellTheme {
         horizontalItemVPadding: hItemVPad,
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
       ),
       ShellStyle.minimal => ShellTheme(
         barColor: isFloating
@@ -156,6 +162,7 @@ class ShellTheme {
         horizontalItemVPadding: hItemVPad,
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
       ),
       ShellStyle.classic => ShellTheme(
         barColor: isFloating
@@ -176,6 +183,7 @@ class ShellTheme {
         horizontalItemVPadding: hItemVPad,
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
       ),
     };
   }

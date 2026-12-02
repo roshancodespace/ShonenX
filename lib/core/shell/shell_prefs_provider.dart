@@ -6,6 +6,7 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   static const _layoutKey = 'shell_layout_mode';
   static const _styleKey = 'shell_style';
+  static const _navLabelModeKey = 'shell_nav_label_mode';
   static const _hugCurveKey = 'shell_hug_curve_radius';
   static const _branchesKey = 'shell_top_bar_branches';
   static const _primaryKey = 'shell_primary_bar';
@@ -22,6 +23,10 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     final style = ShellStyle.values.firstWhere(
       (e) => e.name == _storage.getString(_styleKey),
       orElse: () => ShellStyle.material,
+    );
+    final navLabelMode = ShellNavLabelMode.values.firstWhere(
+      (e) => e.name == _storage.getString(_navLabelModeKey),
+      orElse: () => ShellNavLabelMode.selected,
     );
     final hugCurveRadius = (_storage.getDouble(_hugCurveKey) ?? 18.0).clamp(
       6.0,
@@ -53,6 +58,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     return ShellPrefs(
       layoutMode: layoutMode,
       style: style,
+      navLabelMode: navLabelMode,
       hugCurveRadius: hugCurveRadius,
       secondaryBranches: branches,
       primaryBar: primary,
@@ -63,6 +69,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   void restore(ShellPrefs prev) {
     _storage.setString(_layoutKey, prev.layoutMode.name);
     _storage.setString(_styleKey, prev.style.name);
+    _storage.setString(_navLabelModeKey, prev.navLabelMode.name);
     _storage.setDouble(_hugCurveKey, prev.hugCurveRadius);
     _storage.setStringList(
       _branchesKey,
@@ -93,6 +100,11 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   void setStyle(ShellStyle style) {
     _storage.setString(_styleKey, style.name);
     state = state.copyWith(style: style);
+  }
+
+  void setNavLabelMode(ShellNavLabelMode mode) {
+    _storage.setString(_navLabelModeKey, mode.name);
+    state = state.copyWith(navLabelMode: mode);
   }
 
   void setHugCurveRadius(double radius) {
@@ -153,7 +165,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
 
   void addBarModule(int barIndex, ShellModule module) {
     _updateBar(barIndex, (b) {
-      if (module != ShellModule.spacer && b.has(module)) return b;
+      if (!module.isBreak && b.has(module)) return b;
       return b.copyWith(modules: [...b.modules, module]);
     });
   }
@@ -180,7 +192,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     final nextSrc = List<ShellModule>.from(src.modules)..removeAt(fromIndex);
     final nextDst = List<ShellModule>.from(dst.modules);
 
-    if (module == ShellModule.spacer || !dst.has(module)) {
+    if (module.isBreak || !dst.has(module)) {
       final insertAt = (toIndex ?? nextDst.length).clamp(0, nextDst.length);
       nextDst.insert(insertAt, module);
     }

@@ -7,6 +7,7 @@ class AppPillNavItem extends StatelessWidget {
   final int badgeCount;
   final bool vertical;
   final bool alwaysShowLabel;
+  final bool hideLabel;
   final Color? activeBg;
   final Color? activeFg;
   final Color? inactiveFg;
@@ -25,6 +26,7 @@ class AppPillNavItem extends StatelessWidget {
     this.badgeCount = 0,
     this.vertical = false,
     this.alwaysShowLabel = false,
+    this.hideLabel = false,
     this.activeBg,
     this.activeFg,
     this.inactiveFg,
@@ -43,7 +45,7 @@ class AppPillNavItem extends StatelessWidget {
     final resolvedActiveFg = activeFg ?? cs.onSecondaryContainer;
     final resolvedInactiveFg = inactiveFg ?? cs.onSurfaceVariant;
     final fg = active ? resolvedActiveFg : resolvedInactiveFg;
-    final showLabel = alwaysShowLabel || active;
+    final showLabel = !hideLabel && (alwaysShowLabel || active);
     final borderRadius = radius ?? BorderRadius.circular(999);
 
     return GestureDetector(

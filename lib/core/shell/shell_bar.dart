@@ -1,23 +1,26 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
-import 'package:shonenx/core/router/nav_bar_destinations.dart';
 import 'package:shonenx/core/shell/shell_island.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
-import 'package:shonenx/core/shell/shell_modules.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
-import 'package:shonenx/shared/providers/navbar_action_provider.dart';
-import 'package:shonenx/shared/widgets/svg_icon.dart';
 
-class ShellBar extends ConsumerWidget {
+typedef ShellModuleBuilder =
+    Widget? Function(
+      BuildContext context,
+      ShellModule module, {
+      required bool vertical,
+      required int maxInlineActions,
+      required bool hideGreeting,
+    });
+
+class ShellBar extends StatelessWidget {
   final ShellBarConfig config;
   final ShellEdge effectiveEdge;
   final ShellTheme shellTheme;
-  final ShellPrefs shellPrefs;
-  final int activeIndex;
-  final ValueChanged<int> onDestinationTap;
-  final bool previewMode;
+  final ShellLayoutMode layoutMode;
+  final double hugCurveRadius;
+  final ShellModuleBuilder moduleBuilder;
+  final WidgetBuilder? dockedMaterialNavBuilder;
   final bool isHighlighted;
 
   const ShellBar({
@@ -25,16 +28,19 @@ class ShellBar extends ConsumerWidget {
     required this.config,
     required this.effectiveEdge,
     required this.shellTheme,
-    required this.shellPrefs,
-    required this.activeIndex,
-    required this.onDestinationTap,
-    this.previewMode = false,
+    required this.layoutMode,
+    required this.hugCurveRadius,
+    required this.moduleBuilder,
+    this.dockedMaterialNavBuilder,
     this.isHighlighted = false,
   });
 
+  bool get _isDocked => layoutMode == ShellLayoutMode.docked;
+  bool get _isHug => layoutMode == ShellLayoutMode.hug;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final child = _buildBar(context, ref);
+  Widget build(BuildContext context) {
+    final child = _buildBar(context);
     if (!isHighlighted) return child;
     final cs = Theme.of(context).colorScheme;
     return DecoratedBox(
@@ -47,265 +53,68 @@ class ShellBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildBar(BuildContext context, WidgetRef ref) {
+  Widget _buildBar(BuildContext context) {
     if (!config.enabled || config.modules.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final cs = Theme.of(context).colorScheme;
-    final layoutMode = shellPrefs.layoutMode;
-    final isDocked = layoutMode == ShellLayoutMode.docked;
-    final isHug = layoutMode == ShellLayoutMode.hug;
-
-    // Docked Material NavigationBar / NavigationRail shortcut
-    if (isDocked &&
+    if (_isDocked &&
+        dockedMaterialNavBuilder != null &&
         config.has(ShellModule.destinations) &&
-        !config.has(ShellModule.spacer) &&
+        !config.modules.any((m) => m.isBreak) &&
         config.modules.length <= 2) {
-      return _buildDockedMaterialNav(context, ref, cs);
+      return dockedMaterialNavBuilder!(context);
     }
 
-    if (effectiveEdge.isVertical) {
-      return _buildVerticalBar(context, ref, cs, layoutMode, isDocked, isHug);
-    }
-    return _buildHorizontalBar(context, ref, cs, layoutMode, isDocked, isHug);
+    return effectiveEdge.isVertical
+        ? _buildVerticalBar(context)
+        : _buildHorizontalBar(context);
   }
 
-  Widget _buildDockedMaterialNav(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme cs,
-  ) {
-    final destinations = navBarDestinations(context);
-    final activeDownloads = activeDownloadsCount(ref);
-    final indicatorColor = shellTheme.activeBg == Colors.transparent
-        ? Colors.transparent
-        : shellTheme.activeBg;
-
-    if (effectiveEdge.isHorizontal) {
-      return shellTheme.wrapBlur(
-        radius: BorderRadius.zero,
-        child: NavigationBar(
-          height: (config.thickness + 16).clamp(52.0, 84.0),
-          selectedIndex: activeIndex,
-          onDestinationSelected: onDestinationTap,
-          backgroundColor: shellTheme.barColor,
-          indicatorColor: indicatorColor,
-          elevation: 0,
-          destinations: [
-            for (var i = 0; i < destinations.length; i++)
-              NavigationDestination(
-                icon: Icon(destinations[i].icon, color: shellTheme.inactiveFg),
-                selectedIcon: Icon(
-                  destinations[i].icon,
-                  color: shellTheme.activeFg,
-                ),
-                label: destinations[i].label,
-              ),
-            if (config.has(ShellModule.downloads))
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: activeDownloads > 0,
-                  label: Text('$activeDownloads'),
-                  child: Icon(
-                    Icons.download_outlined,
-                    color: shellTheme.inactiveFg,
-                  ),
-                ),
-                selectedIcon: Badge(
-                  isLabelVisible: activeDownloads > 0,
-                  label: Text('$activeDownloads'),
-                  child: Icon(
-                    Icons.download_rounded,
-                    color: shellTheme.activeFg,
-                  ),
-                ),
-                label: context.l10n.navDownloads,
-              ),
-          ],
-        ),
-      );
-    }
-
-    return shellTheme.wrapBlur(
-      radius: BorderRadius.zero,
-      child: NavigationRail(
-        selectedIndex: activeIndex,
-        onDestinationSelected: onDestinationTap,
-        backgroundColor: shellTheme.barColor,
-        indicatorColor: indicatorColor,
-        groupAlignment: 0.0,
-        labelType: NavigationRailLabelType.all,
-        minWidth: config.thickness + 16,
-        leading: config.has(ShellModule.logo)
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: SvgIcon(shellLogoSvg, size: 24, color: cs.primary),
-              )
-            : null,
-        trailing: config.has(ShellModule.actions)
-            ? Expanded(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: ShellActionsMenuButton(
-                      color: shellTheme.inactiveFg,
-                      previewMode: previewMode,
-                    ),
-                  ),
-                ),
-              )
-            : null,
-        destinations: [
-          for (var i = 0; i < destinations.length; i++)
-            NavigationRailDestination(
-              icon: Icon(
-                destinations[i].icon,
-                size: shellTheme.iconSize,
-                color: shellTheme.inactiveFg,
-              ),
-              selectedIcon: Icon(
-                destinations[i].icon,
-                size: shellTheme.iconSize,
-                color: shellTheme.activeFg,
-              ),
-              label: Text(destinations[i].label),
-            ),
-          if (config.has(ShellModule.downloads))
-            NavigationRailDestination(
-              icon: Badge(
-                isLabelVisible: activeDownloads > 0,
-                label: Text('$activeDownloads'),
-                child: Icon(
-                  Icons.download_outlined,
-                  size: shellTheme.iconSize,
-                  color: shellTheme.inactiveFg,
-                ),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: activeDownloads > 0,
-                label: Text('$activeDownloads'),
-                child: Icon(
-                  Icons.download_rounded,
-                  size: shellTheme.iconSize,
-                  color: shellTheme.activeFg,
-                ),
-              ),
-              label: Text(context.l10n.navDownloads),
-            ),
-        ],
-      ),
-    );
-  }
-
-  ShellTheme get _effectiveTheme {
-    final vPad = ((config.thickness - 30) / 2).clamp(4.0, 16.0);
-    return ShellTheme(
-      barColor: shellTheme.barColor,
-      blurSigma: shellTheme.blurSigma,
-      activeBg: shellTheme.activeBg,
-      activeFg: shellTheme.activeFg,
-      inactiveFg: shellTheme.inactiveFg,
-      outerRadius: shellTheme.outerRadius,
-      innerRadius: shellTheme.innerRadius,
-      shadow: shellTheme.shadow,
-      useNavigationRail: shellTheme.useNavigationRail,
-      compactSideRail: shellTheme.compactSideRail,
-      showDotIndicator: shellTheme.showDotIndicator,
-      sideRailWidth: config.thickness + 16,
-      iconSize: shellTheme.iconSize,
-      horizontalItemVPadding: vPad,
-      horizontalNavBarHeight: config.thickness + 16,
-      floatingEdgeMargin: shellTheme.floatingEdgeMargin,
-    );
-  }
-
-  Widget? _renderModule(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme cs,
-    ShellModule module, {
+  /// Splits [config.modules] into stacks (separated by [ShellModule.stackBreak]),
+  /// where each stack is a list of widget groups separated by `null` ([ShellModule.spacer]).
+  List<List<List<Widget>?>> _buildStacks(
+    BuildContext context, {
     required bool vertical,
     required int maxInlineActions,
     required bool hideGreeting,
   }) {
-    final effectiveTheme = _effectiveTheme;
-    switch (module) {
-      case ShellModule.logo:
-        return SvgIcon(shellLogoSvg, size: 22, color: cs.primary);
-      case ShellModule.profile:
-        return ShellProfileModule(
-          style: shellPrefs.style,
-          previewMode: previewMode,
-        );
-      case ShellModule.greeting:
-        if (vertical || hideGreeting) return null;
-        return const ShellGreetingModule();
-      case ShellModule.destinations:
-        return ShellDestinationsModule(
-          shellTheme: effectiveTheme,
-          activeIndex: activeIndex,
-          onDestinationTap: onDestinationTap,
-          vertical: vertical,
-          previewMode: previewMode,
-        );
-      case ShellModule.downloads:
-        return ShellDownloadsModule(
-          shellTheme: effectiveTheme,
-          activeIndex: activeIndex,
-          onDestinationTap: onDestinationTap,
-          vertical: vertical,
-        );
-      case ShellModule.selectables:
-        final selectables = ref
-            .watch(navBarProvider)
-            .selectablesForBranch(activeIndex);
-        if (!previewMode &&
-            (selectables == null || selectables.items.isEmpty)) {
-          return null;
-        }
-        return ShellSelectablesModule(
-          shellTheme: effectiveTheme,
-          activeIndex: activeIndex,
-          vertical: vertical,
-          previewMode: previewMode,
-        );
-      case ShellModule.actions:
-        return ShellActionsModule(
-          shellTheme: effectiveTheme,
-          maxInlineActions: maxInlineActions,
-          previewMode: previewMode,
-        );
-      case ShellModule.spacer:
-        return null;
-    }
-  }
+    final legacySpacerAsStack =
+        !config.has(ShellModule.stackBreak) &&
+        config.stackMode == ShellStackMode.stack;
 
-  /// Splits [config.modules] into widget groups separated by `null` (spacer).
-  List<List<Widget>?> _buildSegments(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme cs, {
-    required bool vertical,
-    required int maxInlineActions,
-    required bool hideGreeting,
-  }) {
-    final segments = <List<Widget>?>[];
+    final stacks = <List<List<Widget>?>>[];
+    var segments = <List<Widget>?>[];
     var current = <Widget>[];
+
+    void flushGroup() {
+      if (current.isNotEmpty) {
+        segments.add(current);
+        current = <Widget>[];
+      }
+    }
+
+    void flushStack() {
+      flushGroup();
+      if (segments.any((s) => s != null && s.isNotEmpty)) {
+        stacks.add(segments);
+      }
+      segments = <List<Widget>?>[];
+    }
+
     for (final m in config.modules) {
+      if (m == ShellModule.stackBreak ||
+          (legacySpacerAsStack && m == ShellModule.spacer)) {
+        flushStack();
+        continue;
+      }
       if (m == ShellModule.spacer) {
-        if (current.isNotEmpty) {
-          segments.add(current);
-          current = <Widget>[];
-        }
+        flushGroup();
         segments.add(null);
         continue;
       }
-      final w = _renderModule(
+      final w = moduleBuilder(
         context,
-        ref,
-        cs,
         m,
         vertical: vertical,
         maxInlineActions: maxInlineActions,
@@ -313,15 +122,15 @@ class ShellBar extends ConsumerWidget {
       );
       if (w != null) current.add(w);
     }
-    if (current.isNotEmpty) segments.add(current);
-    return segments;
+    flushStack();
+    return stacks;
   }
 
   ShellIsland _buildIsland(
     List<Widget> items, {
-    required ShellLayoutMode layoutMode,
     required bool vertical,
     bool scrollable = false,
+    ShellLayoutMode? overrideMode,
   }) {
     final gap = vertical ? 8.0 : 10.0;
     final content = vertical
@@ -349,9 +158,9 @@ class ShellBar extends ConsumerWidget {
 
     return ShellIsland(
       theme: shellTheme,
-      layoutMode: layoutMode,
+      layoutMode: overrideMode ?? layoutMode,
       edge: effectiveEdge,
-      hugCurveRadius: shellPrefs.hugCurveRadius,
+      hugCurveRadius: hugCurveRadius,
       minHeight: config.thickness,
       padding: EdgeInsets.all(vertical ? 6 : 5),
       child: scrollable
@@ -367,64 +176,79 @@ class ShellBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildVerticalBar(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme cs,
-    ShellLayoutMode layoutMode,
-    bool isDocked,
-    bool isHug,
-  ) {
-    final segments = _buildSegments(
-      context,
-      ref,
-      cs,
-      vertical: true,
-      maxInlineActions: 0,
-      hideGreeting: true,
+  Widget _wrapVertical(Widget content, {bool padDocked = false}) {
+    if (_isDocked) {
+      return Container(
+        width: config.thickness + 16,
+        color: shellTheme.barColor,
+        padding: padDocked
+            ? const EdgeInsets.symmetric(vertical: 12)
+            : EdgeInsets.zero,
+        child: content,
+      );
+    }
+    if (_isHug) return Center(widthFactor: 1.0, child: content);
+    return SafeArea(
+      left: effectiveEdge == ShellEdge.left,
+      right: effectiveEdge == ShellEdge.right,
+      child: Padding(
+        padding: EdgeInsets.all(shellTheme.floatingEdgeMargin),
+        child: content,
+      ),
     );
-    final groups = segments.whereType<List<Widget>>().toList();
-    if (groups.isEmpty) return const SizedBox.shrink();
-    final hasSpacer = segments.contains(null);
+  }
 
-    Widget wrapVertical(Widget content, {bool padDocked = false}) {
-      if (isDocked) {
-        return Container(
-          width: config.thickness + 16,
+  Widget _wrapHorizontal(Widget content) {
+    if (_isDocked) {
+      return shellTheme.wrapBlur(
+        radius: BorderRadius.zero,
+        child: Container(
           color: shellTheme.barColor,
-          padding: padDocked
-              ? const EdgeInsets.symmetric(vertical: 12)
-              : EdgeInsets.zero,
-          child: content,
-        );
-      }
-      if (isHug) {
-        return Center(widthFactor: 1.0, child: content);
-      }
-      return SafeArea(
-        left: effectiveEdge == ShellEdge.left,
-        right: effectiveEdge == ShellEdge.right,
-        child: Padding(
-          padding: EdgeInsets.all(shellTheme.floatingEdgeMargin),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: content,
         ),
       );
     }
+    if (_isHug) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: content,
+      );
+    }
+    return SafeArea(
+      top: effectiveEdge == ShellEdge.top,
+      bottom: effectiveEdge == ShellEdge.bottom,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: shellTheme.floatingEdgeMargin + 2,
+          vertical: shellTheme.floatingEdgeMargin,
+        ),
+        child: content,
+      ),
+    );
+  }
 
-    if (!hasSpacer) {
+  Widget _buildVerticalColumn(
+    List<List<Widget>?> segments, {
+    ShellLayoutMode? overrideMode,
+  }) {
+    final groups = segments.whereType<List<Widget>>().toList();
+    final hasSpacer = segments.contains(null);
+
+    if (!hasSpacer || groups.length == 1) {
       final island = SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: _buildIsland(
           groups.first,
-          layoutMode: layoutMode,
           vertical: true,
+          overrideMode: overrideMode,
         ),
       );
-      if (isDocked || isHug) {
-        return wrapVertical(isDocked ? Center(child: island) : island);
+      if (_isDocked || _isHug) {
+        return _isDocked ? Center(child: island) : island;
       }
       final isLeft = effectiveEdge == ShellEdge.left;
-      final singleAlign = switch (config.alignment) {
+      final align = switch (config.alignment) {
         ShellBarAlignment.start =>
           isLeft ? Alignment.topLeft : Alignment.topRight,
         ShellBarAlignment.end =>
@@ -432,11 +256,11 @@ class ShellBar extends ConsumerWidget {
         ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
           isLeft ? Alignment.centerLeft : Alignment.centerRight,
       };
-      return wrapVertical(Align(alignment: singleAlign, child: island));
+      return Align(alignment: align, child: island);
     }
 
     final useFlexSpacers = config.alignment == ShellBarAlignment.spaceBetween;
-    final content = LayoutBuilder(
+    return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: ConstrainedBox(
@@ -452,8 +276,8 @@ class ShellBar extends ConsumerWidget {
                         else
                           _buildIsland(
                             seg,
-                            layoutMode: layoutMode,
                             vertical: true,
+                            overrideMode: overrideMode,
                           ),
                     ]
                   : [
@@ -461,8 +285,8 @@ class ShellBar extends ConsumerWidget {
                         if (i > 0) const SizedBox(height: 12),
                         _buildIsland(
                           groups[i],
-                          layoutMode: layoutMode,
                           vertical: true,
+                          overrideMode: overrideMode,
                         ),
                       ],
                     ],
@@ -471,178 +295,228 @@ class ShellBar extends ConsumerWidget {
         ),
       ),
     );
-    return wrapVertical(content, padDocked: true);
   }
 
-  Widget _buildHorizontalBar(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme cs,
-    ShellLayoutMode layoutMode,
-    bool isDocked,
-    bool isHug,
-  ) {
+  Widget _buildVerticalBar(BuildContext context) {
+    final stacks = _buildStacks(
+      context,
+      vertical: true,
+      maxInlineActions: 0,
+      hideGreeting: true,
+    );
+    if (stacks.isEmpty) return const SizedBox.shrink();
+
+    if (stacks.length == 1) {
+      final hasSpacer = stacks.first.contains(null);
+      return _wrapVertical(
+        _buildVerticalColumn(stacks.first),
+        padDocked: hasSpacer,
+      );
+    }
+
+    final ordered = effectiveEdge == ShellEdge.right
+        ? stacks.reversed.toList()
+        : stacks;
+    return _wrapVertical(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: _crossAlignment(config.alignment),
+        children: [
+          for (var i = 0; i < ordered.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _buildVerticalColumn(
+              ordered[i],
+              overrideMode: (_isHug && i > 0) ? ShellLayoutMode.floating : null,
+            ),
+          ],
+        ],
+      ),
+      padDocked: true,
+    );
+  }
+
+  Widget _buildHorizontalRow(
+    BuildContext context, {
+    required int stackIndex,
+    required double availWidth,
+    ShellLayoutMode? overrideMode,
+  }) {
+    final hasActions = config.has(ShellModule.actions);
+    final hasGreeting = config.has(ShellModule.greeting);
+
+    final variants = <({int maxInlineActions, bool hideGreeting})>[
+      (maxInlineActions: 99, hideGreeting: false),
+      if (hasActions) (maxInlineActions: 1, hideGreeting: false),
+      if (hasActions || hasGreeting) (maxInlineActions: 0, hideGreeting: true),
+    ];
+
+    Widget buildVariant(
+      ({int maxInlineActions, bool hideGreeting}) v, {
+      required bool forceMerged,
+    }) {
+      final stacks = _buildStacks(
+        context,
+        vertical: false,
+        maxInlineActions: v.maxInlineActions,
+        hideGreeting: v.hideGreeting,
+      );
+      if (stackIndex >= stacks.length) return const SizedBox.shrink();
+      final segments = stacks[stackIndex];
+      final groups = segments.whereType<List<Widget>>().toList();
+      final hasSpacer = segments.contains(null);
+
+      Widget buildMergedIsland() {
+        final merged = _buildIsland(
+          [for (final g in groups) ...g],
+          vertical: false,
+          scrollable: true,
+          overrideMode: overrideMode,
+        );
+        if (_isHug && overrideMode == null) {
+          return Align(
+            alignment: switch (config.alignment) {
+              ShellBarAlignment.start => Alignment.topLeft,
+              ShellBarAlignment.end => Alignment.topRight,
+              ShellBarAlignment.center ||
+              ShellBarAlignment.spaceBetween => Alignment.topCenter,
+            },
+            child: merged,
+          );
+        }
+        final hAlign = switch (config.alignment) {
+          ShellBarAlignment.start => Alignment.centerLeft,
+          ShellBarAlignment.end => Alignment.centerRight,
+          ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
+            _isDocked ? Alignment.centerLeft : Alignment.center,
+        };
+        return Align(alignment: hAlign, heightFactor: 1.0, child: merged);
+      }
+
+      if (forceMerged || !hasSpacer || groups.length <= 1) {
+        return buildMergedIsland();
+      }
+
+      return Row(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: _mainAlignment(config.alignment),
+        crossAxisAlignment: (_isHug && overrideMode == null)
+            ? (effectiveEdge == ShellEdge.top
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.end)
+            : CrossAxisAlignment.center,
+        children: [
+          for (var i = 0; i < groups.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            _buildIsland(
+              groups[i],
+              vertical: false,
+              overrideMode: overrideMode,
+            ),
+          ],
+        ],
+      );
+    }
+
+    final baseStacks = _buildStacks(
+      context,
+      vertical: false,
+      maxInlineActions: 99,
+      hideGreeting: false,
+    );
+    if (stackIndex >= baseStacks.length) return const SizedBox.shrink();
+    final baseSegments = baseStacks[stackIndex];
+    final baseHasMultiIsland =
+        baseSegments.contains(null) &&
+        baseSegments.whereType<List<Widget>>().length > 1;
+
+    if (variants.length == 1 && !baseHasMultiIsland) {
+      return buildVariant(variants.first, forceMerged: true);
+    }
+
+    final candidates = <Widget>[
+      for (final v in variants) buildVariant(v, forceMerged: false),
+      if (baseHasMultiIsland) buildVariant(variants.last, forceMerged: true),
+    ];
+
+    return _FitFirst(
+      maxWidth: availWidth,
+      expandCandidate: baseHasMultiIsland,
+      children: candidates,
+    );
+  }
+
+  Widget _buildHorizontalBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final maxInlineActions = w >= 600 ? 4 : (w >= 400 ? 2 : 0);
-        final hasDenseModule =
-            config.has(ShellModule.selectables) ||
-            config.has(ShellModule.destinations);
-        final hideGreeting = w < 380 || (hasDenseModule && w < 520);
-
-        final segments = _buildSegments(
+        final stacks = _buildStacks(
           context,
-          ref,
-          cs,
           vertical: false,
-          maxInlineActions: maxInlineActions,
-          hideGreeting: hideGreeting,
+          maxInlineActions: 99,
+          hideGreeting: false,
         );
-        final groups = segments.whereType<List<Widget>>().toList();
-        if (groups.isEmpty) return const SizedBox.shrink();
-        final hasSpacer = segments.contains(null);
+        if (stacks.isEmpty) return const SizedBox.shrink();
 
-        Widget wrapHorizontal(Widget content) {
-          if (isDocked) {
-            return shellTheme.wrapBlur(
-              radius: BorderRadius.zero,
-              child: Container(
-                color: shellTheme.barColor,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                child: content,
-              ),
-            );
-          }
-          if (isHug) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: content,
-            );
-          }
-          return SafeArea(
-            top: effectiveEdge == ShellEdge.top,
-            bottom: effectiveEdge == ShellEdge.bottom,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: shellTheme.floatingEdgeMargin + 2,
-                vertical: shellTheme.floatingEdgeMargin,
-              ),
-              child: content,
-            ),
-          );
-        }
-
-        // Explicit stacked multi-island mode
-        if (!isDocked &&
-            hasSpacer &&
-            groups.length > 1 &&
-            config.stackMode == ShellStackMode.stack) {
-          final ordered = effectiveEdge == ShellEdge.bottom
-              ? groups.reversed.toList()
-              : groups;
-          return wrapHorizontal(
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                for (var i = 0; i < ordered.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  Builder(
-                    builder: (_) {
-                      final isStackedAccessory =
-                          (effectiveEdge == ShellEdge.bottom &&
-                              i < ordered.length - 1) ||
-                          (effectiveEdge == ShellEdge.top && i > 0);
-                      final island = _buildIsland(
-                        ordered[i],
-                        layoutMode: (isHug && isStackedAccessory)
-                            ? ShellLayoutMode.floating
-                            : layoutMode,
-                        vertical: false,
-                        scrollable: true,
-                      );
-                      if (!isStackedAccessory) return island;
-                      return Transform.scale(
-                        scale: 0.8,
-                        alignment: effectiveEdge == ShellEdge.bottom
-                            ? Alignment.bottomCenter
-                            : Alignment.topCenter,
-                        child: island,
-                      );
-                    },
-                  ),
-                ],
-              ],
-            ),
-          );
-        }
-
-        Widget buildMergedIsland() {
-          final merged = _buildIsland(
-            [for (final g in groups) ...g],
-            layoutMode: layoutMode,
-            vertical: false,
-            scrollable: true,
-          );
-          if (isHug) {
-            return Align(
-              alignment: switch (config.alignment) {
-                ShellBarAlignment.start => Alignment.topLeft,
-                ShellBarAlignment.end => Alignment.topRight,
-                ShellBarAlignment.center ||
-                ShellBarAlignment.spaceBetween => Alignment.topCenter,
-              },
-              child: merged,
-            );
-          }
-          final hAlign = switch (config.alignment) {
-            ShellBarAlignment.start => Alignment.centerLeft,
-            ShellBarAlignment.end => Alignment.centerRight,
-            ShellBarAlignment.center || ShellBarAlignment.spaceBetween =>
-              isDocked ? Alignment.centerLeft : Alignment.center,
-          };
-          return Align(alignment: hAlign, heightFactor: 1.0, child: merged);
-        }
-
-        // Single island when there are no spacers or only one non-empty group
-        if (!hasSpacer || groups.length <= 1) {
-          return wrapHorizontal(buildMergedIsland());
-        }
-
-        // Multi-island row that cleanly merges into a single island on overflow
-        final availWidth = (w - (isHug ? 20.0 : 24.0)).clamp(
+        final availWidth = (w - (_isHug ? 20.0 : 24.0)).clamp(
           0.0,
           double.infinity,
         );
 
-        final multiIslandRow = Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: _mainAlignment(config.alignment),
-          crossAxisAlignment: isHug
-              ? (effectiveEdge == ShellEdge.top
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end)
-              : CrossAxisAlignment.center,
-          children: [
-            for (var i = 0; i < groups.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              _buildIsland(groups[i], layoutMode: layoutMode, vertical: false),
-            ],
-          ],
-        );
+        if (stacks.length == 1) {
+          return _wrapHorizontal(
+            _buildHorizontalRow(context, stackIndex: 0, availWidth: availWidth),
+          );
+        }
 
-        return wrapHorizontal(
-          _FitOrMerge(
-            maxWidth: availWidth,
-            unmerged: multiIslandRow,
-            merged: buildMergedIsland(),
+        final indices = [for (var i = 0; i < stacks.length; i++) i];
+        final ordered = effectiveEdge == ShellEdge.bottom
+            ? indices.reversed.toList()
+            : indices;
+
+        return _wrapHorizontal(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (var i = 0; i < ordered.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                _buildStackedRow(
+                  context,
+                  stackIndex: ordered[i],
+                  availWidth: availWidth,
+                  isAccessory:
+                      !_isDocked &&
+                      ((effectiveEdge == ShellEdge.bottom &&
+                              i < ordered.length - 1) ||
+                          (effectiveEdge == ShellEdge.top && i > 0)),
+                ),
+              ],
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildStackedRow(
+    BuildContext context, {
+    required int stackIndex,
+    required double availWidth,
+    required bool isAccessory,
+  }) {
+    final row = _buildHorizontalRow(
+      context,
+      stackIndex: stackIndex,
+      availWidth: availWidth,
+      overrideMode: (_isHug && isAccessory) ? ShellLayoutMode.floating : null,
+    );
+    if (!isAccessory) return row;
+    return Transform.scale(
+      scale: 0.8,
+      alignment: effectiveEdge == ShellEdge.bottom
+          ? Alignment.bottomCenter
+          : Alignment.topCenter,
+      child: row,
     );
   }
 
@@ -652,42 +526,53 @@ class ShellBar extends ConsumerWidget {
     ShellBarAlignment.end => MainAxisAlignment.end,
     ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
   };
+
+  CrossAxisAlignment _crossAlignment(ShellBarAlignment a) => switch (a) {
+    ShellBarAlignment.start => CrossAxisAlignment.start,
+    ShellBarAlignment.center ||
+    ShellBarAlignment.spaceBetween => CrossAxisAlignment.center,
+    ShellBarAlignment.end => CrossAxisAlignment.end,
+  };
 }
 
-/// Renders [unmerged] when its natural width fits within [maxWidth],
-/// otherwise switches to [merged] in a single layout pass with zero flash.
-class _FitOrMerge extends MultiChildRenderObjectWidget {
+/// Renders the first child in [children] whose natural width fits within
+/// [maxWidth], falling back to the last child if none fit.
+class _FitFirst extends MultiChildRenderObjectWidget {
   final double maxWidth;
+  final bool expandCandidate;
 
-  _FitOrMerge({
+  const _FitFirst({
     required this.maxWidth,
-    required Widget unmerged,
-    required Widget merged,
-  }) : super(children: [unmerged, merged]);
+    required this.expandCandidate,
+    required super.children,
+  });
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderFitOrMerge(maxWidth);
+      _RenderFitFirst(maxWidth, expandCandidate);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _RenderFitOrMerge renderObject,
+    covariant _RenderFitFirst renderObject,
   ) {
-    renderObject.maxWidth = maxWidth;
+    renderObject
+      ..maxWidth = maxWidth
+      ..expandCandidate = expandCandidate;
   }
 }
 
-class _FitOrMergeParentData extends ContainerBoxParentData<RenderBox> {}
+class _FitFirstParentData extends ContainerBoxParentData<RenderBox> {}
 
-class _RenderFitOrMerge extends RenderBox
+class _RenderFitFirst extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _FitOrMergeParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _FitOrMergeParentData> {
+        ContainerRenderObjectMixin<RenderBox, _FitFirstParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _FitFirstParentData> {
   double _maxWidth;
+  bool _expandCandidate;
   RenderBox? _activeChild;
 
-  _RenderFitOrMerge(this._maxWidth);
+  _RenderFitFirst(this._maxWidth, this._expandCandidate);
 
   set maxWidth(double value) {
     if (_maxWidth == value) return;
@@ -695,38 +580,57 @@ class _RenderFitOrMerge extends RenderBox
     markNeedsLayout();
   }
 
+  set expandCandidate(bool value) {
+    if (_expandCandidate == value) return;
+    _expandCandidate = value;
+    markNeedsLayout();
+  }
+
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! _FitOrMergeParentData) {
-      child.parentData = _FitOrMergeParentData();
+    if (child.parentData is! _FitFirstParentData) {
+      child.parentData = _FitFirstParentData();
     }
   }
 
   @override
   void performLayout() {
-    final unmerged = firstChild!;
-    final merged = (unmerged.parentData as _FitOrMergeParentData).nextSibling!;
+    var child = firstChild;
+    var index = 0;
+    final count = childCount;
 
-    unmerged.layout(
-      BoxConstraints(minHeight: 0, maxHeight: constraints.maxHeight),
-      parentUsesSize: true,
-    );
+    while (child != null) {
+      final isLast = index == count - 1;
+      if (isLast) {
+        child.layout(constraints, parentUsesSize: true);
+        _activeChild = child;
+        size = constraints.constrain(child.size);
+        return;
+      }
 
-    if (unmerged.size.width <= _maxWidth + 0.5) {
-      unmerged.layout(
-        BoxConstraints(
-          minWidth: _maxWidth,
-          maxWidth: _maxWidth,
-          maxHeight: constraints.maxHeight,
-        ),
+      child.layout(
+        BoxConstraints(minHeight: 0, maxHeight: constraints.maxHeight),
         parentUsesSize: true,
       );
-      _activeChild = unmerged;
-      size = constraints.constrain(unmerged.size);
-    } else {
-      merged.layout(constraints, parentUsesSize: true);
-      _activeChild = merged;
-      size = constraints.constrain(merged.size);
+
+      if (child.size.width <= _maxWidth + 0.5) {
+        if (_expandCandidate) {
+          child.layout(
+            BoxConstraints(
+              minWidth: _maxWidth,
+              maxWidth: _maxWidth,
+              maxHeight: constraints.maxHeight,
+            ),
+            parentUsesSize: true,
+          );
+        }
+        _activeChild = child;
+        size = constraints.constrain(child.size);
+        return;
+      }
+
+      child = (child.parentData as _FitFirstParentData).nextSibling;
+      index++;
     }
   }
 

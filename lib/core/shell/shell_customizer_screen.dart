@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/nav_bar_destinations.dart';
 import 'package:shonenx/core/shell/app_shell.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
+import 'package:shonenx/core/shell/shell_modules_editor.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -182,6 +183,19 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
         ),
         const SizedBox(height: 16),
 
+        _FieldLabel('Nav Labels'),
+        AppButtonGroup<ShellNavLabelMode>(
+          expandSegments: true,
+          selected: {shellPrefs.navLabelMode},
+          segments: ShellNavLabelMode.values
+              .map((m) => ButtonSegment(value: m, label: Text(m.label)))
+              .toList(),
+          onSelectionChanged: (sel) {
+            if (sel.isNotEmpty) notifier.setNavLabelMode(sel.first);
+          },
+        ),
+        const SizedBox(height: 16),
+
         _SliderHeader(
           label: 'Primary Bar Thickness',
           value: '${shellPrefs.primaryBar.thickness.round()} px',
@@ -294,20 +308,17 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
           const SizedBox(height: 12),
 
           _FieldLabel('Blocks'),
-          AppChipGroup(
-            spacing: 8,
-            runSpacing: 8,
-            children: ShellModule.values
-                .where((m) => m != ShellModule.spacer)
-                .map(
-                  (m) => AppChip(
-                    label: m.label,
-                    showBorder: false,
-                    selected: activeBar.has(m),
-                    onSelected: (_) => notifier.toggleBarModule(_selectedBar, m),
-                  ),
-                )
-                .toList(),
+          ShellModulesEditor(
+            modules: activeBar.modules,
+            onToggleModule: (m) => notifier.toggleBarModule(_selectedBar, m),
+            onAddSpacer: () =>
+                notifier.addBarModule(_selectedBar, ShellModule.spacer),
+            onAddStackBreak: () =>
+                notifier.addBarModule(_selectedBar, ShellModule.stackBreak),
+            onRemoveAt: (index) =>
+                notifier.removeBarModuleAt(_selectedBar, index),
+            onReorder: (oldIndex, newIndex) =>
+                notifier.reorderBarModules(_selectedBar, oldIndex, newIndex),
           ),
           const SizedBox(height: 16),
 

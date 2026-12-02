@@ -54,10 +54,13 @@ enum ShellModule {
   downloads('Downloads'),
   selectables('Media Switcher'),
   actions('Actions'),
-  spacer('Spacer');
+  spacer('Spacer'),
+  stackBreak('New Row');
 
   final String label;
   const ShellModule(this.label);
+
+  bool get isBreak => this == spacer || this == stackBreak;
 }
 
 enum ShellBarAlignment {
@@ -72,11 +75,20 @@ enum ShellBarAlignment {
 
 enum ShellStackMode {
   auto('Auto'),
-  row('Row'),
-  stack('Stack');
+  row('Inline'),
+  stack('Stacked');
 
   final String label;
   const ShellStackMode(this.label);
+}
+
+enum ShellNavLabelMode {
+  selected('Selected'),
+  always('Always'),
+  hidden('Icons Only');
+
+  final String label;
+  const ShellNavLabelMode(this.label);
 }
 
 class ShellBarConfig {
@@ -225,6 +237,7 @@ T? _nullableEnumByName<T extends Enum>(List<T> values, String? name) {
 class ShellPrefs {
   final ShellLayoutMode layoutMode;
   final ShellStyle style;
+  final ShellNavLabelMode navLabelMode;
   final double hugCurveRadius;
   final Set<int> secondaryBranches;
   final ShellBarConfig primaryBar;
@@ -252,6 +265,7 @@ class ShellPrefs {
   const ShellPrefs({
     this.layoutMode = ShellLayoutMode.floating,
     this.style = ShellStyle.material,
+    this.navLabelMode = ShellNavLabelMode.selected,
     this.hugCurveRadius = 18.0,
     this.secondaryBranches = const {0, 1, 2},
     this.primaryBar = defaultPrimaryBar,
@@ -269,6 +283,7 @@ class ShellPrefs {
   ShellPrefs copyWith({
     ShellLayoutMode? layoutMode,
     ShellStyle? style,
+    ShellNavLabelMode? navLabelMode,
     double? hugCurveRadius,
     Set<int>? secondaryBranches,
     ShellBarConfig? primaryBar,
@@ -277,6 +292,7 @@ class ShellPrefs {
     return ShellPrefs(
       layoutMode: layoutMode ?? this.layoutMode,
       style: style ?? this.style,
+      navLabelMode: navLabelMode ?? this.navLabelMode,
       hugCurveRadius: hugCurveRadius ?? this.hugCurveRadius,
       secondaryBranches: secondaryBranches ?? this.secondaryBranches,
       primaryBar: primaryBar ?? this.primaryBar,
@@ -316,11 +332,10 @@ class ShellPreset {
   static const _mobilePrimary = ShellBarConfig(
     enabled: true,
     edge: ShellEdge.bottom,
-    stackMode: ShellStackMode.stack,
     modules: [
       ShellModule.destinations,
       ShellModule.downloads,
-      ShellModule.spacer,
+      ShellModule.stackBreak,
       ShellModule.selectables,
     ],
   );

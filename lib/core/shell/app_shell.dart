@@ -6,6 +6,7 @@ import 'package:shonenx/core/router/nav_deep_links.dart';
 import 'package:shonenx/core/router/nav_startup_tasks.dart';
 import 'package:shonenx/core/shell/shell_bar.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
+import 'package:shonenx/core/shell/shell_modules.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
 import 'package:shonenx/core/utils/responsive.dart';
@@ -165,6 +166,7 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
       cs,
       layoutMode: layoutMode,
       screenWidth: screenWidth,
+      navLabelMode: shellPrefs.navLabelMode,
     );
     final navState = ref.watch(navBarProvider);
     final showSecondary =
@@ -210,13 +212,45 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
             config: entry.$2,
             effectiveEdge: edge,
             shellTheme: shellTheme,
-            shellPrefs: shellPrefs,
-            activeIndex: widget.activeIndex,
-            onDestinationTap: widget.onDestinationTap,
-            previewMode: widget.previewMode,
+            layoutMode: layoutMode,
+            hugCurveRadius: shellPrefs.hugCurveRadius,
             isHighlighted: widget.highlightedBarIndex == entry.$1,
+            moduleBuilder:
+                (
+                  ctx,
+                  module, {
+                  required vertical,
+                  required maxInlineActions,
+                  required hideGreeting,
+                }) => ShonenxShellModules.buildModule(
+                  context: ctx,
+                  ref: ref,
+                  module: module,
+                  config: entry.$2,
+                  shellTheme: shellTheme,
+                  style: shellPrefs.style,
+                  activeIndex: widget.activeIndex,
+                  onDestinationTap: widget.onDestinationTap,
+                  vertical: vertical,
+                  maxInlineActions: maxInlineActions,
+                  hideGreeting: hideGreeting,
+                  previewMode: widget.previewMode,
+                ),
+            dockedMaterialNavBuilder: (ctx) =>
+                ShonenxShellModules.buildDockedNav(
+                  context: ctx,
+                  ref: ref,
+                  config: entry.$2,
+                  effectiveEdge: edge,
+                  shellTheme: shellTheme,
+                  activeIndex: widget.activeIndex,
+                  onDestinationTap: widget.onDestinationTap,
+                  previewMode: widget.previewMode,
+                ),
           );
-          if (layoutMode == ShellLayoutMode.floating && edge.isHorizontal) {
+          if ((layoutMode == ShellLayoutMode.floating ||
+                  layoutMode == ShellLayoutMode.hug) &&
+              edge.isHorizontal) {
             return _BarHeightReporter(
               onHeightChanged: (h) => _updateBarHeight(edge, h),
               child: bar,
@@ -330,6 +364,9 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
     final leftStrip = hasLeft ? 6.0 : 0.0;
     final rightStrip = hasRight ? 6.0 : 0.0;
 
+    final topInset = hasTop ? (_measuredTopHeight ?? 64.0) : 0.0;
+    final bottomInset = hasBottom ? (_measuredBottomHeight ?? 64.0) : 0.0;
+
     return AppScaffold(
       extendBody: false,
       body: ColoredBox(
@@ -357,8 +394,6 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   color: Theme.of(context).scaffoldBackgroundColor,
                   child: Padding(
                     padding: EdgeInsets.only(
-                      top: hasTop ? 64.0 : 0.0,
-                      bottom: hasBottom ? 64.0 : 0.0,
                       left: hasLeft
                           ? activeBars[ShellEdge.left]!.$2.thickness + 10
                           : 0.0,
@@ -366,7 +401,13 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                           ? activeBars[ShellEdge.right]!.$2.thickness + 10
                           : 0.0,
                     ),
-                    child: widget.child,
+                    child: ShellFloatingInsets(
+                      insets: EdgeInsets.only(
+                        top: topInset,
+                        bottom: bottomInset,
+                      ),
+                      child: widget.child,
+                    ),
                   ),
                 ),
               ),

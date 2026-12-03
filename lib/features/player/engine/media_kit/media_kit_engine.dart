@@ -8,7 +8,9 @@ import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
+import 'package:shonenx/shared/models/video_stream.dart' as shonen_sub;
 import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
 class MediaKitEngine implements VideoEngine {
@@ -87,6 +89,8 @@ class MediaKitEngine implements VideoEngine {
     }
 
     await setPropSafe('audio-channels', prefs.audioChannel.value);
+    await setPropSafe('sub-ass-scale-with-window', 'yes');
+    await setPropSafe('sub-visibility', prefs.libassEnabled ? 'yes' : 'no');
     await setPropSafe('volume-max', '200');
 
     await setPropSafe('cache', 'yes');
@@ -336,7 +340,17 @@ class MediaKitEngine implements VideoEngine {
           subtitlePrefs.fontSize,
         );
 
-        final bool shouldShowFlutterSubtitle = !prefs.libassEnabled;
+        final shonen_sub.SubtitleTrack? activeSub = ref.watch(
+          playerControllerProvider.select((s) => s.activeSubtitle),
+        );
+        final isSubOff =
+            activeSub == null || activeSub == shonen_sub.SubtitleTrack.none;
+        final isCustomExternal =
+            subtitlePrefs.useCustomSubtitle &&
+            !isSubOff &&
+            !activeSub.url.startsWith('internal:');
+        final bool shouldShowFlutterSubtitle =
+            !prefs.libassEnabled && !isSubOff && !isCustomExternal;
 
         return ValueListenableBuilder<int>(
           valueListenable: _playerVersion,
@@ -444,8 +458,14 @@ class MediaKitEngine implements VideoEngine {
       await _player.setSubtitleTrack(target);
       if (player is NativePlayer) {
         try {
-          await player.setProperty('sub-visibility', 'yes');
-          await player.setProperty('sub-ass', 'yes');
+          await player.setProperty(
+            'sub-visibility',
+            prefs.libassEnabled ? 'yes' : 'no',
+          );
+          await player.setProperty(
+            'sub-ass',
+            prefs.libassEnabled ? 'yes' : 'no',
+          );
         } catch (_) {}
       }
     } else {
@@ -455,8 +475,14 @@ class MediaKitEngine implements VideoEngine {
       );
       if (player is NativePlayer) {
         try {
-          await player.setProperty('sub-visibility', 'yes');
-          await player.setProperty('sub-ass', 'yes');
+          await player.setProperty(
+            'sub-visibility',
+            prefs.libassEnabled ? 'yes' : 'no',
+          );
+          await player.setProperty(
+            'sub-ass',
+            prefs.libassEnabled ? 'yes' : 'no',
+          );
         } catch (_) {}
       }
     }

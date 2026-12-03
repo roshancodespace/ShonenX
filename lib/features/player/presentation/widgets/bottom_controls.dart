@@ -323,6 +323,62 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     required ThemeData theme,
     required bool isCompact,
   }) {
+    final serverLabel = (() {
+      if (widget.playerState.isUsingLocalFile) return 'Offline';
+      final server = widget.playerState.activeServer;
+      if (server == null) return 'Default';
+      if (server.id.length <= 20) return server.id;
+      final name = server.name;
+      return name.length > 24 ? '${name.substring(0, 21)}...' : name;
+    })();
+
+    final items = <AppActionItem>[
+      if ((widget.playerState.servers.length > 1 ||
+              widget.playerState.availableLocalPath != null) &&
+          !isCompact)
+        AppActionItem(
+          icon: Icons.dns_outlined,
+          label: serverLabel,
+          tooltip: 'Server',
+          onTap: () => _showServerSelector(context),
+        ),
+      if (widget.playerState.streams.length > 1 && !isCompact)
+        AppActionItem(
+          icon: Icons.hd_outlined,
+          label: trimText(
+            widget.playerState.activeStream?.displayTitle ?? 'Auto',
+            maxLength: 24,
+          ),
+          tooltip: 'Stream Quality',
+          onTap: () {
+            AppBottomSheet.showSelector<VideoStream>(
+              context: context,
+              title: 'Select Stream',
+              items: widget.playerState.streams,
+              selectedValue: widget.playerState.activeStream,
+              itemLabel: (s) => s.displayTitle,
+              onChanged: (v) => widget.controller.changeStream(v),
+            );
+          },
+        ),
+      if (Platform.isAndroid || Platform.isIOS)
+        AppActionItem(
+          icon: _isPortrait
+              ? Icons.screen_lock_landscape_outlined
+              : Icons.screen_lock_portrait_outlined,
+          tooltip: 'Toggle Orientation',
+          onTap: _toggleOrientation,
+        ),
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+        AppActionItem(
+          icon: (widget.isFullScreen ?? _isFullScreen)
+              ? Icons.fullscreen_exit_rounded
+              : Icons.fullscreen_rounded,
+          tooltip: 'Fullscreen',
+          onTap: _toggleFullScreen,
+        ),
+    ];
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -330,63 +386,14 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           playerState: widget.playerState,
           controller: widget.controller,
         ),
-
-        if ((widget.playerState.servers.length > 1 ||
-                widget.playerState.availableLocalPath != null) &&
-            !isCompact) ...[
-          PlayerBottomSheetTrigger<VideoServer>(
-            value: widget.playerState.activeServer,
-            items: widget.playerState.servers,
-            itemLabel: (s) => '[ ${trimText(s.id, maxLength: 30)} ] ${s.name}',
-            onChanged: (v) {
-              widget.controller.changeServer(v);
-            },
-            displayText: (() {
-              if (widget.playerState.isUsingLocalFile) return 'Offline';
-              final server = widget.playerState.activeServer;
-              if (server == null) return 'Default';
-              if (server.id.length <= 20) return server.id;
-              final name = server.name;
-              return name.length > 30 ? '${name.substring(0, 27)}...' : name;
-            })(),
-            onTap: () => _showServerSelector(context),
-          ),
-        ],
-
-        if (widget.playerState.streams.length > 1 && !isCompact) ...[
-          const SizedBox(width: 14),
-          PlayerBottomSheetTrigger<VideoStream>(
-            value: widget.playerState.activeStream,
-            items: widget.playerState.streams,
-            sheetTitle: 'Select Stream',
-            itemLabel: (s) => s.displayTitle,
-            onChanged: (v) {
-              widget.controller.changeStream(v);
-            },
-            displayText: trimText(
-              widget.playerState.activeStream?.displayTitle ?? 'Auto',
-              maxLength: 40,
-            ),
-          ),
-        ],
-
-        if (Platform.isAndroid || Platform.isIOS) ...[
-          const SizedBox(width: 14),
-          PlayerIconButton(
-            icon: _isPortrait
-                ? Icons.screen_lock_landscape_outlined
-                : Icons.screen_lock_portrait_outlined,
-            onTap: _toggleOrientation,
-          ),
-        ],
-
-        if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) ...[
-          const SizedBox(width: 14),
-          PlayerIconButton(
-            icon: (widget.isFullScreen ?? _isFullScreen)
-                ? Icons.fullscreen_exit_rounded
-                : Icons.fullscreen_rounded,
-            onTap: _toggleFullScreen,
+        if (items.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          AppActionButtonGroup(
+            outlined: true,
+            height: 36,
+            foregroundColor: Colors.white,
+            borderColor: Colors.white30,
+            items: items,
           ),
         ],
       ],
@@ -494,7 +501,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                       entry.value.first,
                       activeSub == entry.value.first,
                       title: entry.key,
-                      subtitle: entry.value.first.label,
+                      subtitle: _formatSubtitleOrigin(entry.value.first),
                     ),
               ],
             ),
@@ -544,11 +551,24 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     );
   }
 
+  String _formatSubtitleOrigin(SubtitleTrack sub) {
+    final origin = sub.url.startsWith('internal:') ? 'Embedded' : 'Online';
+    final label = sub.label?.trim();
+    if (label == null ||
+        label.isEmpty ||
+        label.toLowerCase() == 'auto' ||
+        label.toLowerCase() == 'default') {
+      return origin;
+    }
+    return '$origin · $label';
+  }
+
   String _resolveSubtitleItemTitle(
     SubtitleTrack sub,
     int index,
     List<SubtitleTrack> group,
   ) {
+    final origin = sub.url.startsWith('internal:') ? 'Embedded' : 'Online';
     final label = sub.label?.trim();
     if (label != null &&
         label.isNotEmpty &&
@@ -558,11 +578,11 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           .where((s) => s.label?.trim() == label)
           .length;
       if (duplicateCount > 1) {
-        return '$label (${index + 1})';
+        return '$origin · $label (${index + 1})';
       }
-      return label;
+      return '$origin · $label';
     }
-    return 'Track ${index + 1}';
+    return '$origin · Track ${index + 1}';
   }
 
   Widget _buildSubtitleTile(

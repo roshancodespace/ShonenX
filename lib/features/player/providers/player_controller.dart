@@ -163,7 +163,6 @@ class PlayerController extends Notifier<PlayerState> {
   Timer? _endingSkipCooldownTimer;
 
   bool _isDisposed = false;
-  bool _isNativeSubtitleDisabled = false;
 
   String? _currentHlsStreamId;
 
@@ -951,13 +950,9 @@ class PlayerController extends Notifier<PlayerState> {
           subtitle == null ||
           subtitle == SubtitleTrack.none ||
           subtitle.url.isEmpty) {
-        if (!_isNativeSubtitleDisabled) {
-          await _engine.setSubtitle(null);
-          _isNativeSubtitleDisabled = true;
-        }
+        await _engine.setSubtitle(null);
       } else {
         await _engine.setSubtitle(subtitle);
-        _isNativeSubtitleDisabled = false;
       }
     } catch (e) {
       state = state.copyWith(error: 'Failed to switch subtitle: $e');

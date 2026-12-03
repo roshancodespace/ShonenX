@@ -41,16 +41,17 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
       final routeAnimation =
           ModalRoute.of(context)?.animation ??
           const AlwaysStoppedAnimation(1.0);
-      final slide = Tween<Offset>(
-        begin: const Offset(1.0, 0.0),
-        end: Offset.zero,
-      ).animate(
-        CurvedAnimation(
-          parent: routeAnimation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        ),
-      );
+      final slide =
+          Tween<Offset>(
+            begin: const Offset(1.0, 0.0),
+            end: Offset.zero,
+          ).animate(
+            CurvedAnimation(
+              parent: routeAnimation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            ),
+          );
 
       return SafeArea(
         child: Material(
@@ -298,7 +299,15 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
             alignment: bottomAligned
                 ? Alignment.bottomCenter
                 : Alignment.center,
-            child: _buildPreviewText(prefs, responsiveFontSize),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final screenWidth = MediaQuery.sizeOf(context).width;
+                final ratio = screenWidth > 0
+                    ? (constraints.maxWidth / screenWidth).clamp(0.45, 1.0)
+                    : 1.0;
+                return _buildPreviewText(prefs, responsiveFontSize * ratio);
+              },
+            ),
           ),
         ],
       ),
@@ -441,7 +450,8 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
               0xFF00E5FF,
               0xFF69F0AE,
             ],
-            onChanged: (v) => notifier.updatePrefs(prefs.copyWith(fontColor: v)),
+            onChanged: (v) =>
+                notifier.updatePrefs(prefs.copyWith(fontColor: v)),
           ),
           _ColorStudioTile(
             overline: 'BACKDROP',
@@ -614,7 +624,9 @@ class _ColorStudioTileState extends State<_ColorStudioTile> {
   @override
   void initState() {
     super.initState();
-    _hexController = TextEditingController(text: _formatHex(widget.currentValue));
+    _hexController = TextEditingController(
+      text: _formatHex(widget.currentValue),
+    );
   }
 
   @override
@@ -693,7 +705,9 @@ class _ColorStudioTileState extends State<_ColorStudioTile> {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.75),
+                              color: cs.onSurfaceVariant.withValues(
+                                alpha: 0.75,
+                              ),
                             ),
                           ),
                         ],
@@ -959,10 +973,7 @@ class _InlineHsvAlphaPickerState extends State<_InlineHsvAlphaPicker> {
         const SizedBox(height: 8),
         _GradientBar(
           ratio: _hsv.alpha,
-          colors: [
-            _hsv.withAlpha(0).toColor(),
-            _hsv.withAlpha(1).toColor(),
-          ],
+          colors: [_hsv.withAlpha(0).toColor(), _hsv.withAlpha(1).toColor()],
           thumbColor: _hsv.toColor(),
           onChanged: (r) => _emit(_hsv.withAlpha(r.clamp(0.0, 1.0))),
         ),
@@ -1020,8 +1031,7 @@ class _GradientBar extends StatelessWidget {
         const height = 16.0;
         final x = (ratio.clamp(0.0, 1.0) * (width - height));
 
-        void update(Offset pos) =>
-            onChanged((pos.dx / width).clamp(0.0, 1.0));
+        void update(Offset pos) => onChanged((pos.dx / width).clamp(0.0, 1.0));
 
         return GestureDetector(
           onPanDown: (d) => update(d.localPosition),

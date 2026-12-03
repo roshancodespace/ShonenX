@@ -1272,6 +1272,31 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    ref.listen<AsyncValue<List<DownloadTask>>>(downloadTasksProvider, (
+      prev,
+      next,
+    ) {
+      final prevCompleted =
+          prev?.value
+              ?.where((t) => t.status == DownloadStatus.completed)
+              .length ??
+          0;
+      final nextCompleted =
+          next.value
+              ?.where((t) => t.status == DownloadStatus.completed)
+              .length ??
+          0;
+      if (nextCompleted != prevCompleted && mounted) {
+        setState(() => _itemsFuture = _getItems());
+      }
+    });
+
+    ref.listen<AsyncValue<DownloadPrefs>>(downloadPrefsProvider, (prev, next) {
+      if (prev?.value?.downloadPath != next.value?.downloadPath && mounted) {
+        setState(() => _itemsFuture = _getItems());
+      }
+    });
+
     return FutureBuilder<List<OfflineItem>>(
       future: _itemsFuture,
       builder: (context, snapshot) {

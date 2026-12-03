@@ -138,8 +138,7 @@ class SubtitlePrefs {
 }
 
 double getResponsiveSubtitleSize(double screenWidth, double multiplier) {
-  // Base size starts at a readable 16px and scales gently with screen width, clamped at 26px for 1.0x scale.
-  final baseSize = (14.0 + (screenWidth * 0.012)).clamp(16.0, 26.0);
+  final baseSize = (14.0 + (screenWidth * 0.015)).clamp(16.0, 32.0);
   return baseSize * multiplier;
 }
 

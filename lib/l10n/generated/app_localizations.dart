@@ -5555,6 +5555,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} Palettes'**
   String themeCountPalettes(String count);
+
+  /// Setting title for pausing playback when opening the notification shade or control panel
+  ///
+  /// In en, this message translates to:
+  /// **'Pause on Notification / Control Panel'**
+  String get playerPauseOnInactive;
+
+  /// Setting subtitle for pausing playback when opening the notification shade or control panel
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically pause playback when pulling down the notification shade or control panel'**
+  String get playerPauseOnInactiveSubtitle;
 }
 
 class _AppLocalizationsDelegate

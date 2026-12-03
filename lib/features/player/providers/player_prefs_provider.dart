@@ -36,6 +36,7 @@ class PlayerPrefsState {
   final bool showSkipButton;
   final int skipDuration;
   final BoxFit fit;
+  final bool pauseOnInactive;
 
   const PlayerPrefsState({
     this.playerType = PlayerType.mediakit,
@@ -50,6 +51,7 @@ class PlayerPrefsState {
     this.showSkipButton = true,
     this.skipDuration = 85,
     this.fit = BoxFit.contain,
+    this.pauseOnInactive = false,
   });
 
   PlayerPrefsState copyWith({
@@ -66,6 +68,7 @@ class PlayerPrefsState {
     bool? showSkipButton,
     int? skipDuration,
     BoxFit? fit,
+    bool? pauseOnInactive,
   }) {
     return PlayerPrefsState(
       playerType: playerType ?? this.playerType,
@@ -81,6 +84,7 @@ class PlayerPrefsState {
       showSkipButton: showSkipButton ?? this.showSkipButton,
       skipDuration: skipDuration ?? this.skipDuration,
       fit: fit ?? this.fit,
+      pauseOnInactive: pauseOnInactive ?? this.pauseOnInactive,
     );
   }
 
@@ -110,6 +114,7 @@ class PlayerPrefsState {
               orElse: () => BoxFit.contain,
             )
           : BoxFit.contain,
+      pauseOnInactive: map['pauseOnInactive'] ?? false,
     );
   }
 
@@ -127,6 +132,7 @@ class PlayerPrefsState {
       'showSkipButton': showSkipButton,
       'skipDuration': skipDuration,
       'fit': fit.name,
+      'pauseOnInactive': pauseOnInactive,
     };
   }
 
@@ -207,6 +213,11 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
 
   void setSkipDuration(int duration) {
     state = state.copyWith(skipDuration: duration);
+    _saveDb();
+  }
+
+  void setPauseOnInactive(bool value) {
+    state = state.copyWith(pauseOnInactive: value);
     _saveDb();
   }
 

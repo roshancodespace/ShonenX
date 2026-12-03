@@ -233,6 +233,13 @@ class PlayerSettingsScreen extends ConsumerWidget {
                   }
                 },
               ),
+              SettingsSwitchTile(
+                icon: Icons.notifications_paused_rounded,
+                title: l10n.playerPauseOnInactive,
+                subtitle: l10n.playerPauseOnInactiveSubtitle,
+                value: playerPrefs.pauseOnInactive,
+                onChanged: (val) => prefsNotifier.setPauseOnInactive(val),
+              ),
             ],
           ),
           SettingsSection(

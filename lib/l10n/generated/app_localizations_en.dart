@@ -3095,4 +3095,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String themeCountPalettes(String count) {
     return '$count Palettes';
   }
+
+  @override
+  String get playerPauseOnInactive => 'Pause on Notification / Control Panel';
+
+  @override
+  String get playerPauseOnInactiveSubtitle =>
+      'Automatically pause playback when pulling down the notification shade or control panel';
 }

@@ -22,6 +22,7 @@ import 'package:shonenx/features/player/presentation/widgets/player_controls.dar
 import 'package:shonenx/features/player/presentation/widgets/player_keyboard_listener.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/utils/player_orientation.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
@@ -87,10 +88,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       SystemUiMode.immersiveSticky,
       overlays: [],
     );
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    unawaited(PlayerOrientation.setLandscape());
   }
 
   void _initDesktopWindowState() {
@@ -129,6 +127,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.didChangeAppLifecycleState(state);
     switch (state) {
       case AppLifecycleState.inactive:
+        if (ref.read(playerPrefsProvider).pauseOnInactive) {
+          ref.read(playerControllerProvider.notifier).onAppBackgrounded();
+        }
+        break;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         ref.read(playerControllerProvider.notifier).onAppBackgrounded();
@@ -142,11 +144,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _disposeSystemUI() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    unawaited(PlayerOrientation.reset());
     applyAppImmersiveMode(_appImmersive);
   }
 

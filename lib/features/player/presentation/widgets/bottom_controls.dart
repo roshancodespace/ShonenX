@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
@@ -12,6 +12,7 @@ import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
+import 'package:shonenx/features/player/utils/player_orientation.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/shared/models/video_server.dart';
@@ -93,10 +94,10 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
 
   void _toggleOrientation() {
     setState(() => _isPortrait = !_isPortrait);
-    SystemChrome.setPreferredOrientations(
+    unawaited(
       _isPortrait
-          ? [DeviceOrientation.portraitUp]
-          : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+          ? PlayerOrientation.setPortrait()
+          : PlayerOrientation.setLandscape(),
     );
   }
 

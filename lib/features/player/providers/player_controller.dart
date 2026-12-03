@@ -902,6 +902,11 @@ class PlayerController extends Notifier<PlayerState> {
 
     state = state.copyWith(activeSubtitle: newSubtitle, error: null);
     await _applyNativeSubtitle(newSubtitle);
+    if (newSubtitle != null &&
+        newSubtitle != SubtitleTrack.none &&
+        newSubtitle.url.isNotEmpty) {
+      _checkAndTriggerAutoTranslation(newSubtitle, state.subtitles);
+    }
   }
 
   Future<void> loadLocalSubtitle(String path, String name) async {
@@ -970,30 +975,33 @@ class PlayerController extends Notifier<PlayerState> {
     }
 
     final preferred = _resolver.preferredSubtitleLang;
-    if (preferred == null ||
-        preferred == 'Off' ||
-        preferred.toLowerCase() == 'none') {
+    if (preferred == 'Off' || preferred?.toLowerCase() == 'none') {
       return;
     }
 
-    // Check if any available stream track already matches preferred language
-    final hasPreferred = availableSubs.any(
+    final targetLang = translationConfig.defaultTargetLanguage.isNotEmpty
+        ? translationConfig.defaultTargetLanguage
+        : preferred;
+    if (targetLang == null ||
+        targetLang == 'Off' ||
+        targetLang.toLowerCase() == 'none') {
+      return;
+    }
+
+    // Check if any available stream track already matches the target language.
+    final hasTargetTrack = availableSubs.any(
       (s) =>
-          s.url.isNotEmpty && _resolver.matchesLanguage(s.language, preferred),
+          s.url.isNotEmpty && _resolver.matchesLanguage(s.language, targetLang),
     );
 
-    if (!hasPreferred && activeSub.url.isNotEmpty) {
-      final targetLang = translationConfig.defaultTargetLanguage.isNotEmpty
-          ? translationConfig.defaultTargetLanguage
-          : preferred;
-
-      if (!_resolver.matchesLanguage(activeSub.language, targetLang)) {
-        unawaited(
-          ref
-              .read(runtimeSubtitleTranslationProvider.notifier)
-              .translateCurrentSubtitles(targetLang: targetLang),
-        );
-      }
+    if (!hasTargetTrack &&
+        activeSub.url.isNotEmpty &&
+        !_resolver.matchesLanguage(activeSub.language, targetLang)) {
+      unawaited(
+        ref
+            .read(runtimeSubtitleTranslationProvider.notifier)
+            .translateCurrentSubtitles(targetLang: targetLang),
+      );
     }
   }
 

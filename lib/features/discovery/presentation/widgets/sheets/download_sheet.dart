@@ -473,19 +473,15 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         ? widget.episode.number.toInt().toString()
         : widget.episode.number.toString();
 
-    var fileName = prefs.fileNameFormat == FileNameFormat.titleAndEpisode
-        ? '${widget.media.title.getPreferedTitle} - Episode $epNum.mp4'
-        : 'Episode $epNum.mp4';
+    var fileName =
+        '${prefs.formatFileName(title: widget.media.title.getPreferedTitle, number: 'Episode $epNum')}.mp4';
     fileName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
-    String targetDir = prefs.mediaRootPath(isManga: false);
-    if (prefs.createSubfolders) {
-      final animeFolderName = widget.media.title.getPreferedTitle.replaceAll(
-        RegExp(r'[\\/:*?"<>|]'),
-        '_',
-      );
-      targetDir = '$targetDir/$animeFolderName';
-    }
+    final animeFolderName = widget.media.title.getPreferedTitle.replaceAll(
+      RegExp(r'[\\/:*?"<>|]'),
+      '_',
+    );
+    final targetDir = '${prefs.mediaRootPath(isManga: false)}/$animeFolderName';
 
     final dir = Directory(targetDir);
     if (!await dir.exists()) {
@@ -562,9 +558,8 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         ? widget.episode.number.toInt().toString()
         : widget.episode.number.toString();
 
-    var fileName = prefs.fileNameFormat == FileNameFormat.titleAndEpisode
-        ? '${widget.media.title.getPreferedTitle} - Episode $epNum.mp4'
-        : 'Episode $epNum.mp4';
+    var fileName =
+        '${prefs.formatFileName(title: widget.media.title.getPreferedTitle, number: 'Episode $epNum')}.mp4';
     fileName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
     final mergedHeaders = DownloadUrlHelper.extractHeadersFromUrl(

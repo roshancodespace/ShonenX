@@ -560,17 +560,16 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           continue;
         }
 
-        var fileName = prefs.fileNameFormat == FileNameFormat.titleAndEpisode
-            ? '${widget.media.title.getPreferedTitle} - Episode $epNumStr.mp4'
-            : 'Episode $epNumStr.mp4';
+        var fileName =
+            '${prefs.formatFileName(title: widget.media.title.getPreferedTitle, number: 'Episode $epNumStr')}.mp4';
         fileName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
-        String targetDir = prefs.mediaRootPath(isManga: false);
-        if (prefs.createSubfolders) {
-          final animeFolderName = widget.media.title.getPreferedTitle
-              .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-          targetDir = '$targetDir/$animeFolderName';
-        }
+        final animeFolderName = widget.media.title.getPreferedTitle.replaceAll(
+          RegExp(r'[\\/:*?"<>|]'),
+          '_',
+        );
+        final targetDir =
+            '${prefs.mediaRootPath(isManga: false)}/$animeFolderName';
 
         final dir = Directory(targetDir);
         if (!await dir.exists()) {

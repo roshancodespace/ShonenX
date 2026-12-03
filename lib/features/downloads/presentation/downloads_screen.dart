@@ -825,6 +825,9 @@ class _DownloadedFilesTab extends ConsumerStatefulWidget {
 class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
   late Future<List<OfflineItem>> _itemsFuture;
   _OfflineFilter _filter = _OfflineFilter.anime;
+  bool _checkedLegacyMigration = false;
+
+  static const _mediaTypeFolders = {'anime', 'manga', 'movie', 'tv', 'novel'};
 
   @override
   void initState() {
@@ -856,6 +859,88 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     return total;
   }
 
+  Future<void> _checkLegacyRootItems(Directory rootDir) async {
+    final entities = await rootDir.list().toList();
+    final legacyItems = entities.where((e) {
+      final name = e.path.split('/').last;
+      if (name.startsWith('.')) return false;
+      return !(e is Directory &&
+          _mediaTypeFolders.contains(name.toLowerCase()));
+    }).toList();
+
+    if (legacyItems.isEmpty || !mounted) return;
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    await AppBottomSheet.show(
+      context: context,
+      title: 'Organize Existing Downloads',
+      titleIcon: Icons.drive_file_move_outlined,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Downloads are now organized into media-type folders (Anime/, Manga/, etc.). '
+              'Found ${legacyItems.length} item${legacyItems.length == 1 ? '' : 's'} directly in your root download folder.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Later',
+                  variant: AppButtonVariant.outlined,
+                  isExpanded: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppButton(
+                  label: 'Move to Anime/',
+                  icon: Icons.drive_file_move_rounded,
+                  isExpanded: true,
+                  onPressed: () async {
+                    Navigator.of(context).pop();
+                    final animeDir = Directory('${rootDir.path}/Anime');
+                    if (!await animeDir.exists()) {
+                      await animeDir.create(recursive: true);
+                    }
+                    for (final entity in legacyItems) {
+                      final name = entity.path.split('/').last;
+                      final targetPath = '${animeDir.path}/$name';
+                      try {
+                        await entity.rename(targetPath);
+                      } catch (_) {}
+                    }
+                    if (mounted) {
+                      setState(() {
+                        _itemsFuture = _getItems();
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
   Future<bool> _isImageChapterDir(Directory dir) async {
     await for (final entity in dir.list(recursive: false)) {
       if (entity is File && _isImageFile(entity.path)) return true;
@@ -867,6 +952,13 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     final prefs = await ref.read(downloadPrefsProvider.future);
     final rootDir = Directory(prefs.downloadPath);
     if (!await rootDir.exists()) return [];
+
+    if (!_checkedLegacyMigration) {
+      _checkedLegacyMigration = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkLegacyRootItems(rootDir);
+      });
+    }
 
     final items = <OfflineItem>[];
     final dirsToScan = <(Directory, OfflineMediaType?)>[

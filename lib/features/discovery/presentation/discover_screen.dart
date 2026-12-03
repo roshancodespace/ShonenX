@@ -15,7 +15,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/shared/widgets/unified_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 class DiscoverScreen extends ConsumerStatefulWidget {
@@ -452,12 +452,12 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               padding: EdgeInsets.fromLTRB(
                 16,
                 ShellFloatingInsets.of(context).top > 0
-                    ? ShellFloatingInsets.of(context).top + 4
+                    ? ShellFloatingInsets.of(context).top + 10
                     : 16,
                 16,
                 8,
               ),
-              child: UnifiedSearchBar(
+              child: AppSearchBar(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 autofocus: false,

@@ -23,7 +23,7 @@ import 'widgets/extension_guide_sheet.dart';
 import 'widgets/manage_repos_sheet.dart';
 import 'widgets/runtime_setup_sheet.dart';
 import 'widgets/sources_tab.dart';
-import 'package:shonenx/shared/widgets/unified_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 
 class ExtensionsSettingsScreen extends ConsumerStatefulWidget {
   final String? autoAddUrl;
@@ -460,7 +460,7 @@ class _ExtensionsSettingsScreenState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        UnifiedSearchBar(
+        AppSearchBar(
           isExpanded: _isSearching,
           expandedWidth: MediaQuery.of(context).size.width * 0.75,
           height: 52,

@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/shared/widgets/unified_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 enum LogFilterLevel {
@@ -675,7 +675,7 @@ class _LogsScreenState extends State<LogsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          UnifiedSearchBar(
+          AppSearchBar(
             controller: _searchController,
             focusNode: _searchFocusNode,
             autofocus: false,

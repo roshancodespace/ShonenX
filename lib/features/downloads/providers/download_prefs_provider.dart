@@ -86,9 +86,7 @@ enum OfflinePlaybackMode {
 
 class DownloadPrefs {
   final String downloadPath;
-  final FileNameFormat fileNameFormat;
-  final bool createSubfolders;
-  final bool separateMediaFolders;
+  final String fileNameTemplate;
   final bool useOneDM;
   final bool wifiOnly;
   final int concurrentDownloads;
@@ -100,9 +98,7 @@ class DownloadPrefs {
 
   const DownloadPrefs({
     required this.downloadPath,
-    required this.fileNameFormat,
-    this.createSubfolders = true,
-    this.separateMediaFolders = true,
+    this.fileNameTemplate = '{number}',
     this.useOneDM = false,
     this.wifiOnly = true,
     this.concurrentDownloads = 2,
@@ -113,18 +109,23 @@ class DownloadPrefs {
     this.offlinePlaybackMode = OfflinePlaybackMode.ask,
   });
 
-  /// Returns the base directory for Anime or Manga downloads.
-  String mediaRootPath({required bool isManga}) {
-    if (!separateMediaFolders) return downloadPath;
-    final sub = isManga ? 'Manga' : 'Anime';
+  /// Returns the base directory for the given media type (e.g. Anime, Manga, Movie).
+  String mediaRootPath({String? mediaType, bool isManga = false}) {
+    final sub = mediaType ?? (isManga ? 'Manga' : 'Anime');
     return '$downloadPath/$sub';
+  }
+
+  /// Formats a download filename using [fileNameTemplate].
+  String formatFileName({required String title, required String number}) {
+    return fileNameTemplate
+        .replaceAll('{title}', title)
+        .replaceAll('{number}', number)
+        .trim();
   }
 
   DownloadPrefs copyWith({
     String? downloadPath,
-    FileNameFormat? fileNameFormat,
-    bool? createSubfolders,
-    bool? separateMediaFolders,
+    String? fileNameTemplate,
     bool? useOneDM,
     bool? wifiOnly,
     int? concurrentDownloads,
@@ -136,9 +137,7 @@ class DownloadPrefs {
   }) {
     return DownloadPrefs(
       downloadPath: downloadPath ?? this.downloadPath,
-      fileNameFormat: fileNameFormat ?? this.fileNameFormat,
-      createSubfolders: createSubfolders ?? this.createSubfolders,
-      separateMediaFolders: separateMediaFolders ?? this.separateMediaFolders,
+      fileNameTemplate: fileNameTemplate ?? this.fileNameTemplate,
       useOneDM: useOneDM ?? this.useOneDM,
       wifiOnly: wifiOnly ?? this.wifiOnly,
       concurrentDownloads: concurrentDownloads ?? this.concurrentDownloads,
@@ -153,9 +152,11 @@ class DownloadPrefs {
   factory DownloadPrefs.fromMap(Map<String, dynamic> map, String defaultPath) {
     return DownloadPrefs(
       downloadPath: map['downloadPath'] ?? defaultPath,
-      fileNameFormat: FileNameFormat.fromString(map['fileNameFormat']),
-      createSubfolders: map['createSubfolders'] ?? true,
-      separateMediaFolders: map['separateMediaFolders'] ?? true,
+      fileNameTemplate:
+          map['fileNameTemplate'] as String? ??
+          (map['fileNameFormat'] == 'titleAndEpisode'
+              ? '{title} - {number}'
+              : '{number}'),
       useOneDM: map['useOneDM'] ?? false,
       wifiOnly: map['wifiOnly'] ?? true,
       concurrentDownloads: map['concurrentDownloads'] ?? 2,
@@ -172,9 +173,7 @@ class DownloadPrefs {
   Map<String, dynamic> toMap() {
     return {
       'downloadPath': downloadPath,
-      'fileNameFormat': fileNameFormat.name,
-      'createSubfolders': createSubfolders,
-      'separateMediaFolders': separateMediaFolders,
+      'fileNameTemplate': fileNameTemplate,
       'useOneDM': useOneDM,
       'wifiOnly': wifiOnly,
       'concurrentDownloads': concurrentDownloads,
@@ -195,16 +194,7 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
     final prefs = ref.read(sharedPreferencesProvider);
     final jsonStr = prefs.getString(_key);
 
-    String defaultPath = '';
-    if (Platform.isAndroid) {
-      final extDir = await getExternalStorageDirectory();
-      defaultPath = extDir != null
-          ? '${extDir.path}/ShonenX'
-          : '/storage/emulated/0/ShonenX';
-    } else {
-      final docDir = await getApplicationDocumentsDirectory();
-      defaultPath = '${docDir.path}/ShonenX/Downloads';
-    }
+    final defaultPath = await _resolveDefaultDownloadPath();
 
     if (jsonStr != null) {
       return DownloadPrefs.fromMap(jsonDecode(jsonStr), defaultPath);
@@ -212,8 +202,7 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
 
     return DownloadPrefs(
       downloadPath: defaultPath,
-      fileNameFormat: FileNameFormat.episodeOnly,
-      createSubfolders: true,
+      fileNameTemplate: '{number}',
       useOneDM: false,
       wifiOnly: true,
       concurrentDownloads: 2,
@@ -228,21 +217,16 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 
-  Future<void> setFileNameFormat(FileNameFormat format) async {
+  Future<void> setFileNameTemplate(String template) async {
+    final normalized = template.trim().isEmpty ? '{number}' : template.trim();
     final prefs = ref.read(sharedPreferencesProvider);
-    state = AsyncData(state.value!.copyWith(fileNameFormat: format));
+    state = AsyncData(state.value!.copyWith(fileNameTemplate: normalized));
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 
   Future<void> setUseOneDM(bool value) async {
     final prefs = ref.read(sharedPreferencesProvider);
     state = AsyncData(state.value!.copyWith(useOneDM: value));
-    await prefs.setString(_key, jsonEncode(state.value!.toMap()));
-  }
-
-  Future<void> setCreateSubfolders(bool value) async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    state = AsyncData(state.value!.copyWith(createSubfolders: value));
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 
@@ -276,12 +260,6 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 
-  Future<void> setSeparateMediaFolders(bool value) async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    state = AsyncData(state.value!.copyWith(separateMediaFolders: value));
-    await prefs.setString(_key, jsonEncode(state.value!.toMap()));
-  }
-
   Future<void> setMangaFormat(MangaDownloadFormat value) async {
     final prefs = ref.read(sharedPreferencesProvider);
     state = AsyncData(state.value!.copyWith(mangaFormat: value));
@@ -296,13 +274,31 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
     await prefs.setString(_key, jsonEncode(state.value!.toMap()));
   }
 
+  Future<String> _resolveDefaultDownloadPath() async {
+    if (Platform.isAndroid) {
+      final extDir = await getExternalStorageDirectory();
+      return extDir != null
+          ? '${extDir.path}/ShonenX'
+          : '/storage/emulated/0/ShonenX';
+    }
+    if (Platform.isLinux) {
+      final home = Platform.environment['HOME'];
+      final docsDir =
+          Platform.environment['XDG_DOCUMENTS_DIR'] ??
+          (home != null ? '$home/Documents' : null);
+      if (docsDir != null && docsDir.isNotEmpty) {
+        return '$docsDir/ShonenX/Downloads';
+      }
+    }
+    final docDir = await getApplicationDocumentsDirectory();
+    return '${docDir.path}/ShonenX/Downloads';
+  }
+
   Future<String> getDefaultDownloadPath() async {
     if (Platform.isAndroid) {
       return '/storage/emulated/0/Download/ShonenX';
-    } else {
-      final docDir = await getApplicationDocumentsDirectory();
-      return '${docDir.path}/ShonenX/Downloads';
     }
+    return _resolveDefaultDownloadPath();
   }
 
   Future<int> resetAndMigrateStorage({required bool moveFiles}) async {

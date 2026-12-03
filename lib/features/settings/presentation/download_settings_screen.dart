@@ -7,9 +7,9 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
+import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
-import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class DownloadSettingsScreen extends ConsumerWidget {
@@ -76,50 +76,17 @@ class DownloadSettingsScreen extends ConsumerWidget {
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
-                  child: SettingsSwitchTile(
-                    icon: Icons.create_new_folder_outlined,
-                    title: context.l10n.downloadCreateSubfolders,
-                    subtitle: context.l10n.downloadCreateSubfoldersSubtitle,
-                    value: prefs.createSubfolders,
-                    onChanged: (val) {
-                      prefsNotifier.setCreateSubfolders(val);
-                    },
-                  ),
-                ),
-                _DisableWhen(
-                  disabled: prefs.useOneDM,
-                  child: SettingsSwitchTile(
-                    icon: Icons.folder_copy_outlined,
-                    title: 'Separate Anime & Manga Folders',
-                    subtitle: 'Save under Anime/ and Manga/ inside root path',
-                    value: prefs.separateMediaFolders,
-                    onChanged: (val) {
-                      prefsNotifier.setSeparateMediaFolders(val);
-                    },
-                  ),
-                ),
-                _DisableWhen(
-                  disabled: prefs.useOneDM,
-                  child: SettingsDropdownTile<FileNameFormat>(
+                  child: SettingsActionTile(
                     icon: Icons.title_outlined,
                     title: context.l10n.downloadFileNameFormat,
                     subtitle: context.l10n.downloadPreviewFormat(
-                      _getPreviewFormat(prefs.fileNameFormat),
+                      '${prefs.formatFileName(title: 'Attack on Titan', number: 'Episode 1')}.mp4',
                     ),
-                    value: prefs.fileNameFormat,
-                    items: FileNameFormat.values
-                        .map(
-                          (f) => DropdownMenuItem(
-                            value: f,
-                            child: Text(f.displayName),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        prefsNotifier.setFileNameFormat(value);
-                      }
-                    },
+                    onTap: () => _showFileNameTemplateDialog(
+                      context,
+                      prefs,
+                      prefsNotifier,
+                    ),
                   ),
                 ),
               ],
@@ -227,26 +194,6 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
-                SettingsDropdownTile<OfflinePlaybackMode>(
-                  icon: Icons.offline_pin_outlined,
-                  title: 'When Episode is Downloaded',
-                  subtitle:
-                      'Choose how downloaded episodes open from media pages',
-                  value: prefs.offlinePlaybackMode,
-                  items: OfflinePlaybackMode.values
-                      .map(
-                        (m) => DropdownMenuItem(
-                          value: m,
-                          child: Text(m.displayName),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      prefsNotifier.setOfflinePlaybackMode(value);
-                    }
-                  },
-                ),
               ],
             ),
             SettingsSection(
@@ -306,26 +253,6 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
-                SettingsDropdownTile<OfflinePlaybackMode>(
-                  icon: Icons.offline_pin_outlined,
-                  title: 'When Episode is Downloaded',
-                  subtitle:
-                      'Choose how downloaded episodes open from media pages',
-                  value: prefs.offlinePlaybackMode,
-                  items: OfflinePlaybackMode.values
-                      .map(
-                        (m) => DropdownMenuItem(
-                          value: m,
-                          child: Text(m.displayName),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      prefsNotifier.setOfflinePlaybackMode(value);
-                    }
-                  },
-                ),
               ],
             ),
             SettingsSection(
@@ -369,18 +296,87 @@ class DownloadSettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
-        loading: () => const Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        loading: () => const Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
         error: (err, stack) => Center(child: Text('Error: $err')),
       ),
     );
   }
 
-  String _getPreviewFormat(FileNameFormat format) {
-    switch (format) {
-      case FileNameFormat.titleAndEpisode:
-        return 'Jujutsu Kaisen - Ep 12.mp4';
-      case FileNameFormat.episodeOnly:
-        return 'Ep 12.mp4';
+  Future<void> _showFileNameTemplateDialog(
+    BuildContext context,
+    DownloadPrefs prefs,
+    DownloadPrefsNotifier prefsNotifier,
+  ) async {
+    final controller = TextEditingController(text: prefs.fileNameTemplate);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final preview = controller.text
+              .replaceAll('{title}', 'Jujutsu Kaisen')
+              .replaceAll('{number}', 'Episode 12')
+              .trim();
+          return AppDialog(
+            title: context.l10n.downloadFileNameFormat,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, controller.text),
+                child: const Text('Save'),
+              ),
+            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ActionChip(
+                      label: const Text('{number}'),
+                      onPressed: () {
+                        controller.text = '{number}';
+                        setDialogState(() {});
+                      },
+                    ),
+                    ActionChip(
+                      label: const Text('{title} - {number}'),
+                      onPressed: () {
+                        controller.text = '{title} - {number}';
+                        setDialogState(() {});
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    labelText: 'Template',
+                    hintText: '{title} - {number}',
+                    helperText: 'Placeholders: {title}, {number}',
+                  ),
+                  onChanged: (_) => setDialogState(() {}),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Preview: ${preview.isEmpty ? 'Episode 12' : preview}.mp4',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    controller.dispose();
+    if (result != null) {
+      await prefsNotifier.setFileNameTemplate(result);
     }
   }
 
@@ -430,9 +426,7 @@ class _DisableWhen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!disabled) return child;
-    return IgnorePointer(
-      child: Opacity(opacity: 0.5, child: child),
-    );
+    return IgnorePointer(child: Opacity(opacity: 0.5, child: child));
   }
 }
 
@@ -649,9 +643,7 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text(
-                        context.l10n.downloadChangeLocationOnlyBtn,
-                      ),
+                      child: Text(context.l10n.downloadChangeLocationOnlyBtn),
                     ),
                   ],
                 ),

@@ -86,15 +86,13 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         ? chapter.number.toInt().toString()
         : chapter.number.toString();
 
-    final baseName = prefs.fileNameFormat == FileNameFormat.titleAndEpisode
-        ? '$mangaTitle - Chapter $chNum'
-        : 'Chapter $chNum';
+    final baseName = prefs.formatFileName(
+      title: mangaTitle,
+      number: 'Chapter $chNum',
+    );
     final safeBaseName = baseName.replaceAll(sanitize, '_');
 
-    var targetDir = prefs.mediaRootPath(isManga: true);
-    if (prefs.createSubfolders) {
-      targetDir = p.join(targetDir, mangaTitle);
-    }
+    final targetDir = p.join(prefs.mediaRootPath(isManga: true), mangaTitle);
     await Directory(targetDir).create(recursive: true);
 
     final isCbz = prefs.mangaFormat == MangaDownloadFormat.cbz;
@@ -222,9 +220,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       }
 
       final isCbz = task.mangaFormat == MangaDownloadFormat.cbz.name;
-      final workDir = Directory(
-        isCbz ? '${task.savePath}.tmp' : task.savePath,
-      );
+      final workDir = Directory(isCbz ? '${task.savePath}.tmp' : task.savePath);
       if (!await workDir.exists()) {
         await workDir.create(recursive: true);
       }
@@ -254,7 +250,8 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         dbChain = dbChain.then((_) async {
           if (_cancelledMangaTasks.contains(dbTaskId)) return;
           final current = await repo.getTaskById(dbTaskId);
-          if (current == null || _cancelledMangaTasks.contains(dbTaskId)) return;
+          if (current == null || _cancelledMangaTasks.contains(dbTaskId))
+            return;
           current.downloadedBytes = snapBytes;
           current.progress = pct;
           current.speed =

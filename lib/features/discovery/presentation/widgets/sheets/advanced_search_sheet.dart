@@ -7,7 +7,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:shonenx/shared/widgets/unified_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 
 class AdvancedSearchSheet extends ConsumerStatefulWidget {
   final String initialQuery;
@@ -110,7 +110,7 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        UnifiedSearchBar(
+        AppSearchBar(
           controller: _queryController,
           onBackPressed: () => Navigator.pop(context),
           onClearPressed: () => _queryController.clear(),
@@ -260,7 +260,7 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
             ),
             const SizedBox(height: 10),
           ],
-          UnifiedSearchBar(
+          AppSearchBar(
             controller: controller,
             onBackPressed: controller.clear,
             onClearPressed: controller.clear,

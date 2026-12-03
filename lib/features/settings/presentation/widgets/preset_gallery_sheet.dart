@@ -1,17 +1,31 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/core/shell/shell_prefs_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/preset_apply_dialog.dart';
 import 'package:shonenx/shared/models/app_theme_preset.dart';
 import 'package:shonenx/shared/models/built_in_presets.dart';
+import 'package:shonenx/shared/models/preset_repo_models.dart';
 import 'package:shonenx/shared/providers/preset_provider.dart';
+import 'package:shonenx/shared/providers/preset_repo_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 
 class PresetGallerySheet extends ConsumerStatefulWidget {
   const PresetGallerySheet({super.key});
@@ -29,13 +43,28 @@ class PresetGallerySheet extends ConsumerStatefulWidget {
 }
 
 class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
-  int _selectedSegment = 0; // 0: Curated, 1: Custom & Marketplace
+  int _selectedSegment = 0; // 0: Curated, 1: Saved, 2: Community Repos
+  PresetFormFactor? _formFactorFilter; // null = All
+  String? _downloadingRemoteId;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      final repoState = ref.read(presetRepoProvider);
+      if (repoState.currentEntries.isEmpty && !repoState.isLoading) {
+        ref.read(presetRepoProvider.notifier).refreshSelectedRepo();
+      }
+    });
+  }
+
+  bool _matchesFilter(PresetFormFactor ff) =>
+      _formFactorFilter == null || ff == _formFactorFilter;
 
   @override
   Widget build(BuildContext context) {
     final presetState = ref.watch(presetProvider);
-    final notifier = ref.read(presetProvider.notifier);
-    final theme = Theme.of(context);
+    final repoState = ref.watch(presetRepoProvider);
     final l10n = context.l10n;
 
     return Column(
@@ -46,19 +75,24 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           segments: [
             ButtonSegment(
               value: 0,
-              icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 15),
               label: Text(
                 l10n.presetsCuratedCount(BuiltInPresets.all.length.toString()),
               ),
             ),
             ButtonSegment(
               value: 1,
-              icon: const Icon(Icons.dashboard_customize_rounded, size: 16),
+              icon: const Icon(Icons.bookmark_rounded, size: 15),
               label: Text(
                 l10n.presetsCustomCount(
                   presetState.customPresets.length.toString(),
                 ),
               ),
+            ),
+            const ButtonSegment(
+              value: 2,
+              icon: Icon(Icons.public_rounded, size: 15),
+              label: Text('Repos'),
             ),
           ],
           selected: {_selectedSegment},
@@ -67,95 +101,35 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           expandSegments: true,
           height: 40,
         ),
+        const SizedBox(height: 10),
+        _buildActionChips(context),
+        const SizedBox(height: 10),
+        _buildFormFactorFilterBar(),
         const SizedBox(height: 12),
-        _buildDynamicMarketplaceActions(context, ref),
-        const SizedBox(height: 14),
         Flexible(
           child: ListView(
             shrinkWrap: true,
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              if (_selectedSegment == 0) ...[
-                Text(
-                  l10n.presetsBuiltInHeader,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AppCardGroup(
-                  padding: EdgeInsets.zero,
-                  children: BuiltInPresets.all
-                      .map(
-                        (preset) => _PresetCard(
-                          preset: preset,
-                          isActive: presetState.activePresetId == preset.id,
-                          onTap: () {
-                            notifier.applyPreset(preset);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n.presetsLoadedSnack(preset.name),
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          },
-                          onExport: () =>
-                              _showExportDialog(context, ref, preset),
-                        ),
-                      )
+              if (_selectedSegment == 0)
+                _buildLocalPresetList(
+                  context,
+                  BuiltInPresets.all
+                      .where((p) => _matchesFilter(p.formFactor))
                       .toList(),
-                ),
-              ] else ...[
-                Text(
-                  l10n.presetsCustomHeader,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (presetState.customPresets.isEmpty)
-                  AppEmptyState(
-                    icon: Icons.dashboard_customize_outlined,
-                    title: l10n.presetsNoCustomTitle,
-                    subtitle: l10n.presetsNoCustomSubtitle,
-                  )
-                else
-                  AppCardGroup(
-                    padding: EdgeInsets.zero,
-                    children: presetState.customPresets
-                        .map(
-                          (preset) => _PresetCard(
-                            preset: preset,
-                            isActive: presetState.activePresetId == preset.id,
-                            isCustom: true,
-                            onTap: () {
-                              notifier.applyPreset(preset);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n.presetsLoadedSnack(preset.name),
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            onExport: () =>
-                                _showExportDialog(context, ref, preset),
-                            onDelete: () {
-                              notifier.deleteCustomPreset(preset.id);
-                            },
-                          ),
-                        )
-                        .toList(),
-                  ),
-              ],
+                  isCustom: false,
+                )
+              else if (_selectedSegment == 1)
+                _buildLocalPresetList(
+                  context,
+                  presetState.customPresets
+                      .where((p) => _matchesFilter(p.formFactor))
+                      .toList(),
+                  isCustom: true,
+                )
+              else
+                _buildCommunityRepoSection(context, repoState),
             ],
           ),
         ),
@@ -163,33 +137,490 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
     );
   }
 
-  Widget _buildDynamicMarketplaceActions(BuildContext context, WidgetRef ref) {
-    return AppChipGroup(
+  Widget _buildActionChips(BuildContext context) {
+    final l10n = context.l10n;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          AppChip(
+            label: l10n.presetsSnapshotCurrent,
+            icon: Icons.camera_alt_outlined,
+            onTap: () => _showSnapshotDialog(context),
+          ),
+          const SizedBox(width: 8),
+          AppChip(
+            label: 'Import File',
+            icon: Icons.file_open_outlined,
+            onTap: () => _importFromFile(context),
+          ),
+          const SizedBox(width: 8),
+          AppChip(
+            label: l10n.presetsImportJson,
+            icon: Icons.data_object_rounded,
+            onTap: () => _showImportJsonDialog(context),
+          ),
+          const SizedBox(width: 8),
+          AppChip(
+            label: l10n.presetsExport,
+            icon: Icons.share_outlined,
+            onTap: () => _showExportDialog(context, null),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormFactorFilterBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          AppChip(
+            label: 'All',
+            selected: _formFactorFilter == null,
+            onSelected: (_) => setState(() => _formFactorFilter = null),
+          ),
+          const SizedBox(width: 6),
+          ...PresetFormFactor.values.map(
+            (ff) => Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: AppChip(
+                label: ff.label,
+                icon: _formFactorIcon(ff),
+                selected: _formFactorFilter == ff,
+                onSelected: (_) => setState(
+                  () => _formFactorFilter = _formFactorFilter == ff ? null : ff,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocalPresetList(
+    BuildContext context,
+    List<AppThemePreset> presets, {
+    required bool isCustom,
+  }) {
+    final l10n = context.l10n;
+    final presetState = ref.watch(presetProvider);
+    final notifier = ref.read(presetProvider.notifier);
+
+    if (presets.isEmpty) {
+      return AppEmptyState(
+        icon: isCustom ? Icons.style_outlined : Icons.filter_alt_off_outlined,
+        title: isCustom ? l10n.presetsNoCustomTitle : 'No matching presets',
+        subtitle: isCustom
+            ? l10n.presetsNoCustomSubtitle
+            : 'Try clearing the form-factor filter.',
+      );
+    }
+
+    return AppCardGroup(
+      padding: EdgeInsets.zero,
+      children: presets
+          .map(
+            (preset) => _PresetCard(
+              name: preset.name,
+              author: preset.author,
+              description: preset.description,
+              subtitleMeta:
+                  '${preset.cardStyle.displayName}${preset.shell != null ? ' • ${preset.shell!.style.label}' : ''}',
+              previewColors: preset.previewColors,
+              previewImageUrl: preset.previewImageUrl,
+              formFactor: preset.formFactor,
+              hasWallpaper: preset.hasWallpaper,
+              isActive: presetState.activePresetId == preset.id,
+              onTap: () => _handleApplyPreset(context, preset),
+              onExport: () => _showExportDialog(context, preset),
+              onDelete: isCustom
+                  ? () => notifier.deleteCustomPreset(preset.id)
+                  : null,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildCommunityRepoSection(
+    BuildContext context,
+    PresetRepoState repoState,
+  ) {
+    final repoNotifier = ref.read(presetRepoProvider.notifier);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final filtered = repoState.currentEntries
+        .where((e) => _matchesFilter(e.formFactor))
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppChip(
-          icon: Icons.bookmark_add_rounded,
-          label: context.l10n.presetsSnapshotCurrent,
-          onTap: () => _showSaveDialog(context, ref),
+        Row(
+          children: [
+            Expanded(
+              child: AppDropdown<String>(
+                value: repoState.selectedRepo.id,
+                items: repoState.repos
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.id,
+                        child: Text(
+                          r.isOfficial ? '${r.name} (Official)' : r.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (id) {
+                  if (id != null) repoNotifier.selectRepo(id);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Add Repository',
+              onPressed: () => _showAddRepoDialog(context),
+              icon: const Icon(Icons.add_rounded, size: 20),
+            ),
+            if (!repoState.selectedRepo.isOfficial) ...[
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                tooltip: 'Remove Repository',
+                onPressed: () =>
+                    repoNotifier.removeRepo(repoState.selectedRepo.id),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: cs.error,
+                ),
+              ),
+            ],
+            const SizedBox(width: 4),
+            IconButton.filledTonal(
+              tooltip: 'Refresh Repository',
+              onPressed: repoState.isLoading
+                  ? null
+                  : () => repoNotifier.refreshSelectedRepo(),
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+            ),
+          ],
         ),
-        AppChip(
-          icon: Icons.file_download_outlined,
-          label: context.l10n.presetsImportJson,
-          onTap: () => _showImportDialog(context, ref),
+        const SizedBox(height: 12),
+        if (repoState.isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: AppProgressIndicator(type: AppProgressType.circular),
+            ),
+          )
+        else if (repoState.error != null)
+          AppEmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load repository',
+            subtitle: repoState.error!,
+            action: AppButton(
+              label: 'Retry',
+              icon: Icons.refresh_rounded,
+              onPressed: () => repoNotifier.refreshSelectedRepo(),
+            ),
+          )
+        else if (filtered.isEmpty)
+          const AppEmptyState(
+            icon: Icons.palette_outlined,
+            title: 'No presets found',
+            subtitle: 'This repository has no presets matching your filter.',
+          )
+        else
+          AppCardGroup(
+            padding: EdgeInsets.zero,
+            children: filtered.map((entry) {
+              final isBusy = _downloadingRemoteId == entry.id;
+              return _PresetCard(
+                name: entry.name,
+                author: entry.author,
+                description: entry.description,
+                subtitleMeta: entry.wallpaperUrl != null
+                    ? 'With Wallpaper'
+                    : '',
+                previewColors: entry.previewColors,
+                previewImageUrl: entry.previewImageUrl,
+                formFactor: entry.formFactor,
+                hasWallpaper: entry.wallpaperUrl != null,
+                isLoading: isBusy,
+                onTap: isBusy
+                    ? null
+                    : () => _handleRemoteEntryTap(context, entry),
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _handleApplyPreset(
+    BuildContext context,
+    AppThemePreset preset,
+  ) async {
+    final applied = await PresetApplyDialog.show(context, preset);
+    if (applied == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.presetsLoadedSnack(preset.name)),
+          behavior: SnackBarBehavior.floating,
         ),
-        AppChip(
-          icon: Icons.share_outlined,
-          label: context.l10n.presetsExport,
-          onTap: () => _showExportDialog(context, ref),
+      );
+    }
+  }
+
+  Future<void> _handleRemoteEntryTap(
+    BuildContext context,
+    RemotePresetEntry entry,
+  ) async {
+    setState(() => _downloadingRemoteId = entry.id);
+    try {
+      final preset = await ref
+          .read(presetRepoProvider.notifier)
+          .downloadRemotePreset(entry);
+      if (!context.mounted) return;
+      setState(() => _downloadingRemoteId = null);
+      await _handleApplyPreset(context, preset);
+    } catch (e) {
+      if (!context.mounted) return;
+      setState(() => _downloadingRemoteId = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to download preset: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importFromFile(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['sxtheme', 'json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.single;
+      final bytes =
+          file.bytes ??
+          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      if (bytes == null) return;
+
+      final preset = await ref
+          .read(presetProvider.notifier)
+          .importPresetFromBytes(bytes, apply: false);
+      if (!context.mounted) return;
+
+      setState(() => _selectedSegment = 1);
+      await _handleApplyPreset(context, preset);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Invalid preset file: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showAddRepoDialog(BuildContext context) {
+    final urlController = TextEditingController();
+    final nameController = TextEditingController();
+
+    AppDialog.show(
+      context: context,
+      title: 'Add Preset Repository',
+      icon: const Icon(Icons.public_rounded),
+      maxWidth: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Enter a GitHub repo (e.g. owner/repo), GitHub URL, or direct raw index.json URL.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: urlController,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Repository URL or owner/repo',
+              hintText: 'roshancodespace/shonenx-presets',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: nameController,
+            decoration: InputDecoration(
+              labelText: 'Display Name (optional)',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        AppButton(
+          label: context.l10n.commonCancel,
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.pop(context),
+        ),
+        AppButton(
+          label: 'Add & Load',
+          icon: Icons.add_rounded,
+          onPressed: () {
+            final raw = urlController.text.trim();
+            if (raw.isEmpty) return;
+            ref
+                .read(presetRepoProvider.notifier)
+                .addRepo(raw, name: nameController.text.trim());
+            Navigator.pop(context);
+          },
         ),
       ],
     );
   }
 
-  void _showExportDialog(
-    BuildContext context,
-    WidgetRef ref, [
-    AppThemePreset? targetPreset,
-  ]) {
+  void _showSnapshotDialog(BuildContext context) {
+    final nameController = TextEditingController(text: 'Custom Theme');
+    final authorController = TextEditingController(text: '@user');
+    var formFactor = PresetFormFactor.both;
+    var includeWallpaper = true;
+    final l10n = context.l10n;
+
+    AppDialog.show(
+      context: context,
+      title: l10n.presetsSnapshotTitle,
+      maxWidth: 440,
+      child: StatefulBuilder(
+        builder: (context, setDialogState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: InputDecoration(
+                  labelText: l10n.presetsPresetName,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: authorController,
+                decoration: InputDecoration(
+                  labelText: l10n.presetsAuthorCreator,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Target Screen',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: 6),
+              AppButtonGroup<PresetFormFactor>(
+                segments: PresetFormFactor.values
+                    .map(
+                      (ff) => ButtonSegment(
+                        value: ff,
+                        icon: Icon(_formFactorIcon(ff), size: 15),
+                        label: Text(ff.label),
+                      ),
+                    )
+                    .toList(),
+                selected: {formFactor},
+                onSelectionChanged: (s) =>
+                    setDialogState(() => formFactor = s.first),
+                expandSegments: true,
+                height: 36,
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Include Wallpaper (Lossless)'),
+                value: includeWallpaper,
+                onChanged: (v) =>
+                    setDialogState(() => includeWallpaper = v ?? true),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  AppButton(
+                    label: l10n.commonCancel,
+                    variant: AppButtonVariant.text,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: l10n.presetsSaveSnapshot,
+                    onPressed: () async {
+                      final theme = Theme.of(context);
+                      final preset = await ref
+                          .read(presetProvider.notifier)
+                          .saveCustomPreset(
+                            name: nameController.text.trim().isEmpty
+                                ? 'Custom Snapshot'
+                                : nameController.text.trim(),
+                            author: authorController.text.trim().isEmpty
+                                ? '@user'
+                                : authorController.text.trim(),
+                            description: 'Custom user-saved theme preset.',
+                            formFactor: formFactor,
+                            includeWallpaperBytes: includeWallpaper,
+                            previewColors: [
+                              theme.colorScheme.primary.toARGB32(),
+                              theme.colorScheme.secondary.toARGB32(),
+                              theme.colorScheme.surface.toARGB32(),
+                            ],
+                          );
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        setState(() => _selectedSegment = 1);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n.presetsSavedSnapshotSnack(preset.name),
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showExportDialog(BuildContext context, AppThemePreset? targetPreset) {
+    final l10n = context.l10n;
     final nameController = TextEditingController(
       text: targetPreset?.name ?? 'My ShonenX Theme',
     );
@@ -199,409 +630,505 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
     final descController = TextEditingController(
       text: targetPreset?.description ?? 'Exported custom theme configuration.',
     );
-    final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    var formFactor = targetPreset?.formFactor ?? PresetFormFactor.both;
 
-    AppBottomSheet.show<void>(
+    AppThemePreset buildExportPreset(BuildContext ctx) {
+      final name = nameController.text.trim().isEmpty
+          ? 'My ShonenX Theme'
+          : nameController.text.trim();
+      final author = authorController.text.trim().isEmpty
+          ? 'Community'
+          : authorController.text.trim();
+      final desc = descController.text.trim().isEmpty
+          ? 'Custom ShonenX theme preset.'
+          : descController.text.trim();
+
+      if (targetPreset != null) {
+        return targetPreset.copyWith(
+          name: name,
+          author: author,
+          description: desc,
+          formFactor: formFactor,
+        );
+      }
+
+      final cs = Theme.of(ctx).colorScheme;
+      return AppThemePreset.fromStates(
+        id: 'exported_${DateTime.now().millisecondsSinceEpoch}',
+        name: name,
+        description: desc,
+        author: author,
+        formFactor: formFactor,
+        previewColors: [
+          cs.primary.toARGB32(),
+          cs.secondary.toARGB32(),
+          cs.surface.toARGB32(),
+        ],
+        themePrefs: ref.read(themePrefsProvider),
+        uiPrefs: ref.read(uiPrefsProvider),
+        shellPrefs: ref.read(shellPrefsProvider),
+      );
+    }
+
+    AppDialog.show(
       context: context,
       title: targetPreset != null
           ? l10n.presetsExportPresetTitle
           : l10n.presetsExportCurrentTitle,
-      child: Builder(
-        builder: (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              targetPreset != null
-                  ? l10n.presetsExportPresetPrompt(targetPreset.name)
-                  : l10n.presetsExportCurrentPrompt,
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: nameController,
-              decoration: InputDecoration(
-                labelText: l10n.presetsPresetName,
-                hintText: 'e.g. Neon Horizon',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: authorController,
-              decoration: InputDecoration(
-                labelText: l10n.presetsAuthorCreator,
-                hintText: 'e.g. @username or Me',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descController,
-              decoration: InputDecoration(
-                labelText: l10n.presetsDescription,
-                hintText: 'Brief summary of your theme aesthetic',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.commonCancel),
+      maxWidth: 460,
+      child: StatefulBuilder(
+        builder: (context, setDialogState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: InputDecoration(
+                  labelText: l10n.presetsPresetName,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    final author = authorController.text.trim();
-                    final desc = descController.text.trim();
-                    if (name.isEmpty) return;
-
-                    AppThemePreset exportPreset;
-                    if (targetPreset != null) {
-                      final map = targetPreset.toMap();
-                      map['name'] = name;
-                      map['author'] = author.isEmpty ? 'Community' : author;
-                      map['description'] = desc.isEmpty
-                          ? 'A ShonenX theme.'
-                          : desc;
-                      exportPreset = AppThemePreset.fromMap(map);
-                    } else {
-                      final themePrefs = ref.read(themePrefsProvider);
-                      final uiPrefs = ref.read(uiPrefsProvider);
-                      exportPreset = AppThemePreset.fromStates(
-                        id: 'custom_export_${DateTime.now().millisecondsSinceEpoch}',
-                        name: name,
-                        description: desc.isEmpty
-                            ? 'Exported custom theme.'
-                            : desc,
-                        author: author.isEmpty ? 'Community' : author,
-                        previewColors: [
-                          cs.primary.toARGB32(),
-                          cs.secondary.toARGB32(),
-                          cs.surface.toARGB32(),
-                        ],
-                        themePrefs: themePrefs,
-                        uiPrefs: uiPrefs,
-                      );
-                    }
-
-                    Clipboard.setData(
-                      ClipboardData(text: exportPreset.toJsonString()),
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          l10n.presetsCopiedSnack(name, exportPreset.author),
-                        ),
-                        behavior: SnackBarBehavior.floating,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: authorController,
+                decoration: InputDecoration(
+                  labelText: l10n.presetsAuthorCreator,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: descController,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: l10n.presetsDescription,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppButtonGroup<PresetFormFactor>(
+                segments: PresetFormFactor.values
+                    .map(
+                      (ff) => ButtonSegment(
+                        value: ff,
+                        icon: Icon(_formFactorIcon(ff), size: 15),
+                        label: Text(ff.label),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: Text(l10n.presetsCopyJson),
-                ),
-              ],
-            ),
-          ],
-        ),
+                    )
+                    .toList(),
+                selected: {formFactor},
+                onSelectionChanged: (s) =>
+                    setDialogState(() => formFactor = s.first),
+                expandSegments: true,
+                height: 36,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  AppButton(
+                    label: l10n.presetsCopyJson,
+                    variant: AppButtonVariant.outlined,
+                    icon: Icons.copy_rounded,
+                    onPressed: () {
+                      final exportPreset = buildExportPreset(context);
+                      Clipboard.setData(
+                        ClipboardData(text: exportPreset.toJsonString()),
+                      );
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n.presetsCopiedSnack(
+                              exportPreset.name,
+                              exportPreset.author,
+                            ),
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+                  ),
+                  AppButton(
+                    label: 'Export .sxtheme',
+                    icon: Icons.share_rounded,
+                    onPressed: () async {
+                      final exportPreset = buildExportPreset(context);
+                      final bytes = await ref
+                          .read(presetProvider.notifier)
+                          .exportSxThemeBytes(exportPreset);
+                      final tempDir = await getTemporaryDirectory();
+                      final safeName = exportPreset.name
+                          .toLowerCase()
+                          .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+                      final outFile = File('${tempDir.path}/$safeName.sxtheme');
+                      await outFile.writeAsBytes(bytes, flush: true);
+                      if (context.mounted) Navigator.pop(context);
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          files: [XFile(outFile.path)],
+                          subject: '${exportPreset.name}.sxtheme',
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  void _showImportDialog(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController();
+  void _showImportJsonDialog(BuildContext context) {
+    final jsonController = TextEditingController();
     final l10n = context.l10n;
-    AppBottomSheet.show<void>(
+
+    AppDialog.show(
       context: context,
       title: l10n.presetsImportTitle,
-      child: Builder(
-        builder: (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.presetsPasteBelow,
-                    style: const TextStyle(fontSize: 13),
-                  ),
+      maxWidth: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.presetsPasteBelow,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                TextButton.icon(
-                  onPressed: () async {
-                    final data = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (data != null && data.text != null) {
-                      controller.text = data.text!;
-                    }
-                  },
-                  icon: const Icon(Icons.content_paste_rounded, size: 15),
-                  label: Text(
-                    l10n.presetsPasteClipboard,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                hintText:
-                    '{\n  "name": "Marketplace Theme",\n  "author": "@username",\n  ...\n}',
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.all(12),
               ),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              AppButton(
+                label: l10n.presetsPasteClipboard,
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+                icon: Icons.paste_rounded,
+                onPressed: () async {
+                  final data = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (data?.text != null) {
+                    jsonController.text = data!.text!;
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: jsonController,
+            maxLines: 6,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            decoration: InputDecoration(
+              hintText: '{ "name": "My Theme", ... }',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.commonCancel),
-                ),
-                OutlinedButton(
-                  onPressed: () {
-                    final text = controller.text.trim();
-                    if (text.isEmpty) return;
-                    try {
-                      final preset = ref
-                          .read(presetProvider.notifier)
-                          .importPresetFromJson(text, apply: false);
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.presetsSavedNotApplied(preset.name),
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.presetsInvalidJson(e.toString()),
-                          ),
-                          backgroundColor: Theme.of(context).colorScheme.error,
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(l10n.presetsSaveOnly),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final text = controller.text.trim();
-                    if (text.isEmpty) return;
-                    try {
-                      final preset = ref
-                          .read(presetProvider.notifier)
-                          .importPresetFromJson(text, apply: true);
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.presetsInstalledApplied(preset.name),
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.presetsInvalidJson(e.toString()),
-                          ),
-                          backgroundColor: Theme.of(context).colorScheme.error,
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(l10n.presetsInstallApply),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-
-  void _showSaveDialog(BuildContext context, WidgetRef ref) {
-    final nameController = TextEditingController();
-    final authorController = TextEditingController(text: 'Me');
-    final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
-
-    AppBottomSheet.show<void>(
-      context: context,
-      title: l10n.presetsSnapshotTitle,
-      child: Builder(
-        builder: (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: InputDecoration(
-                labelText: l10n.presetsPresetName,
-                hintText: 'e.g. Neon Horizon',
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: authorController,
-              decoration: InputDecoration(
-                labelText: l10n.presetsAuthorCreator,
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.commonCancel),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    if (name.isEmpty) return;
-                    final preset = ref
-                        .read(presetProvider.notifier)
-                        .saveCustomPreset(
-                          name: name,
-                          author: authorController.text.trim().isEmpty
-                              ? 'Me'
-                              : authorController.text.trim(),
-                          description: 'Custom user-saved theme preset.',
-                          previewColors: [
-                            cs.primary.toARGB32(),
-                            cs.secondary.toARGB32(),
-                            cs.surface.toARGB32(),
-                          ],
-                        );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          l10n.presetsSavedSnapshotSnack(preset.name),
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  },
-                  child: Text(l10n.presetsSaveSnapshot),
-                ),
-              ],
-            ),
-          ],
+      actions: [
+        AppButton(
+          label: l10n.commonCancel,
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.pop(context),
         ),
-      ),
+        AppButton(
+          label: l10n.presetsSaveOnly,
+          variant: AppButtonVariant.outlined,
+          onPressed: () async {
+            final text = jsonController.text.trim();
+            if (text.isEmpty) return;
+            try {
+              final preset = await ref
+                  .read(presetProvider.notifier)
+                  .importPresetFromJson(text, apply: false);
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              setState(() => _selectedSegment = 1);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(l10n.presetsSavedNotApplied(preset.name)),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            } catch (e) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(l10n.presetsInvalidJson(e.toString())),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        ),
+        AppButton(
+          label: l10n.presetsInstallApply,
+          onPressed: () async {
+            final text = jsonController.text.trim();
+            if (text.isEmpty) return;
+            try {
+              final preset = await ref
+                  .read(presetProvider.notifier)
+                  .importPresetFromJson(text, apply: false);
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              setState(() => _selectedSegment = 1);
+              await _handleApplyPreset(context, preset);
+            } catch (e) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(l10n.presetsInvalidJson(e.toString())),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        ),
+      ],
     );
   }
 }
 
+IconData _formFactorIcon(PresetFormFactor ff) => switch (ff) {
+  PresetFormFactor.mobile => Icons.smartphone_rounded,
+  PresetFormFactor.desktop => Icons.desktop_windows_rounded,
+  PresetFormFactor.both => Icons.devices_rounded,
+};
+
 class _PresetCard extends StatelessWidget {
-  final AppThemePreset preset;
+  final String name;
+  final String author;
+  final String description;
+  final String subtitleMeta;
+  final List<int> previewColors;
+  final String? previewImageUrl;
+  final PresetFormFactor formFactor;
+  final bool hasWallpaper;
   final bool isActive;
-  final bool isCustom;
-  final VoidCallback onTap;
-  final VoidCallback onExport;
+  final bool isLoading;
+  final VoidCallback? onTap;
+  final VoidCallback? onExport;
   final VoidCallback? onDelete;
 
   const _PresetCard({
-    required this.preset,
-    required this.isActive,
-    this.isCustom = false,
-    required this.onTap,
-    required this.onExport,
+    required this.name,
+    required this.author,
+    required this.description,
+    required this.subtitleMeta,
+    required this.previewColors,
+    required this.formFactor,
+    this.previewImageUrl,
+    this.hasWallpaper = false,
+    this.isActive = false,
+    this.isLoading = false,
+    this.onTap,
+    this.onExport,
     this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final radius = AppCardScope.radiusOf(context);
+    final isClassic =
+        AppCardScope.maybeOf(context)?.style == SettingsStyle.classic;
 
-    return AppCardSurface(
+    return Material(
       color: isActive
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
-          : null,
-      padding: EdgeInsets.zero,
-      onTap: onTap,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: preset.previewColors.take(3).map((c) {
-            return Container(
-              width: 16,
-              height: 16,
-              margin: const EdgeInsets.only(right: 4),
-              decoration: BoxDecoration(
-                color: Color(c),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.4,
+          ? cs.primaryContainer.withValues(alpha: 0.35)
+          : (isClassic ? Colors.transparent : cs.surfaceContainerHigh),
+      shape: RoundedRectangleBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (previewImageUrl != null && previewImageUrl!.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 7,
+                    child: SmartImage(
+                      imageUrl: previewImageUrl!,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  // Color swatch preview
+                  SizedBox(
+                    width: 44,
+                    height: 36,
+                    child: Stack(
+                      children: [
+                        for (int i = 0; i < previewColors.take(3).length; i++)
+                          Positioned(
+                            left: i * 10.0,
+                            top: 4,
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Color(previewColors[i]),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: cs.surface,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _FormFactorBadge(formFactor: formFactor),
+                            if (hasWallpaper) ...[
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.wallpaper_rounded,
+                                size: 14,
+                                color: cs.primary,
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitleMeta.isNotEmpty
+                              ? '$subtitleMeta • $author'
+                              : author,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isLoading)
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  else ...[
+                    if (isActive)
+                      Icon(Icons.check_circle_rounded, color: cs.primary),
+                    if (onExport != null)
+                      IconButton(
+                        tooltip: context.l10n.presetsExportShareTooltip,
+                        icon: const Icon(Icons.share_outlined, size: 19),
+                        onPressed: onExport,
+                      ),
+                    if (onDelete != null)
+                      IconButton(
+                        tooltip: context.l10n.presetsDeleteTooltip,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 19,
+                          color: cs.error,
+                        ),
+                        onPressed: onDelete,
+                      ),
+                  ],
+                ],
               ),
-            );
-          }).toList(),
-        ),
-        title: Text(
-          preset.name,
-          style: TextStyle(
-            fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-            color: isActive ? theme.colorScheme.primary : null,
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
           ),
         ),
-        subtitle: Text(
-          '${preset.cardStyle.displayName} • ${preset.author}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _FormFactorBadge extends StatelessWidget {
+  final PresetFormFactor formFactor;
+
+  const _FormFactorBadge({required this.formFactor});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: cs.secondaryContainer.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _formFactorIcon(formFactor),
+            size: 11,
+            color: cs.onSecondaryContainer,
           ),
-        ),
-        trailing: AppActionButtonGroup(
-          height: 34,
-          items: [
-            AppActionItem(
-              icon: Icons.share_outlined,
-              tooltip: context.l10n.presetsExportShareTooltip,
-              onTap: onExport,
+          const SizedBox(width: 3),
+          Text(
+            formFactor.label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              color: cs.onSecondaryContainer,
+              fontWeight: FontWeight.w600,
             ),
-            if (isCustom && onDelete != null)
-              AppActionItem(
-                icon: Icons.delete_outline_rounded,
-                tooltip: context.l10n.presetsDeleteTooltip,
-                onTap: onDelete!,
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

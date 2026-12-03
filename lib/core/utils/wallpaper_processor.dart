@@ -59,6 +59,32 @@ class WallpaperProcessor {
     return newPath;
   }
 
+  /// Writes raw image [bytes] losslessly into the app's theme directory.
+  static Future<String> saveWallpaperBytes(
+    Uint8List bytes, {
+    String extension = 'png',
+  }) async {
+    clearCache();
+    final themeDir = await _getThemeDirectory();
+
+    final files = themeDir.listSync();
+    for (var file in files) {
+      if (file is File && file.path.contains('original_wallpaper_')) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+    }
+
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    final safeExt = ['png', 'jpg', 'jpeg', 'webp'].contains(ext) ? ext : 'png';
+    final newPath =
+        '${themeDir.path}/original_wallpaper_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+
+    await File(newPath).writeAsBytes(bytes, flush: true);
+    return newPath;
+  }
+
   static Future<({String processedPath, int? imageColorSeed})?> process({
     required String originalPath,
     required double blurSigma,

@@ -105,7 +105,9 @@ class SelectEpisodesStep extends ConsumerWidget {
               return Material(
                 color: isSelected
                     ? cs.primaryContainer.withValues(alpha: 0.35)
-                    : cs.surfaceContainerLow,
+                    : (isClassic
+                          ? Colors.transparent
+                          : cs.surfaceContainerHigh),
                 borderRadius: radius,
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(

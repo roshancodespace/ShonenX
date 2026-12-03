@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 
@@ -68,8 +69,14 @@ class FailedRecoveryStep extends StatelessWidget {
                           ? ep.number.toInt().toString()
                           : ep.number.toString();
 
+                      final isClassic =
+                          AppCardScope.maybeOf(context)?.style ==
+                          SettingsStyle.classic;
+
                       return Material(
-                        color: cs.surfaceContainerLow,
+                        color: isClassic
+                            ? Colors.transparent
+                            : cs.surfaceContainerHigh,
                         borderRadius: AppCardScope.radiusOf(context),
                         clipBehavior: Clip.antiAlias,
                         child: Padding(

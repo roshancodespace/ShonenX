@@ -106,7 +106,7 @@ class ShellBarConfig {
     required this.modules,
     this.alignment = ShellBarAlignment.spaceBetween,
     this.stackMode = ShellStackMode.auto,
-    this.thickness = 48.0,
+    this.thickness = 56.0,
   });
 
   bool has(ShellModule module) => modules.contains(module);
@@ -161,39 +161,43 @@ class ShellBarConfig {
 
   String encode() => jsonEncode(toJson());
 
+  factory ShellBarConfig.fromJson(Map<String, dynamic> map) {
+    final modulesRaw = (map['modules'] as List<dynamic>?) ?? const [];
+    return ShellBarConfig(
+      enabled: map['enabled'] as bool? ?? true,
+      edge: _enumByName(
+        ShellEdge.values,
+        map['edge'] as String?,
+        ShellEdge.auto,
+      ),
+      modules: modulesRaw
+          .map((e) => _nullableEnumByName(ShellModule.values, e as String?))
+          .whereType<ShellModule>()
+          .toList(),
+      alignment: _enumByName(
+        ShellBarAlignment.values,
+        map['alignment'] as String?,
+        ShellBarAlignment.spaceBetween,
+      ),
+      stackMode: _enumByName(
+        ShellStackMode.values,
+        map['stackMode'] as String?,
+        ShellStackMode.auto,
+      ),
+      thickness: ((map['thickness'] as num?)?.toDouble() ?? 56.0).clamp(
+        42.0,
+        80.0,
+      ),
+    );
+  }
+
   static ShellBarConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
 
     if (raw.startsWith('{')) {
       try {
         final map = jsonDecode(raw) as Map<String, dynamic>;
-        final modulesRaw = (map['modules'] as List<dynamic>?) ?? const [];
-        return ShellBarConfig(
-          enabled: map['enabled'] as bool? ?? true,
-          edge: _enumByName(
-            ShellEdge.values,
-            map['edge'] as String?,
-            ShellEdge.auto,
-          ),
-          modules: modulesRaw
-              .map((e) => _nullableEnumByName(ShellModule.values, e as String?))
-              .whereType<ShellModule>()
-              .toList(),
-          alignment: _enumByName(
-            ShellBarAlignment.values,
-            map['alignment'] as String?,
-            ShellBarAlignment.spaceBetween,
-          ),
-          stackMode: _enumByName(
-            ShellStackMode.values,
-            map['stackMode'] as String?,
-            ShellStackMode.auto,
-          ),
-          thickness: ((map['thickness'] as num?)?.toDouble() ?? 48.0).clamp(
-            38.0,
-            68.0,
-          ),
-        );
+        return ShellBarConfig.fromJson(map);
       } catch (_) {
         return null;
       }
@@ -298,6 +302,50 @@ class ShellPrefs {
       secondaryBranches: secondaryBranches ?? this.secondaryBranches,
       primaryBar: primaryBar ?? this.primaryBar,
       secondaryBar: secondaryBar ?? this.secondaryBar,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'layoutMode': layoutMode.name,
+    'style': style.name,
+    'navLabelMode': navLabelMode.name,
+    'hugCurveRadius': hugCurveRadius,
+    'secondaryBranches': secondaryBranches.toList(),
+    'primaryBar': primaryBar.toJson(),
+    'secondaryBar': secondaryBar.toJson(),
+  };
+
+  factory ShellPrefs.fromJson(Map<String, dynamic> map) {
+    return ShellPrefs(
+      layoutMode: _enumByName(
+        ShellLayoutMode.values,
+        map['layoutMode'] as String?,
+        ShellLayoutMode.floating,
+      ),
+      style: _enumByName(
+        ShellStyle.values,
+        map['style'] as String?,
+        ShellStyle.materialPill,
+      ),
+      navLabelMode: _enumByName(
+        ShellNavLabelMode.values,
+        map['navLabelMode'] as String?,
+        ShellNavLabelMode.selected,
+      ),
+      hugCurveRadius: ((map['hugCurveRadius'] as num?)?.toDouble() ?? 18.0)
+          .clamp(6.0, 28.0),
+      secondaryBranches: (map['secondaryBranches'] is List)
+          ? (map['secondaryBranches'] as List)
+                .whereType<num>()
+                .map((e) => e.toInt())
+                .toSet()
+          : const {0, 1, 2},
+      primaryBar: map['primaryBar'] is Map<String, dynamic>
+          ? ShellBarConfig.fromJson(map['primaryBar'] as Map<String, dynamic>)
+          : ShellPrefs.defaultPrimaryBar,
+      secondaryBar: map['secondaryBar'] is Map<String, dynamic>
+          ? ShellBarConfig.fromJson(map['secondaryBar'] as Map<String, dynamic>)
+          : ShellPrefs.defaultSecondaryBar,
     );
   }
 }

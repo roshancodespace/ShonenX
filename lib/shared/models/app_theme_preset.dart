@@ -1,8 +1,100 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+
+/// Target screen form factor a preset was designed for.
+enum PresetFormFactor {
+  mobile('Mobile'),
+  desktop('Desktop'),
+  both('Universal');
+
+  final String label;
+  const PresetFormFactor(this.label);
+
+  static PresetFormFactor fromString(String? raw) {
+    final normalized = raw?.toLowerCase().trim();
+    return switch (normalized) {
+      'mobile' || 'phone' => PresetFormFactor.mobile,
+      'desktop' || 'wide' || 'widescreen' => PresetFormFactor.desktop,
+      _ => PresetFormFactor.both,
+    };
+  }
+}
+
+/// User-selectable sections when applying a preset.
+class PresetApplyScope {
+  final bool theme;
+  final bool wallpaper;
+  final bool cardStyles;
+  final bool shell;
+
+  const PresetApplyScope({
+    this.theme = true,
+    this.wallpaper = true,
+    this.cardStyles = true,
+    this.shell = true,
+  });
+
+  bool get anySelected => theme || wallpaper || cardStyles || shell;
+
+  PresetApplyScope copyWith({
+    bool? theme,
+    bool? wallpaper,
+    bool? cardStyles,
+    bool? shell,
+  }) {
+    return PresetApplyScope(
+      theme: theme ?? this.theme,
+      wallpaper: wallpaper ?? this.wallpaper,
+      cardStyles: cardStyles ?? this.cardStyles,
+      shell: shell ?? this.shell,
+    );
+  }
+}
+
+/// Shareable wallpaper & processing configuration inside a preset.
+class PresetWallpaper {
+  final String? imageUrl;
+  final double blur;
+  final double opacity;
+  final double saturation;
+  final double brightness;
+  final int? imageColorSeed;
+
+  const PresetWallpaper({
+    this.imageUrl,
+    this.blur = 0.0,
+    this.opacity = 0.4,
+    this.saturation = 1.0,
+    this.brightness = 1.0,
+    this.imageColorSeed,
+  });
+
+  Map<String, dynamic> toMap() => {
+    if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
+    'blur': blur,
+    'opacity': opacity,
+    'saturation': saturation,
+    'brightness': brightness,
+    if (imageColorSeed != null) 'imageColorSeed': imageColorSeed,
+  };
+
+  factory PresetWallpaper.fromMap(Map<String, dynamic> map) {
+    return PresetWallpaper(
+      imageUrl: map['imageUrl']?.toString(),
+      blur: (map['blur'] as num?)?.toDouble() ?? 0.0,
+      opacity: (map['opacity'] as num?)?.toDouble() ?? 0.4,
+      saturation: (map['saturation'] as num?)?.toDouble() ?? 1.0,
+      brightness: (map['brightness'] as num?)?.toDouble() ?? 1.0,
+      imageColorSeed: AppThemePreset._parseColor(map['imageColorSeed']),
+    );
+  }
+}
 
 class AppThemePreset {
   final String id;
@@ -11,7 +103,10 @@ class AppThemePreset {
   final String author;
   final int version;
   final List<int> previewColors;
+  final PresetFormFactor formFactor;
+  final String? previewImageUrl;
 
+  // Theme & Colors
   final ThemeMode themeMode;
   final AppScheme flexScheme;
   final AppThemeVariant themeVariant;
@@ -25,35 +120,46 @@ class AppThemePreset {
   final BackgroundGradientColorPair gradientColorPair;
   final double gradientIntensity;
   final bool useNoiseOverlay;
-  final String? customBackgroundImagePath;
   final double noiseOpacity;
-  final double backgroundBlur;
-  final double backgroundImageOpacity;
   final double uiRoundness;
   final double fontScaleFactor;
   final double uiScaleFactor;
   final bool swapColors;
+  final bool useImageColors;
   final int? colorSeed;
   final int? primaryColor;
   final int? secondaryColor;
   final int? tertiaryColor;
   final int? surfaceColor;
 
+  // Processed Background / Wallpaper
+  final PresetWallpaper? wallpaper;
+  final Uint8List? embeddedWallpaperBytes;
+  final String? embeddedWallpaperExt;
+
+  // Card & List Styles
   final MediaCardStyle cardStyle;
   final ContinueWatchingStyle continueWatchingStyle;
   final ContinueReadingStyle continueReadingStyle;
   final EpisodeViewMode episodeViewMode;
-  final NavBarStyle navBarStyle;
   final HomeHeaderStyle homeHeaderStyle;
   final Map<String, bool> cardStyleWideModes;
+  final bool showCardRatings;
+  final bool showCardGenres;
+  final bool showCardYear;
+
+  // App Shell
+  final ShellPrefs? shell;
 
   const AppThemePreset({
     required this.id,
     required this.name,
     required this.description,
     required this.author,
-    this.version = 1,
+    this.version = 2,
     required this.previewColors,
+    this.formFactor = PresetFormFactor.both,
+    this.previewImageUrl,
     this.themeMode = ThemeMode.system,
     this.flexScheme = AppScheme.deepBlue,
     this.themeVariant = AppThemeVariant.classic,
@@ -67,27 +173,99 @@ class AppThemePreset {
     this.gradientColorPair = BackgroundGradientColorPair.surfaceContainer,
     this.gradientIntensity = 0.35,
     this.useNoiseOverlay = false,
-    this.customBackgroundImagePath,
     this.noiseOpacity = 0.03,
-    this.backgroundBlur = 0.0,
-    this.backgroundImageOpacity = 0.4,
     this.uiRoundness = 12.0,
     this.fontScaleFactor = 1.0,
     this.uiScaleFactor = 1.0,
     this.swapColors = false,
+    this.useImageColors = false,
     this.colorSeed,
     this.primaryColor,
     this.secondaryColor,
     this.tertiaryColor,
     this.surfaceColor,
+    this.wallpaper,
+    this.embeddedWallpaperBytes,
+    this.embeddedWallpaperExt,
     this.cardStyle = MediaCardStyle.classic,
     this.continueWatchingStyle = ContinueWatchingStyle.classic,
     this.continueReadingStyle = ContinueReadingStyle.classic,
     this.episodeViewMode = EpisodeViewMode.classic,
-    this.navBarStyle = NavBarStyle.classic,
     this.homeHeaderStyle = HomeHeaderStyle.classic,
     this.cardStyleWideModes = const {},
+    this.showCardRatings = true,
+    this.showCardGenres = true,
+    this.showCardYear = true,
+    this.shell,
   });
+
+  bool get hasWallpaper =>
+      embeddedWallpaperBytes != null ||
+      (wallpaper?.imageUrl != null && wallpaper!.imageUrl!.isNotEmpty);
+
+  AppThemePreset copyWith({
+    String? id,
+    String? name,
+    String? description,
+    String? author,
+    int? version,
+    List<int>? previewColors,
+    PresetFormFactor? formFactor,
+    String? previewImageUrl,
+    PresetWallpaper? wallpaper,
+    Uint8List? embeddedWallpaperBytes,
+    String? embeddedWallpaperExt,
+    ShellPrefs? shell,
+  }) {
+    return AppThemePreset(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      author: author ?? this.author,
+      version: version ?? this.version,
+      previewColors: previewColors ?? this.previewColors,
+      formFactor: formFactor ?? this.formFactor,
+      previewImageUrl: previewImageUrl ?? this.previewImageUrl,
+      themeMode: themeMode,
+      flexScheme: flexScheme,
+      themeVariant: themeVariant,
+      useAmoled: useAmoled,
+      useDynamic: useDynamic,
+      exclusiveScheme: exclusiveScheme,
+      blendLevel: blendLevel,
+      useGradients: useGradients,
+      gradientStyle: gradientStyle,
+      gradientDirection: gradientDirection,
+      gradientColorPair: gradientColorPair,
+      gradientIntensity: gradientIntensity,
+      useNoiseOverlay: useNoiseOverlay,
+      noiseOpacity: noiseOpacity,
+      uiRoundness: uiRoundness,
+      fontScaleFactor: fontScaleFactor,
+      uiScaleFactor: uiScaleFactor,
+      swapColors: swapColors,
+      useImageColors: useImageColors,
+      colorSeed: colorSeed,
+      primaryColor: primaryColor,
+      secondaryColor: secondaryColor,
+      tertiaryColor: tertiaryColor,
+      surfaceColor: surfaceColor,
+      wallpaper: wallpaper ?? this.wallpaper,
+      embeddedWallpaperBytes:
+          embeddedWallpaperBytes ?? this.embeddedWallpaperBytes,
+      embeddedWallpaperExt: embeddedWallpaperExt ?? this.embeddedWallpaperExt,
+      cardStyle: cardStyle,
+      continueWatchingStyle: continueWatchingStyle,
+      continueReadingStyle: continueReadingStyle,
+      episodeViewMode: episodeViewMode,
+      homeHeaderStyle: homeHeaderStyle,
+      cardStyleWideModes: cardStyleWideModes,
+      showCardRatings: showCardRatings,
+      showCardGenres: showCardGenres,
+      showCardYear: showCardYear,
+      shell: shell ?? this.shell,
+    );
+  }
 
   factory AppThemePreset.fromStates({
     required String id,
@@ -95,15 +273,35 @@ class AppThemePreset {
     required String description,
     required String author,
     required List<int> previewColors,
+    PresetFormFactor formFactor = PresetFormFactor.both,
+    String? previewImageUrl,
+    String? wallpaperUrl,
+    Uint8List? embeddedWallpaperBytes,
+    String? embeddedWallpaperExt,
     required ThemePrefsState themePrefs,
     required UiPrefState uiPrefs,
+    ShellPrefs? shellPrefs,
   }) {
+    final wp = themePrefs.wallpaperSettings;
+    final presetWallpaper = (wp != null || wallpaperUrl != null)
+        ? PresetWallpaper(
+            imageUrl: wallpaperUrl,
+            blur: wp?.blur ?? 0.0,
+            opacity: wp?.opacity ?? 0.4,
+            saturation: wp?.saturation ?? 1.0,
+            brightness: wp?.brightness ?? 1.0,
+            imageColorSeed: wp?.imageColorSeed,
+          )
+        : null;
+
     return AppThemePreset(
       id: id,
       name: name,
       description: description,
       author: author,
       previewColors: previewColors,
+      formFactor: formFactor,
+      previewImageUrl: previewImageUrl,
       themeMode: themePrefs.themeMode,
       flexScheme: themePrefs.flexScheme,
       themeVariant: themePrefs.themeVariant,
@@ -117,24 +315,30 @@ class AppThemePreset {
       gradientColorPair: themePrefs.gradientColorPair,
       gradientIntensity: themePrefs.gradientIntensity,
       useNoiseOverlay: themePrefs.useNoiseOverlay,
-      customBackgroundImagePath: themePrefs.customBackgroundImagePath,
       noiseOpacity: themePrefs.noiseOpacity,
       uiRoundness: themePrefs.uiRoundness,
       fontScaleFactor: themePrefs.fontScaleFactor,
       uiScaleFactor: themePrefs.uiScaleFactor,
       swapColors: themePrefs.swapColors,
+      useImageColors: themePrefs.useImageColors,
       colorSeed: themePrefs.colorSeed,
       primaryColor: themePrefs.primaryColor,
       secondaryColor: themePrefs.secondaryColor,
       tertiaryColor: themePrefs.tertiaryColor,
       surfaceColor: themePrefs.surfaceColor,
+      wallpaper: presetWallpaper,
+      embeddedWallpaperBytes: embeddedWallpaperBytes,
+      embeddedWallpaperExt: embeddedWallpaperExt,
       cardStyle: uiPrefs.cardStyle,
       continueWatchingStyle: uiPrefs.continueWatchingStyle,
       continueReadingStyle: uiPrefs.continueReadingStyle,
       episodeViewMode: uiPrefs.episodeViewMode,
-      navBarStyle: uiPrefs.navBarStyle,
       homeHeaderStyle: uiPrefs.homeHeaderStyle,
       cardStyleWideModes: uiPrefs.cardStyleWideModes,
+      showCardRatings: uiPrefs.showCardRatings,
+      showCardGenres: uiPrefs.showCardGenres,
+      showCardYear: uiPrefs.showCardYear,
+      shell: shellPrefs,
     );
   }
 
@@ -154,19 +358,12 @@ class AppThemePreset {
       gradientColorPair: gradientColorPair,
       gradientIntensity: gradientIntensity,
       useNoiseOverlay: useNoiseOverlay,
-      wallpaperSettings: customBackgroundImagePath == null
-          ? null
-          : WallpaperSettings(
-              imagePath: customBackgroundImagePath!,
-              opacity: backgroundImageOpacity,
-              blur: backgroundBlur,
-            ),
-      clearWallpaperSettings: customBackgroundImagePath == null,
       noiseOpacity: noiseOpacity,
       uiRoundness: uiRoundness,
       fontScaleFactor: fontScaleFactor,
       uiScaleFactor: uiScaleFactor,
       swapColors: swapColors,
+      useImageColors: useImageColors,
       colorSeed: colorSeed,
       clearColorSeed: colorSeed == null,
       primaryColor: primaryColor,
@@ -186,12 +383,14 @@ class AppThemePreset {
       continueWatchingStyle: continueWatchingStyle,
       continueReadingStyle: continueReadingStyle,
       episodeViewMode: episodeViewMode,
-      navBarStyle: navBarStyle,
       homeHeaderStyle: homeHeaderStyle,
       cardStyleWideModes: {
         ...current.cardStyleWideModes,
         ...cardStyleWideModes,
       },
+      showCardRatings: showCardRatings,
+      showCardGenres: showCardGenres,
+      showCardYear: showCardYear,
     );
   }
 
@@ -203,39 +402,44 @@ class AppThemePreset {
       'author': author,
       'version': version,
       'previewColors': previewColors,
-      'themeMode': themeMode.index,
+      'formFactor': formFactor.name,
+      if (previewImageUrl != null && previewImageUrl!.isNotEmpty)
+        'previewImageUrl': previewImageUrl,
+      'themeMode': themeMode.name,
       'flexScheme': flexScheme.name,
       'themeVariant': themeVariant.name,
       'useAmoled': useAmoled,
       'useDynamic': useDynamic,
-      'exclusiveScheme': exclusiveScheme,
+      if (exclusiveScheme != null) 'exclusiveScheme': exclusiveScheme,
       'blendLevel': blendLevel,
       'useGradients': useGradients,
-      'gradientStyle': gradientStyle.index,
-      'gradientDirection': gradientDirection.index,
-      'gradientColorPair': gradientColorPair.index,
+      'gradientStyle': gradientStyle.name,
+      'gradientDirection': gradientDirection.name,
+      'gradientColorPair': gradientColorPair.name,
       'gradientIntensity': gradientIntensity,
       'useNoiseOverlay': useNoiseOverlay,
-      'customBackgroundImagePath': customBackgroundImagePath,
       'noiseOpacity': noiseOpacity,
-      'backgroundBlur': backgroundBlur,
-      'backgroundImageOpacity': backgroundImageOpacity,
       'uiRoundness': uiRoundness,
       'fontScaleFactor': fontScaleFactor,
       'uiScaleFactor': uiScaleFactor,
       'swapColors': swapColors,
+      'useImageColors': useImageColors,
       if (colorSeed != null) 'colorSeed': colorSeed,
       if (primaryColor != null) 'primaryColor': primaryColor,
       if (secondaryColor != null) 'secondaryColor': secondaryColor,
       if (tertiaryColor != null) 'tertiaryColor': tertiaryColor,
       if (surfaceColor != null) 'surfaceColor': surfaceColor,
+      if (wallpaper != null) 'wallpaper': wallpaper!.toMap(),
       'cardStyle': cardStyle.name,
       'continueWatchingStyle': continueWatchingStyle.name,
       'continueReadingStyle': continueReadingStyle.name,
       'episodeViewMode': episodeViewMode.name,
-      'navBarStyle': navBarStyle.name,
       'homeHeaderStyle': homeHeaderStyle.name,
       'cardStyleWideModes': cardStyleWideModes,
+      'showCardRatings': showCardRatings,
+      'showCardGenres': showCardGenres,
+      'showCardYear': showCardYear,
+      if (shell != null) 'shell': shell!.toJson(),
     };
   }
 
@@ -244,14 +448,44 @@ class AppThemePreset {
     if (val is int) return val;
     if (val is num) return val.toInt();
     if (val is String) {
-      String hex = val.trim().replaceAll('#', '');
+      var hex = val.trim().replaceFirst('#', '');
+      if (hex.toLowerCase().startsWith('0x')) {
+        hex = hex.substring(2);
+      }
       if (hex.length == 6) hex = 'FF$hex';
       return int.tryParse(hex, radix: 16);
     }
     return null;
   }
 
+  static T _parseEnum<T extends Enum>(
+    List<T> values,
+    dynamic raw,
+    T fallback,
+  ) {
+    if (raw is int && raw >= 0 && raw < values.length) return values[raw];
+    if (raw is String) {
+      return values.where((e) => e.name == raw).firstOrNull ?? fallback;
+    }
+    return fallback;
+  }
+
   factory AppThemePreset.fromMap(Map<String, dynamic> map) {
+    PresetWallpaper? parsedWallpaper;
+    if (map['wallpaper'] is Map<String, dynamic>) {
+      parsedWallpaper = PresetWallpaper.fromMap(
+        map['wallpaper'] as Map<String, dynamic>,
+      );
+    } else if (map['customBackgroundImagePath'] != null ||
+        map['backgroundBlur'] != null ||
+        map['backgroundImageOpacity'] != null) {
+      parsedWallpaper = PresetWallpaper(
+        imageUrl: map['customBackgroundImagePath']?.toString(),
+        blur: (map['backgroundBlur'] as num?)?.toDouble() ?? 0.0,
+        opacity: (map['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.4,
+      );
+    }
+
     return AppThemePreset(
       id:
           map['id']?.toString() ??
@@ -260,103 +494,98 @@ class AppThemePreset {
       description:
           map['description']?.toString() ?? 'An imported theme preset.',
       author: map['author']?.toString() ?? 'Community',
-      version: (map['version'] as num?)?.toInt() ?? 1,
+      version: (map['version'] as num?)?.toInt() ?? 2,
       previewColors:
           (map['previewColors'] as List<dynamic>?)
-              ?.map((e) => (e as num).toInt())
+              ?.map(_parseColor)
+              .whereType<int>()
               .toList() ??
           [0xFF3D5AFE, 0xFF00E676, 0xFF1E1E2E],
-      themeMode:
-          ThemeMode.values[(map['themeMode'] as num?)?.toInt().clamp(
-                0,
-                ThemeMode.values.length - 1,
-              ) ??
-              ThemeMode.system.index],
-      flexScheme: AppScheme.values.firstWhere(
-        (e) => e.name == map['flexScheme'] || e.index == map['flexScheme'],
-        orElse: () => AppScheme.custom,
+      formFactor: PresetFormFactor.fromString(map['formFactor']?.toString()),
+      previewImageUrl: map['previewImageUrl']?.toString(),
+      themeMode: _parseEnum(
+        ThemeMode.values,
+        map['themeMode'],
+        ThemeMode.system,
       ),
-      themeVariant: () {
-        final val = map['themeVariant'];
-        if (val is int) {
-          if (val >= 0 && val < AppThemeVariant.values.length) {
-            return AppThemeVariant.values[val];
-          }
-          if (val == 2) return AppThemeVariant.tonalSpot;
-          if (val == 3) return AppThemeVariant.fidelity;
-          if (val == 8) return AppThemeVariant.vibrant;
-          if (val == 12) return AppThemeVariant.vivid;
-        } else if (val is String) {
-          return AppThemeVariant.values.firstWhere(
-            (e) => e.name == val,
-            orElse: () => AppThemeVariant.classic,
-          );
-        }
-        return AppThemeVariant.classic;
-      }(),
+      flexScheme: _parseEnum(
+        AppScheme.values,
+        map['flexScheme'],
+        AppScheme.custom,
+      ),
+      themeVariant: _parseEnum(
+        AppThemeVariant.values,
+        map['themeVariant'],
+        AppThemeVariant.classic,
+      ),
       useAmoled: map['useAmoled'] == true,
       useDynamic: map['useDynamic'] == true,
       exclusiveScheme: map['exclusiveScheme']?.toString(),
       blendLevel: (map['blendLevel'] as num?)?.toInt() ?? 10,
       useGradients: map['useGradients'] == true,
-      gradientStyle:
-          BackgroundGradientStyle.values[(map['gradientStyle'] as num?)
-                  ?.toInt()
-                  .clamp(0, BackgroundGradientStyle.values.length - 1) ??
-              BackgroundGradientStyle.linear.index],
-      gradientDirection:
-          BackgroundGradientDirection.values[(map['gradientDirection'] as num?)
-                  ?.toInt()
-                  .clamp(0, BackgroundGradientDirection.values.length - 1) ??
-              BackgroundGradientDirection.diagonalUp.index],
-      gradientColorPair:
-          BackgroundGradientColorPair.values[(map['gradientColorPair'] as num?)
-                  ?.toInt()
-                  .clamp(0, BackgroundGradientColorPair.values.length - 1) ??
-              BackgroundGradientColorPair.surfaceContainer.index],
+      gradientStyle: _parseEnum(
+        BackgroundGradientStyle.values,
+        map['gradientStyle'],
+        BackgroundGradientStyle.linear,
+      ),
+      gradientDirection: _parseEnum(
+        BackgroundGradientDirection.values,
+        map['gradientDirection'],
+        BackgroundGradientDirection.diagonalUp,
+      ),
+      gradientColorPair: _parseEnum(
+        BackgroundGradientColorPair.values,
+        map['gradientColorPair'],
+        BackgroundGradientColorPair.surfaceContainer,
+      ),
       gradientIntensity: (map['gradientIntensity'] as num?)?.toDouble() ?? 0.35,
       useNoiseOverlay: map['useNoiseOverlay'] == true,
-      customBackgroundImagePath: map['customBackgroundImagePath']?.toString(),
       noiseOpacity: (map['noiseOpacity'] as num?)?.toDouble() ?? 0.03,
-      backgroundBlur: (map['backgroundBlur'] as num?)?.toDouble() ?? 0.0,
-      backgroundImageOpacity:
-          (map['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.4,
       uiRoundness: (map['uiRoundness'] as num?)?.toDouble() ?? 12.0,
       fontScaleFactor: (map['fontScaleFactor'] as num?)?.toDouble() ?? 1.0,
       uiScaleFactor: (map['uiScaleFactor'] as num?)?.toDouble() ?? 1.0,
       swapColors: map['swapColors'] == true,
+      useImageColors: map['useImageColors'] == true,
       colorSeed: _parseColor(map['colorSeed'] ?? map['seedColor']),
       primaryColor: _parseColor(map['primaryColor'] ?? map['primary']),
       secondaryColor: _parseColor(map['secondaryColor'] ?? map['secondary']),
       tertiaryColor: _parseColor(map['tertiaryColor'] ?? map['tertiary']),
       surfaceColor: _parseColor(map['surfaceColor'] ?? map['surface']),
-      cardStyle: MediaCardStyle.values.firstWhere(
-        (e) => e.name == map['cardStyle'],
-        orElse: () => MediaCardStyle.classic,
+      wallpaper: parsedWallpaper,
+      cardStyle: _parseEnum(
+        MediaCardStyle.values,
+        map['cardStyle'],
+        MediaCardStyle.classic,
       ),
-      continueWatchingStyle: ContinueWatchingStyle.values.firstWhere(
-        (e) => e.name == map['continueWatchingStyle'],
-        orElse: () => ContinueWatchingStyle.classic,
+      continueWatchingStyle: _parseEnum(
+        ContinueWatchingStyle.values,
+        map['continueWatchingStyle'],
+        ContinueWatchingStyle.classic,
       ),
-      continueReadingStyle: ContinueReadingStyle.values.firstWhere(
-        (e) => e.name == map['continueReadingStyle'],
-        orElse: () => ContinueReadingStyle.classic,
+      continueReadingStyle: _parseEnum(
+        ContinueReadingStyle.values,
+        map['continueReadingStyle'],
+        ContinueReadingStyle.classic,
       ),
-      episodeViewMode: EpisodeViewMode.values.firstWhere(
-        (e) => e.name == map['episodeViewMode'],
-        orElse: () => EpisodeViewMode.classic,
+      episodeViewMode: _parseEnum(
+        EpisodeViewMode.values,
+        map['episodeViewMode'],
+        EpisodeViewMode.classic,
       ),
-      navBarStyle: NavBarStyle.values.firstWhere(
-        (e) => e.name == map['navBarStyle'],
-        orElse: () => NavBarStyle.classic,
-      ),
-      homeHeaderStyle: HomeHeaderStyle.values.firstWhere(
-        (e) => e.name == map['homeHeaderStyle'],
-        orElse: () => HomeHeaderStyle.classic,
+      homeHeaderStyle: _parseEnum(
+        HomeHeaderStyle.values,
+        map['homeHeaderStyle'],
+        HomeHeaderStyle.classic,
       ),
       cardStyleWideModes: (map['cardStyleWideModes'] is Map)
           ? Map<String, bool>.from(map['cardStyleWideModes'] as Map)
           : const {},
+      showCardRatings: map['showCardRatings'] ?? true,
+      showCardGenres: map['showCardGenres'] ?? true,
+      showCardYear: map['showCardYear'] ?? true,
+      shell: map['shell'] is Map<String, dynamic>
+          ? ShellPrefs.fromJson(map['shell'] as Map<String, dynamic>)
+          : null,
     );
   }
 

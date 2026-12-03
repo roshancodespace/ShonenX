@@ -1,8 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/network/http_client.dart';
+import 'package:shonenx/core/shell/shell_prefs_provider.dart';
+import 'package:shonenx/core/utils/wallpaper_processor.dart';
 import 'package:shonenx/shared/models/app_theme_preset.dart';
 import 'package:shonenx/shared/models/built_in_presets.dart';
+import 'package:shonenx/shared/models/sxtheme_codec.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -49,12 +56,12 @@ class PresetNotifier extends Notifier<PresetState> {
   @override
   PresetState build() {
     final prefsJson = _storage.getString(_presetsKey);
-
     List<AppThemePreset> loaded = [];
+
     if (prefsJson != null) {
       try {
-        final List<dynamic> list = jsonDecode(prefsJson) as List<dynamic>;
-        loaded = list
+        final List<dynamic> decoded = jsonDecode(prefsJson) as List<dynamic>;
+        loaded = decoded
             .map((item) => AppThemePreset.fromMap(item as Map<String, dynamic>))
             .toList();
       } catch (_) {}
@@ -63,38 +70,130 @@ class PresetNotifier extends Notifier<PresetState> {
     return PresetState(customPresets: loaded, activePresetId: null);
   }
 
-  void applyPreset(AppThemePreset preset) {
-    // Apply to Theme preferences
+  /// Applies [preset] selectively according to [scope].
+  Future<void> applyPreset(
+    AppThemePreset preset, {
+    PresetApplyScope scope = const PresetApplyScope(),
+  }) async {
+    if (!scope.anySelected) return;
+
     final themeNotifier = ref.read(themePrefsProvider.notifier);
-    themeNotifier.updateTheme((current) => preset.applyToThemePrefs(current));
-
-    // Apply to UI & Widget preferences including wide mode
     final uiNotifier = ref.read(uiPrefsProvider.notifier);
-    uiNotifier.updateUiPrefs((current) => preset.applyToUiPrefs(current));
 
-    // No tracking of active preset per user request (pure preset loader)
+    if (scope.theme) {
+      themeNotifier.updateTheme((current) => preset.applyToThemePrefs(current));
+    }
+
+    if (scope.wallpaper) {
+      await _applyWallpaperFromPreset(preset, themeNotifier);
+    }
+
+    if (scope.cardStyles) {
+      uiNotifier.updateUiPrefs((current) => preset.applyToUiPrefs(current));
+    }
+
+    if (scope.shell && preset.shell != null) {
+      ref.read(shellPrefsProvider.notifier).restore(preset.shell!);
+    }
+
     state = state.copyWith(clearActivePresetId: true);
-    _saveDb();
   }
 
-  AppThemePreset saveCustomPreset({
+  Future<void> _applyWallpaperFromPreset(
+    AppThemePreset preset,
+    ThemePrefsNotifier themeNotifier,
+  ) async {
+    Uint8List? imageBytes = preset.embeddedWallpaperBytes;
+    String ext = preset.embeddedWallpaperExt ?? 'png';
+
+    if (imageBytes == null &&
+        preset.wallpaper?.imageUrl != null &&
+        preset.wallpaper!.imageUrl!.isNotEmpty) {
+      final url = preset.wallpaper!.imageUrl!;
+      final http = ref.read(httpClientProvider);
+      final resp = await http.get(url);
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        imageBytes = resp.bodyBytes;
+        final uriPath = Uri.tryParse(url)?.path ?? '';
+        final candidateExt = uriPath.split('.').last.toLowerCase();
+        if (['png', 'jpg', 'jpeg', 'webp'].contains(candidateExt)) {
+          ext = candidateExt;
+        }
+      }
+    }
+
+    if (imageBytes == null || imageBytes.isEmpty) {
+      if (preset.wallpaper == null) {
+        themeNotifier.updateTheme(
+          (c) => c.copyWith(clearWallpaperSettings: true),
+        );
+      }
+      return;
+    }
+
+    final originalPath = await WallpaperProcessor.saveWallpaperBytes(
+      imageBytes,
+      extension: ext,
+    );
+
+    final wp = preset.wallpaper ?? const PresetWallpaper();
+    final processed = await WallpaperProcessor.process(
+      originalPath: originalPath,
+      blurSigma: wp.blur,
+      saturation: wp.saturation,
+      brightness: wp.brightness,
+    );
+
+    themeNotifier.updateTheme(
+      (c) => c.copyWith(
+        wallpaperSettings: WallpaperSettings(
+          imagePath: originalPath,
+          processedPath: processed?.processedPath,
+          blur: wp.blur,
+          opacity: wp.opacity,
+          saturation: wp.saturation,
+          brightness: wp.brightness,
+          imageColorSeed: wp.imageColorSeed ?? processed?.imageColorSeed,
+        ),
+      ),
+    );
+  }
+
+  /// Captures current Theme, Wallpaper, Card Styles, and Shell into a custom preset.
+  Future<AppThemePreset> saveCustomPreset({
     required String name,
     required String author,
     required String description,
     required List<int> previewColors,
-  }) {
+    PresetFormFactor formFactor = PresetFormFactor.both,
+    bool includeWallpaperBytes = true,
+  }) async {
     final themePrefs = ref.read(themePrefsProvider);
     final uiPrefs = ref.read(uiPrefsProvider);
+    final shellPrefs = ref.read(shellPrefsProvider);
 
-    final id = 'custom_theme_${DateTime.now().millisecondsSinceEpoch}';
+    Uint8List? wallpaperBytes;
+    String? wallpaperExt;
+    if (includeWallpaperBytes && themePrefs.wallpaperSettings != null) {
+      final file = File(themePrefs.wallpaperSettings!.imagePath);
+      if (await file.exists()) {
+        wallpaperBytes = await file.readAsBytes();
+        wallpaperExt = file.path.split('.').last.toLowerCase();
+      }
+    }
+
     final newPreset = AppThemePreset.fromStates(
-      id: id,
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
       name: name,
       description: description,
       author: author,
       previewColors: previewColors,
+      formFactor: formFactor,
+      embeddedWallpaperBytes: wallpaperBytes,
+      embeddedWallpaperExt: wallpaperExt,
       themePrefs: themePrefs,
       uiPrefs: uiPrefs,
+      shellPrefs: shellPrefs,
     );
 
     final updatedList = [...state.customPresets, newPreset];
@@ -102,18 +201,63 @@ class PresetNotifier extends Notifier<PresetState> {
       customPresets: updatedList,
       clearActivePresetId: true,
     );
-    _saveDb();
+    _savePresets();
     return newPreset;
   }
 
-  AppThemePreset importPresetFromJson(String jsonString, {bool apply = true}) {
+  /// Encodes [preset] (or current state) into lossless `.sxtheme` bytes.
+  Future<Uint8List> exportSxThemeBytes(AppThemePreset preset) async {
+    Uint8List? bytes = preset.embeddedWallpaperBytes;
+    String ext = preset.embeddedWallpaperExt ?? 'png';
+
+    if (bytes == null) {
+      final currentWp = ref.read(themePrefsProvider).wallpaperSettings;
+      if (currentWp != null) {
+        final file = File(currentWp.imagePath);
+        if (await file.exists()) {
+          bytes = await file.readAsBytes();
+          ext = file.path.split('.').last.toLowerCase();
+        }
+      }
+    }
+
+    return SxThemeCodec.encode(
+      preset,
+      wallpaperBytes: bytes,
+      wallpaperExtension: ext,
+    );
+  }
+
+  Future<AppThemePreset> importPresetFromJson(
+    String jsonString, {
+    bool apply = true,
+    PresetApplyScope scope = const PresetApplyScope(),
+  }) async {
     final preset = AppThemePreset.fromJsonString(jsonString);
-    // Check if a preset with same ID exists, if so replace or generate new ID
+    await _saveImportedPreset(preset, apply: apply, scope: scope);
+    return preset;
+  }
+
+  Future<AppThemePreset> importPresetFromBytes(
+    Uint8List bytes, {
+    bool apply = true,
+    PresetApplyScope scope = const PresetApplyScope(),
+  }) async {
+    final preset = SxThemeCodec.decode(bytes);
+    await _saveImportedPreset(preset, apply: apply, scope: scope);
+    return preset;
+  }
+
+  Future<void> _saveImportedPreset(
+    AppThemePreset preset, {
+    required bool apply,
+    required PresetApplyScope scope,
+  }) async {
     final existingIndex = state.customPresets.indexWhere(
       (p) => p.id == preset.id,
     );
-    List<AppThemePreset> updatedList;
-    if (existingIndex >= 0) {
+    final List<AppThemePreset> updatedList;
+    if (existingIndex != -1) {
       updatedList = [...state.customPresets];
       updatedList[existingIndex] = preset;
     } else {
@@ -121,12 +265,11 @@ class PresetNotifier extends Notifier<PresetState> {
     }
 
     state = state.copyWith(customPresets: updatedList);
+    _savePresets();
+
     if (apply) {
-      applyPreset(preset);
-    } else {
-      _saveDb();
+      await applyPreset(preset, scope: scope);
     }
-    return preset;
   }
 
   void deleteCustomPreset(String id) {
@@ -135,7 +278,7 @@ class PresetNotifier extends Notifier<PresetState> {
       customPresets: updatedList,
       clearActivePresetId: state.activePresetId == id,
     );
-    _saveDb();
+    _savePresets();
   }
 
   void clearActivePresetMark() {
@@ -144,7 +287,7 @@ class PresetNotifier extends Notifier<PresetState> {
     }
   }
 
-  void _saveDb() {
+  void _savePresets() {
     final jsonList = state.customPresets.map((p) => p.toMap()).toList();
     _storage.setString(_presetsKey, jsonEncode(jsonList));
     _storage.remove('app_active_preset_id');

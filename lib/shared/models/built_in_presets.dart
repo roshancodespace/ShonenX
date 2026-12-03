@@ -67,7 +67,6 @@ class BuiltInPresets {
       continueReadingStyle: ContinueReadingStyle.editorial,
       cardStyleWideModes: const {'cw_editorial': true, 'cr_editorial': true},
       episodeViewMode: EpisodeViewMode.classic,
-      navBarStyle: NavBarStyle.frosted,
       homeHeaderStyle: HomeHeaderStyle.prominent,
     ),
     AppThemePreset(
@@ -94,7 +93,6 @@ class BuiltInPresets {
       continueWatchingStyle: ContinueWatchingStyle.editorial,
       continueReadingStyle: ContinueReadingStyle.editorial,
       episodeViewMode: EpisodeViewMode.classic,
-      navBarStyle: NavBarStyle.frosted,
       homeHeaderStyle: HomeHeaderStyle.minimal,
     ),
     AppThemePreset(
@@ -146,7 +144,6 @@ class BuiltInPresets {
       continueReadingStyle: ContinueReadingStyle.material,
       cardStyleWideModes: const {'cw_material': true},
       episodeViewMode: EpisodeViewMode.classic,
-      navBarStyle: NavBarStyle.docked,
       homeHeaderStyle: HomeHeaderStyle.material,
     ),
     AppThemePreset(
@@ -170,7 +167,6 @@ class BuiltInPresets {
       continueWatchingStyle: ContinueWatchingStyle.cinematic,
       continueReadingStyle: ContinueReadingStyle.compact,
       episodeViewMode: EpisodeViewMode.classic,
-      navBarStyle: NavBarStyle.minimal,
       homeHeaderStyle: HomeHeaderStyle.minimal,
     ),
     AppThemePreset(
@@ -193,7 +189,6 @@ class BuiltInPresets {
       continueWatchingStyle: ContinueWatchingStyle.minimal,
       continueReadingStyle: ContinueReadingStyle.minimal,
       episodeViewMode: EpisodeViewMode.classic,
-      navBarStyle: NavBarStyle.minimal,
       homeHeaderStyle: HomeHeaderStyle.minimal,
     ),
   ];

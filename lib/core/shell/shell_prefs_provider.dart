@@ -150,7 +150,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       _updateBar(barIndex, (b) => b.copyWith(alignment: alignment));
 
   void setBarThickness(int barIndex, double thickness) =>
-      _updateBar(barIndex, (b) => b.copyWith(thickness: thickness.clamp(38.0, 68.0)));
+      _updateBar(barIndex, (b) => b.copyWith(thickness: thickness.clamp(42.0, 80.0)));
 
   void setBarEnabled(int barIndex, bool enabled) =>
       _updateBar(barIndex, (b) => b.copyWith(enabled: enabled));

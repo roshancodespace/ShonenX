@@ -9,17 +9,6 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
-enum EpisodeViewMode {
-  classic("Classic"),
-  grid("Grid"),
-  box("Box"),
-  compact("Compact"),
-  cover("Cover");
-
-  final String displayName;
-  const EpisodeViewMode(this.displayName);
-}
-
 enum EpisodeImageFadeDirection {
   horizontal,
   vertical,
@@ -271,8 +260,8 @@ class EpisodeClassicTile extends BaseEpisodeTile {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        onLongPress: triggerMenuAction,
-        onSecondaryTap: triggerMenuAction,
+        onLongPress: onLongPress ?? triggerMenuAction,
+        onSecondaryTap: onSecondaryTap ?? triggerMenuAction,
         child: Container(
           decoration: BoxDecoration(
             color: isCurrent
@@ -743,8 +732,8 @@ class EpisodeBoxTile extends BaseEpisodeTile {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        onLongPress: triggerMenuAction,
-        onSecondaryTap: triggerMenuAction,
+        onLongPress: onLongPress ?? triggerMenuAction,
+        onSecondaryTap: onSecondaryTap ?? triggerMenuAction,
         child: Stack(
           children: [
             Positioned.fill(
@@ -880,8 +869,8 @@ class EpisodeCompactTile extends BaseEpisodeTile {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        onLongPress: triggerMenuAction,
-        onSecondaryTap: triggerMenuAction,
+        onLongPress: onLongPress ?? triggerMenuAction,
+        onSecondaryTap: onSecondaryTap ?? triggerMenuAction,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           child: Row(
@@ -1127,33 +1116,33 @@ class EpisodeCoverTile extends BaseEpisodeTile {
                             ),
                           ),
                         ],
-                            if (isFiller)
-                              Positioned(
-                                top: 5,
-                                left: 5,
-                                child: _StatusPill(
-                                  label: 'FILLER',
-                                  backgroundColor: Colors.amber.shade700,
-                                  foregroundColor: Colors.black,
-                                ),
+                        if (isFiller)
+                          Positioned(
+                            top: 5,
+                            left: 5,
+                            child: _StatusPill(
+                              label: 'FILLER',
+                              backgroundColor: Colors.amber.shade700,
+                              foregroundColor: Colors.black,
+                            ),
+                          ),
+                        if (isDownloaded)
+                          Positioned(
+                            bottom: 5,
+                            right: 5,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                            if (isDownloaded)
-                              Positioned(
-                                bottom: 5,
-                                right: 5,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    color: cs.primaryContainer,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Icon(
-                                    Icons.download_done_rounded,
-                                    size: 12,
-                                    color: cs.onPrimaryContainer,
-                                  ),
-                                ),
+                              child: Icon(
+                                Icons.download_done_rounded,
+                                size: 12,
+                                color: cs.onPrimaryContainer,
                               ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

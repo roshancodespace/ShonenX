@@ -138,7 +138,7 @@ class AppBottomSheet extends ConsumerWidget {
     String? Function(T item)? subtitleBuilder,
     bool closeOnSelect = true,
     bool isScrollControlled = true,
-    bool useRootNavigator = false,
+    bool useRootNavigator = true,
     bool enableDrag = true,
     bool useSafeArea = true,
     EdgeInsetsGeometry headerPadding = const EdgeInsets.symmetric(

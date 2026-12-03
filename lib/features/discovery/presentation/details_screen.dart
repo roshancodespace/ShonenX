@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:shonenx/core/utils/media_share_helper.dart';
 
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -150,24 +150,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                     foregroundColor: theme.colorScheme.onSecondaryContainer,
                     radius: uiRoundness,
                     icon: const Icon(Icons.share, size: 18),
-                    onPressed: () {
-                      final providerId = displayMedia.providerId ?? 'anilist';
-                      final id = displayMedia.id;
-                      final type = widget.mediaType == MediaType.ANIME
-                          ? 'anime'
-                          : 'manga';
-                      String url;
-                      if (providerId == 'myanimelist' || providerId == 'mal') {
-                        url = 'https://myanimelist.net/$type/$id';
-                      } else if (providerId == 'kitsu') {
-                        url = 'https://kitsu.io/$type/$id';
-                      } else {
-                        url = 'https://anilist.co/$type/$id';
-                      }
-                      SharePlus.instance.share(
-                        ShareParams(uri: Uri.parse(url)),
-                      );
-                    },
+                    onPressed: () =>
+                        shareMedia(displayMedia, mediaType: widget.mediaType),
                   ),
                   const SizedBox(width: 5),
                   _CommentsAppBarButton(
@@ -204,7 +188,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                 displayMedia.banner ?? displayMedia.cover ?? '',
                             fit: BoxFit.cover,
                             placeholder: (_, __) => const Center(
-                              child: AppProgressIndicator(type: AppProgressType.circular),
+                              child: AppProgressIndicator(
+                                type: AppProgressType.circular,
+                              ),
                             ),
                             errorWidget: (_, __, ___) =>
                                 const Center(child: Icon(Icons.error)),
@@ -647,9 +633,15 @@ class _DownloadAppBarButton extends ConsumerWidget {
               SizedBox(
                 width: 22,
                 height: 22,
-                child: AppProgressIndicator(type: AppProgressType.circular, value: averageProgress, strokeWidth: 2.0, trackColor: colorScheme.primaryContainer.withValues(
+                child: AppProgressIndicator(
+                  type: AppProgressType.circular,
+                  value: averageProgress,
+                  strokeWidth: 2.0,
+                  trackColor: colorScheme.primaryContainer.withValues(
                     alpha: 0.12,
-                  ), color: colorScheme.onPrimaryContainer),
+                  ),
+                  color: colorScheme.onPrimaryContainer,
+                ),
               ),
               const Icon(Icons.download_rounded, size: 16),
             ],

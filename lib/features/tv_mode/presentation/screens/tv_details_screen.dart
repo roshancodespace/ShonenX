@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:shonenx/core/utils/media_share_helper.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -113,18 +113,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
   }
 
   void _shareMedia(UnifiedMedia media) {
-    final providerId = media.providerId ?? 'anilist';
-    final id = media.id;
-    final type = media.type == MediaType.ANIME ? 'anime' : 'manga';
-    String url;
-    if (providerId == 'myanimelist' || providerId == 'mal') {
-      url = 'https://myanimelist.net/$type/$id';
-    } else if (providerId == 'kitsu') {
-      url = 'https://kitsu.io/$type/$id';
-    } else {
-      url = 'https://anilist.co/$type/$id';
-    }
-    SharePlus.instance.share(ShareParams(uri: Uri.parse(url)));
+    shareMedia(media);
   }
 
   Future<void> _playTrailer(String? trailer) async {

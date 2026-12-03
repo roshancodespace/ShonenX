@@ -169,64 +169,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             navigatorKey: _searchNavigatorKey,
-            routes: [
-              GoRoute(
-                path: '/discover',
-                builder: (context, state) {
-                  final query = state.uri.queryParameters['query'];
-                  final source = state.uri.queryParameters['source'];
-                  final type = MediaType.values.firstWhere(
-                    (e) => e.id == state.uri.queryParameters['type'],
-                    orElse: () => MediaType.ANIME,
-                  );
-                  final genres =
-                      state.uri.queryParametersAll['genres']
-                          ?.expand((e) => e.split(','))
-                          .map((e) => e.trim())
-                          .where((e) => e.isNotEmpty)
-                          .toList() ??
-                      [];
-                  final tags =
-                      state.uri.queryParametersAll['tags']
-                          ?.expand((e) => e.split(','))
-                          .map((e) => e.trim())
-                          .where((e) => e.isNotEmpty)
-                          .toList() ??
-                      [];
-                  final category = state.uri.queryParameters['category'];
-                  final sortParam = SearchSort.tryFromId(
-                    state.uri.queryParameters['sort'],
-                  );
-                  final statusParam = SearchStatusFilter.tryFromId(
-                    state.uri.queryParameters['status'],
-                  );
-                  final formatParam = SearchFormatFilter.tryFromId(
-                    state.uri.queryParameters['format'],
-                  );
-
-                  final initialFilters = <String, List<String>>{
-                    if (genres.isNotEmpty) 'genre': genres,
-                    if (tags.isNotEmpty) 'tag': tags,
-                    if (sortParam != SearchSort.popularity)
-                      'sort': [sortParam.name],
-                    if (statusParam != SearchStatusFilter.all)
-                      'status': [statusParam.name],
-                    if (formatParam != SearchFormatFilter.all)
-                      'format': [formatParam.name],
-                  };
-
-                  return DiscoverScreen(
-                    key: ValueKey(state.uri.toString()),
-                    initialQuery: query,
-                    category: category,
-                    type: type,
-                    initialFilters: initialFilters,
-                    source: source,
-                    customTitle: state.uri.queryParameters['title'],
-                  );
-                },
-              ),
-            ],
+            routes: [GoRoute(path: '/discover', builder: _buildDiscoverScreen)],
           ),
           StatefulShellBranch(
             navigatorKey: _libraryNavigatorKey,
@@ -249,61 +192,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      GoRoute(
-        path: '/filtered_discover',
-        builder: (context, state) {
-          final query = state.uri.queryParameters['query'];
-          final source = state.uri.queryParameters['source'];
-          final type = MediaType.values.firstWhere(
-            (e) => e.id == state.uri.queryParameters['type'],
-            orElse: () => MediaType.ANIME,
-          );
-          final genres =
-              state.uri.queryParametersAll['genres']
-                  ?.expand((e) => e.split(','))
-                  .map((e) => e.trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList() ??
-              [];
-          final tags =
-              state.uri.queryParametersAll['tags']
-                  ?.expand((e) => e.split(','))
-                  .map((e) => e.trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList() ??
-              [];
-          final category = state.uri.queryParameters['category'];
-          final sortParam = SearchSort.tryFromId(
-            state.uri.queryParameters['sort'],
-          );
-          final statusParam = SearchStatusFilter.tryFromId(
-            state.uri.queryParameters['status'],
-          );
-          final formatParam = SearchFormatFilter.tryFromId(
-            state.uri.queryParameters['format'],
-          );
-
-          final initialFilters = <String, List<String>>{
-            if (genres.isNotEmpty) 'genre': genres,
-            if (tags.isNotEmpty) 'tag': tags,
-            if (sortParam != SearchSort.popularity) 'sort': [sortParam.name],
-            if (statusParam != SearchStatusFilter.all)
-              'status': [statusParam.name],
-            if (formatParam != SearchFormatFilter.all)
-              'format': [formatParam.name],
-          };
-
-          return DiscoverScreen(
-            key: ValueKey(state.uri.toString()),
-            initialQuery: query,
-            category: category,
-            type: type,
-            initialFilters: initialFilters,
-            source: source,
-            customTitle: state.uri.queryParameters['title'],
-          );
-        },
-      ),
+      GoRoute(path: '/filtered_discover', builder: _buildDiscoverScreen),
       GoRoute(
         path: '/details/:mediaType',
         builder: (context, state) {
@@ -534,3 +423,52 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+Widget _buildDiscoverScreen(BuildContext context, GoRouterState state) {
+  final query = state.uri.queryParameters['query'];
+  final source = state.uri.queryParameters['source'];
+  final type = MediaType.values.firstWhere(
+    (e) => e.id == state.uri.queryParameters['type'],
+    orElse: () => MediaType.ANIME,
+  );
+  final genres =
+      state.uri.queryParametersAll['genres']
+          ?.expand((e) => e.split(','))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList() ??
+      [];
+  final tags =
+      state.uri.queryParametersAll['tags']
+          ?.expand((e) => e.split(','))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList() ??
+      [];
+  final category = state.uri.queryParameters['category'];
+  final sortParam = SearchSort.tryFromId(state.uri.queryParameters['sort']);
+  final statusParam = SearchStatusFilter.tryFromId(
+    state.uri.queryParameters['status'],
+  );
+  final formatParam = SearchFormatFilter.tryFromId(
+    state.uri.queryParameters['format'],
+  );
+
+  final initialFilters = <String, List<String>>{
+    if (genres.isNotEmpty) 'genre': genres,
+    if (tags.isNotEmpty) 'tag': tags,
+    if (sortParam != SearchSort.popularity) 'sort': [sortParam.name],
+    if (statusParam != SearchStatusFilter.all) 'status': [statusParam.name],
+    if (formatParam != SearchFormatFilter.all) 'format': [formatParam.name],
+  };
+
+  return DiscoverScreen(
+    key: ValueKey(state.uri.toString()),
+    initialQuery: query,
+    category: category,
+    type: type,
+    initialFilters: initialFilters,
+    source: source,
+    customTitle: state.uri.queryParameters['title'],
+  );
+}

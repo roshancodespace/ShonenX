@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_list_panel.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
@@ -23,7 +22,6 @@ import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/widgets/app_sheet_action.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class BottomControls extends ConsumerStatefulWidget {
   final bool showControls;
@@ -35,7 +33,7 @@ class BottomControls extends ConsumerStatefulWidget {
   final PlayerMode mode;
   final bool? isFullScreen;
   final VoidCallback? onToggleFullScreen;
-  final VoidCallback? onShowEpisodePanel;
+  final VoidCallback onShowEpisodePanel;
 
   const BottomControls({
     super.key,
@@ -48,7 +46,7 @@ class BottomControls extends ConsumerStatefulWidget {
     required this.mode,
     this.isFullScreen,
     this.onToggleFullScreen,
-    this.onShowEpisodePanel,
+    required this.onShowEpisodePanel,
   });
 
   @override
@@ -315,13 +313,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           AppActionItem(
             icon: Icons.format_list_bulleted_rounded,
             tooltip: 'Episodes',
-            onTap: () {
-              if (widget.onShowEpisodePanel != null) {
-                widget.onShowEpisodePanel!();
-              } else {
-                _showEpisodePanel(context);
-              }
-            },
+            onTap: widget.onShowEpisodePanel,
           ),
       ],
     );
@@ -679,113 +671,6 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             ],
           ],
         ),
-      ),
-    );
-  }
-
-  void _showEpisodePanel(BuildContext context) {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Episodes',
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (_, __, ___) => Align(
-        alignment: Alignment.centerRight,
-        child: SizedBox(
-          width: MediaQuery.of(context).size.width * 0.38,
-          height: double.infinity,
-          child: Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: Column(
-              children: [
-                Expanded(
-                  child: Consumer(
-                    builder: (context, ref, child) {
-                      final currentEpisode = ref.watch(
-                        playerControllerProvider.select((s) => s.activeEpisode),
-                      );
-                      if (currentEpisode == null) {
-                        return const Center(
-                          child: AppProgressIndicator(
-                            type: AppProgressType.circular,
-                          ),
-                        );
-                      }
-                      if (widget.mode is PlayerModeOnline ||
-            (widget.controller.offlineEpisodes?.isNotEmpty ?? false)) {
-                        return EpisodeListPanel(
-                          media: (widget.mode as PlayerModeOnline).media,
-                          currentEpisodeNumber: currentEpisode.number,
-                          onEpisodeTap: (episode, sourceInfo) {
-                            Navigator.of(context).pop();
-                            ref
-                                .read(playerControllerProvider.notifier)
-                                .loadEpisode(episode);
-                          },
-                        );
-                      }
-                      final offlineList =
-                          widget.controller.offlineEpisodes ?? const [];
-                      final cs = Theme.of(context).colorScheme;
-                      return SafeArea(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: offlineList.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 6),
-                          itemBuilder: (context, index) {
-                            final ep = offlineList[index];
-                            final isActive = ep.id == currentEpisode.id;
-                            return ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              tileColor: isActive
-                                  ? cs.primaryContainer
-                                  : cs.surfaceContainerLow,
-                              leading: Icon(
-                                isActive
-                                    ? Icons.play_arrow_rounded
-                                    : Icons.download_done_rounded,
-                                color: isActive
-                                    ? cs.onPrimaryContainer
-                                    : cs.primary,
-                              ),
-                              title: Text(
-                                ep.title ?? 'Episode ${ep.number.toInt()}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: isActive
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isActive
-                                      ? cs.onPrimaryContainer
-                                      : cs.onSurface,
-                                ),
-                              ),
-                              onTap: () {
-                                Navigator.of(context).pop();
-                                widget.controller.loadEpisode(ep);
-                              },
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      transitionBuilder: (_, anim, __, child) => SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(1, 0),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-        child: child,
       ),
     );
   }

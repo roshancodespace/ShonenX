@@ -1,9 +1,8 @@
-import 'dart:async';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_match_search_mixin.dart';
 
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/core/utils/focus_hover_detector.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
@@ -11,8 +10,6 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -60,62 +57,30 @@ class _TvManualMatchContent extends ConsumerStatefulWidget {
       _TvManualMatchContentState();
 }
 
-class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
+class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent>
+    with ManualMatchSearchMixin {
   late final TextEditingController _controller;
   final FocusNode _searchFocusNode = FocusNode();
-  Timer? _debounceTimer;
 
-  List<UnifiedMedia>? _results;
-  bool _isLoading = false;
+  @override
+  MediaArgs get searchPreferenceArgs => widget.matchArgs;
+
+  @override
+  MediaType get searchMediaType => widget.type;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.mediaTitle);
-    _search(widget.mediaTitle);
+    performSearch(widget.mediaTitle);
   }
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
+    disposeSearch();
     _controller.dispose();
     _searchFocusNode.dispose();
     super.dispose();
-  }
-
-  void _onSearchChanged(String query) {
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      _search(query);
-    });
-  }
-
-  Future<void> _search(String query) async {
-    final cleanQuery = query.trim();
-    if (cleanQuery.isEmpty) return;
-
-    setState(() {
-      _isLoading = true;
-      _results = null;
-    });
-
-    try {
-      final pref = await ref.read(
-        mediaPreferenceProvider(widget.matchArgs).future,
-      );
-      final source = widget.type.usesAnimeSources
-          ? ref.read(animeSourceProvider(pref.sourceInfo))
-          : ref.read(mangaSourceProvider(pref.sourceInfo));
-      final results = await source.search(cleanQuery, widget.type);
-      if (mounted) setState(() => _results = results);
-    } catch (e, st) {
-      AppLogger.scope(
-        'TvManualMatchDialog',
-      ).e('Search failed for "$cleanQuery"', e, st);
-      if (mounted) setState(() => _results = []);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
   }
 
   void _onSelect(UnifiedMedia result) {
@@ -216,8 +181,8 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
           child: TextField(
             controller: _controller,
             focusNode: _searchFocusNode,
-            onChanged: _onSearchChanged,
-            onSubmitted: _search,
+            onChanged: onSearchChanged,
+            onSubmitted: performSearch,
             style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(
               hintText: 'Search title on provider...',
@@ -230,7 +195,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
                 color: cs.primary,
                 size: 20,
               ),
-              suffixIcon: _isLoading
+              suffixIcon: isSearching
                   ? const Padding(
                       padding: EdgeInsets.all(12),
                       child: SizedBox(
@@ -246,7 +211,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () {
                         _controller.clear();
-                        setState(() => _results = []);
+                        clearSearchResults();
                       },
                     ),
               border: InputBorder.none,
@@ -271,7 +236,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
     double radius,
     String? currentMatchedId,
   ) {
-    if (_isLoading && _results == null) {
+    if (isSearching && searchResults == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
         child: Center(
@@ -287,7 +252,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
       );
     }
 
-    if (_results != null && _results!.isEmpty) {
+    if (searchResults != null && searchResults!.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Center(
@@ -306,7 +271,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent> {
       );
     }
 
-    final items = _results ?? const [];
+    final items = searchResults ?? const [];
     if (items.isEmpty) return const SizedBox.shrink();
 
     return ListView.separated(

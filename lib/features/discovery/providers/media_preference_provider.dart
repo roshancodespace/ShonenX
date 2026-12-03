@@ -273,31 +273,15 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     String matchedMediaId,
     String matchedMediaTitle,
   ) async {
-    final log = _log.child('saveAutoMatch');
     final currentState = state.value;
     if (currentState == null) return;
-
-    try {
-      final existing = await _isar.mediaPreferences.getByMediaTitle(
-        args.mediaTitle,
-      );
-      final pref =
-          existing ?? (MediaPreference()..mediaTitle = args.mediaTitle);
-
-      pref.preferredSourceId = currentState.sourceInfo.id;
-      pref.preferredSourceName = currentState.sourceInfo.name;
-      pref.preferredSourceType = currentState.sourceInfo.type.name;
-      pref.matchedMediaId = matchedMediaId;
-      pref.matchedMediaTitle = matchedMediaTitle;
-
-      await _isar.writeTxn(() async => await _isar.mediaPreferences.put(pref));
-
-      log.s(
-        'Cached auto-match: "$matchedMediaTitle" ($matchedMediaId) on "${currentState.sourceInfo.name}"',
-      );
-    } catch (e, st) {
-      log.e('Failed to save auto match', e, st);
-    }
+    await _persistMatch(
+      currentState.sourceInfo,
+      matchedMediaId,
+      matchedMediaTitle,
+      logScope: 'saveAutoMatch',
+      actionLabel: 'Cached auto-match',
+    );
   }
 
   Future<void> setPreferredTracker(TrackerType trackerType) async {
@@ -310,17 +294,28 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     await _saveToDb();
   }
 
-  @Deprecated('Use setPreferredTracker instead')
-  Future<void> setPreferredAiringTracker(TrackerType trackerType) {
-    return setPreferredTracker(trackerType);
-  }
-
   Future<void> syncDirectMatchToDb(
     SourceInfo sourceInfo,
     String matchedMediaId,
     String matchedMediaTitle,
   ) async {
-    final log = _log.child('syncDirectMatchToDb');
+    await _persistMatch(
+      sourceInfo,
+      matchedMediaId,
+      matchedMediaTitle,
+      logScope: 'syncDirectMatchToDb',
+      actionLabel: 'Synced direct match to DB',
+    );
+  }
+
+  Future<void> _persistMatch(
+    SourceInfo sourceInfo,
+    String matchedMediaId,
+    String matchedMediaTitle, {
+    required String logScope,
+    required String actionLabel,
+  }) async {
+    final log = _log.child(logScope);
     try {
       final existing = await _isar.mediaPreferences.getByMediaTitle(
         args.mediaTitle,
@@ -337,10 +332,10 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
       await _isar.writeTxn(() async => await _isar.mediaPreferences.put(pref));
 
       log.s(
-        'Synced direct match to DB: "$matchedMediaTitle" ($matchedMediaId) on "${sourceInfo.name}"',
+        '$actionLabel: "$matchedMediaTitle" ($matchedMediaId) on "${sourceInfo.name}"',
       );
     } catch (e, st) {
-      log.e('Failed to sync direct match', e, st);
+      log.e('Failed to persist match', e, st);
     }
   }
 
@@ -424,11 +419,6 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     } catch (e, st) {
       log.e('Failed to set tracker media ID', e, st);
     }
-  }
-
-  @Deprecated('Use setTrackerMediaId instead')
-  Future<void> setManualAiringTrackerId(String trackerMediaId) async {
-    return setTrackerMediaId(trackerMediaId);
   }
 }
 

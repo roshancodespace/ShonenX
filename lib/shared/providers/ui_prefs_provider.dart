@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/utils/immersive_mode.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_tiles.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 
 export 'package:shonenx/shared/models/ui_style_enums.dart';

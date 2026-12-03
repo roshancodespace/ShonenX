@@ -1,3 +1,14 @@
+enum EpisodeViewMode {
+  classic("Classic"),
+  grid("Grid"),
+  box("Box"),
+  compact("Compact"),
+  cover("Cover");
+
+  final String displayName;
+  const EpisodeViewMode(this.displayName);
+}
+
 class ComponentLayout {
   final double width;
   final double height;

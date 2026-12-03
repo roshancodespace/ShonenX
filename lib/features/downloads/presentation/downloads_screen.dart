@@ -11,7 +11,6 @@ import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -63,11 +62,18 @@ class OfflineFolder extends OfflineItem {
   );
 }
 
-class DownloadsScreen extends ConsumerWidget {
+class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  int _selectedTab = 1;
+
+  @override
+  Widget build(BuildContext context) {
     final tasksAsync = ref.watch(downloadTasksProvider);
     final managerAsync = ref.watch(downloadManagerProvider);
     final theme = Theme.of(context);
@@ -82,9 +88,7 @@ class DownloadsScreen extends ConsumerWidget {
     final hasUnfinished = tasks.any(
       (t) => t.status != DownloadStatus.completed,
     );
-    final hasCompleted = tasks.any(
-      (t) => t.status == DownloadStatus.completed,
-    );
+    final hasCompleted = tasks.any((t) => t.status == DownloadStatus.completed);
     final notifier = ref.read(downloadManagerProvider.notifier);
     final queueActions = [
       if (hasActive)
@@ -108,78 +112,78 @@ class DownloadsScreen extends ConsumerWidget {
         ),
     ];
 
-    return DefaultTabController(
-      length: 2,
-      child: AppScaffold(
-        showBackButton: false,
-        title: context.l10n.downloadsTitle,
-        actions: [
-          if (queueActions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: AppActionButtonGroup(items: queueActions),
-            ),
-        ],
-        barBottom: TabBar(
-          indicatorColor: colors.primary,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelColor: colors.primary,
-          unselectedLabelColor: colors.onSurfaceVariant,
-          dividerColor: colors.outlineVariant.withValues(alpha: 0.4),
-          labelStyle: theme.textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w600,
+    return AppScaffold(
+      showBackButton: false,
+      title: context.l10n.downloadsTitle,
+      actions: [
+        if (queueActions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: AppActionButtonGroup(items: queueActions),
           ),
-          unselectedLabelStyle: theme.textTheme.labelLarge,
-          tabs: [
-            Tab(text: context.l10n.downloadsQueue),
-            Tab(text: context.l10n.downloadsOfflineFiles),
-          ],
-        ),
-        body: TabBarView(
-          children: [
-            // Queue Tab
-            tasksAsync.when(
-              loading: () => const Center(
-                child: AppProgressIndicator(
-                  type: AppProgressType.circular,
-                  strokeWidth: 2,
-                ),
+      ],
+      barBottom: PreferredSize(
+        preferredSize: const Size.fromHeight(44),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: AppButtonGroup<int>(
+            expandSegments: true,
+            segments: [
+              ButtonSegment(value: 0, label: Text(context.l10n.downloadsQueue)),
+              ButtonSegment(
+                value: 1,
+                label: Text(context.l10n.downloadsOfflineFiles),
               ),
-              error: (err, _) => Center(child: Text('Error: $err')),
-              data: (tasks) {
-                if (tasks.isEmpty) {
-                  return AppEmptyState(
-                    icon: Icons.download_for_offline_outlined,
-                    title: context.l10n.downloadsQueueEmpty,
-                    subtitle: context.l10n.downloadsQueueEmptySubtitle,
-                  );
-                }
-                return SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.only(top: 10, bottom: 80),
-                  child: AppCardGroup(
-                    children: [
-                      for (final task in tasks) _DownloadTile(task: task),
-                    ],
-                  ),
-                );
-              },
-            ),
-            // Files Tab
-            const _DownloadedFilesTab(),
-          ],
+            ],
+            selected: {_selectedTab},
+            onSelectionChanged: (set) =>
+                setState(() => _selectedTab = set.first),
+          ),
         ),
-        floatingActionButton: managerAsync.isLoading || !kDebugMode
-            ? null
-            : FloatingActionButton(
-                elevation: 0,
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                shape: const CircleBorder(),
-                onPressed: () => _addTestDownload(context, ref),
-                child: const Icon(Icons.add_rounded),
-              ),
       ),
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          tasksAsync.when(
+            loading: () => const Center(
+              child: AppProgressIndicator(
+                type: AppProgressType.circular,
+                strokeWidth: 2,
+              ),
+            ),
+            error: (err, _) => Center(child: Text('Error: $err')),
+            data: (tasks) {
+              if (tasks.isEmpty) {
+                return AppEmptyState(
+                  icon: Icons.download_for_offline_outlined,
+                  title: context.l10n.downloadsQueueEmpty,
+                  subtitle: context.l10n.downloadsQueueEmptySubtitle,
+                );
+              }
+              return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(top: 10, bottom: 80),
+                child: AppCardGroup(
+                  children: [
+                    for (final task in tasks) _DownloadTile(task: task),
+                  ],
+                ),
+              );
+            },
+          ),
+          const _DownloadedFilesTab(),
+        ],
+      ),
+      floatingActionButton: managerAsync.isLoading || !kDebugMode
+          ? null
+          : FloatingActionButton(
+              elevation: 0,
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              shape: const CircleBorder(),
+              onPressed: () => _addTestDownload(context, ref),
+              child: const Icon(Icons.add_rounded),
+            ),
     );
   }
 
@@ -820,7 +824,7 @@ class _DownloadedFilesTab extends ConsumerStatefulWidget {
 
 class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
   late Future<List<OfflineItem>> _itemsFuture;
-  _OfflineFilter _filter = _OfflineFilter.all;
+  _OfflineFilter _filter = _OfflineFilter.anime;
 
   @override
   void initState() {
@@ -1034,7 +1038,8 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       return;
     }
 
-    final tasks = ref.read(downloadTasksProvider).value ?? const <DownloadTask>[];
+    final tasks =
+        ref.read(downloadTasksProvider).value ?? const <DownloadTask>[];
     final taskByPath = {for (final t in tasks) t.savePath: t};
     final matchedTask = taskByPath[item.entity.path];
 
@@ -1057,8 +1062,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       if (f.entity.path == item.entity.path) activeEp = ep;
     }
 
-    final title =
-        matchedTask?.mediaTitle ?? item.parentTitle ?? item.name;
+    final title = matchedTask?.mediaTitle ?? item.parentTitle ?? item.name;
     final media = UnifiedMedia(
       id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
       type: MediaType.ANIME,
@@ -1207,27 +1211,29 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Row(
-                children: [
-                  AppChip(
-                    label: 'All',
-                    selected: _filter == _OfflineFilter.all,
-                    onTap: () => setState(() => _filter = _OfflineFilter.all),
-                  ),
-                  const SizedBox(width: 8),
-                  AppChip(
-                    label: 'Anime',
-                    selected: _filter == _OfflineFilter.anime,
-                    onTap: () => setState(() => _filter = _OfflineFilter.anime),
-                  ),
-                  const SizedBox(width: 8),
-                  AppChip(
-                    label: 'Manga',
-                    selected: _filter == _OfflineFilter.manga,
-                    onTap: () => setState(() => _filter = _OfflineFilter.manga),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppButtonGroup<_OfflineFilter>(
+                  height: 32,
+                  segments: const [
+                    ButtonSegment(
+                      value: _OfflineFilter.all,
+                      label: Text('All'),
+                    ),
+                    ButtonSegment(
+                      value: _OfflineFilter.anime,
+                      label: Text('Anime'),
+                    ),
+                    ButtonSegment(
+                      value: _OfflineFilter.manga,
+                      label: Text('Manga'),
+                    ),
+                  ],
+                  selected: {_filter},
+                  onSelectionChanged: (set) =>
+                      setState(() => _filter = set.first),
+                ),
               ),
             ),
             Expanded(

@@ -546,26 +546,20 @@ class _TroubleshootSettingsScreenState
     }
   }
 
-  Future<void> _clearTrackerLinks() async {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+  Future<bool> _confirmDestructiveAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final cs = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: cs.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          l10n.troubleshootClearTrackerBridgesDialogTitle,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        content: Text(
-          l10n.troubleshootResetTrackerBridgesSubtitle(
-            _trackerLinksCount.toString(),
-          ),
-          style: TextStyle(color: cs.onSurfaceVariant),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        content: Text(message, style: TextStyle(color: cs.onSurfaceVariant)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -581,13 +575,25 @@ class _TroubleshootSettingsScreenState
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonClear),
+            child: Text(confirmLabel),
           ),
         ],
       ),
     );
+    return confirmed == true;
+  }
 
-    if (confirmed != true) return;
+  Future<void> _clearTrackerLinks() async {
+    final l10n = context.l10n;
+    if (!await _confirmDestructiveAction(
+      title: l10n.troubleshootClearTrackerBridgesDialogTitle,
+      message: l10n.troubleshootResetTrackerBridgesSubtitle(
+        _trackerLinksCount.toString(),
+      ),
+      confirmLabel: l10n.commonClear,
+    )) {
+      return;
+    }
 
     try {
       final isar = ref.read(databaseProvider);
@@ -603,7 +609,16 @@ class _TroubleshootSettingsScreenState
           content: Text(l10n.troubleshootTrackerBridgesCleared),
         ),
       );
-    } catch (_) {}
+    } catch (e, stack) {
+      debugPrint('Failed to clear tracker links: $e\n$stack');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Failed to clear tracker links: $e'),
+        ),
+      );
+    }
   }
 
   Future<void> _clearImageCache() async {
@@ -1149,7 +1164,9 @@ class _TroubleshootSettingsScreenState
     return AppScaffold(
       title: l10n.settingsTroubleshoot,
       body: _isLoading
-          ? const Center(child: AppProgressIndicator(type: AppProgressType.circular))
+          ? const Center(
+              child: AppProgressIndicator(type: AppProgressType.circular),
+            )
           : ListView(
               padding: const EdgeInsets.only(bottom: 50),
               children: [
@@ -1171,9 +1188,10 @@ class _TroubleshootSettingsScreenState
                     SettingsActionTile(
                       icon: Icons.cleaning_services_rounded,
                       title: l10n.troubleshootCleanIncompleteDownloads,
-                      subtitle: l10n.troubleshootCleanIncompleteDownloadsSubtitle(
-                        _unfinishedDownloadsCount.toString(),
-                      ),
+                      subtitle: l10n
+                          .troubleshootCleanIncompleteDownloadsSubtitle(
+                            _unfinishedDownloadsCount.toString(),
+                          ),
                       onTap: _reviewAndClearDownloads,
                     ),
                     SettingsActionTile(

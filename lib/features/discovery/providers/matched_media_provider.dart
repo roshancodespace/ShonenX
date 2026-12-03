@@ -41,20 +41,6 @@ class MatchedMediaState {
     this.error,
   });
 
-  MatchedMediaState copyWith({
-    SourceInfo? sourceInfo,
-    MatchedMedia? matchedMedia,
-    bool? isLoading,
-    String? error,
-  }) {
-    return MatchedMediaState(
-      sourceInfo: sourceInfo ?? this.sourceInfo,
-      matchedMedia: matchedMedia ?? this.matchedMedia,
-      isLoading: isLoading ?? this.isLoading,
-      error: error,
-    );
-  }
-
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

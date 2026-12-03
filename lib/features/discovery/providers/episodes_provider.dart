@@ -59,8 +59,6 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         )).future,
       );
 
-      state = AsyncData(sourceEpisodesState);
-
       if (!arg.type.usesAnimeSources || sourceEpisodesState.episodes.isEmpty) {
         return sourceEpisodesState;
       }

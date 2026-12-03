@@ -2,46 +2,8 @@ import 'package:collection/collection.dart';
 import 'package:shonenx/core/utils/http_x.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/shared/models/video_server.dart';
+import 'package:shonenx/core/utils/subtitle_extractor.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
-
-const Map<String, List<String>> _languageAliases = {
-  'en': ['en', 'eng', 'english'],
-  'ja': ['ja', 'jpn', 'japanese', 'nihongo'],
-  'es': ['es', 'spa', 'spanish', 'espanol', 'español', 'castilian', 'latin'],
-  'fr': ['fr', 'fre', 'fra', 'french', 'francais', 'français'],
-  'de': ['de', 'ger', 'deu', 'german', 'deutsch'],
-  'pt': ['pt', 'por', 'portuguese', 'portugues', 'português', 'brazilian'],
-  'it': ['it', 'ita', 'italian', 'italiano'],
-  'ru': ['ru', 'rus', 'russian', 'russkiy'],
-  'ar': ['ar', 'ara', 'arabic'],
-  'hi': ['hi', 'hin', 'hindi'],
-  'id': ['id', 'ind', 'indonesian', 'bahasa'],
-  'tr': ['tr', 'tur', 'turkish', 'turkce', 'türkçe'],
-  'vi': ['vi', 'vie', 'vietnamese', 'tieng viet', 'tiếng việt'],
-  'th': ['th', 'tha', 'thai'],
-  'pl': ['pl', 'pol', 'polish', 'polski'],
-  'zh': ['zh', 'chi', 'zho', 'chinese', 'mandarin'],
-  'yue': ['yue', 'cantonese', 'yueh', 'guangdong', 'hong kong', 'zh-yue', 'zh-hk'],
-  'ko': ['ko', 'kor', 'korean', 'hangul'],
-  'nl': ['nl', 'dut', 'nld', 'dutch', 'nederlands'],
-  'fil': ['fil', 'tgl', 'tagalog', 'filipino'],
-  'ms': ['ms', 'may', 'msa', 'malay'],
-  'sv': ['sv', 'swe', 'swedish', 'svenska'],
-  'uk': ['uk', 'ukr', 'ukrainian'],
-  'ro': ['ro', 'rum', 'ron', 'romanian'],
-  'el': ['el', 'gre', 'ell', 'greek'],
-  'hu': ['hu', 'hun', 'hungarian'],
-  'cs': ['cs', 'cze', 'ces', 'czech'],
-  'da': ['da', 'dan', 'danish'],
-  'fi': ['fi', 'fin', 'finnish'],
-  'no': ['no', 'nor', 'norwegian'],
-  'he': ['he', 'heb', 'hebrew'],
-  'bn': ['bn', 'ben', 'bengali', 'bangla'],
-  'ta': ['ta', 'tam', 'tamil'],
-  'te': ['te', 'tel', 'telugu'],
-  'fa': ['fa', 'fas', 'per', 'persian', 'farsi'],
-  'ur': ['ur', 'urd', 'urdu'],
-};
 
 class SelectionResolver {
   String? preferredServerId;
@@ -63,7 +25,13 @@ class SelectionResolver {
     VideoServer? explicit,
   }) {
     if (explicit != null) return explicit;
-    if (servers.isEmpty) return servers.first;
+    if (servers.isEmpty) {
+      throw ArgumentError.value(
+        servers,
+        'servers',
+        'Cannot resolve server from an empty list',
+      );
+    }
 
     // Priority 1: exact id + type match
     final exactMatch = servers.firstWhereOrNull(
@@ -82,7 +50,13 @@ class SelectionResolver {
   }
 
   VideoStream resolveStream(List<VideoStream> streams) {
-    if (streams.isEmpty) return streams.first;
+    if (streams.isEmpty) {
+      throw ArgumentError.value(
+        streams,
+        'streams',
+        'Cannot resolve stream from an empty list',
+      );
+    }
 
     VideoStream activeStream = streams.first;
     List<VideoStream> preferredTypeStreams = streams;
@@ -293,7 +267,7 @@ class SelectionResolver {
     if (c == t) return true;
     if (c.contains(t) || t.contains(c)) return true;
 
-    for (final group in _languageAliases.values) {
+    for (final group in SubtitleExtractor.languageAliases.values) {
       final matchesC = group.any((alias) => c == alias || c.contains(alias));
       final matchesT = group.any((alias) => t == alias || t.contains(alias));
       if (matchesC && matchesT) return true;

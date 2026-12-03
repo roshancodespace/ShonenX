@@ -85,10 +85,15 @@ class PlayerState {
     List<SubtitleTrack>? subtitles,
     List<VideoStream>? qualities,
     VideoServer? activeServer,
+    bool clearActiveServer = false,
     VideoStream? activeStream,
+    bool clearActiveStream = false,
     VideoStream? activeQuality,
+    bool clearActiveQuality = false,
     SubtitleTrack? activeSubtitle,
+    bool clearActiveSubtitle = false,
     UnifiedEpisode? activeEpisode,
+    bool clearActiveEpisode = false,
     double? playbackSpeed,
     bool? isLoading,
     String? error,
@@ -104,11 +109,21 @@ class PlayerState {
       streams: streams ?? this.streams,
       subtitles: subtitles ?? this.subtitles,
       qualities: qualities ?? this.qualities,
-      activeServer: activeServer ?? this.activeServer,
-      activeStream: activeStream ?? this.activeStream,
-      activeQuality: activeQuality ?? this.activeQuality,
-      activeSubtitle: activeSubtitle ?? this.activeSubtitle,
-      activeEpisode: activeEpisode ?? this.activeEpisode,
+      activeServer: clearActiveServer
+          ? null
+          : (activeServer ?? this.activeServer),
+      activeStream: clearActiveStream
+          ? null
+          : (activeStream ?? this.activeStream),
+      activeQuality: clearActiveQuality
+          ? null
+          : (activeQuality ?? this.activeQuality),
+      activeSubtitle: clearActiveSubtitle
+          ? null
+          : (activeSubtitle ?? this.activeSubtitle),
+      activeEpisode: clearActiveEpisode
+          ? null
+          : (activeEpisode ?? this.activeEpisode),
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),

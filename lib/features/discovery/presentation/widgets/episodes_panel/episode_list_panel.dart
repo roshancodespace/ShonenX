@@ -279,6 +279,24 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     );
   }
 
+  List<Widget> _buildRecoveryActions(
+    BuildContext context,
+    MediaArgs matchArgs, {
+    required bool isBusy,
+    String retryLabel = 'Retry Search',
+    String busyLabel = 'Fetching...',
+  }) {
+    return [
+      _buildRetryButton(
+        isBusy: isBusy,
+        onPressed: () => _triggerRetry(matchArgs),
+        label: retryLabel,
+        busyLabel: busyLabel,
+      ),
+      _buildManualMatchButton(context, matchArgs),
+    ];
+  }
+
   Widget _buildRetryButton({
     required bool isBusy,
     required VoidCallback onPressed,
@@ -402,15 +420,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         subtitle: error.toString().contains('Cloudflare')
             ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
             : 'Failed to match media: $error',
-        actions: [
-          _buildRetryButton(
-            isBusy: isBusy,
-            onPressed: () => _triggerRetry(matchArgs),
-            label: 'Retry Search',
-            busyLabel: 'Fetching...',
-          ),
-          _buildManualMatchButton(context, matchArgs),
-        ],
+        actions: _buildRecoveryActions(
+          context,
+          matchArgs,
+          isBusy: isBusy,
+        ),
       );
     }
 
@@ -438,15 +452,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         title: 'No match found on $sourceName',
         subtitle:
             'Try performing a manual match for "${widget.media.title.getPreferedTitle}"',
-        actions: [
-          _buildRetryButton(
-            isBusy: isBusy,
-            onPressed: () => _triggerRetry(matchArgs),
-            label: 'Retry Search',
-            busyLabel: 'Retrying...',
-          ),
-          _buildManualMatchButton(context, matchArgs),
-        ],
+        actions: _buildRecoveryActions(
+          context,
+          matchArgs,
+          isBusy: isBusy,
+          busyLabel: 'Retrying...',
+        ),
       );
     }
 
@@ -464,15 +475,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         subtitle: e.toString().contains('Cloudflare')
             ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
             : 'Failed to fetch episodes: $e',
-        actions: [
-          _buildRetryButton(
-            isBusy: isBusy,
-            onPressed: () => _triggerRetry(matchArgs),
-            label: 'Retry Search',
-            busyLabel: 'Fetching...',
-          ),
-          _buildManualMatchButton(context, matchArgs),
-        ],
+        actions: _buildRecoveryActions(
+          context,
+          matchArgs,
+          isBusy: isBusy,
+        ),
       ),
       data: (state) {
         if (state.episodes.isEmpty) {
@@ -487,15 +494,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 : 'No episodes found',
             subtitle:
                 'The provider may still be indexing, or the match might need to be retried.',
-            actions: [
-              _buildRetryButton(
-                isBusy: isBusy,
-                onPressed: () => _triggerRetry(matchArgs),
-                label: 'Retry Fetching',
-                busyLabel: 'Fetching...',
-              ),
-              _buildManualMatchButton(context, matchArgs),
-            ],
+            actions: _buildRecoveryActions(
+              context,
+              matchArgs,
+              isBusy: isBusy,
+              retryLabel: 'Retry Fetching',
+            ),
           );
         }
 

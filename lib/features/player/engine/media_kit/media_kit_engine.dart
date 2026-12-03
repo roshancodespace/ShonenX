@@ -150,20 +150,7 @@ class MediaKitEngine implements VideoEngine {
 
     await _player.dispose();
 
-    _player = Player(
-      configuration: PlayerConfiguration(
-        libass: prefs.libassEnabled,
-        bufferSize: 64 * 1024 * 1024, // 64MB
-      ),
-    );
-    _controller = VideoController(
-      _player,
-      configuration: VideoControllerConfiguration(
-        hwdec: prefs.hwdec,
-        enableHardwareAcceleration: prefs.enableHardwareAcceleration,
-        vo: prefs.vo != 'auto' ? prefs.vo : null,
-      ),
-    );
+    _initPlayerAndController();
 
     await updatePrefs(prefs);
     _setupSubscriptions();
@@ -182,10 +169,16 @@ class MediaKitEngine implements VideoEngine {
   }
 
   MediaKitEngine(this.prefs) {
+    _initPlayerAndController();
+    updatePrefs(prefs);
+    _setupSubscriptions();
+  }
+
+  void _initPlayerAndController() {
     _player = Player(
       configuration: PlayerConfiguration(
         libass: prefs.libassEnabled,
-        bufferSize: 64 * 1024 * 1024, // 64MB,
+        bufferSize: 64 * 1024 * 1024, // 64MB
       ),
     );
     _controller = VideoController(
@@ -196,8 +189,6 @@ class MediaKitEngine implements VideoEngine {
         vo: prefs.vo != 'auto' ? prefs.vo : null,
       ),
     );
-    updatePrefs(prefs);
-    _setupSubscriptions();
   }
 
   void _setupSubscriptions() {
@@ -396,8 +387,9 @@ class MediaKitEngine implements VideoEngine {
     } else if (_player.state.buffering) {
       statusNotifier.value = PlayerStatus.buffering;
     } else {
-      statusNotifier.value =
-          _player.state.playing ? PlayerStatus.playing : PlayerStatus.paused;
+      statusNotifier.value = _player.state.playing
+          ? PlayerStatus.playing
+          : PlayerStatus.paused;
     }
   }
 

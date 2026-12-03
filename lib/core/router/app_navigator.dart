@@ -137,30 +137,6 @@ extension AppNavigator on BuildContext {
     push(uri.toString());
   }
 
-  void pushFilteredDiscover({
-    String? query,
-    String? source,
-    MediaType? type,
-    List<String>? genres,
-    List<String>? tags,
-    String? category,
-    String? title,
-    SearchSort? sort,
-    SearchStatusFilter? status,
-    SearchFormatFilter? format,
-  }) => pushDiscover(
-    query: query,
-    source: source,
-    type: type,
-    genres: genres,
-    tags: tags,
-    category: category,
-    title: title,
-    sort: sort,
-    status: status,
-    format: format,
-  );
-
   void goDiscover({
     String? query,
     String? source,

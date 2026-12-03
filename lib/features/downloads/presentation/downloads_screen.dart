@@ -1350,63 +1350,70 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                                 ? 'chapters'
                                 : 'episodes';
                             return AppCardSurface(
-                              child: Theme(
-                                data: theme.copyWith(
-                                  dividerColor: Colors.transparent,
-                                ),
-                                child: ExpansionTile(
-                                  leading: Icon(
-                                    item.mediaType == OfflineMediaType.manga
-                                        ? Icons.menu_book_rounded
-                                        : Icons.folder_open_rounded,
-                                    color: colors.primary,
-                                    size: 26,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Theme(
+                                  data: theme.copyWith(
+                                    dividerColor: Colors.transparent,
                                   ),
-                                  title: Text(
-                                    item.name,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
+                                  child: ExpansionTile(
+                                    leading: Icon(
+                                      item.mediaType == OfflineMediaType.manga
+                                          ? Icons.menu_book_rounded
+                                          : Icons.folder_open_rounded,
+                                      color: colors.primary,
+                                      size: 26,
                                     ),
-                                  ),
-                                  subtitle: Text(
-                                    '${item.files.length} $unit · $sizeStr MB',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colors.onSurfaceVariant,
+                                    title: Text(
+                                      item.name,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
-                                  ),
-                                  childrenPadding: const EdgeInsets.only(
-                                    left: 12,
-                                  ),
-                                  children: [
-                                    for (final fileItem in item.files)
-                                      _buildFileTile(
-                                        context,
-                                        fileItem,
-                                        theme,
-                                        colors,
-                                        siblings: item.files,
-                                      ),
-                                    const SizedBox(height: 8),
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: 12,
-                                        bottom: 12,
-                                      ),
-                                      child: Align(
-                                        alignment: Alignment.centerRight,
-                                        child: AppButton(
-                                          label: 'Delete Folder',
-                                          icon: Icons.delete_outline_rounded,
-                                          variant: AppButtonVariant.destructive,
-                                          size: AppButtonSize.small,
-                                          onPressed: () => _confirmDeleteFolder(
-                                            context,
-                                            item,
+                                    subtitle: Text(
+                                      '${item.files.length} $unit · $sizeStr MB',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    childrenPadding: const EdgeInsets.only(
+                                      left: 12,
+                                    ),
+                                    children: [
+                                      for (final fileItem in item.files)
+                                        _buildFileTile(
+                                          context,
+                                          fileItem,
+                                          theme,
+                                          colors,
+                                          siblings: item.files,
+                                        ),
+                                      const SizedBox(height: 8),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 12,
+                                          bottom: 12,
+                                        ),
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: AppButton(
+                                            label: 'Delete Folder',
+                                            icon: Icons.delete_outline_rounded,
+                                            variant:
+                                                AppButtonVariant.destructive,
+                                            size: AppButtonSize.small,
+                                            onPressed: () =>
+                                                _confirmDeleteFolder(
+                                                  context,
+                                                  item,
+                                                ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             );

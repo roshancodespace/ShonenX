@@ -682,7 +682,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
                 )
                 .toList();
 
-          await ref.read(downloadManagerProvider.notifier).startDownload(task);
+          await ref
+              .read(downloadManagerProvider.notifier)
+              .startDownload(task, media: widget.media, episode: ep);
           queuedTaskIds.add(task.id);
         }
         successCount++;

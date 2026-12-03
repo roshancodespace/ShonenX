@@ -15,6 +15,7 @@ import 'package:shonenx/features/discovery/providers/media_preference_provider.d
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
@@ -120,23 +121,33 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     }
 
     final downloaded = _findCompletedDownload(episode);
-    final hasLocalFile =
-        downloaded != null && File(downloaded.savePath).existsSync();
+    String? existingLocalPath =
+        downloaded != null && File(downloaded.savePath).existsSync()
+        ? downloaded.savePath
+        : null;
+    if (existingLocalPath == null) {
+      final prefs = await ref.read(downloadPrefsProvider.future);
+      existingLocalPath = await DownloadMetadataStore.findLocalEpisodeFile(
+        rootPath: prefs.downloadPath,
+        media: widget.media,
+        episodeNumber: episode.number,
+      );
+    }
 
     String? localFilePath;
-    if (hasLocalFile) {
+    if (existingLocalPath != null) {
       final mode =
           ref.read(downloadPrefsProvider).value?.offlinePlaybackMode ??
           OfflinePlaybackMode.ask;
       switch (mode) {
         case OfflinePlaybackMode.preferLocal:
-          localFilePath = downloaded.savePath;
+          localFilePath = existingLocalPath;
         case OfflinePlaybackMode.preferStream:
           localFilePath = null;
         case OfflinePlaybackMode.ask:
           final useLocal = await _askPlaybackSource(episode);
           if (!mounted || useLocal == null) return;
-          localFilePath = useLocal ? downloaded.savePath : null;
+          localFilePath = useLocal ? existingLocalPath : null;
       }
     }
 
@@ -287,7 +298,9 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                         .value
                         ?.sourceInfo ??
                     sources.first;
-                ref.read(downloadManagerProvider.notifier).enqueueMangaChapter(
+                ref
+                    .read(downloadManagerProvider.notifier)
+                    .enqueueMangaChapter(
                       media: widget.media,
                       chapter: episode,
                       sourceInfo: sourceInfo,
@@ -411,7 +424,9 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     final sourcesAsync = ref.watch(widget.media.type.availableSourcesProvider);
 
     if (sourcesAsync.isLoading) {
-      return const Center(child: AppProgressIndicator(type: AppProgressType.circular));
+      return const Center(
+        child: AppProgressIndicator(type: AppProgressType.circular),
+      );
     }
 
     final sources = sourcesAsync.value ?? [];

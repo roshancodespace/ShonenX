@@ -530,7 +530,9 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
           )
           .toList();
 
-    await ref.read(downloadManagerProvider.notifier).startDownload(task);
+    await ref
+        .read(downloadManagerProvider.notifier)
+        .startDownload(task, media: widget.media, episode: widget.episode);
 
     if (mounted) {
       ScaffoldMessenger.of(

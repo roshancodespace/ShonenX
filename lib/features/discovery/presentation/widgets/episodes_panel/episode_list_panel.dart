@@ -21,6 +21,7 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
@@ -420,11 +421,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         subtitle: error.toString().contains('Cloudflare')
             ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
             : 'Failed to match media: $error',
-        actions: _buildRecoveryActions(
-          context,
-          matchArgs,
-          isBusy: isBusy,
-        ),
+        actions: _buildRecoveryActions(context, matchArgs, isBusy: isBusy),
       );
     }
 
@@ -475,11 +472,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         subtitle: e.toString().contains('Cloudflare')
             ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
             : 'Failed to fetch episodes: $e',
-        actions: _buildRecoveryActions(
-          context,
-          matchArgs,
-          isBusy: isBusy,
-        ),
+        actions: _buildRecoveryActions(context, matchArgs, isBusy: isBusy),
       ),
       data: (state) {
         if (state.episodes.isEmpty) {
@@ -925,9 +918,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         final fallbackThumbnailUrl = widget.media.banner ?? widget.media.cover;
         final downloadTasks =
             ref.watch(downloadTasksProvider).value ?? const <DownloadTask>[];
+        final diskDownloaded =
+            ref.watch(downloadedDiskEpisodesProvider(widget.media)).value ??
+            const <double>{};
         final isManga = widget.media.type != MediaType.ANIME;
         final mediaIdStr = widget.media.id.toString();
         final downloadedNums = {
+          ...diskDownloaded,
           for (final t in downloadTasks)
             if (t.status == DownloadStatus.completed &&
                 t.isManga == isManga &&

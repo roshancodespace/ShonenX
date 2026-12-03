@@ -19,6 +19,7 @@ import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
 import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
@@ -122,7 +123,14 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       ..totalBytes = 0
       ..errorReason = null;
 
+    await DownloadMetadataStore.writeEpisodeMetadata(
+      mediaDirPath: targetDir,
+      media: media,
+      episode: chapter,
+      fileName: fileName,
+    );
     await repo.putTask(task);
+    ref.invalidate(downloadedDiskEpisodesProvider(media));
     _enqueueMangaTask(task, sourceInfo: sourceInfo, chapterId: chapter.id);
   }
 
@@ -398,7 +406,20 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     File(cbzOutputPath).writeAsBytesSync(zipBytes, flush: true);
   }
 
-  Future<void> startDownload(DownloadTask task) async {
+  Future<void> startDownload(
+    DownloadTask task, {
+    UnifiedMedia? media,
+    UnifiedEpisode? episode,
+  }) async {
+    if (media != null && episode != null) {
+      await DownloadMetadataStore.writeEpisodeMetadata(
+        mediaDirPath: p.dirname(task.savePath),
+        media: media,
+        episode: episode,
+        fileName: task.fileName,
+      );
+      ref.invalidate(downloadedDiskEpisodesProvider(media));
+    }
     if (task.isManga) {
       task.status = DownloadStatus.pending;
       task.errorReason = null;

@@ -2,6 +2,8 @@ import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -84,39 +86,16 @@ class _DiscoveryModeSheetState extends ConsumerState<DiscoveryModeSheet> {
             if (prefs.mode == MetadataMode.source)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16.0),
-                child: TextField(
+                child: AppSearchBar(
                   controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search sources...',
-                    prefixIcon: Icon(Icons.search_rounded, color: cs.primary),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => setState(() {
-                              _searchQuery = '';
-                              _searchController.clear();
-                            }),
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: cs.surfaceContainerHigh.withValues(alpha: 0.5),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
+                  autofocus: false,
+                  hintText: 'Search sources...',
+                  leading: Icon(Icons.search_rounded, color: cs.primary),
+                  onBackPressed: () => Navigator.of(context).pop(),
+                  onClearPressed: () => setState(() {
+                    _searchQuery = '';
+                    _searchController.clear();
+                  }),
                   onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 ),
               ),
@@ -139,22 +118,36 @@ class _DiscoveryModeSheetState extends ConsumerState<DiscoveryModeSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: context.pop,
-              style: FilledButton.styleFrom(
-                backgroundColor: cs.primary,
-                foregroundColor: cs.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                ),
-                elevation: 1,
+            if (prefs.mode == MetadataMode.source)
+              AppButtonGroup<String>(
+                expandSegments: true,
+                segments: const [
+                  ButtonSegment(
+                    value: 'manage',
+                    icon: Icon(Icons.extension_rounded, size: 18),
+                    label: Text('Manage'),
+                  ),
+                  ButtonSegment(
+                    value: 'done',
+                    icon: Icon(Icons.check_rounded, size: 18),
+                    label: Text('Done'),
+                  ),
+                ],
+                selected: const {'done'},
+                onSelectionChanged: (set) {
+                  final action = set.first;
+                  context.pop();
+                  if (action == 'manage') {
+                    context.pushSettingsExtensions();
+                  }
+                },
+              )
+            else
+              AppButton(
+                label: 'Done',
+                isExpanded: true,
+                onPressed: context.pop,
               ),
-              child: const Text(
-                'Done',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-            ),
           ],
         ),
       ),
@@ -307,46 +300,6 @@ class _SourceConfig extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: () {
-            context.pop();
-            context.pushSettingsExtensions();
-          },
-          borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLow.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-              border: Border.all(
-                color: cs.outline.withValues(alpha: 0.15),
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.extension_rounded, color: cs.primary, size: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Manage Extensions',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: cs.onSurfaceVariant,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-
         ref
             .watch(allAvailableSourcesProvider)
             .when(
@@ -425,7 +378,9 @@ class _SourceConfig extends ConsumerWidget {
               },
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+                child: Center(
+                  child: AppProgressIndicator(type: AppProgressType.circular),
+                ),
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -578,6 +533,15 @@ class _EmptySourcesState extends StatelessWidget {
               color: cs.onSurfaceVariant,
               height: 1.4,
             ),
+          ),
+          const SizedBox(height: 16),
+          AppButton(
+            label: 'Manage Extensions',
+            icon: Icons.extension_rounded,
+            onPressed: () {
+              Navigator.of(context).pop();
+              context.push('/settings/extensions');
+            },
           ),
         ],
       ),

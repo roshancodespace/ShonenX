@@ -6,6 +6,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_media_grid.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class DiscoverResultsGrid extends ConsumerWidget {
   final AsyncValue<dynamic>? searchState;
@@ -70,25 +71,67 @@ class DiscoverResultsGrid extends ConsumerWidget {
       );
     }
 
-    return AppMediaGrid(
-      itemCount: items.length,
-      isLoading: isLoading,
-      isLoadingMore: isLoadingMore && hasNextPage,
-      scrollController: scrollController,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemBuilder: (context, index, style) {
-        final media = items[index];
-        return MediaCard(
-          media: media,
-          tag: 'browse-${media.id}',
-          style: style,
-          onTap: () => context.pushDetails(
-            mediaType: media.type,
-            media: media,
-            tag: 'browse-${media.id}',
+    final showBottomLoader = isLoading || (isLoadingMore && hasNextPage);
+
+    return Stack(
+      children: [
+        AppMediaGrid(
+          itemCount: items.length,
+          isLoading: false,
+          isLoadingMore: false,
+          scrollController: scrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          itemBuilder: (context, index, style) {
+            final media = items[index];
+            return MediaCard(
+              media: media,
+              tag: 'browse-${media.id}',
+              style: style,
+              onTap: () => context.pushDetails(
+                mediaType: media.type,
+                media: media,
+                tag: 'browse-${media.id}',
+              ),
+            );
+          },
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.paddingOf(context).bottom + 96,
+          child: IgnorePointer(
+            ignoring: !showBottomLoader,
+            child: AnimatedSlide(
+              offset: showBottomLoader ? Offset.zero : const Offset(0, 2),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: showBottomLoader ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const AppProgressIndicator(
+                      type: AppProgressType.circular,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

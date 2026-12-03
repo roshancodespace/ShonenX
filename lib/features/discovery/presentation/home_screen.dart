@@ -21,9 +21,11 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -91,9 +93,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
         child: CustomScrollView(
           scrollCacheExtent: ScrollCacheExtent.pixels(500),
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
           slivers: [
             if (shellInsets.top > 0)
               SliverToBoxAdapter(child: SizedBox(height: shellInsets.top)),
@@ -165,50 +164,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (hasSourceSections) {
                     return const SliverToBoxAdapter(child: SizedBox.shrink());
                   }
-                  final animeLoading = ref.watch(
-                    availableAnimeSourcesProvider.select((s) => s.isLoading),
+                  final availableSources =
+                      ref.watch(allAvailableSourcesProvider).value ?? [];
+                  final hasValidActiveSource = availableSources.any(
+                    (s) => discPrefs.activeSources.contains(s.id),
                   );
-                  final mangaLoading = ref.watch(
-                    availableMangaSourcesProvider.select((s) => s.isLoading),
-                  );
-                  if (discPrefs.activeSources.isNotEmpty ||
-                      animeLoading ||
-                      mangaLoading) {
-                    return const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppProgressIndicator(
-                              type: AppProgressType.circular,
-                            ),
-                            SizedBox(height: 12),
-                            Text('Loading sources...'),
-                          ],
+                  if (hasValidActiveSource) {
+                    return const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppProgressIndicator(
+                                type: AppProgressType.circular,
+                              ),
+                              SizedBox(height: 12),
+                              Text('Loading sources...'),
+                            ],
+                          ),
                         ),
                       ),
                     );
                   }
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 48,
-                        horizontal: 24,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'No discovery sources selected.',
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton.tonal(
-                            onPressed: () => DiscoveryModeSheet.show(context),
-                            child: const Text('Select Sources'),
-                          ),
-                        ],
+                  return SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: AppEmptyState(
+                      icon: Icons.explore_off_rounded,
+                      title: 'No Discovery Sources Selected',
+                      subtitle:
+                          'Pick one or more installed sources to browse anime and manga on your home feed.',
+                      action: AppButton(
+                        label: 'Select Sources',
+                        onPressed: () => DiscoveryModeSheet.show(context),
                       ),
                     ),
                   );

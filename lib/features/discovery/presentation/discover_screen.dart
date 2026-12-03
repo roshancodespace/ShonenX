@@ -473,7 +473,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 margin: EdgeInsets.zero,
               ),
             ),
-            if (!isTrackerMode)
+            if (!isTrackerMode && _searchController.text.trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: SourceFilterBar(

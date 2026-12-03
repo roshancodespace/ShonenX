@@ -112,7 +112,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                     children: categories
                         .map(
                           (cat) => AppChip(
-                      showBorder: false,
+                            showBorder: false,
                             label: cat.id,
                             icon: Icons.explore_rounded,
                             onTap: () => widget.onCategoryTap(cat),
@@ -135,7 +135,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                       ),
                       const SizedBox(width: 8),
                       AppChip(
-                      showBorder: false,
+                        showBorder: false,
                         label: '${activeGroup.options.length}',
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -174,7 +174,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                     children: activeGroup.options
                         .map(
                           (opt) => AppChip(
-                      showBorder: false,
+                            showBorder: false,
                             label: activeGroup.id == 'tag'
                                 ? '#${opt.label}'
                                 : opt.label,
@@ -353,7 +353,7 @@ class SourceFilterBar extends ConsumerWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: AppChip(
-                      showBorder: false,
+                showBorder: false,
                 label: 'Manage Extensions',
                 icon: Icons.extension_rounded,
                 onTap: () => context.pushSettingsExtensions(),
@@ -372,7 +372,7 @@ class SourceFilterBar extends ConsumerWidget {
               if (selectedSources.isNotEmpty) ...[
                 Center(
                   child: AppChip(
-                      showBorder: false,
+                    showBorder: false,
                     label: 'Clear (${selectedSources.length})',
                     icon: Icons.close_rounded,
                     selected: true,
@@ -385,7 +385,7 @@ class SourceFilterBar extends ConsumerWidget {
               for (final source in sources) ...[
                 Center(
                   child: AppChip(
-                      showBorder: false,
+                    showBorder: false,
                     label: source.name,
                     selected: selectedSources.contains(source.id),
                     avatar: selectedSources.contains(source.id)

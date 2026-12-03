@@ -10,7 +10,6 @@ import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -49,7 +48,7 @@ class _ExtensionsSettingsScreenState
   final TextEditingController _searchController = TextEditingController();
   String _selectedLangFilter = 'All';
   String _selectedEngineFilter = 'All';
-  bool _isInstalledMode = true;
+  MediaType _selectedMediaType = MediaType.ANIME;
   Timer? _debounceTimer;
 
   void _onSearchTextChanged() {
@@ -108,27 +107,30 @@ class _ExtensionsSettingsScreenState
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         barBottom: _buildBarBottom(),
         actions: _buildActions(context),
-        body: TabBarView(
-          children: [
-            SourcesTab(
-              key: ValueKey('anime_$_isInstalledMode'),
-              engineFilter: _selectedEngineFilter,
-              type: MediaType.ANIME,
-              searchQuery: _searchQuery,
-              langFilter: _selectedLangFilter,
-              isInstalled: _isInstalledMode,
-              onBrowseAvailable: () => setState(() => _isInstalledMode = false),
-            ),
-            SourcesTab(
-              key: ValueKey('manga_$_isInstalledMode'),
-              engineFilter: _selectedEngineFilter,
-              type: MediaType.MANGA,
-              searchQuery: _searchQuery,
-              langFilter: _selectedLangFilter,
-              isInstalled: _isInstalledMode,
-              onBrowseAvailable: () => setState(() => _isInstalledMode = false),
-            ),
-          ],
+        body: Builder(
+          builder: (context) => TabBarView(
+            children: [
+              SourcesTab(
+                key: ValueKey('${_selectedMediaType.name}_installed'),
+                engineFilter: _selectedEngineFilter,
+                type: _selectedMediaType,
+                searchQuery: _searchQuery,
+                langFilter: _selectedLangFilter,
+                isInstalled: true,
+                onBrowseAvailable: () =>
+                    DefaultTabController.of(context).animateTo(1),
+              ),
+              SourcesTab(
+                key: ValueKey('${_selectedMediaType.name}_available'),
+                engineFilter: _selectedEngineFilter,
+                type: _selectedMediaType,
+                searchQuery: _searchQuery,
+                langFilter: _selectedLangFilter,
+                isInstalled: false,
+                onBrowseAvailable: () {},
+              ),
+            ],
+          ),
         ),
         floatingActionButton: Builder(
           builder: (context) => _buildFab(context, theme),
@@ -140,55 +142,33 @@ class _ExtensionsSettingsScreenState
   PreferredSizeWidget _buildBarBottom() {
     final animeSources = ref.watch(availableAnimeSourcesProvider).value ?? [];
     final mangaSources = ref.watch(availableMangaSourcesProvider).value ?? [];
+    final novelSources = ref.watch(availableNovelSourcesProvider).value ?? [];
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
 
-    final countInstalledAnime = ExtensionsService.getSourcesTabCount(
-      type: MediaType.ANIME,
-      isInstalled: true,
-      engineFilter: _selectedEngineFilter,
-      searchQuery: _searchQuery,
-      langFilter: _selectedLangFilter,
-      animeSources: animeSources,
-      mangaSources: mangaSources,
-      novelSources: const [],
-      enabledManagers: enabledManagers.toList(),
-    );
-    final countInstalledManga = ExtensionsService.getSourcesTabCount(
-      type: MediaType.MANGA,
-      isInstalled: true,
-      engineFilter: _selectedEngineFilter,
-      searchQuery: _searchQuery,
-      langFilter: _selectedLangFilter,
-      animeSources: animeSources,
-      mangaSources: mangaSources,
-      novelSources: const [],
-      enabledManagers: enabledManagers.toList(),
-    );
-    final countAvailableAnime = ExtensionsService.getSourcesTabCount(
-      type: MediaType.ANIME,
-      isInstalled: false,
-      engineFilter: _selectedEngineFilter,
-      searchQuery: _searchQuery,
-      langFilter: _selectedLangFilter,
-      animeSources: animeSources,
-      mangaSources: mangaSources,
-      novelSources: const [],
-      enabledManagers: enabledManagers.toList(),
-    );
-    final countAvailableManga = ExtensionsService.getSourcesTabCount(
-      type: MediaType.MANGA,
-      isInstalled: false,
-      engineFilter: _selectedEngineFilter,
-      searchQuery: _searchQuery,
-      langFilter: _selectedLangFilter,
-      animeSources: animeSources,
-      mangaSources: mangaSources,
-      novelSources: const [],
-      enabledManagers: enabledManagers.toList(),
-    );
+    int countFor(MediaType type, bool isInstalled) =>
+        ExtensionsService.getSourcesTabCount(
+          type: type,
+          isInstalled: isInstalled,
+          engineFilter: _selectedEngineFilter,
+          searchQuery: _searchQuery,
+          langFilter: _selectedLangFilter,
+          animeSources: animeSources,
+          mangaSources: mangaSources,
+          novelSources: novelSources,
+          enabledManagers: enabledManagers.toList(),
+        );
 
-    final totalInstalled = countInstalledAnime + countInstalledManga;
-    final totalAvailable = countAvailableAnime + countAvailableManga;
+    final countInstalledAnime = countFor(MediaType.ANIME, true);
+    final countInstalledManga = countFor(MediaType.MANGA, true);
+    final countInstalledNovel = countFor(MediaType.NOVEL, true);
+    final countAvailableAnime = countFor(MediaType.ANIME, false);
+    final countAvailableManga = countFor(MediaType.MANGA, false);
+    final countAvailableNovel = countFor(MediaType.NOVEL, false);
+
+    final totalInstalled =
+        countInstalledAnime + countInstalledManga + countInstalledNovel;
+    final totalAvailable =
+        countAvailableAnime + countAvailableManga + countAvailableNovel;
 
     return PreferredSize(
       preferredSize: const Size.fromHeight(138),
@@ -203,6 +183,8 @@ class _ExtensionsSettingsScreenState
             countInstalledManga: countInstalledManga,
             countAvailableAnime: countAvailableAnime,
             countAvailableManga: countAvailableManga,
+            countAvailableNovel: countAvailableNovel,
+            countInstalledNovel: countInstalledNovel,
           ),
         ],
       ),
@@ -310,62 +292,43 @@ class _ExtensionsSettingsScreenState
   }
 
   Widget _buildModeSelector(int totalInstalled, int totalAvailable) {
-    final roundness = ref.watch(
-      themePrefsProvider.select((s) => s.uiRoundness),
-    );
-    final settingsStyle = ref.watch(
-      uiPrefsProvider.select((s) => s.settingsStyle),
-    );
-    final availableStr = totalAvailable > 99
-        ? '99+'
-        : totalAvailable.toString();
     final segments = [
-      ButtonSegment<bool>(
-        value: true,
-        icon: const Icon(Icons.download_done_rounded, size: 18),
+      ButtonSegment<MediaType>(
+        value: MediaType.ANIME,
+        icon: const Icon(Icons.movie_outlined, size: 18),
         label: Text(
-          context.l10n.extensionsInstalledCount(totalInstalled.toString()),
+          context.l10n.libraryAnimeTab,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       ),
-      ButtonSegment<bool>(
-        value: false,
-        icon: const Icon(Icons.explore_outlined, size: 18),
+      ButtonSegment<MediaType>(
+        value: MediaType.MANGA,
+        icon: const Icon(Icons.menu_book_outlined, size: 18),
         label: Text(
-          context.l10n.extensionsGetExtensionsCount(availableStr),
+          context.l10n.libraryMangaTab,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+        ),
+      ),
+      const ButtonSegment<MediaType>(
+        value: MediaType.NOVEL,
+        icon: Icon(Icons.auto_stories_outlined, size: 18),
+        label: Text(
+          'Novel',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       ),
     ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: settingsStyle == SettingsStyle.classic
-          ? SegmentedButton<bool>(
-              showSelectedIcon: true,
-              segments: segments,
-              selected: {_isInstalledMode},
-              onSelectionChanged: (newSelection) {
-                setState(() => _isInstalledMode = newSelection.first);
-              },
-              style: ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(roundness * 0.75),
-                  ),
-                ),
-              ),
-            )
-          : AppButtonGroup<bool>(
-              segments: segments,
-              selected: {_isInstalledMode},
-              expandSegments: true,
-              onSelectionChanged: (newSelection) {
-                setState(() => _isInstalledMode = newSelection.first);
-              },
-            ),
+      child: AppButtonGroup<MediaType>(
+        segments: segments,
+        selected: {_selectedMediaType},
+        expandSegments: true,
+        onSelectionChanged: (newSelection) {
+          setState(() => _selectedMediaType = newSelection.first);
+        },
+      ),
     );
   }
 
@@ -374,21 +337,24 @@ class _ExtensionsSettingsScreenState
     required int countInstalledManga,
     required int countAvailableAnime,
     required int countAvailableManga,
+    required int countAvailableNovel,
+    required int countInstalledNovel,
   }) {
+    final (installedCount, availableCount) = switch (_selectedMediaType) {
+      MediaType.ANIME => (countInstalledAnime, countAvailableAnime),
+      MediaType.MANGA => (countInstalledManga, countAvailableManga),
+      MediaType.NOVEL => (countInstalledNovel, countAvailableNovel),
+      _ => (0, 0),
+    };
+
     return TabBar(
       isScrollable: false,
       indicatorSize: TabBarIndicatorSize.tab,
       indicatorAnimation: TabIndicatorAnimation.linear,
       dividerColor: Colors.transparent,
       tabs: [
-        _buildTab(
-          context.l10n.libraryAnimeTab,
-          _isInstalledMode ? countInstalledAnime : countAvailableAnime,
-        ),
-        _buildTab(
-          context.l10n.libraryMangaTab,
-          _isInstalledMode ? countInstalledManga : countAvailableManga,
-        ),
+        _buildTab('Installed', installedCount),
+        _buildTab('Get Extensions', availableCount),
       ],
     );
   }
@@ -550,6 +516,42 @@ class _ExtensionsSettingsScreenState
                 'Sora Engine',
                 l10n.extensionsEngineSoraDesc,
                 Icons.auto_stories_rounded,
+              ),
+              (
+                'lnreader',
+                'LNReader Engine',
+                'Light novel extensions from LNReader repositories',
+                Icons.menu_book_outlined,
+              ),
+              (
+                'legado',
+                'Legado Engine',
+                'Book and novel extensions from Legado sources',
+                Icons.library_books_outlined,
+              ),
+              (
+                'ireader',
+                'IReader Engine',
+                'Novel extensions from IReader repositories',
+                Icons.chrome_reader_mode_outlined,
+              ),
+              (
+                'tsundoku',
+                'Tsundoku Engine',
+                'Manga and comic extensions from Tsundoku',
+                Icons.collections_bookmark_outlined,
+              ),
+              (
+                'stremio',
+                'Stremio Engine',
+                'Video add-ons from Stremio manifests',
+                Icons.live_tv_rounded,
+              ),
+              (
+                'nuvio',
+                'Nuvio Engine',
+                'Plugin extensions from Nuvio repositories',
+                Icons.extension_rounded,
               ),
             ];
 

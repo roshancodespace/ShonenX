@@ -1,7 +1,7 @@
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as bridge;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
@@ -9,10 +9,12 @@ import 'package:shonenx/features/extensions/providers/extension_service_provider
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 
 class ManageReposSheet extends ConsumerStatefulWidget {
@@ -36,48 +38,31 @@ class ManageReposSheet extends ConsumerStatefulWidget {
 class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   final _controller = TextEditingController();
   bool _isLoading = false;
-  String? _clipboardText;
   late String _selectedEngineId;
   late bridge.ItemType _selectedType;
+  late int _selectedTab = widget.autoAddUrl != null ? 1 : 0;
 
   @override
   void initState() {
     super.initState();
     if (widget.autoAddManager != null &&
-        [
-          'aniyomi',
-          'mangayomi',
-          'cloudstream',
-          'kotatsu',
-          'sora',
-        ].contains(widget.autoAddManager)) {
+        _availableEngines.any((e) => e.$1 == widget.autoAddManager)) {
       _selectedEngineId = widget.autoAddManager!;
     } else if (widget.autoAddUrl != null) {
       final lower = widget.autoAddUrl!.toLowerCase();
-      if (lower.contains('cloudstream')) {
-        _selectedEngineId = 'cloudstream';
-      } else if (lower.contains('kotatsu')) {
-        _selectedEngineId = 'kotatsu';
-      } else if (lower.contains('sora')) {
-        _selectedEngineId = 'sora';
-      } else if (lower.contains('mangayomi')) {
-        _selectedEngineId = 'mangayomi';
-      } else {
-        _selectedEngineId =
-            widget.managerId?.replaceAll('-desktop', '') ?? 'aniyomi';
-      }
+      _selectedEngineId = _availableEngines
+          .map((e) => e.$1)
+          .firstWhere(
+            (id) => lower.contains(id),
+            orElse: () =>
+                widget.managerId?.replaceAll('-desktop', '') ?? 'aniyomi',
+          );
     } else {
       _selectedEngineId =
           widget.managerId?.replaceAll('-desktop', '') ?? 'aniyomi';
     }
 
-    if (![
-      'aniyomi',
-      'mangayomi',
-      'cloudstream',
-      'kotatsu',
-      'sora',
-    ].contains(_selectedEngineId)) {
+    if (!_availableEngines.any((e) => e.$1 == _selectedEngineId)) {
       _selectedEngineId = 'aniyomi';
     }
 
@@ -85,15 +70,23 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         widget.autoAddType!.toLowerCase() == 'manga') {
       _selectedType = bridge.ItemType.manga;
     } else if (widget.autoAddType != null &&
+        widget.autoAddType!.toLowerCase() == 'novel') {
+      _selectedType = bridge.ItemType.novel;
+    } else if (widget.autoAddType != null &&
         widget.autoAddType!.toLowerCase() == 'anime') {
       _selectedType = bridge.ItemType.anime;
-    } else if (_selectedEngineId == 'kotatsu') {
+    } else if (_selectedEngineId == 'kotatsu' ||
+        _selectedEngineId == 'tsundoku') {
       _selectedType = bridge.ItemType.manga;
+    } else if (const {
+      'lnreader',
+      'legado',
+      'ireader',
+    }.contains(_selectedEngineId)) {
+      _selectedType = bridge.ItemType.novel;
     } else {
       _selectedType = bridge.ItemType.anime;
     }
-
-    _checkClipboard();
 
     if (widget.autoAddUrl != null && widget.autoAddUrl!.isNotEmpty) {
       _controller.text = widget.autoAddUrl!;
@@ -106,17 +99,6 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     SnackbarUtils.dismissCurrent();
     _controller.dispose();
     super.dispose();
-  }
-
-  Future<void> _checkClipboard() async {
-    try {
-      final data = await Clipboard.getData(Clipboard.kTextPlain);
-      final text = data?.text?.trim();
-      if (text != null &&
-          (text.startsWith('http://') || text.startsWith('https://'))) {
-        if (mounted) setState(() => _clipboardText = text);
-      }
-    } catch (_) {}
   }
 
   String? _parseRepoUrl(String input) {
@@ -244,11 +226,17 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   }
 
   static const _availableEngines = [
-    ('aniyomi', 'Tachiyomi / Aniyomi'),
-    ('mangayomi', 'Mangayomi'),
-    ('cloudstream', 'CloudStream'),
-    ('kotatsu', 'Kotatsu'),
-    ('sora', 'Sora'),
+    ('aniyomi', 'Tachiyomi / Aniyomi', Icons.video_library_rounded),
+    ('mangayomi', 'Mangayomi', Icons.auto_awesome_mosaic_rounded),
+    ('cloudstream', 'CloudStream', Icons.cloud_queue_rounded),
+    ('kotatsu', 'Kotatsu', Icons.menu_book_rounded),
+    ('sora', 'Sora', Icons.auto_stories_rounded),
+    ('lnreader', 'LNReader', Icons.menu_book_outlined),
+    ('legado', 'Legado', Icons.library_books_outlined),
+    ('ireader', 'IReader', Icons.chrome_reader_mode_outlined),
+    ('tsundoku', 'Tsundoku', Icons.collections_bookmark_outlined),
+    ('stremio', 'Stremio', Icons.live_tv_rounded),
+    ('nuvio', 'Nuvio', Icons.extension_rounded),
   ];
 
   Future<void> _confirmClearAllRepos() async {
@@ -382,14 +370,21 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     required BuildContext context,
     required String id,
     required String label,
+    required IconData icon,
     required bool isSelected,
     required double roundness,
   }) {
+    final cs = Theme.of(context).colorScheme;
     return AppChip(
       label: label,
       selected: isSelected,
       showBorder: false,
       enabled: !_isLoading,
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: isSelected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+      ),
       onSelected: (_) {
         setState(() {
           _selectedEngineId = id;
@@ -419,208 +414,71 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Section 1: Engine Selection
-            _buildSectionHeader(context, 'TARGET ENGINE'),
-            const SizedBox(height: 2),
-
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: _availableEngines.map((engine) {
-                  final isSelected = _selectedEngineId == engine.$1;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _buildEngineChip(
-                      context: context,
-                      id: engine.$1,
-                      label: engine.$2,
-                      isSelected: isSelected,
-                      roundness: roundness,
-                    ),
-                  );
-                }).toList(),
-              ),
+            AppButtonGroup<int>(
+              expandSegments: true,
+              segments: [
+                ButtonSegment(
+                  value: 0,
+                  icon: const Icon(Icons.list_alt_rounded, size: 18),
+                  label: Text('Repositories (${activeRepos.length})'),
+                ),
+                const ButtonSegment(
+                  value: 1,
+                  icon: Icon(Icons.add_link_rounded, size: 18),
+                  label: Text('Add Repo'),
+                ),
+              ],
+              selected: {_selectedTab},
+              onSelectionChanged: (set) =>
+                  setState(() => _selectedTab = set.first),
             ),
-            const SizedBox(height: 18),
-
-            // Section 2: Repository URL
-            _buildSectionHeader(context, 'REPOSITORY URL'),
-            const SizedBox(height: 2),
-
-            TextField(
-              controller: _controller,
-              style: TextStyle(fontSize: 14, color: cs.onSurface),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: cs.surfaceContainerHigh.withValues(alpha: 0.6),
-                hintText: 'https://... (GitHub, JSON, or repo URL)',
-                hintStyle: TextStyle(
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                  fontSize: 13.5,
-                ),
-                prefixIcon: Icon(
-                  Icons.link_rounded,
-                  color: cs.primary,
-                  size: 20,
-                ),
-                suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _controller,
-                  builder: (context, value, _) {
-                    if (value.text.isNotEmpty) {
-                      return AppIconButton(
-                        icon: Icon(
-                          Icons.clear_rounded,
-                          color: cs.onSurfaceVariant,
-                          size: 18,
-                        ),
-                        onPressed: () {
-                          _controller.clear();
-                          setState(() {});
-                        },
-                      );
-                    }
-                    if (_clipboardText != null && _clipboardText!.isNotEmpty) {
-                      return AppIconButton(
-                        icon: Icon(
-                          Icons.content_paste_rounded,
-                          color: cs.primary,
-                          size: 18,
-                        ),
-                        tooltip: 'Paste from clipboard',
-                        onPressed: () {
-                          _controller.text = _clipboardText!;
-                          _controller.selection = TextSelection.fromPosition(
-                            TextPosition(offset: _clipboardText!.length),
-                          );
-                          setState(() {});
-                        },
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(roundness),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(roundness),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(roundness),
-                  borderSide: BorderSide(color: cs.primary, width: 1.5),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+            const SizedBox(height: 16),
+            if (_selectedTab == 1) ...[
+              _buildSectionHeader(context, 'TARGET ENGINE'),
+              const SizedBox(height: 2),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: _availableEngines.map((engine) {
+                    final isSelected = _selectedEngineId == engine.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _buildEngineChip(
+                        context: context,
+                        id: engine.$1,
+                        label: engine.$2,
+                        icon: engine.$3,
+                        isSelected: isSelected,
+                        roundness: roundness,
+                      ),
+                    );
+                  }).toList(),
                 ),
               ),
-              enabled: !_isLoading,
-              onSubmitted: (_) => _addRepo(),
-            ),
-
-            // Quick Paste suggestion
-            if (_clipboardText != null &&
-                _controller.text.isEmpty &&
-                !_isLoading) ...[
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () {
-                  _controller.text = _clipboardText!;
-                  _controller.selection = TextSelection.fromPosition(
-                    TextPosition(offset: _clipboardText!.length),
-                  );
-                  setState(() {});
-                },
-                borderRadius: BorderRadius.circular(roundness * 0.6),
-                child: Ink(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(roundness * 0.6),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.content_paste_go_rounded,
-                        size: 16,
-                        color: cs.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Paste: $_clipboardText',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.primary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.add_circle_outline_rounded,
-                        size: 16,
-                        color: cs.primary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ] else ...[
-              const SizedBox(height: 14),
-            ],
-
-            // Section 3: Repository Type
-            _buildSectionHeader(context, 'REPOSITORY TYPE'),
-            const SizedBox(height: 2),
-
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<bridge.ItemType>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  selectedForegroundColor: cs.onPrimary,
-                  selectedBackgroundColor: cs.primary,
-                  backgroundColor: cs.surfaceContainerHigh.withValues(
-                    alpha: 0.6,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(roundness * 0.7),
-                  ),
-                  side: BorderSide.none,
-                ),
+              const SizedBox(height: 16),
+              _buildSectionHeader(context, 'REPOSITORY TYPE'),
+              const SizedBox(height: 2),
+              AppButtonGroup<bridge.ItemType>(
+                expandSegments: true,
                 segments: [
                   ButtonSegment<bridge.ItemType>(
                     value: bridge.ItemType.anime,
                     enabled: !_isLoading && _selectedEngineId != 'kotatsu',
                     icon: const Icon(Icons.movie_filter_rounded, size: 18),
-                    label: const Text(
-                      'Anime',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
+                    label: const Text('Anime'),
                   ),
                   ButtonSegment<bridge.ItemType>(
                     value: bridge.ItemType.manga,
                     enabled: !_isLoading && _selectedEngineId != 'cloudstream',
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text(
-                      'Manga',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
+                    label: const Text('Manga'),
+                  ),
+                  ButtonSegment<bridge.ItemType>(
+                    value: bridge.ItemType.novel,
+                    enabled: !_isLoading,
+                    icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                    label: const Text('Novel'),
                   ),
                 ],
                 selected: {_selectedType},
@@ -630,179 +488,158 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                         setState(() => _selectedType = newSelection.first);
                       },
               ),
-            ),
-            const SizedBox(height: 16),
-
-            // Add Repository Button
-            AppButton(
-              label: _isLoading
-                  ? 'Adding Repository...'
-                  : 'Add to ${_getEngineName(_selectedEngineId)}',
-              icon: Icons.add_link_rounded,
-              variant: AppButtonVariant.primary,
-              isLoading: _isLoading,
-              isExpanded: true,
-              onPressed: _isLoading ? null : _addRepo,
-            ),
-
-            const SizedBox(height: 28),
-
-            // Section 4: Active Repositories Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+              const SizedBox(height: 16),
+              _buildSectionHeader(context, 'REPOSITORY URL'),
+              const SizedBox(height: 2),
+              AppSearchBar(
+                controller: _controller,
+                autofocus: false,
+                hintText: 'https://... (GitHub, JSON, or repo URL)',
+                leading: Icon(Icons.link_rounded, color: cs.primary, size: 20),
+                onBackPressed: () => Navigator.of(context).pop(),
+                onClearPressed: () {
+                  _controller.clear();
+                  setState(() {});
+                },
+                onSubmitted: (_) => _addRepo(),
+              ),
+              const SizedBox(height: 16),
+              AppButton(
+                label: _isLoading
+                    ? 'Adding Repository...'
+                    : 'Add to ${_getEngineName(_selectedEngineId)}',
+                icon: Icons.add_link_rounded,
+                variant: AppButtonVariant.primary,
+                isLoading: _isLoading,
+                isExpanded: true,
+                onPressed: _isLoading ? null : _addRepo,
+              ),
+            ] else ...[
+              if (activeRepos.isNotEmpty)
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _buildSectionHeader(context, 'ACTIVE REPOSITORIES'),
-                    if (activeRepos.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(
-                              roundness * 0.5,
-                            ),
-                          ),
-                          child: Text(
-                            '${activeRepos.length}',
-                            style: TextStyle(
-                              color: cs.primary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AppButton(
+                        label: 'Delete All',
+                        icon: Icons.delete_sweep_rounded,
+                        variant: AppButtonVariant.text,
+                        size: AppButtonSize.small,
+                        onPressed: _isLoading ? null : _confirmClearAllRepos,
+                      ),
+                    ),
+                  ],
+                ),
+
+              // Active Repositories List
+              if (activeRepos.isEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 20,
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.folder_open_rounded,
+                        size: 40,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'No repositories added yet',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Add repository URLs above to discover and install extensions for anime, manga, and novels.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 12,
+                          height: 1.4,
                         ),
                       ),
                     ],
-                  ],
-                ),
-                if (activeRepos.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppButton(
-                      label: 'Delete All',
-                      icon: Icons.delete_sweep_rounded,
-                      variant: AppButtonVariant.text,
-                      size: AppButtonSize.small,
-                      onPressed: _isLoading ? null : _confirmClearAllRepos,
-                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 4),
-
-            // Active Repositories List
-            if (activeRepos.isEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 32,
-                  horizontal: 20,
                 ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.folder_open_rounded,
-                      size: 40,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No repositories added yet',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Add repository URLs above to discover and install extensions for anime, manga, and novels.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else ...[
-              AppCardGroup(
-                padding: EdgeInsets.zero,
-                children: activeRepos.map((repo) {
-                  final displayName = ExtensionAdapter.extractRepoDisplayName(
-                    repo.url,
-                    repo.name,
-                  );
-                  final engineName = _getEngineName(repo.managerId);
+              ] else ...[
+                AppCardGroup(
+                  padding: EdgeInsets.zero,
+                  children: activeRepos.map((repo) {
+                    final displayName = ExtensionAdapter.extractRepoDisplayName(
+                      repo.url,
+                      repo.name,
+                    );
+                    final engineName = _getEngineName(repo.managerId);
 
-                  return AppCardSurface(
-                    padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: _buildRepoTitle(
-                                      context,
-                                      displayName,
+                    return AppCardSurface(
+                      padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: _buildRepoTitle(
+                                        context,
+                                        displayName,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildBadge(context, engineName, roundness),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                repo.url,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant.withValues(
-                                    alpha: 0.75,
-                                  ),
-                                  fontSize: 11.5,
+                                    const SizedBox(width: 8),
+                                    _buildBadge(context, engineName, roundness),
+                                  ],
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                                const SizedBox(height: 3),
+                                Text(
+                                  repo.url,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.75,
+                                    ),
+                                    fontSize: 11.5,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        AppIconButton(
-                          icon: const Icon(Icons.copy_rounded),
-                          foregroundColor: cs.onSurfaceVariant,
-                          tooltip: 'Copy URL',
-                          size: 34,
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: repo.url));
-                            _showSnackBar('URL copied to clipboard');
-                          },
-                        ),
-                        const SizedBox(width: 2),
-                        AppIconButton(
-                          icon: const Icon(Icons.delete_outline_rounded),
-                          foregroundColor: cs.error,
-                          tooltip: 'Remove Repository',
-                          size: 34,
-                          onPressed: () =>
-                              _removeRepo(repo.url, repo.managerId),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
+                          const SizedBox(width: 6),
+                          AppIconButton(
+                            icon: const Icon(Icons.copy_rounded),
+                            foregroundColor: cs.onSurfaceVariant,
+                            tooltip: 'Copy URL',
+                            size: 34,
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: repo.url));
+                              _showSnackBar('URL copied to clipboard');
+                            },
+                          ),
+                          const SizedBox(width: 2),
+                          AppIconButton(
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            foregroundColor: cs.error,
+                            tooltip: 'Remove Repository',
+                            size: 34,
+                            onPressed: () =>
+                                _removeRepo(repo.url, repo.managerId),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             ],
             const SizedBox(height: 16),
           ],

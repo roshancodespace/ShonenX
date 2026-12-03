@@ -198,8 +198,16 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
         ref.invalidate(runtimeUpdateProvider);
         ref.read(enabledExtensionManagersProvider.notifier).enableAll([
           'aniyomi',
+          'mangayomi',
           'cloudstream',
           'kotatsu',
+          'sora',
+          'lnreader',
+          'legado',
+          'ireader',
+          'tsundoku',
+          'stremio',
+          'nuvio',
         ]);
         if (mounted && force) {
           ScaffoldMessenger.of(context).showSnackBar(

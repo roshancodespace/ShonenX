@@ -317,11 +317,12 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         final source = arg.type.usesAnimeSources
             ? ref.read(animeSourceProvider(info))
             : ref.read(mangaSourceProvider(info));
+        final allFilterValues = arg.filters.values.expand((v) => v).toList();
         return await source.search(
           arg.query,
           arg.type,
           page: page,
-          genres: genres,
+          genres: allFilterValues,
           tags: tags,
         );
       } catch (_) {

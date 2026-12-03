@@ -1,8 +1,8 @@
-import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'dart:async';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as bridge;
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
@@ -184,6 +184,163 @@ abstract class BaseSourceAdapter implements MediaSource {
   }
 
   @override
+  Future<List<FilterGroup>> getFilterSchema() async {
+    final raw = await _getRawFilters();
+    if (raw.isEmpty) return const [];
+
+    final groups = <FilterGroup>[];
+    final standaloneOptions = <FilterOption>[];
+
+    for (final item in raw) {
+      try {
+        final dynamic d = item;
+        final String name = (d.name as String?)?.trim() ?? '';
+        if (name.isEmpty) continue;
+
+        List<dynamic>? values;
+        try {
+          final v = d.values;
+          if (v is List && v.isNotEmpty) values = v;
+        } catch (_) {}
+
+        if (values != null) {
+          final options = <FilterOption>[];
+          for (final child in values) {
+            try {
+              final dynamic c = child;
+              final label = (c.name?.toString() ?? c.toString()).trim();
+              if (label.isEmpty) continue;
+              String id = label;
+              try {
+                final val = c.value?.toString();
+                if (val != null && val.isNotEmpty) id = val;
+              } catch (_) {}
+              options.add(FilterOption(id: id, label: label));
+            } catch (_) {}
+          }
+          if (options.isNotEmpty) {
+            final typeName = item.runtimeType.toString().toLowerCase();
+            final isSingle =
+                typeName.contains('select') || typeName.contains('sort');
+            groups.add(
+              FilterGroup(
+                id: name.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+                label: name,
+                type: isSingle
+                    ? FilterControlType.singleSelect
+                    : (options.length > 15
+                          ? FilterControlType.searchableMultiSelect
+                          : FilterControlType.multiSelect),
+                options: options,
+              ),
+            );
+          }
+        } else {
+          standaloneOptions.add(FilterOption(id: name, label: name));
+        }
+      } catch (_) {}
+    }
+
+    if (standaloneOptions.isNotEmpty) {
+      groups.add(
+        FilterGroup(
+          id: 'filters',
+          label: 'Filters',
+          type: FilterControlType.multiSelect,
+          options: standaloneOptions,
+        ),
+      );
+    }
+
+    return groups;
+  }
+
+  List<dynamic>? _cachedRawFilters;
+
+  Future<List<dynamic>> _getRawFilters() async {
+    if (_cachedRawFilters != null) return _cachedRawFilters!;
+    try {
+      _cachedRawFilters = await source.methods.getFilterList();
+      return _cachedRawFilters!;
+    } catch (e, st) {
+      log.w('[${sourceInfo.name}] Failed to fetch filters', e, st);
+      return const [];
+    }
+  }
+
+  List<dynamic> _applySelectedFilters(
+    List<dynamic> rawFilters,
+    Set<String> selectedIds,
+  ) {
+    if (selectedIds.isEmpty) return const [];
+    for (final item in rawFilters) {
+      try {
+        final dynamic d = item;
+        List<dynamic>? values;
+        try {
+          final v = d.values;
+          if (v is List && v.isNotEmpty) values = v;
+        } catch (_) {}
+
+        if (values != null) {
+          final typeName = item.runtimeType.toString().toLowerCase();
+          if (typeName.contains('select') || typeName.contains('sort')) {
+            for (var i = 0; i < values.length; i++) {
+              final dynamic c = values[i];
+              final label = (c.name?.toString() ?? c.toString()).trim();
+              String? val;
+              try {
+                val = c.value?.toString();
+              } catch (_) {}
+              if (selectedIds.contains(label) ||
+                  (val != null && selectedIds.contains(val))) {
+                try {
+                  if (typeName.contains('sort')) {
+                    d.state.index = i;
+                  } else {
+                    d.state = i;
+                  }
+                } catch (_) {}
+                break;
+              }
+            }
+          } else {
+            for (final child in values) {
+              final dynamic c = child;
+              final label = (c.name?.toString() ?? c.toString()).trim();
+              String? val;
+              try {
+                val = c.value?.toString();
+              } catch (_) {}
+              final isMatch =
+                  selectedIds.contains(label) ||
+                  (val != null && selectedIds.contains(val));
+              try {
+                if (c.state is bool) {
+                  c.state = isMatch;
+                } else if (c.state is int) {
+                  c.state = isMatch ? 1 : 0;
+                }
+              } catch (_) {}
+            }
+          }
+        } else {
+          final name = (d.name as String?)?.trim() ?? '';
+          final isMatch = selectedIds.contains(name);
+          try {
+            if (d.state is bool) {
+              d.state = isMatch;
+            } else if (d.state is int) {
+              d.state = isMatch ? 1 : 0;
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    return rawFilters;
+  }
+
+  @override
   Future<List<UnifiedMedia>> search(
     String query,
     MediaType type, {
@@ -204,10 +361,11 @@ abstract class BaseSourceAdapter implements MediaSource {
           ? ' (${extraDetails.join(', ')})'
           : '';
       methodLog.i('[${sourceInfo.name}] query="$query" page=$page$extraStr');
-      final results = await source.methods.search(query, page, [
-        ...genres,
-        ...tags,
-      ]);
+      final selectedIds = {...genres, ...tags};
+      final rawFilters = selectedIds.isNotEmpty
+          ? _applySelectedFilters(await _getRawFilters(), selectedIds)
+          : const <dynamic>[];
+      final results = await source.methods.search(query, page, rawFilters);
       methodLog.d('[${sourceInfo.name}] results=${results.list.length}');
 
       final parsed = results.list
@@ -317,7 +475,4 @@ abstract class BaseSourceAdapter implements MediaSource {
       throw Exception('[${sourceInfo.name}] Failed to get details');
     }
   }
-
-  @override
-  Future<List<FilterGroup>> getFilterSchema() async => const [];
 }

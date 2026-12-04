@@ -125,12 +125,16 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
             SettingsSection(
               title: l10n.updatesPreferences,
               children: [
-                SettingsSwitchTile(
+                SettingsChoiceTile<bool>(
                   icon: Icons.new_releases_outlined,
                   title: l10n.updatesIncludePrerelease,
                   subtitle: l10n.updatesIncludePrereleaseSubtitle,
                   value: prefs.includePrerelease,
-                  onChanged: (v) => notifier.setIncludePrerelease(v),
+                  segments: const [
+                    ButtonSegment<bool>(value: false, label: Text('Stable')),
+                    ButtonSegment<bool>(value: true, label: Text('Pre-release')),
+                  ],
+                  onChanged: notifier.setIncludePrerelease,
                 ),
                 SettingsSwitchTile(
                   icon: Icons.update_rounded,

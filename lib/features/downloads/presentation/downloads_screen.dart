@@ -1,10 +1,10 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
@@ -19,7 +19,9 @@ import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -76,8 +78,6 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   Widget build(BuildContext context) {
     final tasksAsync = ref.watch(downloadTasksProvider);
     final managerAsync = ref.watch(downloadManagerProvider);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     final tasks = tasksAsync.value ?? const <DownloadTask>[];
     final hasActive = tasks.any(
@@ -176,22 +176,32 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       ),
       floatingActionButton: managerAsync.isLoading || !kDebugMode
           ? null
-          : FloatingActionButton(
-              elevation: 0,
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              shape: const CircleBorder(),
-              onPressed: () => _addTestDownload(context, ref),
-              child: const Icon(Icons.add_rounded),
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 72),
+              child: _DebugDownloadComboButton(
+                onAddSingle: () => _addTestDownload(context, ref),
+                onAddFailing: () => _addFailingDownload(context, ref),
+                onAddBatch10: () => _addBatchTestDownloads(context, ref, 10),
+              ),
             ),
     );
   }
 
-  Future<void> _addTestDownload(BuildContext context, WidgetRef ref) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final saveDir = Directory('${dir.path}/ShonenX/Downloads');
+  Future<Directory> _resolveTestDownloadDir(WidgetRef ref) async {
+    final prefs = ref.read(downloadPrefsProvider).value;
+    final customPath = prefs?.downloadPath;
+    final path = (customPath != null && customPath.isNotEmpty)
+        ? customPath
+        : await ref
+              .read(downloadPrefsProvider.notifier)
+              .getDefaultDownloadPath();
+    final saveDir = Directory(path);
     if (!await saveDir.exists()) await saveDir.create(recursive: true);
+    return saveDir;
+  }
 
+  Future<void> _addTestDownload(BuildContext context, WidgetRef ref) async {
+    final saveDir = await _resolveTestDownloadDir(ref);
     final ts = DateTime.now().millisecondsSinceEpoch;
     final fileName = 'TestVideo_$ts.mp4';
 
@@ -204,6 +214,179 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       ..savePath = '${saveDir.path}/$fileName';
 
     await ref.read(downloadManagerProvider.notifier).startDownload(task);
+    if (context.mounted) {
+      AppSnackbar.info(context, 'Started test download');
+    }
+  }
+
+  Future<void> _addFailingDownload(BuildContext context, WidgetRef ref) async {
+    final saveDir = await _resolveTestDownloadDir(ref);
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final fileName = 'FailTest_$ts.mp4';
+
+    final task = DownloadTask()
+      ..url = 'https://invalid.local/nonexistent_$ts.mp4'
+      ..mediaId = 'test_fail_media'
+      ..episodeNumber = 1.0
+      ..fileName = fileName
+      ..savePath = '${saveDir.path}/$fileName';
+
+    await ref.read(downloadManagerProvider.notifier).startDownload(task);
+    if (context.mounted) {
+      AppSnackbar.info(context, 'Started failing test download');
+    }
+  }
+
+  Future<void> _addBatchTestDownloads(
+    BuildContext context,
+    WidgetRef ref,
+    int count,
+  ) async {
+    final saveDir = await _resolveTestDownloadDir(ref);
+    final rng = math.Random();
+    final baseTs = DateTime.now().millisecondsSinceEpoch;
+    final notifier = ref.read(downloadManagerProvider.notifier);
+
+    for (var i = 0; i < count; i++) {
+      final ep = (i + 1).toDouble();
+      final id = rng.nextInt(9999);
+      final fileName = 'BatchTest_${baseTs}_${i + 1}_$id.mp4';
+      final task = DownloadTask()
+        ..url =
+            'https://avtshare01.rz.tu-ilmenau.de/avt-vqdb-uhd-1/test_1/segments/bigbuck_bunny_8bit_15000kbps_1080p_60.0fps_h264.mp4'
+        ..mediaId = 'test_batch_$id'
+        ..episodeNumber = ep
+        ..fileName = fileName
+        ..savePath = '${saveDir.path}/$fileName';
+      await notifier.startDownload(task);
+    }
+    if (context.mounted) {
+      AppSnackbar.success(context, 'Queued $count random test downloads');
+    }
+  }
+}
+
+class _DebugDownloadComboButton extends StatefulWidget {
+  final VoidCallback onAddSingle;
+  final VoidCallback onAddFailing;
+  final VoidCallback onAddBatch10;
+
+  const _DebugDownloadComboButton({
+    required this.onAddSingle,
+    required this.onAddFailing,
+    required this.onAddBatch10,
+  });
+
+  @override
+  State<_DebugDownloadComboButton> createState() =>
+      _DebugDownloadComboButtonState();
+}
+
+class _DebugDownloadComboButtonState extends State<_DebugDownloadComboButton> {
+  final GlobalKey<AppDropdownState<String>> _dropdownKey = GlobalKey();
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return AppDropdown<String>(
+      key: _dropdownKey,
+      value: null,
+      isExpanded: false,
+      openOnTap: false,
+      onMenuStateChanged: (open) => setState(() => _isOpen = open),
+      items: const [
+        DropdownMenuItem(value: 'single', child: Text('Add Test Download')),
+        DropdownMenuItem(
+          value: 'fail',
+          child: Text('Fail Download on Purpose'),
+        ),
+        DropdownMenuItem(
+          value: 'batch10',
+          child: Text('Start 10 Random Downloads'),
+        ),
+      ],
+      onChanged: (val) {
+        switch (val) {
+          case 'single':
+            widget.onAddSingle();
+          case 'fail':
+            widget.onAddFailing();
+          case 'batch10':
+            widget.onAddBatch10();
+        }
+      },
+      customTrigger: Material(
+        color: Colors.transparent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: cs.primary,
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(28),
+                right: Radius.circular(6),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.onAddSingle,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, color: cs.onPrimary, size: 20),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Test',
+                        style: TextStyle(
+                          color: cs.onPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: cs.primary,
+                borderRadius: BorderRadius.horizontal(
+                  left: const Radius.circular(6),
+                  right: Radius.circular(_isOpen ? 14 : 28),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => _dropdownKey.currentState?.openMenu(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 14, 14, 14),
+                    child: AnimatedRotation(
+                      turns: _isOpen ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: cs.onPrimary,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -454,6 +637,14 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
         error.toLowerCase().contains('timeout') ||
         error.toLowerCase().contains('socket');
 
+    final suggestion = isRateLimit
+        ? 'Rate limited (HTTP 429). Wait a few seconds or lower concurrent downloads in Settings.'
+        : isForbidden
+        ? 'Stream URL expired (HTTP 403). Tap Resume to refresh or re-open the episode.'
+        : isNetwork
+        ? 'Connection dropped. Check your network and tap Resume.'
+        : 'Tap Resume to retry downloading remaining segments.';
+
     AppBottomSheet.show(
       context: context,
       title: 'Download Interrupted',
@@ -462,7 +653,6 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // File Name Header
           Text(
             task.fileName.isNotEmpty
                 ? task.fileName
@@ -474,230 +664,138 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 12),
-
-          // Preserved Data Info Card
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colors.primaryContainer.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: colors.primary,
-                  size: 20,
+          AppCardGroup(
+            padding: EdgeInsets.zero,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Progress Preserved (${(task.progress * 100).toStringAsFixed(1)}%)',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: colors.primary,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline_rounded,
+                      color: colors.primary,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${(task.progress * 100).toStringAsFixed(0)}% preserved (${_mb(task.downloadedBytes)} MB)',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Downloaded segments (${_mb(task.downloadedBytes)} MB) are kept safely on disk. Resuming will pick up where it stopped without restarting from 0%.',
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      color: colors.error,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        error,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.error,
+                          height: 1.35,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline_rounded,
+                      color: colors.onSurfaceVariant,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        suggestion,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                           height: 1.35,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Error Diagnosis Card
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colors.errorContainer.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: colors.error.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  color: colors.error,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Reason for Failure',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: colors.error,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        error,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurface,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Suggested Resolution
-          Text(
-            'Recommended Resolution',
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (isRateLimit) ...[
-            _resolutionBullet(
-              context,
-              'Server Throttling (HTTP 429)',
-              'The video host blocked requests because too many segments downloaded simultaneously. Wait a few seconds, then tap Resume.',
-            ),
-            _resolutionBullet(
-              context,
-              'Lower Concurrency',
-              'Go to Settings → Downloads and reduce "Concurrent Downloads" or "Concurrent Segments" to prevent triggering CDN rate limits.',
-            ),
-          ] else if (isForbidden) ...[
-            _resolutionBullet(
-              context,
-              'Expired Stream URL (HTTP 403)',
-              'The stream link or access token has expired. Tap Resume to attempt auto-refresh, or re-open the episode player to get fresh links.',
-            ),
-          ] else if (isNetwork) ...[
-            _resolutionBullet(
-              context,
-              'Connection Interrupted',
-              'The connection dropped or timed out. Verify your Wi-Fi or mobile data connection and tap Resume.',
-            ),
-          ] else ...[
-            _resolutionBullet(
-              context,
-              'Resume Stream',
-              'Tap Resume Download below to retry connecting and download remaining segments.',
-            ),
-          ],
-          const SizedBox(height: 20),
-
-          // Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Resume Download',
-                  icon: Icons.refresh_rounded,
-                  isExpanded: true,
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    ref
-                        .read(downloadManagerProvider.notifier)
-                        .startDownload(task);
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (Platform.isAndroid) ...[
-                AppIconButton(
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  tooltip: 'Download via 1DM',
-                  size: 44,
-                  radius: 999,
-                  backgroundColor: colors.secondaryContainer,
-                  foregroundColor: colors.onSecondaryContainer,
-                  onPressed: () async {
-                    Navigator.of(context).pop();
-                    await OneDMService.instance.download(
-                      url: task.url,
-                      fileName: task.fileName,
-                      headers: task.headersMap,
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-              ],
-              AppIconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                tooltip: 'Cancel & Delete',
-                size: 44,
-                radius: 999,
-                backgroundColor: colors.errorContainer,
-                foregroundColor: colors.onErrorContainer,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  ref
-                      .read(downloadManagerProvider.notifier)
-                      .cancelDownload(task.id);
-                },
               ),
             ],
           ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
+          const SizedBox(height: 16),
 
-  Widget _resolutionBullet(BuildContext context, String title, String body) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 6, right: 8),
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.35,
-                ),
-                children: [
-                  TextSpan(
-                    text: '$title: ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  TextSpan(text: body),
-                ],
+          AppButtonGroup<String>(
+            expandSegments: true,
+            segmentFlex: const {'resume': 3, '1dm': 2, 'delete': 1},
+            height: 44,
+            selected: const {'resume'},
+            segments: [
+              const ButtonSegment<String>(
+                value: 'resume',
+                icon: Icon(Icons.refresh_rounded, size: 18),
+                label: Text('Resume'),
               ),
-            ),
+              if (Platform.isAndroid)
+                const ButtonSegment<String>(
+                  value: '1dm',
+                  icon: Icon(Icons.open_in_new_rounded, size: 18),
+                  label: Text('1DM'),
+                ),
+              const ButtonSegment<String>(
+                value: 'delete',
+                icon: Icon(Icons.delete_outline_rounded, size: 18),
+                label: Text('Delete'),
+              ),
+            ],
+            onSelectionChanged: (selection) async {
+              final action = selection.firstOrNull;
+              if (action == null) return;
+              Navigator.of(context).pop();
+              switch (action) {
+                case 'resume':
+                  ref
+                      .read(downloadManagerProvider.notifier)
+                      .startDownload(task);
+                case '1dm':
+                  await OneDMService.instance.download(
+                    url: task.url,
+                    fileName: task.fileName,
+                    headers: task.headersMap,
+                  );
+                case 'delete':
+                  ref
+                      .read(downloadManagerProvider.notifier)
+                      .cancelDownload(task.id);
+              }
+            },
           ),
+          const SizedBox(height: 8),
         ],
       ),
     );

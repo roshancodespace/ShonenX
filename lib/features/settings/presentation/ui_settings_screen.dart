@@ -9,7 +9,6 @@ import 'package:shonenx/features/settings/presentation/widgets/episode_mode_pick
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/features/settings/presentation/widgets/sheet_physics_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 class UiSettingsScreen extends ConsumerWidget {
@@ -26,10 +25,6 @@ class UiSettingsScreen extends ConsumerWidget {
     final themePrefs = ref.watch(themePrefsProvider);
     final themeNotifier = ref.read(themePrefsProvider.notifier);
 
-    final sheetPhysicsLabel = prefs.sheetPhysics
-        ? l10n.uiSettingsSheetPhysicsHammer
-        : l10n.uiSettingsSheetPhysicsSlideUp;
-
     return AppScaffold(
       title: context.l10n.settingsUi,
       body: ListView(
@@ -37,12 +32,16 @@ class UiSettingsScreen extends ConsumerWidget {
         children: [
           SettingsSection(
             title: l10n.uiSettingsExperimental,
-            child: SettingsSwitchTile(
+            child: SettingsChoiceTile<bool>(
               icon: Icons.tv_rounded,
               title: l10n.uiSettingsExperimentalTvTitle,
               subtitle: l10n.uiSettingsExperimentalTvSubtitle,
               value: prefs.useNewUi,
-              onChanged: (val) => notifier.setUseNewUi(val),
+              segments: const [
+                ButtonSegment<bool>(value: false, label: Text('Normal')),
+                ButtonSegment<bool>(value: true, label: Text('TV Mode')),
+              ],
+              onChanged: notifier.setUseNewUi,
             ),
           ),
 
@@ -50,8 +49,9 @@ class UiSettingsScreen extends ConsumerWidget {
             title: l10n.uiSettingsLayoutMotion,
             subtitle: l10n.uiSettingsLayoutMotionSubtitle,
             children: [
-              SettingsSegmentedTile<SettingsStyle>(
+              SettingsChoiceTile<SettingsStyle>(
                 title: 'UI Style',
+                value: prefs.settingsStyle,
                 segments: SettingsStyle.values
                     .map(
                       (s) => ButtonSegment<SettingsStyle>(
@@ -60,12 +60,7 @@ class UiSettingsScreen extends ConsumerWidget {
                       ),
                     )
                     .toList(),
-                selected: {prefs.settingsStyle},
-                onSelectionChanged: (set) {
-                  if (set.isNotEmpty) {
-                    notifier.updateSettingsStyle(set.first);
-                  }
-                },
+                onChanged: notifier.updateSettingsStyle,
               ),
               SettingsActionTile(
                 icon: Icons.tune_rounded,
@@ -79,18 +74,31 @@ class UiSettingsScreen extends ConsumerWidget {
                   theme,
                 ),
               ),
-              SettingsActionTile(
-                icon: Icons.animation_rounded,
+              SettingsChoiceTile<bool>(
                 title: l10n.uiSettingsSheetPhysicsTitle,
                 subtitle: l10n.uiSettingsSheetPhysicsSubtitle,
-                trailing: SettingsValueChip(label: sheetPhysicsLabel),
-                onTap: () => showSheetPhysicsSheet(context, ref),
+                value: prefs.sheetPhysics,
+                segments: [
+                  ButtonSegment<bool>(
+                    value: true,
+                    label: Text(l10n.uiSettingsSheetPhysicsHammer),
+                  ),
+                  ButtonSegment<bool>(
+                    value: false,
+                    label: Text(l10n.uiSettingsSheetPhysicsSlideUp),
+                  ),
+                ],
+                onChanged: notifier.setSheetPhysics,
               ),
-              SettingsSwitchTile(
+              SettingsChoiceTile<bool>(
                 icon: Icons.fullscreen_rounded,
                 title: 'Immersive Mode',
                 subtitle: 'Hide system bars or window frame across the app',
                 value: prefs.immersiveMode,
+                segments: const [
+                  ButtonSegment<bool>(value: false, label: Text('Edge-to-Edge')),
+                  ButtonSegment<bool>(value: true, label: Text('Immersive')),
+                ],
                 onChanged: notifier.updateImmersiveMode,
               ),
             ],

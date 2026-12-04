@@ -587,7 +587,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(width: 3),
-                        Icon(Icons.arrow_forward_rounded, size: 12),
+                        Icon(Icons.arrow_forward_ios_rounded, size: 12),
                       ],
                     ),
                   ),

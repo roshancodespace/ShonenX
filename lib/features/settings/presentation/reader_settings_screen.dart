@@ -33,8 +33,9 @@ class ReaderSettingsContent extends ConsumerWidget {
         SettingsSection(
           title: l10n.settingsDisplay,
           children: [
-            SettingsSegmentedTile<ReaderBackgroundColor>(
+            SettingsChoiceTile<ReaderBackgroundColor>(
               title: l10n.readerBackgroundColor,
+              value: readerPrefs.backgroundColor,
               segments: [
                 ButtonSegment(
                   value: ReaderBackgroundColor.black,
@@ -49,9 +50,7 @@ class ReaderSettingsContent extends ConsumerWidget {
                   label: Text(l10n.readerBgWhite),
                 ),
               ],
-              selected: {readerPrefs.backgroundColor},
-              onSelectionChanged: (Set<ReaderBackgroundColor> selection) =>
-                  prefsNotifier.updateBackgroundColor(selection.first),
+              onChanged: prefsNotifier.updateBackgroundColor,
             ),
             SettingsDropdownTile<ReaderScaleType>(
               icon: Icons.aspect_ratio_outlined,

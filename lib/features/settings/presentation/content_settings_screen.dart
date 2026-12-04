@@ -24,8 +24,9 @@ class ContentSettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: context.l10n.settingsFilters,
             children: [
-              SettingsSegmentedTile<AdultContentMode>(
+              SettingsChoiceTile<AdultContentMode>(
                 title: context.l10n.settingsAdultContent,
+                value: prefs.adultContentMode,
                 segments: [
                   ButtonSegment(
                     value: AdultContentMode.safe,
@@ -40,14 +41,9 @@ class ContentSettingsScreen extends ConsumerWidget {
                     label: Text(context.l10n.settingsAdultOnly),
                   ),
                 ],
-                selected: {prefs.adultContentMode},
-                onSelectionChanged: (set) {
-                  if (set.isNotEmpty) {
-                    ref
-                        .read(contentPrefsProvider.notifier)
-                        .setAdultContentMode(set.first);
-                  }
-                },
+                onChanged: (mode) => ref
+                    .read(contentPrefsProvider.notifier)
+                    .setAdultContentMode(mode),
               ),
               SettingsDropdownTile<TitlePreference>(
                 icon: Icons.title_rounded,

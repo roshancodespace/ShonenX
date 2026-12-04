@@ -48,8 +48,9 @@ class ThemeModeColorsTab extends ConsumerWidget {
         SettingsSection(
           title: context.l10n.settingsMode,
           children: [
-            SettingsSegmentedTile<ThemeMode>(
+            SettingsChoiceTile<ThemeMode>(
               title: context.l10n.settingsThemeMode,
+              value: themePrefs.themeMode,
               segments: [
                 ButtonSegment(
                   value: ThemeMode.system,
@@ -64,9 +65,8 @@ class ThemeModeColorsTab extends ConsumerWidget {
                   label: Text(context.l10n.settingsThemeDark),
                 ),
               ],
-              selected: {themePrefs.themeMode},
-              onSelectionChanged: (Set<ThemeMode> s) =>
-                  notifier.updateTheme((p) => p.copyWith(themeMode: s.first)),
+              onChanged: (mode) =>
+                  notifier.updateTheme((p) => p.copyWith(themeMode: mode)),
             ),
             SettingsSwitchTile(
               icon: Icons.dark_mode_outlined,

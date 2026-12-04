@@ -206,7 +206,14 @@ class PresetNotifier extends Notifier<PresetState> {
   }
 
   /// Encodes [preset] (or current state) into lossless `.sxtheme` bytes.
-  Future<Uint8List> exportSxThemeBytes(AppThemePreset preset) async {
+  Future<AppThemePreset> prepareExportPreset(
+    AppThemePreset preset, {
+    bool includeWallpaper = true,
+  }) async {
+    if (!includeWallpaper) {
+      return preset.copyWith(clearWallpaper: true);
+    }
+
     Uint8List? bytes = preset.embeddedWallpaperBytes;
     String ext = preset.embeddedWallpaperExt ?? 'png';
 
@@ -221,10 +228,35 @@ class PresetNotifier extends Notifier<PresetState> {
       }
     }
 
-    return SxThemeCodec.encode(
+    if (bytes == null) return preset;
+    return preset.copyWith(
+      embeddedWallpaperBytes: bytes,
+      embeddedWallpaperExt: ext,
+    );
+  }
+
+  Future<Uint8List> exportSxThemeBytes(
+    AppThemePreset preset, {
+    bool includeWallpaper = true,
+  }) async {
+    final prepared = await prepareExportPreset(
       preset,
-      wallpaperBytes: bytes,
-      wallpaperExtension: ext,
+      includeWallpaper: includeWallpaper,
+    );
+    final wpBytes = prepared.embeddedWallpaperBytes;
+    final wpExt = prepared.embeddedWallpaperExt ?? 'png';
+    final metadataPreset = wpBytes != null
+        ? AppThemePreset.fromMap(
+            prepared.toMap()
+              ..remove('embeddedWallpaperBase64')
+              ..remove('embeddedWallpaperExt'),
+          )
+        : prepared;
+
+    return SxThemeCodec.encode(
+      metadataPreset,
+      wallpaperBytes: wpBytes,
+      wallpaperExtension: wpExt,
     );
   }
 

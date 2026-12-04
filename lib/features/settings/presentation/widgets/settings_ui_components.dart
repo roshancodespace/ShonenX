@@ -12,14 +12,14 @@ import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 const _compactBreakpoint = 400.0;
 const _narrowTileWidth = 360.0;
-const _outerRadius = 24.0;
-const _innerRadius = 8.0;
-const _badgeRadius = 14.0;
-const _groupGap = 3.0;
-const _minTileHeight = 64.0;
-const _morphDuration = Duration(milliseconds: 220);
-const _sectionPadding = EdgeInsets.symmetric(horizontal: 12);
-const _headerPadding = EdgeInsets.fromLTRB(16, 16, 16, 8);
+const _outerRadius = 18.0;
+const _innerRadius = 6.0;
+const _badgeRadius = 10.0;
+const _groupGap = 2.0;
+const _minTileHeight = 54.0;
+const _morphDuration = Duration(milliseconds: 200);
+const _sectionPadding = EdgeInsets.symmetric(horizontal: 16);
+const _headerPadding = EdgeInsets.fromLTRB(20, 14, 20, 6);
 
 extension _Responsive on BuildContext {
   double get _width => MediaQuery.sizeOf(this).width;
@@ -95,10 +95,10 @@ Text? _subtitle(
       );
 
 TextStyle _sectionLabelStyle(ColorScheme colors) => TextStyle(
-  fontSize: 12,
-  fontWeight: FontWeight.w800,
-  letterSpacing: 1.2,
-  color: colors.primary,
+  fontSize: 12.5,
+  fontWeight: FontWeight.w700,
+  letterSpacing: 0.3,
+  color: colors.onSurfaceVariant,
 );
 
 class _SettingsStyleScope extends InheritedWidget {
@@ -131,21 +131,20 @@ class SettingsIconBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final style =
-        _SettingsStyleScope.maybeOf(context) ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final fg = foreground ?? colors.onSecondaryContainer;
+    final fg =
+        foreground ??
+        (background != null ? colors.onSecondaryContainer : colors.primary);
     Widget content(Color color) =>
-        builder != null ? builder!(color) : Icon(icon, size: 22, color: color);
+        builder != null ? builder!(color) : Icon(icon, size: 20, color: color);
 
-    if (style == SettingsStyle.classic) {
-      return content(colors.primary);
+    if (background == null) {
+      return content(fg);
     }
     return SizedBox.square(
-      dimension: context._isCompact ? 36 : 40,
+      dimension: 34,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: background ?? colors.secondaryContainer,
+          color: background,
           borderRadius: BorderRadius.circular(_badgeRadius),
         ),
         child: Center(child: content(fg)),
@@ -216,7 +215,7 @@ class _TileState extends ConsumerState<_Tile> {
               : _GroupPosition.of(context).radius);
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
-        : (widget.color ?? colors.surfaceContainerHigh);
+        : (widget.color ?? colors.surfaceContainerLow);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -405,11 +404,7 @@ class SettingsGroup extends ConsumerWidget {
     return _SettingsStyleScope(
       style: style,
       child: Padding(
-        padding:
-            padding ??
-            (isClassic
-                ? const EdgeInsets.symmetric(horizontal: 10)
-                : _sectionPadding),
+        padding: padding ?? _sectionPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -450,25 +445,28 @@ class SettingsSection extends ConsumerWidget {
 
     return _SettingsStyleScope(
       style: style,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: isClassic
-                ? const EdgeInsets.fromLTRB(10, 10, 10, 6)
-                : _headerPadding,
-            child: Text(title.toUpperCase(), style: _sectionLabelStyle(colors)),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: isClassic
+                    ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
+                    : _headerPadding,
+                child: Text(title, style: _sectionLabelStyle(colors)),
+              ),
+              if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: _subtitle(colors, subtitle),
+                ),
+              SettingsGroup(children: children ?? [child!]),
+              SizedBox(height: isClassic ? 10 : 14),
+            ],
           ),
-          if (subtitle != null)
-            Padding(
-              padding: isClassic
-                  ? const EdgeInsets.fromLTRB(10, 0, 10, 6)
-                  : const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _subtitle(colors, subtitle),
-            ),
-          SettingsGroup(children: children ?? [child!]),
-          SizedBox(height: isClassic ? 12 : 16),
-        ],
+        ),
       ),
     );
   }
@@ -599,7 +597,7 @@ class SettingsActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final tint = isDestructive ? colors.onErrorContainer : foregroundColor;
-    final badgeColor = tint ?? accentColor ?? colors.onSecondaryContainer;
+    final badgeColor = tint ?? accentColor;
 
     return _Tile(
       stackWhenNarrow: false,
@@ -609,9 +607,7 @@ class SettingsActionTile extends StatelessWidget {
         icon,
         leading,
         foreground: badgeColor,
-        background: tint == null && accentColor == null
-            ? null
-            : badgeColor.withValues(alpha: 0.16),
+        background: badgeColor?.withValues(alpha: 0.16),
       ),
       title: _title(
         colors,
@@ -629,6 +625,67 @@ class SettingsActionTile extends StatelessWidget {
       ),
       control: trailing == null ? null : (_) => trailing!,
       onTap: onTap,
+    );
+  }
+}
+
+class SettingsChoiceTile<T> extends StatelessWidget {
+  final IconData? icon;
+  final String title;
+  final String? subtitle;
+  final T value;
+  final List<ButtonSegment<T>> segments;
+  final ValueChanged<T> onChanged;
+
+  const SettingsChoiceTile({
+    super.key,
+    this.icon,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.segments,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final leading = _leading(colors, icon, null);
+    return _Tile(
+      stackWhenNarrow: false,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (leading != null) ...[leading, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _title(colors, title),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      _subtitle(colors, subtitle)!,
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          AppButtonGroup<T>(
+            expandSegments: true,
+            selected: {value},
+            segments: segments,
+            onSelectionChanged: (set) {
+              if (set.isNotEmpty) onChanged(set.first);
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -829,56 +886,56 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final leading = _leading(colors, widget.icon, null);
 
-    return _Tile(
-      stackWhenNarrow: false,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final narrow = constraints.maxWidth < _narrowTileWidth;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  if (leading != null) ...[
-                    leading,
-                    SizedBox(width: narrow ? 12 : 14),
+              ...[
+                Icon(widget.icon, size: 18, color: colors.primary),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _title(colors, widget.title),
+                    if (widget.subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      _subtitle(colors, widget.subtitle)!,
+                    ],
                   ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _title(colors, widget.title),
-                        if (widget.subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          _subtitle(colors, widget.subtitle)!,
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SettingsValueChip(label: widget.label),
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
-              AppSlider(
-                focusNode: _effectiveFocusNode,
-                value: widget.value,
-                min: widget.min,
-                max: widget.max,
-                divisions: widget.divisions,
-                label: widget.label,
-                trackHeight: 8.0,
-                trackGap: 4.0,
-                thumbHeight: 24.0,
-                onChanged: widget.onChanged,
+              const SizedBox(width: 12),
+              Text(
+                widget.label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 6),
+          AppSlider(
+            focusNode: _effectiveFocusNode,
+            value: widget.value,
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
+            label: widget.label,
+            trackHeight: 6.0,
+            trackGap: 4.0,
+            thumbHeight: 22.0,
+            onChanged: widget.onChanged,
+          ),
+        ],
       ),
     );
   }

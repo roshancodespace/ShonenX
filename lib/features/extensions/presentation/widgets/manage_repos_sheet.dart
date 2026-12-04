@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
@@ -112,11 +113,14 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     bool isError = false,
     bool isSuccess = false,
   }) {
-    SnackbarUtils.show(
+    AppSnackbar.show(
       context,
-      message,
-      isError: isError,
-      isSuccess: isSuccess,
+      message: message,
+      type: isError
+          ? AppSnackbarType.error
+          : isSuccess
+          ? AppSnackbarType.success
+          : AppSnackbarType.info,
     );
   }
 

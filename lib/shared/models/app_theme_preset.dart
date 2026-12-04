@@ -215,6 +215,7 @@ class AppThemePreset {
     PresetWallpaper? wallpaper,
     Uint8List? embeddedWallpaperBytes,
     String? embeddedWallpaperExt,
+    bool clearWallpaper = false,
     ShellPrefs? shell,
   }) {
     return AppThemePreset(
@@ -250,10 +251,13 @@ class AppThemePreset {
       secondaryColor: secondaryColor,
       tertiaryColor: tertiaryColor,
       surfaceColor: surfaceColor,
-      wallpaper: wallpaper ?? this.wallpaper,
-      embeddedWallpaperBytes:
-          embeddedWallpaperBytes ?? this.embeddedWallpaperBytes,
-      embeddedWallpaperExt: embeddedWallpaperExt ?? this.embeddedWallpaperExt,
+      wallpaper: clearWallpaper ? null : (wallpaper ?? this.wallpaper),
+      embeddedWallpaperBytes: clearWallpaper
+          ? null
+          : (embeddedWallpaperBytes ?? this.embeddedWallpaperBytes),
+      embeddedWallpaperExt: clearWallpaper
+          ? null
+          : (embeddedWallpaperExt ?? this.embeddedWallpaperExt),
       cardStyle: cardStyle,
       continueWatchingStyle: continueWatchingStyle,
       continueReadingStyle: continueReadingStyle,
@@ -430,6 +434,12 @@ class AppThemePreset {
       if (tertiaryColor != null) 'tertiaryColor': tertiaryColor,
       if (surfaceColor != null) 'surfaceColor': surfaceColor,
       if (wallpaper != null) 'wallpaper': wallpaper!.toMap(),
+      if (embeddedWallpaperBytes != null &&
+          embeddedWallpaperBytes!.isNotEmpty) ...{
+        'embeddedWallpaperBase64': base64Encode(embeddedWallpaperBytes!),
+        if (embeddedWallpaperExt != null)
+          'embeddedWallpaperExt': embeddedWallpaperExt,
+      },
       'cardStyle': cardStyle.name,
       'continueWatchingStyle': continueWatchingStyle.name,
       'continueReadingStyle': continueReadingStyle.name,
@@ -484,6 +494,14 @@ class AppThemePreset {
         blur: (map['backgroundBlur'] as num?)?.toDouble() ?? 0.0,
         opacity: (map['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.4,
       );
+    }
+
+    Uint8List? parsedEmbeddedBytes;
+    final rawBase64 = map['embeddedWallpaperBase64']?.toString();
+    if (rawBase64 != null && rawBase64.isNotEmpty) {
+      try {
+        parsedEmbeddedBytes = base64Decode(rawBase64);
+      } catch (_) {}
     }
 
     return AppThemePreset(
@@ -552,6 +570,8 @@ class AppThemePreset {
       tertiaryColor: _parseColor(map['tertiaryColor'] ?? map['tertiary']),
       surfaceColor: _parseColor(map['surfaceColor'] ?? map['surface']),
       wallpaper: parsedWallpaper,
+      embeddedWallpaperBytes: parsedEmbeddedBytes,
+      embeddedWallpaperExt: map['embeddedWallpaperExt']?.toString(),
       cardStyle: _parseEnum(
         MediaCardStyle.values,
         map['cardStyle'],

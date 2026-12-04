@@ -308,7 +308,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                         letterSpacing: -0.4,
                                         height: 1.12,
                                       ),
-                                      maxLines: 2,
+                                      maxLines: 4,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     if (displayMedia.title.native != null ||

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 class AppSearchBar extends ConsumerStatefulWidget {
   final TextEditingController controller;
@@ -10,16 +11,37 @@ class AppSearchBar extends ConsumerStatefulWidget {
   final VoidCallback? onFilterPressed;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onTap;
   final bool hasFilters;
+  final String? filterBadge;
   final String hintText;
   final bool autofocus;
+  final bool enabled;
+  final bool readOnly;
   final Widget? leading;
+  final List<AppActionItem>? trailingActions;
   final FocusNode? focusNode;
   final double height;
   final EdgeInsetsGeometry margin;
   final bool isExpanded;
   final double? expandedWidth;
   final VoidCallback? onExpand;
+  final double gap;
+  final double? outerRadius;
+  final double? innerRadius;
+  final Color? backgroundColor;
+  final Color? focusedBackgroundColor;
+  final Color? borderColor;
+  final Color? focusedBorderColor;
+  final int maxLength;
+  final TextInputType? keyboardType;
+  final TextStyle? textStyle;
+  final TextStyle? hintStyle;
+  final String? backTooltip;
+  final String? clearTooltip;
+  final String? filterTooltip;
+  final String? searchTooltip;
+  final bool enableHaptics;
 
   const AppSearchBar({
     super.key,
@@ -29,16 +51,37 @@ class AppSearchBar extends ConsumerStatefulWidget {
     this.onFilterPressed,
     this.onSubmitted,
     this.onChanged,
+    this.onTap,
     this.hasFilters = false,
+    this.filterBadge,
     this.hintText = 'Search anime or manga...',
     this.autofocus = true,
+    this.enabled = true,
+    this.readOnly = false,
     this.leading,
+    this.trailingActions,
     this.focusNode,
     this.height = 52,
     this.margin = EdgeInsets.zero,
     this.isExpanded = true,
     this.expandedWidth,
     this.onExpand,
+    this.gap = 2.0,
+    this.outerRadius,
+    this.innerRadius,
+    this.backgroundColor,
+    this.focusedBackgroundColor,
+    this.borderColor,
+    this.focusedBorderColor,
+    this.maxLength = 200,
+    this.keyboardType,
+    this.textStyle,
+    this.hintStyle,
+    this.backTooltip,
+    this.clearTooltip,
+    this.filterTooltip,
+    this.searchTooltip,
+    this.enableHaptics = true,
   });
 
   @override
@@ -46,7 +89,11 @@ class AppSearchBar extends ConsumerStatefulWidget {
 }
 
 class _AppSearchBarState extends ConsumerState<AppSearchBar> {
+  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+
   FocusNode? _internalFocusNode;
+  late final ValueNotifier<bool> _focusNotifier;
+  late List<TextInputFormatter> _inputFormatters;
 
   FocusNode get _effectiveFocusNode =>
       widget.focusNode ?? (_internalFocusNode ??= FocusNode());
@@ -54,12 +101,17 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
   @override
   void initState() {
     super.initState();
+    _focusNotifier = ValueNotifier<bool>(_effectiveFocusNode.hasFocus);
+    _inputFormatters = [LengthLimitingTextInputFormatter(widget.maxLength)];
     _effectiveFocusNode.addListener(_handleFocusChange);
   }
 
   @override
   void didUpdateWidget(covariant AppSearchBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.maxLength != oldWidget.maxLength) {
+      _inputFormatters = [LengthLimitingTextInputFormatter(widget.maxLength)];
+    }
     if (widget.focusNode != oldWidget.focusNode) {
       oldWidget.focusNode?.removeListener(_handleFocusChange);
       if (oldWidget.focusNode == null && _internalFocusNode != null) {
@@ -68,6 +120,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
         _internalFocusNode = null;
       }
       _effectiveFocusNode.addListener(_handleFocusChange);
+      _focusNotifier.value = _effectiveFocusNode.hasFocus;
     }
   }
 
@@ -75,11 +128,21 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
   void dispose() {
     _effectiveFocusNode.removeListener(_handleFocusChange);
     _internalFocusNode?.dispose();
+    _focusNotifier.dispose();
     super.dispose();
   }
 
   void _handleFocusChange() {
-    if (mounted) setState(() {});
+    final focused = _effectiveFocusNode.hasFocus;
+    if (_focusNotifier.value != focused) {
+      _focusNotifier.value = focused;
+    }
+  }
+
+  void _triggerHaptic() {
+    if (widget.enableHaptics) {
+      HapticFeedback.selectionClick();
+    }
   }
 
   @override
@@ -89,191 +152,353 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
     final isClassic =
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
         SettingsStyle.classic;
-    final isFocused = _effectiveFocusNode.hasFocus;
 
-    final radius = isClassic ? 12.0 : widget.height / 2;
-    final bgColor = isClassic
-        ? colors.surfaceContainerLow
-        : (isFocused
-              ? colors.surfaceContainerHighest
-              : colors.surfaceContainerHigh);
-    final borderColor = isFocused
-        ? colors.primary.withValues(alpha: isClassic ? 0.9 : 0.6)
-        : (isClassic
-              ? colors.outlineVariant.withValues(alpha: 0.5)
-              : Colors.transparent);
-
-    final innerRadius = isClassic ? 4.0 : 6.0;
+    final outerR = widget.outerRadius ?? (isClassic ? 12.0 : widget.height / 2);
+    final innerR = widget.innerRadius ?? (isClassic ? 4.0 : 8.0);
     final hasFilter = widget.onFilterPressed != null;
+    final hasTrailingActions =
+        widget.trailingActions != null && widget.trailingActions!.isNotEmpty;
+    final hasRightSegment = hasFilter || hasTrailingActions;
 
-    final Widget content = !widget.isExpanded
-        ? Material(
-            key: const ValueKey('collapsed'),
-            color: bgColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radius),
-              side: BorderSide(color: borderColor),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: widget.onExpand,
-              child: SizedBox(
-                width: widget.height,
-                height: widget.height,
-                child: Icon(
-                  Icons.search_rounded,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-          )
-        : SizedBox(
-            key: const ValueKey('expanded'),
-            width: widget.expandedWidth,
-            height: widget.height,
-            child: Row(
-              children: [
-                Material(
+    return Padding(
+      padding: widget.margin,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _focusNotifier,
+        builder: (context, isFocused, _) {
+          final bgColor = isFocused
+              ? (widget.focusedBackgroundColor ??
+                    (isClassic
+                        ? colors.surfaceContainerLow
+                        : colors.surfaceContainerHighest))
+              : (widget.backgroundColor ??
+                    (isClassic
+                        ? colors.surfaceContainerLow
+                        : colors.surfaceContainerHigh));
+
+          final borderColor = isFocused
+              ? (widget.focusedBorderColor ??
+                    colors.primary.withValues(alpha: isClassic ? 0.9 : 0.65))
+              : (widget.borderColor ??
+                    (isClassic
+                        ? colors.outlineVariant.withValues(alpha: 0.5)
+                        : Colors.transparent));
+
+          final content = !widget.isExpanded
+              ? _SearchSegmentButton(
+                  key: const ValueKey('collapsed'),
+                  width: widget.height,
+                  height: widget.height,
                   color: bgColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(radius),
-                      right: Radius.circular(innerRadius),
-                    ),
-                    side: BorderSide(color: borderColor),
+                  borderColor: borderColor,
+                  borderRadius: BorderRadius.circular(outerR),
+                  pressedRadius: BorderRadius.circular(
+                    isClassic ? outerR : (widget.height * 0.28).clamp(10, 16),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: widget.leading != null
-                      ? SizedBox(
-                          width: widget.height,
-                          height: widget.height,
-                          child: Center(child: widget.leading!),
-                        )
-                      : InkWell(
-                          onTap: widget.onBackPressed,
-                          child: SizedBox(
-                            width: widget.height,
-                            height: widget.height,
-                            child: Icon(
+                  tooltip: widget.searchTooltip,
+                  onTap: widget.onExpand == null
+                      ? null
+                      : () {
+                          _triggerHaptic();
+                          widget.onExpand!();
+                        },
+                  child: Icon(
+                    Icons.search_rounded,
+                    color: colors.onSurfaceVariant,
+                  ),
+                )
+              : SizedBox(
+                  key: const ValueKey('expanded'),
+                  width: widget.expandedWidth,
+                  height: widget.height,
+                  child: Row(
+                    children: [
+                      _SearchSegmentButton(
+                        width: widget.height,
+                        height: widget.height,
+                        color: bgColor,
+                        borderColor: borderColor,
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(outerR),
+                          right: Radius.circular(innerR),
+                        ),
+                        pressedRadius: BorderRadius.circular(
+                          isClassic ? outerR : 14.0,
+                        ),
+                        tooltip: widget.leading == null
+                            ? widget.backTooltip
+                            : null,
+                        onTap: widget.leading != null
+                            ? null
+                            : () {
+                                _triggerHaptic();
+                                widget.onBackPressed();
+                              },
+                        child:
+                            widget.leading ??
+                            Icon(
                               Icons.arrow_back_ios_new_rounded,
                               size: 18,
                               color: colors.onSurfaceVariant,
                             ),
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: Container(
-                    height: widget.height,
-                    decoration: BoxDecoration(
-                      color: bgColor,
-                      borderRadius: BorderRadius.horizontal(
-                        left: Radius.circular(innerRadius),
-                        right: Radius.circular(
-                          hasFilter ? innerRadius : radius,
-                        ),
                       ),
-                      border: Border.all(
-                        color: borderColor,
-                        width: isFocused ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: TextField(
-                            controller: widget.controller,
-                            focusNode: _effectiveFocusNode,
-                            autofocus: widget.autofocus,
-                            textInputAction: TextInputAction.search,
-                            style: theme.textTheme.bodyLarge,
-                            decoration: InputDecoration(
-                              hintText: widget.hintText,
-                              hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                                color: colors.onSurfaceVariant.withValues(
-                                  alpha: 0.7,
-                                ),
-                              ),
-                              border: InputBorder.none,
-                              filled: false,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 10,
+                      SizedBox(width: widget.gap),
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: _morphCurve,
+                          height: widget.height,
+                          decoration: BoxDecoration(
+                            color: bgColor,
+                            borderRadius: BorderRadius.horizontal(
+                              left: Radius.circular(innerR),
+                              right: Radius.circular(
+                                hasRightSegment ? innerR : outerR,
                               ),
                             ),
-                            onChanged: widget.onChanged,
-                            onSubmitted: widget.onSubmitted,
-                            inputFormatters: [
-                              LengthLimitingTextInputFormatter(200),
+                            border: Border.all(
+                              color: borderColor,
+                              width: isFocused ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: TextField(
+                                  controller: widget.controller,
+                                  focusNode: _effectiveFocusNode,
+                                  autofocus: widget.autofocus,
+                                  enabled: widget.enabled,
+                                  readOnly: widget.readOnly,
+                                  keyboardType: widget.keyboardType,
+                                  textInputAction: TextInputAction.search,
+                                  style:
+                                      widget.textStyle ??
+                                      theme.textTheme.bodyLarge,
+                                  decoration: InputDecoration(
+                                    hintText: widget.hintText,
+                                    hintStyle:
+                                        widget.hintStyle ??
+                                        theme.textTheme.bodyLarge?.copyWith(
+                                          color: colors.onSurfaceVariant
+                                              .withValues(alpha: 0.7),
+                                        ),
+                                    border: InputBorder.none,
+                                    filled: false,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  onTap: widget.onTap,
+                                  onChanged: widget.onChanged,
+                                  onSubmitted: widget.onSubmitted,
+                                  inputFormatters: _inputFormatters,
+                                ),
+                              ),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: widget.controller,
+                                builder: (context, value, _) {
+                                  final hasText = value.text.isNotEmpty;
+                                  return AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 160),
+                                    switchInCurve: _morphCurve,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder: (child, animation) =>
+                                        FadeTransition(
+                                          opacity: animation,
+                                          child: ScaleTransition(
+                                            scale: animation,
+                                            child: child,
+                                          ),
+                                        ),
+                                    child: hasText
+                                        ? IconButton(
+                                            key: const ValueKey('clear'),
+                                            tooltip: widget.clearTooltip,
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                              size: 20,
+                                            ),
+                                            color: colors.onSurfaceVariant,
+                                            onPressed: () {
+                                              _triggerHaptic();
+                                              widget.onClearPressed();
+                                            },
+                                          )
+                                        : const SizedBox.shrink(
+                                            key: ValueKey('empty'),
+                                          ),
+                                  );
+                                },
+                              ),
+                              if (!hasRightSegment) const SizedBox(width: 6),
                             ],
                           ),
                         ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: widget.controller,
-                          builder: (context, value, _) {
-                            if (value.text.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return IconButton(
-                              icon: const Icon(Icons.close_rounded, size: 20),
-                              color: colors.onSurfaceVariant,
-                              onPressed: widget.onClearPressed,
-                            );
-                          },
+                      ),
+                      if (hasTrailingActions) ...[
+                        SizedBox(width: widget.gap),
+                        AppActionButtonGroup(
+                          items: widget.trailingActions!,
+                          outlined: isClassic,
+                          variant: isClassic
+                              ? AppActionGroupVariant.outlined
+                              : AppActionGroupVariant.surface,
+                          height: widget.height,
+                          gap: widget.gap,
+                          outerRadius: hasFilter ? innerR : outerR,
+                          innerRadius: innerR,
+                          backgroundColor: bgColor,
+                          foregroundColor: colors.onSurfaceVariant,
+                          borderColor: borderColor,
+                          enableHaptics: widget.enableHaptics,
                         ),
-                        if (!hasFilter) const SizedBox(width: 6),
                       ],
-                    ),
-                  ),
-                ),
-                if (hasFilter) ...[
-                  const SizedBox(width: 2),
-                  Material(
-                    color: widget.hasFilters
-                        ? colors.primaryContainer
-                        : bgColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.horizontal(
-                        left: Radius.circular(innerRadius),
-                        right: Radius.circular(radius),
-                      ),
-                      side: BorderSide(color: borderColor),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: widget.onFilterPressed,
-                      child: SizedBox(
-                        width: widget.height,
-                        height: widget.height,
-                        child: Icon(
-                          Icons.tune_rounded,
+                      if (hasFilter) ...[
+                        SizedBox(width: widget.gap),
+                        _SearchSegmentButton(
+                          width: widget.height,
+                          height: widget.height,
                           color: widget.hasFilters
-                              ? colors.onPrimaryContainer
-                              : colors.onSurfaceVariant,
+                              ? colors.primaryContainer
+                              : bgColor,
+                          borderColor: borderColor,
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(innerR),
+                            right: Radius.circular(outerR),
+                          ),
+                          pressedRadius: BorderRadius.circular(
+                            isClassic ? outerR : 14.0,
+                          ),
+                          tooltip: widget.filterTooltip,
+                          onTap: () {
+                            _triggerHaptic();
+                            widget.onFilterPressed!();
+                          },
+                          child: Badge(
+                            label: Text(widget.filterBadge ?? ''),
+                            isLabelVisible:
+                                widget.filterBadge != null || widget.hasFilters,
+                            smallSize: widget.filterBadge == null ? 8 : null,
+                            backgroundColor: colors.primary,
+                            textColor: colors.onPrimary,
+                            child: Icon(
+                              Icons.tune_rounded,
+                              color: widget.hasFilters
+                                  ? colors.onPrimaryContainer
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
+                );
+
+          return AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: _morphCurve,
+            alignment: Alignment.centerRight,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: _morphCurve,
+              switchOutCurve: Curves.easeInCubic,
+              child: content,
             ),
           );
-
-    return Padding(
-      padding: widget.margin,
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.centerRight,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          child: content,
-        ),
+        },
       ),
     );
+  }
+}
+
+class _SearchSegmentButton extends StatefulWidget {
+  final double width;
+  final double height;
+  final Color color;
+  final Color borderColor;
+  final BorderRadius borderRadius;
+  final BorderRadius pressedRadius;
+  final String? tooltip;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _SearchSegmentButton({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.color,
+    required this.borderColor,
+    required this.borderRadius,
+    required this.pressedRadius,
+    this.tooltip,
+    this.onTap,
+    required this.child,
+  });
+
+  @override
+  State<_SearchSegmentButton> createState() => _SearchSegmentButtonState();
+}
+
+class _SearchSegmentButtonState extends State<_SearchSegmentButton> {
+  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+
+  bool _pressed = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final interactive = widget.onTap != null;
+    final radius = _pressed ? widget.pressedRadius : widget.borderRadius;
+    final overlay = !interactive
+        ? 0.0
+        : (_pressed ? 0.12 : (_hovered ? 0.06 : 0.0));
+    final fill = overlay == 0.0
+        ? widget.color
+        : Color.alphaBlend(
+            cs.onSurface.withValues(alpha: overlay),
+            widget.color,
+          );
+
+    Widget btn = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: _morphCurve,
+      width: widget.width,
+      height: widget.height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: widget.borderColor == Colors.transparent
+            ? null
+            : Border.all(color: widget.borderColor),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: interactive
+            ? InkWell(
+                onTap: widget.onTap,
+                borderRadius: radius,
+                splashFactory: NoSplash.splashFactory,
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                onHighlightChanged: (v) {
+                  if (_pressed != v) setState(() => _pressed = v);
+                },
+                onHover: (v) {
+                  if (_hovered != v) setState(() => _hovered = v);
+                },
+                child: Center(child: widget.child),
+              )
+            : Center(child: widget.child),
+      ),
+    );
+
+    if (widget.tooltip != null) {
+      btn = Tooltip(message: widget.tooltip!, child: btn);
+    }
+
+    return btn;
   }
 }

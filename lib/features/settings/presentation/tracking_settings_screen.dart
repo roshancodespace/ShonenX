@@ -194,8 +194,9 @@ class _TrackingSettingsScreenState
           SettingsSection(
             title: l10n.settingsGeneral,
             children: [
-              SettingsSegmentedTile<TrackerAuthMode>(
+              SettingsChoiceTile<TrackerAuthMode>(
                 title: l10n.trackingOAuthMethod,
+                value: prefs.authMode,
                 segments: [
                   ButtonSegment(
                     value: TrackerAuthMode.auto,
@@ -213,14 +214,8 @@ class _TrackingSettingsScreenState
                     icon: const Icon(Icons.web_outlined),
                   ),
                 ],
-                selected: {prefs.authMode},
-                onSelectionChanged: (set) {
-                  if (set.isNotEmpty) {
-                    ref
-                        .read(trackingPrefsProvider.notifier)
-                        .setAuthMode(set.first);
-                  }
-                },
+                onChanged: (mode) =>
+                    ref.read(trackingPrefsProvider.notifier).setAuthMode(mode),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(

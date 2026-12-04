@@ -15,11 +15,13 @@ import 'package:shonenx/features/notifications/presentation/widgets/notification
 import 'package:shonenx/features/notifications/providers/notification_subscriptions_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 abstract final class _Space {
-  static const double xs = 4;
   static const double sm = 8;
   static const double md = 12;
   static const double lg = 16;
@@ -27,8 +29,6 @@ abstract final class _Space {
   static const double xxl = 32;
 }
 
-const double _innerRadius = 6;
-const double _segmentGap = 2;
 const double _characterImageWidth = 74;
 const double _characterImageHeight = 112;
 const double _characterCardPadding = 0;
@@ -130,13 +130,11 @@ class _AboutTabWidgetState extends ConsumerState<AboutTabWidget>
         ),
       if (_hasText(media.description))
         Synopsis(description: media.description!),
-      if (details.isNotEmpty)
-        _MediaDetailsSection(details: details, radius: radius),
+      if (details.isNotEmpty) _MediaDetailsSection(details: details),
       if (hasAlternativeTitles)
         _AlternativeTitlesTile(
           title: media.title,
           synonyms: media.synonyms ?? [],
-          radius: radius,
         ),
       if (hasGenres || hasTags)
         _GenresAndTagsSection(
@@ -258,60 +256,47 @@ class _DetailPair {
 
 class _SegmentedRows extends StatelessWidget {
   final List<_DetailPair> rows;
-  final double radius;
 
-  const _SegmentedRows({required this.rows, required this.radius});
+  const _SegmentedRows({required this.rows});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
-    return Column(
+    return AppCardGroup(
+      padding: EdgeInsets.zero,
       children: [
-        for (var i = 0; i < rows.length; i++)
+        for (final row in rows)
           Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : _segmentGap),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: _Space.lg,
-                vertical: _Space.md + 2,
-              ),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(i == 0 ? radius : _innerRadius),
-                  bottom: Radius.circular(
-                    i == rows.length - 1 ? radius : _innerRadius,
+            padding: const EdgeInsets.symmetric(
+              horizontal: _Space.lg,
+              vertical: _Space.md + 2,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 104,
+                  child: Text(
+                    row.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 104,
-                    child: Text(
-                      rows[i].label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
+                Expanded(
+                  child: Text(
+                    row.value,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      rows[i].value,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
       ],
@@ -321,9 +306,8 @@ class _SegmentedRows extends StatelessWidget {
 
 class _MediaDetailsSection extends StatelessWidget {
   final List<_DetailPair> details;
-  final double radius;
 
-  const _MediaDetailsSection({required this.details, required this.radius});
+  const _MediaDetailsSection({required this.details});
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +316,7 @@ class _MediaDetailsSection extends StatelessWidget {
       children: [
         _SectionHeader(title: context.l10n.detailsInformation),
         const SizedBox(height: _Space.md),
-        _SegmentedRows(rows: details, radius: radius),
+        _SegmentedRows(rows: details),
       ],
     );
   }
@@ -341,13 +325,8 @@ class _MediaDetailsSection extends StatelessWidget {
 class _AlternativeTitlesTile extends StatefulWidget {
   final MediaTitle title;
   final List<String> synonyms;
-  final double radius;
 
-  const _AlternativeTitlesTile({
-    required this.title,
-    required this.synonyms,
-    required this.radius,
-  });
+  const _AlternativeTitlesTile({required this.title, required this.synonyms});
 
   @override
   State<_AlternativeTitlesTile> createState() => _AlternativeTitlesTileState();
@@ -405,50 +384,10 @@ class _AlternativeTitlesTileState extends State<_AlternativeTitlesTile> {
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(top: _Space.md),
-                  child: _SegmentedRows(rows: rows, radius: widget.radius),
+                  child: _SegmentedRows(rows: rows),
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _MediaChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onPressed;
-  final Color background;
-  final Color foreground;
-  final FontWeight weight;
-  final IconData? icon;
-
-  const _MediaChip({
-    required this.label,
-    required this.onPressed,
-    required this.background,
-    required this.foreground,
-    this.weight = FontWeight.w600,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ActionChip(
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      elevation: 0,
-      pressElevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      shape: _stadium,
-      side: BorderSide.none,
-      padding: const EdgeInsets.symmetric(horizontal: _Space.sm),
-      labelPadding: const EdgeInsets.symmetric(horizontal: _Space.xs),
-      backgroundColor: background,
-      avatar: icon == null ? null : Icon(icon, size: 16, color: foreground),
-      label: Text(
-        label,
-        style: TextStyle(fontSize: 13, fontWeight: weight, color: foreground),
-      ),
-      onPressed: onPressed,
     );
   }
 }
@@ -466,8 +405,6 @@ class _GenresAndTagsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -479,11 +416,12 @@ class _GenresAndTagsSection extends StatelessWidget {
             runSpacing: _Space.sm,
             children: [
               for (final genre in genres)
-                _MediaChip(
+                AppChip(
                   label: genre,
-                  background: cs.secondaryContainer,
-                  foreground: cs.onSecondaryContainer,
-                  onPressed: () =>
+                  selected: true,
+                  showCheckmark: false,
+                  showBorder: false,
+                  onTap: () =>
                       context.goDiscover(genres: [genre], type: mediaType),
                 ),
             ],
@@ -499,12 +437,9 @@ class _GenresAndTagsSection extends StatelessWidget {
             runSpacing: _Space.sm,
             children: [
               for (final tag in tags)
-                _MediaChip(
+                AppChip(
                   label: tag.name,
-                  background: cs.surfaceContainerHigh,
-                  foreground: cs.onSurfaceVariant,
-                  weight: FontWeight.w500,
-                  onPressed: () =>
+                  onTap: () =>
                       context.goDiscover(tags: [tag.name], type: mediaType),
                 ),
             ],
@@ -593,7 +528,7 @@ class _CharactersListState extends ConsumerState<_CharactersList> {
           onTap: _openAll,
           trailing: _TonalCircle(
             child: Icon(
-              Icons.arrow_forward_rounded,
+              Icons.arrow_forward_ios_rounded,
               size: 20,
               color: cs.onSurfaceVariant,
             ),
@@ -697,8 +632,6 @@ class _ExternalLinksList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -709,12 +642,10 @@ class _ExternalLinksList extends StatelessWidget {
           runSpacing: _Space.sm,
           children: [
             for (final link in links)
-              _MediaChip(
+              AppChip(
                 label: link.site,
-                background: cs.surfaceContainerHigh,
-                foreground: cs.onSurface,
                 icon: Icons.open_in_new_rounded,
-                onPressed: () => _open(link.url),
+                onTap: () => _open(link.url),
               ),
           ],
         ),
@@ -1137,29 +1068,21 @@ class _SynopsisState extends State<Synopsis> {
                   ),
                   if (collapsible) ...[
                     const SizedBox(height: _Space.sm),
-                    FilledButton.tonalIcon(
-                      onPressed: () =>
-                          setState(() => _isExpanded = !_isExpanded),
-                      style: FilledButton.styleFrom(
-                        shape: _stadium,
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: _Space.lg,
-                          vertical: _Space.sm,
-                        ),
-                      ),
-                      icon: AnimatedRotation(
+                    AppButton(
+                      label: _isExpanded ? 'Show less' : 'Read more',
+                      variant: AppButtonVariant.tonal,
+                      size: AppButtonSize.small,
+                      trailing: AnimatedRotation(
                         turns: _isExpanded ? 0.5 : 0,
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeOutCubic,
                         child: const Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          size: 20,
+                          size: 18,
                         ),
                       ),
-                      iconAlignment: IconAlignment.end,
-                      label: Text(_isExpanded ? 'Show less' : 'Read more'),
+                      onPressed: () =>
+                          setState(() => _isExpanded = !_isExpanded),
                     ),
                   ],
                 ],

@@ -557,73 +557,81 @@ class _ExtensionsSettingsScreenState
 
             return AppBottomSheet(
               title: l10n.extensionsManageEnginesTitle,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      l10n.extensionsManageEnginesDesc,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        height: 1.3,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        l10n.extensionsManageEnginesDesc,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          height: 1.3,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  SettingsGroup(
-                    padding: EdgeInsets.zero,
-                    children: engines.map((e) {
-                      final id = e.$1;
-                      final title = e.$2;
-                      final desc = e.$3;
-                      final isRuntimeEngine = [
-                        'mangayomi',
-                        'aniyomi',
-                        'cloudstream',
-                        'kotatsu',
-                        'sora',
-                      ].contains(id);
+                    const SizedBox(height: 12),
+                    SettingsGroup(
+                      padding: EdgeInsets.zero,
+                      children: engines.map((e) {
+                        final id = e.$1;
+                        final title = e.$2;
+                        final desc = e.$3;
+                        final isRuntimeEngine = [
+                          'mangayomi',
+                          'aniyomi',
+                          'cloudstream',
+                          'kotatsu',
+                          'sora',
+                        ].contains(id);
 
-                      final isEnabled =
-                          enabled.contains(id) &&
-                          (!isRuntimeEngine || isRuntimeReady);
+                        final isEnabled =
+                            enabled.contains(id) &&
+                            (!isRuntimeEngine || isRuntimeReady);
 
-                      return SettingsSwitchTile(
-                        icon: e.$4,
-                        title: title,
-                        subtitle: desc,
-                        value: isEnabled,
-                        onChanged: (val) {
-                          if (val && isRuntimeEngine) {
-                            if (!isRuntimeReady) {
-                              showRuntimeSetupSheet(
-                                context,
-                                ref,
-                                onComplete: () {
-                                  notifier.toggleManager(id, true);
-                                  ref.invalidate(availableAnimeSourcesProvider);
-                                  ref.invalidate(availableMangaSourcesProvider);
-                                  ref.invalidate(availableNovelSourcesProvider);
-                                },
-                              );
-                              return;
+                        return SettingsSwitchTile(
+                          icon: e.$4,
+                          title: title,
+                          subtitle: desc,
+                          value: isEnabled,
+                          onChanged: (val) {
+                            if (val && isRuntimeEngine) {
+                              if (!isRuntimeReady) {
+                                showRuntimeSetupSheet(
+                                  context,
+                                  ref,
+                                  onComplete: () {
+                                    notifier.toggleManager(id, true);
+                                    ref.invalidate(
+                                      availableAnimeSourcesProvider,
+                                    );
+                                    ref.invalidate(
+                                      availableMangaSourcesProvider,
+                                    );
+                                    ref.invalidate(
+                                      availableNovelSourcesProvider,
+                                    );
+                                  },
+                                );
+                                return;
+                              }
                             }
-                          }
-                          notifier.toggleManager(id, val);
-                          ref.invalidate(availableAnimeSourcesProvider);
-                          ref.invalidate(availableMangaSourcesProvider);
-                          ref.invalidate(availableNovelSourcesProvider);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                            notifier.toggleManager(id, val);
+                            ref.invalidate(availableAnimeSourcesProvider);
+                            ref.invalidate(availableMangaSourcesProvider);
+                            ref.invalidate(availableNovelSourcesProvider);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
               ),
             );
           },

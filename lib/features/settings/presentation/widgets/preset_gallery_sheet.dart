@@ -24,6 +24,7 @@ import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 
@@ -283,31 +284,42 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Add Repository',
-              onPressed: () => _showAddRepoDialog(context),
-              icon: const Icon(Icons.add_rounded, size: 20),
-            ),
-            if (!repoState.selectedRepo.isOfficial) ...[
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                tooltip: 'Remove Repository',
-                onPressed: () =>
-                    repoNotifier.removeRepo(repoState.selectedRepo.id),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 20,
-                  color: cs.error,
+            AppButtonGroup<String>(
+              selected: const {},
+              height: 44,
+              segments: [
+                const ButtonSegment(
+                  value: 'add',
+                  icon: Icon(Icons.add_rounded, size: 18),
+                  tooltip: 'Add Repository',
                 ),
-              ),
-            ],
-            const SizedBox(width: 4),
-            IconButton.filledTonal(
-              tooltip: 'Refresh Repository',
-              onPressed: repoState.isLoading
-                  ? null
-                  : () => repoNotifier.refreshSelectedRepo(),
-              icon: const Icon(Icons.refresh_rounded, size: 20),
+                if (!repoState.selectedRepo.isOfficial)
+                  ButtonSegment(
+                    value: 'remove',
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: cs.error,
+                    ),
+                    tooltip: 'Remove Repository',
+                  ),
+                ButtonSegment(
+                  value: 'refresh',
+                  enabled: !repoState.isLoading,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  tooltip: 'Refresh Repository',
+                ),
+              ],
+              onSelectionChanged: (sel) {
+                switch (sel.firstOrNull) {
+                  case 'add':
+                    _showAddRepoDialog(context);
+                  case 'remove':
+                    repoNotifier.removeRepo(repoState.selectedRepo.id);
+                  case 'refresh':
+                    repoNotifier.refreshSelectedRepo();
+                }
+              },
             ),
           ],
         ),
@@ -405,8 +417,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
   Future<void> _importFromFile(BuildContext context) async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['sxtheme', 'json'],
+        type: FileType.any,
         withData: true,
       );
       if (result == null || result.files.isEmpty) return;
@@ -426,12 +437,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
       await _handleApplyPreset(context, preset);
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Invalid preset file: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackbar.error(context, 'Invalid preset file: $e');
     }
   }
 
@@ -670,6 +676,12 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
       );
     }
 
+    final hasWallpaper =
+        (targetPreset?.hasWallpaper ?? false) ||
+        ref.read(themePrefsProvider).wallpaperSettings != null;
+    var includeWallpaper = hasWallpaper;
+    var exportBinary = true;
+
     AppDialog.show(
       context: context,
       title: targetPreset != null
@@ -678,6 +690,9 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
       maxWidth: 460,
       child: StatefulBuilder(
         builder: (context, setDialogState) {
+          final cs = Theme.of(context).colorScheme;
+          final clipboardBlocked = includeWallpaper && hasWallpaper;
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -729,54 +744,124 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 expandSegments: true,
                 height: 36,
               ),
+              if (hasWallpaper) ...[
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  dense: true,
+                  title: const Text(
+                    'Include Wallpaper',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    exportBinary
+                        ? 'Embeds full image in .sxtheme'
+                        : 'Embeds base64 image in .json',
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
+                  value: includeWallpaper,
+                  onChanged: (v) =>
+                      setDialogState(() => includeWallpaper = v),
+                ),
+              ],
+              const SizedBox(height: 10),
+              AppButtonGroup<bool>(
+                expandSegments: true,
+                height: 38,
+                selected: {exportBinary},
+                segments: const [
+                  ButtonSegment(
+                    value: true,
+                    label: Text('.sxtheme (Recommended)'),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text('.json'),
+                  ),
+                ],
+                onSelectionChanged: (s) {
+                  if (s.isNotEmpty) {
+                    setDialogState(() => exportBinary = s.first);
+                  }
+                },
+              ),
+              if (clipboardBlocked) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Clipboard copy is disabled while wallpaper is included to avoid huge payloads. Use Export & Share instead.',
+                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                ),
+              ],
               const SizedBox(height: 16),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 alignment: WrapAlignment.end,
                 children: [
-                  AppButton(
-                    label: l10n.presetsCopyJson,
-                    variant: AppButtonVariant.outlined,
-                    icon: Icons.copy_rounded,
-                    onPressed: () {
-                      final exportPreset = buildExportPreset(context);
-                      Clipboard.setData(
-                        ClipboardData(text: exportPreset.toJsonString()),
-                      );
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            l10n.presetsCopiedSnack(
-                              exportPreset.name,
-                              exportPreset.author,
-                            ),
+                  if (!clipboardBlocked)
+                    AppButton(
+                      label: l10n.presetsCopyJson,
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.copy_rounded,
+                      onPressed: () async {
+                        final raw = buildExportPreset(context);
+                        final exportPreset = await ref
+                            .read(presetProvider.notifier)
+                            .prepareExportPreset(
+                              raw,
+                              includeWallpaper: false,
+                            );
+                        await Clipboard.setData(
+                          ClipboardData(text: exportPreset.toJsonString()),
+                        );
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        AppSnackbar.success(
+                          context,
+                          l10n.presetsCopiedSnack(
+                            exportPreset.name,
+                            exportPreset.author,
                           ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
                   AppButton(
-                    label: 'Export .sxtheme',
+                    label: exportBinary
+                        ? 'Export .sxtheme'
+                        : 'Export .json',
                     icon: Icons.share_rounded,
                     onPressed: () async {
-                      final exportPreset = buildExportPreset(context);
-                      final bytes = await ref
-                          .read(presetProvider.notifier)
-                          .exportSxThemeBytes(exportPreset);
+                      final raw = buildExportPreset(context);
+                      final notifier = ref.read(presetProvider.notifier);
                       final tempDir = await getTemporaryDirectory();
-                      final safeName = exportPreset.name
+                      final safeName = raw.name
                           .toLowerCase()
                           .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-                      final outFile = File('${tempDir.path}/$safeName.sxtheme');
-                      await outFile.writeAsBytes(bytes, flush: true);
+                      final ext = exportBinary ? 'sxtheme' : 'json';
+                      final outFile = File('${tempDir.path}/$safeName.$ext');
+
+                      if (exportBinary) {
+                        final bytes = await notifier.exportSxThemeBytes(
+                          raw,
+                          includeWallpaper: includeWallpaper,
+                        );
+                        await outFile.writeAsBytes(bytes, flush: true);
+                      } else {
+                        final prepared = await notifier.prepareExportPreset(
+                          raw,
+                          includeWallpaper: includeWallpaper,
+                        );
+                        await outFile.writeAsString(
+                          prepared.toJsonString(),
+                          flush: true,
+                        );
+                      }
+
                       if (context.mounted) Navigator.pop(context);
                       await SharePlus.instance.share(
                         ShareParams(
                           files: [XFile(outFile.path)],
-                          subject: '${exportPreset.name}.sxtheme',
+                          subject: '${raw.name}.$ext',
                         ),
                       );
                     },

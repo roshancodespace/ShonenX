@@ -215,7 +215,7 @@ class _TileState extends ConsumerState<_Tile> {
               : _GroupPosition.of(context).radius);
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
-        : (widget.color ?? colors.surfaceContainerLow);
+        : (widget.color ?? colors.surfaceContainerHigh);
 
     return LayoutBuilder(
       builder: (context, constraints) {

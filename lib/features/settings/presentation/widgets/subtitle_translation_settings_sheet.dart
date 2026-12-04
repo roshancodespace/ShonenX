@@ -5,7 +5,9 @@ import 'package:shonenx/features/player/data/translation/subtitle_cache_service.
 import 'package:shonenx/features/player/domain/subtitle_translation_models.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 class SubtitleTranslationSettingsSheet extends ConsumerStatefulWidget {
@@ -136,42 +138,82 @@ class _SubtitleTranslationSettingsSheetState
               physics: const NeverScrollableScrollPhysics(),
               itemCount: config.providerPriority.length,
               buildDefaultDragHandles: false,
+              proxyDecorator: (child, index, animation) => Material(
+                color: Colors.transparent,
+                child: child,
+              ),
               onReorder: notifier.reorderProviders,
               itemBuilder: (context, index) {
                 final type = config.providerPriority[index];
                 final isEnabled = config.providerEnabled[type] ?? false;
+                final total = config.providerPriority.length;
+                final position = total == 1
+                    ? AppCardPosition.single
+                    : index == 0
+                    ? AppCardPosition.first
+                    : index == total - 1
+                    ? AppCardPosition.last
+                    : AppCardPosition.middle;
 
-                return ListTile(
+                return Padding(
                   key: ValueKey(type.name),
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: ReorderableDragStartListener(
-                    index: index,
-                    child: Icon(
-                      Icons.drag_handle_rounded,
-                      color: cs.onSurfaceVariant,
-                      size: 20,
+                  padding: EdgeInsets.only(top: index > 0 ? 2 : 0),
+                  child: AppCardScope(
+                    style: ref.watch(
+                      uiPrefsProvider.select((s) => s.settingsStyle),
                     ),
-                  ),
-                  title: Text(
-                    '${index + 1}. ${type.displayName}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                    position: position,
+                    outerRadius: 18,
+                    innerRadius: 6,
+                    child: AppCardSurface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: Icon(
+                              Icons.drag_handle_rounded,
+                              color: cs.onSurfaceVariant,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${index + 1}. ${type.displayName}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _getProviderSubtitle(type, config),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: _isProviderReady(type, config)
+                                        ? cs.onSurfaceVariant
+                                        : cs.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: isEnabled,
+                            onChanged: (val) =>
+                                notifier.setProviderEnabled(type, val),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  subtitle: Text(
-                    _getProviderSubtitle(type, config),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: _isProviderReady(type, config)
-                          ? cs.onSurfaceVariant
-                          : cs.error,
-                    ),
-                  ),
-                  trailing: Switch.adaptive(
-                    value: isEnabled,
-                    onChanged: (val) => notifier.setProviderEnabled(type, val),
                   ),
                 );
               },

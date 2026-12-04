@@ -258,8 +258,9 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         dbChain = dbChain.then((_) async {
           if (_cancelledMangaTasks.contains(dbTaskId)) return;
           final current = await repo.getTaskById(dbTaskId);
-          if (current == null || _cancelledMangaTasks.contains(dbTaskId))
+          if (current == null || _cancelledMangaTasks.contains(dbTaskId)) {
             return;
+          }
           current.downloadedBytes = snapBytes;
           current.progress = pct;
           current.speed =
@@ -347,7 +348,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       if (isCbz) {
         final workPath = workDir.path;
         final outPath = task.savePath;
-        await Isolate.run(() => _packCbzSync(workPath, outPath));
+        await _packCbzInIsolate(workPath, outPath);
         if (await workDir.exists()) {
           await workDir.delete(recursive: true);
         }
@@ -392,6 +393,11 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     if (lower.endsWith('.gif')) return '.gif';
     return '.jpg';
   }
+
+  static Future<void> _packCbzInIsolate(
+    String sourceDirPath,
+    String cbzOutputPath,
+  ) => Isolate.run(() => _packCbzSync(sourceDirPath, cbzOutputPath));
 
   static void _packCbzSync(String sourceDirPath, String cbzOutputPath) {
     final dir = Directory(sourceDirPath);
@@ -711,8 +717,18 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         _mangaQueue.remove(task.id);
         _pendingMangaMeta.remove(task.id);
         await NotificationService.instance.cancelDownloadNotification(task.id);
+        if (task.savePath.isNotEmpty) {
+          final tmpDir = Directory('${task.savePath}.tmp');
+          if (await tmpDir.exists()) {
+            try {
+              await tmpDir.delete(recursive: true);
+            } catch (_) {}
+          }
+        }
       } else {
-        _manager.cancel(task.id.toString());
+        try {
+          _manager.cancel(task.id.toString());
+        } catch (_) {}
       }
     }
     await repo.deleteTasks(unfinished.map((t) => t.id).toList());

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 
 enum LogFilterLevel {
   all('All'),
@@ -416,28 +418,27 @@ class _LogsScreenState extends State<LogsScreen> {
 
   Future<void> _exportLogs() async {
     try {
+      final text = _allEntries.map((e) => e.raw).join('\n');
+      final bytes = Uint8List.fromList(utf8.encode(text));
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save App Logs',
         fileName: 'shonenx_logs.txt',
         type: FileType.custom,
         allowedExtensions: ['txt'],
+        bytes: bytes,
       );
 
       if (path != null) {
-        final text = _allEntries.map((e) => e.raw).join('\n');
-        final file = File(path);
-        await file.writeAsString(text);
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          await File(path).writeAsBytes(bytes, flush: true);
+        }
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Logs exported to $path')));
+          AppSnackbar.success(context, 'Logs exported to $path');
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to export logs: $e')));
+        AppSnackbar.error(context, 'Failed to export logs: $e');
       }
     }
   }

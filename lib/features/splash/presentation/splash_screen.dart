@@ -111,7 +111,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         });
 
         final onboardingComplete = ref.read(onboardingProvider);
-        if (onboardingComplete && !ref.read(privacyPolicyAcceptedProvider)) {
+        if (onboardingComplete) {
+          await ref
+              .read(privacyPolicyAcceptedProvider.notifier)
+              .fetchAndCheckUpdates(timeout: const Duration(seconds: 3));
+        }
+        if (mounted &&
+            onboardingComplete &&
+            !ref.read(privacyPolicyAcceptedProvider)) {
           await showPrivacyPolicyDialog(context, ref);
         }
 

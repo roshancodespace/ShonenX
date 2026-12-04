@@ -7,6 +7,7 @@ import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 class SubtitleSettingsSheet extends ConsumerStatefulWidget {
   const SubtitleSettingsSheet({super.key});
@@ -142,32 +143,20 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     return AppBottomSheet(
       title: context.l10n.playerSubtitlePreferences,
       contentPadding: EdgeInsets.zero,
-      actions: [
-        IconButton.filledTonal(
-          style: IconButton.styleFrom(
-            backgroundColor: _showLivePreview
-                ? cs.primaryContainer
-                : cs.surfaceContainerHighest,
-            foregroundColor: _showLivePreview
-                ? cs.onPrimaryContainer
-                : cs.onSurfaceVariant,
-          ),
-          icon: Icon(
-            _showLivePreview
-                ? Icons.visibility_rounded
-                : Icons.visibility_off_rounded,
-            size: 20,
-          ),
-          onPressed: () => setState(() => _showLivePreview = !_showLivePreview),
+      actionItems: [
+        AppActionItem(
+          icon: _showLivePreview
+              ? Icons.visibility_rounded
+              : Icons.visibility_off_rounded,
+          isSelected: _showLivePreview,
+          tooltip: 'Toggle Preview',
+          onTap: () => setState(() => _showLivePreview = !_showLivePreview),
         ),
-        const SizedBox(width: 8),
-        IconButton.filledTonal(
-          style: IconButton.styleFrom(
-            backgroundColor: cs.errorContainer,
-            foregroundColor: cs.onErrorContainer,
-          ),
-          icon: const Icon(Icons.refresh_rounded, size: 20),
-          onPressed: () => notifier.updatePrefs(const SubtitlePrefs()),
+        AppActionItem(
+          icon: Icons.refresh_rounded,
+          isDestructive: true,
+          tooltip: 'Reset',
+          onTap: () => notifier.updatePrefs(const SubtitlePrefs()),
         ),
       ],
       child: Column(

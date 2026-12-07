@@ -217,11 +217,23 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
       final limit = 50;
       final offset = (page - 1) * limit;
       final endpoint = type == MediaType.ANIME ? 'anime' : 'manga';
+      final trimmedQuery = query.trim();
+      final useRankingFallback = trimmedQuery.length < 3;
+
+      final rankingType = switch (sort) {
+        SearchSort.score => 'all',
+        _ => 'bypopularity',
+      };
 
       final response = await http.get(
-        '$_baseUrl/$endpoint',
+        useRankingFallback
+            ? '$_baseUrl/$endpoint/ranking'
+            : '$_baseUrl/$endpoint',
         queryParameters: {
-          'q': query,
+          if (useRankingFallback)
+            'ranking_type': rankingType
+          else
+            'q': trimmedQuery,
           'limit': limit.toString(),
           'offset': offset.toString(),
           'fields': _fields,
@@ -238,10 +250,80 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
       final hasNextPage = next != null && next.isNotEmpty;
 
-      final items = rawList.whereType<Map>().map((item) {
+      var items = rawList.whereType<Map>().map((item) {
         final node = item['node'] as Map? ?? {};
         return _mapToUnified(node, type, requestId);
       }).toList();
+
+      if (trimmedQuery.isNotEmpty && useRankingFallback) {
+        final qLower = trimmedQuery.toLowerCase();
+        items = items.where((m) {
+          final candidates = [
+            m.title.english,
+            m.title.romaji,
+            m.title.native,
+          ];
+          return candidates.any(
+            (t) => t != null && t.toLowerCase().contains(qLower),
+          );
+        }).toList();
+      }
+
+      if (genres != null && genres.isNotEmpty) {
+        final wanted = genres.map((g) => g.toLowerCase()).toSet();
+        items = items
+            .where(
+              (m) =>
+                  m.genres?.any((g) => wanted.contains(g.toLowerCase())) ==
+                  true,
+            )
+            .toList();
+      }
+
+      if (status != SearchStatusFilter.all) {
+        items = items.where((m) {
+          final s = (m.status ?? '').toLowerCase();
+          return switch (status) {
+            SearchStatusFilter.releasing =>
+              s.contains('airing') || s.contains('releasing'),
+            SearchStatusFilter.finished =>
+              s.contains('finished') || s.contains('completed'),
+            SearchStatusFilter.notYetReleased =>
+              s.contains('not_yet') || s.contains('upcoming'),
+            SearchStatusFilter.all => true,
+          };
+        }).toList();
+      }
+
+      if (format != SearchFormatFilter.all) {
+        final fName = format.name.toLowerCase();
+        items = items
+            .where((m) => (m.format ?? '').toLowerCase() == fName)
+            .toList();
+      }
+
+      switch (sort) {
+        case SearchSort.score:
+          items.sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
+        case SearchSort.alphabeticalAZ:
+          items.sort(
+            (a, b) => (a.title.english ?? a.title.romaji ?? '').compareTo(
+              b.title.english ?? b.title.romaji ?? '',
+            ),
+          );
+        case SearchSort.alphabeticalZA:
+          items.sort(
+            (a, b) => (b.title.english ?? b.title.romaji ?? '').compareTo(
+              a.title.english ?? a.title.romaji ?? '',
+            ),
+          );
+        case SearchSort.newest:
+          items.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+        case SearchSort.oldest:
+          items.sort((a, b) => (a.year ?? 0).compareTo(b.year ?? 0));
+        case SearchSort.popularity:
+          break;
+      }
 
       return PaginatedResult(items: items, hasNextPage: hasNextPage);
     });

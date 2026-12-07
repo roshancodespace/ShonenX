@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_l10n
     show
@@ -32,6 +33,14 @@ import 'package:shonenx/shared/widgets/global_background.dart';
 
 final _log = AppLogger.scope('Main');
 final _riverpodLog = AppLogger.scope('RiverpodObserver');
+Brightness? _lastWindowBrightness;
+
+void _syncDesktopTitleBarTheme(Brightness brightness) {
+  if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) return;
+  if (_lastWindowBrightness == brightness) return;
+  _lastWindowBrightness = brightness;
+  windowManager.setBrightness(brightness).catchError((_) {});
+}
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -187,6 +196,8 @@ class ShonenXApp extends ConsumerWidget {
 
             GlobalUI.uiScaleFactor = themePrefs.uiScaleFactor;
             GlobalUI.uiRoundness = themePrefs.uiRoundness;
+
+            _syncDesktopTitleBarTheme(Theme.of(context).brightness);
 
             final textScaledChild = MediaQuery(
               data: MediaQuery.of(context).copyWith(

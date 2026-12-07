@@ -529,7 +529,6 @@ String? _subtitleFor(ShellItem item) => switch (item) {
   ShellItem.navGroup => 'Home, Search, Library & Downloads',
   ShellItem.selectables => 'Anime / Manga / Novel switcher',
   ShellItem.actions => 'Contextual page actions',
-  ShellItem.search => 'Jump straight to Discover / Search',
   ShellItem.settings => 'Direct shortcut to Settings',
   ShellItem.divider => 'Hairline separator inside a container',
   _ => null,
@@ -542,7 +541,6 @@ IconData _iconFor(ShellItem item) => switch (item) {
   ShellItem.navGroup => Icons.explore_outlined,
   ShellItem.selectables => Icons.swap_horiz_rounded,
   ShellItem.actions => Icons.tune_rounded,
-  ShellItem.search => Icons.search_rounded,
   ShellItem.settings => Icons.settings_outlined,
   ShellItem.divider => Icons.horizontal_rule_rounded,
 };

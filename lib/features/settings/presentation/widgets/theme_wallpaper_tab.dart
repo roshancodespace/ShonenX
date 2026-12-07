@@ -96,31 +96,6 @@ class ThemeWallpaperTab extends ConsumerWidget {
                   (p) => p.copyWith(useImageColors: v),
                 ),
               ),
-              if (themePrefs.useImageColors &&
-                  themePrefs.customBackgroundImagePath != null)
-                SettingsCustomTile(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: WallpaperColorSchemesSelector(
-                    imagePath: themePrefs.customBackgroundImagePath!,
-                    currentSeed:
-                        themePrefs.wallpaperSettings?.imageColorSeed,
-                    isDark: isDark,
-                    onSelect: (seedArgb) {
-                      notifier.updateTheme(
-                        (p) => p.copyWith(
-                          wallpaperSettings:
-                              (p.wallpaperSettings ??
-                                      WallpaperSettings(
-                                        imagePath: themePrefs
-                                            .customBackgroundImagePath!,
-                                      ))
-                                  .copyWith(imageColorSeed: seedArgb),
-                          useImageColors: true,
-                        ),
-                      );
-                    },
-                  ),
-                ),
               SettingsActionTile(
                 icon: Icons.delete_outline_rounded,
                 title: l10n.themeWallpaperRemoveTitle,
@@ -153,6 +128,157 @@ class ThemeWallpaperTab extends ConsumerWidget {
               ),
             ],
           ],
+        ),
+        if (themePrefs.customBackgroundImagePath != null &&
+            !themePrefs.useAmoled &&
+            !themePrefs.customBackgroundImagePath!.startsWith('http')) ...[
+          if (themePrefs.useImageColors)
+            WallpaperColorSchemesSelector(
+              imagePath: themePrefs.customBackgroundImagePath!,
+              currentSeed: themePrefs.wallpaperSettings?.imageColorSeed,
+              isDark: isDark,
+              onSelect: (seedArgb) {
+                notifier.updateTheme(
+                  (p) => p.copyWith(
+                    wallpaperSettings:
+                        (p.wallpaperSettings ??
+                                WallpaperSettings(
+                                  imagePath:
+                                      themePrefs.customBackgroundImagePath!,
+                                ))
+                            .copyWith(imageColorSeed: seedArgb),
+                    useImageColors: true,
+                  ),
+                );
+              },
+            ),
+          _WallpaperAdjustmentsSection(
+            themePrefs: themePrefs,
+            notifier: notifier,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _WallpaperAdjustmentsSection extends StatelessWidget {
+  final ThemePrefsState themePrefs;
+  final ThemePrefsNotifier notifier;
+
+  const _WallpaperAdjustmentsSection({
+    required this.themePrefs,
+    required this.notifier,
+  });
+
+  Future<void> _reprocess({
+    required double blur,
+    required double opacity,
+    required double saturation,
+    required double brightness,
+  }) async {
+    final path = themePrefs.customBackgroundImagePath;
+    if (path == null) return;
+    final result = await notifier.processBackgroundImage(
+      path,
+      blur,
+      saturation,
+      brightness,
+    );
+    notifier.updateTheme(
+      (p) => p.copyWith(
+        wallpaperSettings: WallpaperSettings(
+          imagePath: path,
+          processedPath: result?.processedPath ?? path,
+          blur: blur,
+          opacity: opacity,
+          saturation: saturation,
+          brightness: brightness,
+          imageColorSeed:
+              result?.imageColorSeed ?? p.wallpaperSettings?.imageColorSeed,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = themePrefs.wallpaperSettings;
+    final blur = (ws?.blur ?? 0.0).clamp(0.0, 25.0);
+    final opacity = (ws?.opacity ?? themePrefs.backgroundImageOpacity).clamp(
+      0.05,
+      1.0,
+    );
+    final saturation = (ws?.saturation ?? 1.0).clamp(0.0, 2.0);
+    final brightness = (ws?.brightness ?? 1.0).clamp(0.5, 1.5);
+
+    return SettingsSection(
+      title: 'Adjustments',
+      children: [
+        SettingsSliderTile(
+          icon: Icons.opacity_rounded,
+          title: 'Opacity',
+          value: opacity,
+          min: 0.05,
+          max: 1.0,
+          divisions: 19,
+          label: '${(opacity * 100).round()}%',
+          onChanged: (v) {
+            final path = themePrefs.customBackgroundImagePath;
+            if (path == null) return;
+            notifier.updateTheme(
+              (p) => p.copyWith(
+                wallpaperSettings: (p.wallpaperSettings ??
+                        WallpaperSettings(imagePath: path))
+                    .copyWith(opacity: v),
+              ),
+            );
+          },
+        ),
+        SettingsSliderTile(
+          icon: Icons.blur_on_rounded,
+          title: 'Blur',
+          value: blur,
+          min: 0.0,
+          max: 25.0,
+          divisions: 25,
+          label: '${blur.round()}',
+          onChanged: (v) => _reprocess(
+            blur: v,
+            opacity: opacity,
+            saturation: saturation,
+            brightness: brightness,
+          ),
+        ),
+        SettingsSliderTile(
+          icon: Icons.color_lens_rounded,
+          title: 'Saturation',
+          value: saturation,
+          min: 0.0,
+          max: 2.0,
+          divisions: 20,
+          label: '${saturation.toStringAsFixed(1)}x',
+          onChanged: (v) => _reprocess(
+            blur: blur,
+            opacity: opacity,
+            saturation: v,
+            brightness: brightness,
+          ),
+        ),
+        SettingsSliderTile(
+          icon: Icons.light_mode_rounded,
+          title: 'Brightness',
+          value: brightness,
+          min: 0.5,
+          max: 1.5,
+          divisions: 10,
+          label: '${brightness.toStringAsFixed(1)}x',
+          onChanged: (v) => _reprocess(
+            blur: blur,
+            opacity: opacity,
+            saturation: saturation,
+            brightness: v,
+          ),
         ),
       ],
     );

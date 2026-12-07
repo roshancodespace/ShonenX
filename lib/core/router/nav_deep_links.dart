@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_single_instance/flutter_single_instance.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/app_init.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/preset_provider.dart';
 
 mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   late final AppLinks _appLinks;
@@ -44,6 +48,13 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   void handleDeepLink(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
     final host = uri.host.toLowerCase();
+
+    if (scheme == 'file' ||
+        scheme == 'content' ||
+        uri.path.toLowerCase().endsWith('.sxtheme')) {
+      unawaited(_handleThemeFileUri(uri));
+      return;
+    }
 
     if (host == 'anilist.co' ||
         host == 'myanimelist.net' ||
@@ -159,6 +170,56 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
           context.pushPendingLink(pendingLink);
         }
       });
+    }
+  }
+
+  Future<void> _handleThemeFileUri(Uri uri) async {
+    try {
+      Uint8List? bytes;
+      if (uri.scheme.toLowerCase() == 'content') {
+        const channel = MethodChannel(
+          'com.roshancodespace.shonenx/content_uri',
+        );
+        bytes = await channel.invokeMethod<Uint8List>('readBytes', {
+          'uri': uri.toString(),
+        });
+      } else {
+        final file = File(uri.toFilePath());
+        if (await file.exists()) {
+          bytes = await file.readAsBytes();
+        }
+      }
+
+      if (bytes == null || bytes.isEmpty || !mounted) return;
+      final notifier = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(presetProvider.notifier);
+
+      final preset =
+          bytes.length >= 4 &&
+              bytes[0] == 0x53 &&
+              bytes[1] == 0x58 &&
+              bytes[2] == 0x54 &&
+              bytes[3] == 0x48
+          ? await notifier.importPresetFromBytes(bytes)
+          : await notifier.importPresetFromJson(utf8.decode(bytes));
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Imported & applied "${preset.name}"'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open ShonenX theme file'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

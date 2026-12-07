@@ -114,6 +114,16 @@
                 <data android:mimeType="*/*" />
                 <data android:host="*" />
                 <data android:pathPattern=".*\\.sxtheme" />
+                <data android:pathPattern=".*\\..*\\.sxtheme" />
+                <data android:pathPattern=".*\\..*\\..*\\.sxtheme" />
+            </intent-filter>
+            <intent-filter android:label="ShonenX Theme Preset">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

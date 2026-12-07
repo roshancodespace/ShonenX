@@ -451,96 +451,91 @@ class ThemePaletteShelf extends ConsumerWidget {
     final headerPad = isClassic
         ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
         : const EdgeInsets.fromLTRB(20, 14, 16, 8);
-    final listPad = const EdgeInsets.symmetric(horizontal: 16);
+    const listPad = EdgeInsets.symmetric(horizontal: 16);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: Padding(
-          padding: padding ?? EdgeInsets.only(bottom: isClassic ? 6 : 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: headerPad,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Padding(
+      padding: padding ?? EdgeInsets.only(bottom: isClassic ? 6 : 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: headerPad,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          title.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                            color: cs.primary,
+                    Text(
+                      title.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                        color: cs.primary,
+                      ),
+                    ),
+                    if (countBadge != null) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isClassic
+                              ? cs.primary.withValues(alpha: 0.12)
+                              : cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(
+                            isClassic ? 6 : 999,
                           ),
                         ),
-                        if (countBadge != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isClassic
-                                  ? cs.primary.withValues(alpha: 0.12)
-                                  : cs.primaryContainer,
-                              borderRadius: BorderRadius.circular(
-                                isClassic ? 6 : 999,
-                              ),
-                            ),
-                            child: Text(
-                              countBadge!,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: isClassic
-                                    ? cs.primary
-                                    : cs.onPrimaryContainer,
-                              ),
-                            ),
+                        child: Text(
+                          countBadge!,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: isClassic
+                                ? cs.primary
+                                : cs.onPrimaryContainer,
                           ),
-                        ],
-                      ],
-                    ),
-                    if (onViewAll != null)
-                      AppButton(
-                        label: context.l10n.homeViewAll,
-                        variant: AppButtonVariant.text,
-                        size: AppButtonSize.small,
-                        trailing: const Icon(CupertinoIcons.chevron_forward),
-                        onPressed: onViewAll,
+                        ),
                       ),
+                    ],
                   ],
                 ),
-              ),
-              SizedBox(
-                height: cardHeight,
-                child: ListView.separated(
-                  padding: listPad,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) =>
-                      SizedBox(width: isClassic ? 8 : 6),
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return ThemePaletteCard(
-                      item: item,
-                      isSelected: selectedId == item.id,
-                      onTap: () => onSelect(item),
-                      width: cardWidth,
-                      height: cardHeight,
-                    );
-                  },
-                ),
-              ),
-            ],
+                if (onViewAll != null)
+                  AppButton(
+                    label: context.l10n.homeViewAll,
+                    variant: AppButtonVariant.text,
+                    size: AppButtonSize.small,
+                    trailing: const Icon(CupertinoIcons.chevron_forward),
+                    onPressed: onViewAll,
+                  ),
+              ],
+            ),
           ),
-        ),
+          SizedBox(
+            height: cardHeight,
+            child: ListView.separated(
+              padding: listPad,
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, __) =>
+                  SizedBox(width: isClassic ? 8 : 6),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return ThemePaletteCard(
+                  item: item,
+                  isSelected: selectedId == item.id,
+                  onTap: () => onSelect(item),
+                  width: cardWidth,
+                  height: cardHeight,
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

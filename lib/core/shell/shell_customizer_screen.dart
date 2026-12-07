@@ -88,10 +88,54 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                           label: 'Done',
                           icon: Icons.check_rounded,
                           size: AppButtonSize.small,
-                          onPressed: () => Navigator.of(
-                            context,
-                            rootNavigator: true,
-                          ).pop(),
+                          onPressed: () {
+                            final hasActiveBar =
+                                (shellPrefs.primaryBar.enabled &&
+                                    shellPrefs.primaryBar.containers.any(
+                                      (c) => c.items.isNotEmpty,
+                                    )) ||
+                                (shellPrefs.secondaryBar.enabled &&
+                                    shellPrefs.secondaryBar.containers.any(
+                                      (c) => c.items.isNotEmpty,
+                                    ));
+                            final hasActions =
+                                (shellPrefs.primaryBar.enabled &&
+                                    shellPrefs.primaryBar.has(
+                                      ShellItem.actions,
+                                    )) ||
+                                (shellPrefs.secondaryBar.enabled &&
+                                    shellPrefs.secondaryBar.has(
+                                      ShellItem.actions,
+                                    ));
+
+                            if (!hasActiveBar) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'At least one bar must be active with items before saving.',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              return;
+                            }
+                            if (!hasActions) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Add "Actions" to at least one active bar before saving.',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              return;
+                            }
+                            Navigator.of(context, rootNavigator: true).pop();
+                          },
                         ),
                       ],
                     ),

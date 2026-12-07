@@ -789,16 +789,6 @@ class ShonenxShellModules {
           previewMode: previewMode,
           vertical: vertical,
         );
-      case ShellItem.search:
-        return _ShellIconAction(
-          tooltip: context.l10n.navSearch,
-          icon: Icon(
-            Icons.search_rounded,
-            size: 20,
-            color: effectiveTheme.inactiveFg,
-          ),
-          onTap: previewMode ? null : () => context.goDiscover(),
-        );
       case ShellItem.settings:
         return _ShellIconAction(
           tooltip: context.l10n.navSettings,

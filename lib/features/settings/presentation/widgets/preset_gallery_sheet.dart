@@ -1044,25 +1044,56 @@ class _PresetCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (previewImageUrl != null && previewImageUrl!.isNotEmpty)
+                ? 172
+                : 0,
+          ),
+          child: Stack(
             children: [
-              if (previewImageUrl != null && previewImageUrl!.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 7,
-                    child: SmartImage(
-                      imageUrl: previewImageUrl!,
-                      fit: BoxFit.cover,
+              if (previewImageUrl != null && previewImageUrl!.isNotEmpty)
+                Positioned(
+                  top: -22,
+                  bottom: -22,
+                  right: -52,
+                  width: 245,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: 0.6,
+                      child: Transform.rotate(
+                        angle: 0.30,
+                        alignment: Alignment.topCenter,
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (bounds) => const LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black54,
+                              Colors.black,
+                            ],
+                            stops: [0.0, 0.42, 0.9],
+                          ).createShader(bounds),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: SmartImage(
+                              imageUrl: previewImageUrl!,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-              ],
-              Row(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                 children: [
                   // Color swatch preview
                   SizedBox(
@@ -1142,6 +1173,30 @@ class _PresetCard extends StatelessWidget {
                       ),
                     )
                   else ...[
+                    if (previewImageUrl != null && previewImageUrl!.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Preview screenshot',
+                        icon: const Icon(Icons.fullscreen_rounded, size: 19),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => Dialog(
+                            backgroundColor: Colors.transparent,
+                            insetPadding: const EdgeInsets.all(16),
+                            child: GestureDetector(
+                              onTap: () => Navigator.of(ctx).pop(),
+                              child: InteractiveViewer(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: SmartImage(
+                                    imageUrl: previewImageUrl!,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (isActive)
                       Icon(Icons.check_circle_rounded, color: cs.primary),
                     if (onExport != null)
@@ -1176,6 +1231,9 @@ class _PresetCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+          ],
+        ),
         ),
       ),
     );

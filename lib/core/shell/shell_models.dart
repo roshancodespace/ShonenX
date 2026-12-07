@@ -53,7 +53,6 @@ enum ShellItem {
   navGroup('Navigation'),
   selectables('Media Switcher'),
   actions('Actions'),
-  search('Quick Search'),
   settings('Settings'),
   divider('Divider');
 

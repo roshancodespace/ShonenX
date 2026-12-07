@@ -86,11 +86,13 @@ class ShellPill extends StatelessWidget {
 class ShellProfileModule extends ConsumerWidget {
   final ShellStyle style;
   final bool previewMode;
+  final double size;
 
   const ShellProfileModule({
     super.key,
     required this.style,
     required this.previewMode,
+    this.size = 32,
   });
 
   @override
@@ -107,14 +109,16 @@ class ShellProfileModule extends ConsumerWidget {
       borderRadius: BorderRadius.circular(avatarRadius),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(avatarRadius),
-        child: TrackerAvatarWidget(imageUrl: avatarUrl, size: 32),
+        child: TrackerAvatarWidget(imageUrl: avatarUrl, size: size),
       ),
     );
   }
 }
 
 class ShellGreetingModule extends ConsumerWidget {
-  const ShellGreetingModule({super.key});
+  final double scale;
+
+  const ShellGreetingModule({super.key, this.scale = 1.0});
 
   ({String label, IconData icon}) _greeting(BuildContext context) {
     final hour = DateTime.now().hour;
@@ -155,7 +159,7 @@ class ShellGreetingModule extends ConsumerWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(greeting.icon, size: 11, color: cs.primary),
+              Icon(greeting.icon, size: 11 * scale, color: cs.primary),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -164,6 +168,7 @@ class ShellGreetingModule extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: cs.onSurfaceVariant,
+                    fontSize: 11 * scale,
                     height: 1.1,
                   ),
                 ),
@@ -558,6 +563,7 @@ class ShellActionsModule extends ConsumerWidget {
         _ShellIconAction(
           icon: a.icon,
           tooltip: a.tooltip,
+          size: shellTheme.iconSize,
           onTap: previewMode ? null : a.onTap,
         ),
       if (overflow.isNotEmpty)
@@ -584,11 +590,13 @@ class ShellActionsModule extends ConsumerWidget {
 class _ShellIconAction extends StatelessWidget {
   final Widget icon;
   final String tooltip;
+  final double size;
   final VoidCallback? onTap;
 
   const _ShellIconAction({
     required this.icon,
     required this.tooltip,
+    this.size = 20,
     this.onTap,
   });
 
@@ -601,7 +609,15 @@ class _ShellIconAction extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: SizedBox.square(dimension: 20, child: Center(child: icon)),
+          child: SizedBox.square(
+            dimension: size,
+            child: Center(
+              child: IconTheme.merge(
+                data: IconThemeData(size: size),
+                child: icon,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -750,14 +766,24 @@ class ShonenxShellModules {
     final cs = Theme.of(context).colorScheme;
     final effectiveTheme = _effectiveTheme(shellTheme, config);
 
+    final scale = (config.thickness / 56.0).clamp(0.8, 1.35);
+
     switch (item) {
       case ShellItem.logo:
-        return SvgIcon(shellLogoSvg, size: 22, color: cs.primary);
+        return SvgIcon(
+          shellLogoSvg,
+          size: (22 * scale).clamp(18.0, 30.0),
+          color: cs.primary,
+        );
       case ShellItem.profile:
-        return ShellProfileModule(style: style, previewMode: previewMode);
+        return ShellProfileModule(
+          style: style,
+          previewMode: previewMode,
+          size: (32 * scale).clamp(24.0, 44.0),
+        );
       case ShellItem.greeting:
         if (vertical || hideGreeting) return null;
-        return const ShellGreetingModule();
+        return ShellGreetingModule(scale: scale);
       case ShellItem.navGroup:
         return ShellDestinationsModule(
           shellTheme: effectiveTheme,
@@ -792,9 +818,10 @@ class ShonenxShellModules {
       case ShellItem.settings:
         return _ShellIconAction(
           tooltip: context.l10n.navSettings,
+          size: effectiveTheme.iconSize,
           icon: Icon(
             Icons.settings_outlined,
-            size: 20,
+            size: effectiveTheme.iconSize,
             color: effectiveTheme.inactiveFg,
           ),
           onTap: previewMode ? null : () => context.pushSettings(),
@@ -933,6 +960,7 @@ class ShonenxShellModules {
   }
 
   static ShellTheme _effectiveTheme(ShellTheme base, ShellBarConfig config) {
+    final scale = (config.thickness / 56.0).clamp(0.8, 1.35);
     final vPad = ((config.thickness - 30) / 2).clamp(4.0, 16.0);
     return ShellTheme(
       barColor: base.barColor,
@@ -947,7 +975,7 @@ class ShonenxShellModules {
       compactSideRail: base.compactSideRail,
       showDotIndicator: base.showDotIndicator,
       sideRailWidth: config.thickness + 16,
-      iconSize: base.iconSize,
+      iconSize: (base.iconSize * scale).clamp(18.0, 28.0),
       horizontalItemVPadding: vPad,
       horizontalNavBarHeight: config.thickness + 16,
       floatingEdgeMargin: base.floatingEdgeMargin,

@@ -49,6 +49,7 @@ class AppPillNavItem extends StatelessWidget {
     final fg = active ? resolvedActiveFg : resolvedInactiveFg;
     final showLabel = !hideLabel && (alwaysShowLabel || active);
     final borderRadius = radius ?? BorderRadius.circular(999);
+    final scale = (iconSize / 21.0).clamp(0.85, 1.35);
 
     final iconWidget = Badge(
       isLabelVisible: badgeCount > 0,
@@ -68,9 +69,12 @@ class AppPillNavItem extends StatelessWidget {
               ? double.infinity
               : null,
           padding: vertical
-              ? const EdgeInsets.symmetric(vertical: 12, horizontal: 10)
+              ? EdgeInsets.symmetric(
+                  vertical: (12 * scale).roundToDouble(),
+                  horizontal: (10 * scale).roundToDouble(),
+                )
               : EdgeInsets.symmetric(
-                  horizontal: showLabel ? 14 : 11,
+                  horizontal: showLabel ? (14 * scale).roundToDouble() : (11 * scale).roundToDouble(),
                   vertical: horizontalVPadding,
                 ),
           decoration: BoxDecoration(
@@ -115,6 +119,7 @@ class AppPillNavItem extends StatelessWidget {
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   color: fg,
+                                  fontSize: (12 * scale).clamp(10.0, 16.0),
                                   fontWeight: FontWeight.w700,
                                 ),
                           ),
@@ -164,6 +169,7 @@ class AppPillNavItem extends StatelessWidget {
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: fg,
+                                fontSize: (14 * scale).clamp(11.0, 18.0),
                                 fontWeight: active
                                     ? FontWeight.w700
                                     : FontWeight.w500,

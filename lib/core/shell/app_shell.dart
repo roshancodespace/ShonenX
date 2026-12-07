@@ -141,17 +141,29 @@ class ShellFrame extends ConsumerStatefulWidget {
 class _ShellFrameState extends ConsumerState<ShellFrame> {
   double? _measuredTopHeight;
   double? _measuredBottomHeight;
+  double? _measuredLeftWidth;
+  double? _measuredRightWidth;
 
-  void _updateBarHeight(ShellEdge edge, double height) {
+  void _updateBarSize(ShellEdge edge, Size size) {
     if (edge == ShellEdge.top) {
       if (_measuredTopHeight == null ||
-          (_measuredTopHeight! - height).abs() > 0.5) {
-        setState(() => _measuredTopHeight = height);
+          (_measuredTopHeight! - size.height).abs() > 0.5) {
+        setState(() => _measuredTopHeight = size.height);
       }
     } else if (edge == ShellEdge.bottom) {
       if (_measuredBottomHeight == null ||
-          (_measuredBottomHeight! - height).abs() > 0.5) {
-        setState(() => _measuredBottomHeight = height);
+          (_measuredBottomHeight! - size.height).abs() > 0.5) {
+        setState(() => _measuredBottomHeight = size.height);
+      }
+    } else if (edge == ShellEdge.left) {
+      if (_measuredLeftWidth == null ||
+          (_measuredLeftWidth! - size.width).abs() > 0.5) {
+        setState(() => _measuredLeftWidth = size.width);
+      }
+    } else if (edge == ShellEdge.right) {
+      if (_measuredRightWidth == null ||
+          (_measuredRightWidth! - size.width).abs() > 0.5) {
+        setState(() => _measuredRightWidth = size.width);
       }
     }
   }
@@ -255,11 +267,10 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   navOrder: shellPrefs.navOrder,
                 ),
           );
-          if ((layoutMode == ShellLayoutMode.floating ||
-                  layoutMode == ShellLayoutMode.hug) &&
-              edge.isHorizontal) {
-            return _BarHeightReporter(
-              onHeightChanged: (h) => _updateBarHeight(edge, h),
+          if (layoutMode == ShellLayoutMode.floating ||
+              layoutMode == ShellLayoutMode.hug) {
+            return _BarSizeReporter(
+              onSizeChanged: (s) => _updateBarSize(edge, s),
               child: bar,
             );
           }
@@ -465,16 +476,16 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
     final hasLeft = activeBars.containsKey(ShellEdge.left);
     final hasRight = activeBars.containsKey(ShellEdge.right);
     final leftInset = hasLeft
-        ? activeBars[ShellEdge.left]!.$2.thickness +
-              16 +
-              shellTheme.floatingEdgeMargin +
-              4.0
+        ? (_measuredLeftWidth ??
+              (activeBars[ShellEdge.left]!.$2.thickness +
+                  shellTheme.floatingEdgeMargin +
+                  8.0))
         : 0.0;
     final rightInset = hasRight
-        ? activeBars[ShellEdge.right]!.$2.thickness +
-              16 +
-              shellTheme.floatingEdgeMargin +
-              4.0
+        ? (_measuredRightWidth ??
+              (activeBars[ShellEdge.right]!.$2.thickness +
+                  shellTheme.floatingEdgeMargin +
+                  8.0))
         : 0.0;
 
     final topInset = hasTop
@@ -528,21 +539,18 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
   }
 }
 
-class _BarHeightReporter extends StatefulWidget {
-  final ValueChanged<double> onHeightChanged;
+class _BarSizeReporter extends StatefulWidget {
+  final ValueChanged<Size> onSizeChanged;
   final Widget child;
 
-  const _BarHeightReporter({
-    required this.onHeightChanged,
-    required this.child,
-  });
+  const _BarSizeReporter({required this.onSizeChanged, required this.child});
 
   @override
-  State<_BarHeightReporter> createState() => _BarHeightReporterState();
+  State<_BarSizeReporter> createState() => _BarSizeReporterState();
 }
 
-class _BarHeightReporterState extends State<_BarHeightReporter> {
-  double? _lastHeight;
+class _BarSizeReporterState extends State<_BarSizeReporter> {
+  Size? _lastSize;
 
   @override
   void initState() {
@@ -551,7 +559,7 @@ class _BarHeightReporterState extends State<_BarHeightReporter> {
   }
 
   @override
-  void didUpdateWidget(covariant _BarHeightReporter oldWidget) {
+  void didUpdateWidget(covariant _BarSizeReporter oldWidget) {
     super.didUpdateWidget(oldWidget);
     _scheduleMeasure();
   }
@@ -561,10 +569,12 @@ class _BarHeightReporterState extends State<_BarHeightReporter> {
       if (!mounted) return;
       final renderBox = context.findRenderObject() as RenderBox?;
       if (renderBox == null || !renderBox.hasSize) return;
-      final h = renderBox.size.height;
-      if (_lastHeight == null || (_lastHeight! - h).abs() > 0.5) {
-        _lastHeight = h;
-        widget.onHeightChanged(h);
+      final s = renderBox.size;
+      if (_lastSize == null ||
+          (_lastSize!.width - s.width).abs() > 0.5 ||
+          (_lastSize!.height - s.height).abs() > 0.5) {
+        _lastSize = s;
+        widget.onSizeChanged(s);
       }
     });
   }

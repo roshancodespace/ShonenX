@@ -79,7 +79,7 @@ class _SubtitleTranslationSettingsSheetState
                 icon: Icons.translate_rounded,
                 title: l10n.subtitleTransEnable,
                 value: config.enabled,
-                onChanged: notifier.setEnabled
+                onChanged: notifier.setEnabled,
               ),
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_rounded,
@@ -138,10 +138,8 @@ class _SubtitleTranslationSettingsSheetState
               physics: const NeverScrollableScrollPhysics(),
               itemCount: config.providerPriority.length,
               buildDefaultDragHandles: false,
-              proxyDecorator: (child, index, animation) => Material(
-                color: Colors.transparent,
-                child: child,
-              ),
+              proxyDecorator: (child, index, animation) =>
+                  Material(color: Colors.transparent, child: child),
               onReorder: notifier.reorderProviders,
               itemBuilder: (context, index) {
                 final type = config.providerPriority[index];

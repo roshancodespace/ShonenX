@@ -120,9 +120,14 @@ class ShellBar extends StatelessWidget {
       edge: effectiveEdge,
       hugCurveRadius: hugCurveRadius,
       cornerRadiusOverride: container.cornerRadius,
-      minHeight: _isHug ? (config.thickness + 8) : (config.thickness + 4),
+      minHeight: _isHug ? (config.thickness + 8) : 0.0,
       padding: const EdgeInsets.all(6),
-      child: child,
+      child: vertical
+          ? SizedBox(
+              width: (config.thickness - 12).clamp(0.0, double.infinity),
+              child: child,
+            )
+          : child,
     );
 
     return AnimatedSize(

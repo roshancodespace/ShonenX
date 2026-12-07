@@ -73,7 +73,10 @@ class ShellPill extends StatelessWidget {
       radius: BorderRadius.circular(shellTheme.innerRadius),
       iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 2,
       horizontalVPadding: shellTheme.horizontalItemVPadding,
-      showDotIndicator: shellTheme.showDotIndicator,
+      showDotIndicator:
+          shellTheme.showDotIndicator ||
+          shellTheme.indicatorStyle == ShellIndicatorStyle.dot,
+      outlineIndicator: shellTheme.indicatorStyle == ShellIndicatorStyle.outline,
       onTap: onTap,
       onLongPress: onLongPress,
     );
@@ -189,6 +192,8 @@ class ShellDestinationsModule extends ConsumerWidget {
   final ValueChanged<int> onDestinationTap;
   final bool vertical;
   final bool previewMode;
+  final Set<int> hiddenNavBranches;
+  final List<int> navOrder;
 
   const ShellDestinationsModule({
     super.key,
@@ -197,11 +202,20 @@ class ShellDestinationsModule extends ConsumerWidget {
     required this.onDestinationTap,
     required this.vertical,
     required this.previewMode,
+    this.hiddenNavBranches = const {},
+    this.navOrder = ShellPrefs.defaultNavOrder,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final destinations = navBarDestinations(context);
+    final allDestinations = navBarDestinations(context);
+    final destinations = [
+      for (final branch in navOrder)
+        if (!hiddenNavBranches.contains(branch) &&
+            branch >= 0 &&
+            branch < allDestinations.length)
+          allDestinations[branch],
+    ];
     final activeDownloads = activeDownloadsCount(ref);
 
     if (shellTheme.useNavigationRail) {
@@ -209,33 +223,29 @@ class ShellDestinationsModule extends ConsumerWidget {
     }
 
     final children = [
-      for (var i = 0; i < destinations.length; i++)
-        if (i == 0)
+      for (final d in destinations)
+        if (d.branchIndex == 0)
           _HomeNavPill(
             previewMode: previewMode,
             childBuilder: (onLongPress) => ShellPill(
               shellTheme: shellTheme,
-              icon: activeIndex == i
-                  ? destinations[i].activeIcon
-                  : destinations[i].icon,
-              label: destinations[i].label,
-              active: activeIndex == i,
+              icon: activeIndex == d.branchIndex ? d.activeIcon : d.icon,
+              label: d.label,
+              active: activeIndex == d.branchIndex,
               vertical: vertical,
-              onTap: () => onDestinationTap(i),
+              onTap: () => onDestinationTap(d.branchIndex),
               onLongPress: onLongPress,
             ),
           )
         else
           ShellPill(
             shellTheme: shellTheme,
-            icon: activeIndex == i
-                ? destinations[i].activeIcon
-                : destinations[i].icon,
-            label: destinations[i].label,
-            active: activeIndex == i,
-            badgeCount: i == 3 ? activeDownloads : 0,
+            icon: activeIndex == d.branchIndex ? d.activeIcon : d.icon,
+            label: d.label,
+            active: activeIndex == d.branchIndex,
+            badgeCount: d.branchIndex == 3 ? activeDownloads : 0,
             vertical: vertical,
-            onTap: () => onDestinationTap(i),
+            onTap: () => onDestinationTap(d.branchIndex),
           ),
     ];
 
@@ -249,65 +259,20 @@ class ShellDestinationsModule extends ConsumerWidget {
     int activeDownloads,
   ) {
     final children = [
-      for (var i = 0; i < destinations.length; i++)
+      for (final d in destinations)
         _MaterialNavItem(
           shellTheme: shellTheme,
-          icon: activeIndex == i
-              ? destinations[i].activeIcon
-              : destinations[i].icon,
-          label: destinations[i].label,
-          active: activeIndex == i,
-          badgeCount: 0,
-          onTap: () => onDestinationTap(i),
+          icon: activeIndex == d.branchIndex ? d.activeIcon : d.icon,
+          label: d.label,
+          active: activeIndex == d.branchIndex,
+          badgeCount: d.branchIndex == 3 ? activeDownloads : 0,
+          onTap: () => onDestinationTap(d.branchIndex),
         ),
     ];
 
     return vertical
         ? Column(mainAxisSize: MainAxisSize.min, children: children)
         : Row(mainAxisSize: MainAxisSize.min, children: children);
-  }
-}
-
-class ShellDownloadsModule extends ConsumerWidget {
-  final ShellTheme shellTheme;
-  final int activeIndex;
-  final ValueChanged<int> onDestinationTap;
-  final bool vertical;
-
-  const ShellDownloadsModule({
-    super.key,
-    required this.shellTheme,
-    required this.activeIndex,
-    required this.onDestinationTap,
-    required this.vertical,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final activeDownloads = activeDownloadsCount(ref);
-    final active = activeIndex == 3;
-    final icon = active ? Icons.download_rounded : Icons.download_outlined;
-
-    if (shellTheme.useNavigationRail) {
-      return _MaterialNavItem(
-        shellTheme: shellTheme,
-        icon: icon,
-        label: context.l10n.navDownloads,
-        active: active,
-        badgeCount: activeDownloads,
-        onTap: () => onDestinationTap(3),
-      );
-    }
-
-    return ShellPill(
-      shellTheme: shellTheme,
-      icon: icon,
-      label: context.l10n.navDownloads,
-      active: active,
-      badgeCount: activeDownloads,
-      vertical: vertical,
-      onTap: () => onDestinationTap(3),
-    );
   }
 }
 
@@ -558,12 +523,14 @@ class ShellActionsModule extends ConsumerWidget {
   final ShellTheme shellTheme;
   final int maxInlineActions;
   final bool previewMode;
+  final bool vertical;
 
   const ShellActionsModule({
     super.key,
     required this.shellTheme,
     required this.maxInlineActions,
     required this.previewMode,
+    this.vertical = false,
   });
 
   @override
@@ -581,23 +548,62 @@ class ShellActionsModule extends ConsumerWidget {
       );
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final a in inline)
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: a.tooltip,
-            icon: a.icon,
-            onPressed: previewMode ? null : a.onTap,
-          ),
-        if (overflow.isNotEmpty)
-          ShellActionsMenuButton(
-            color: shellTheme.inactiveFg,
-            previewMode: previewMode,
-            actions: overflow,
-          ),
+    final size = MediaQuery.sizeOf(context);
+    final gap = vertical
+        ? (size.height >= 900 ? 10.0 : (size.height >= 700 ? 6.0 : 2.0))
+        : (size.width >= 1000 ? 8.0 : (size.width >= 600 ? 4.0 : 2.0));
+
+    final rawItems = [
+      for (final a in inline)
+        _ShellIconAction(
+          icon: a.icon,
+          tooltip: a.tooltip,
+          onTap: previewMode ? null : a.onTap,
+        ),
+      if (overflow.isNotEmpty)
+        ShellActionsMenuButton(
+          color: shellTheme.inactiveFg,
+          previewMode: previewMode,
+          actions: overflow,
+        ),
+    ];
+
+    final children = [
+      for (var i = 0; i < rawItems.length; i++) ...[
+        if (i > 0) SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
+        rawItems[i],
       ],
+    ];
+
+    return vertical
+        ? Column(mainAxisSize: MainAxisSize.min, children: children)
+        : Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+}
+
+class _ShellIconAction extends StatelessWidget {
+  final Widget icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  const _ShellIconAction({
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: SizedBox.square(dimension: 20, child: Center(child: icon)),
+        ),
+      ),
     );
   }
 }
@@ -725,10 +731,10 @@ class _HomeNavPillState extends State<_HomeNavPill> {
 class ShonenxShellModules {
   const ShonenxShellModules._();
 
-  static Widget? buildModule({
+  static Widget? buildItem({
     required BuildContext context,
     required WidgetRef ref,
-    required ShellModule module,
+    required ShellItem item,
     required ShellBarConfig config,
     required ShellTheme shellTheme,
     required ShellStyle style,
@@ -738,34 +744,31 @@ class ShonenxShellModules {
     required int maxInlineActions,
     required bool hideGreeting,
     required bool previewMode,
+    Set<int> hiddenNavBranches = const {},
+    List<int> navOrder = ShellPrefs.defaultNavOrder,
   }) {
     final cs = Theme.of(context).colorScheme;
     final effectiveTheme = _effectiveTheme(shellTheme, config);
 
-    switch (module) {
-      case ShellModule.logo:
+    switch (item) {
+      case ShellItem.logo:
         return SvgIcon(shellLogoSvg, size: 22, color: cs.primary);
-      case ShellModule.profile:
+      case ShellItem.profile:
         return ShellProfileModule(style: style, previewMode: previewMode);
-      case ShellModule.greeting:
+      case ShellItem.greeting:
         if (vertical || hideGreeting) return null;
         return const ShellGreetingModule();
-      case ShellModule.destinations:
+      case ShellItem.navGroup:
         return ShellDestinationsModule(
           shellTheme: effectiveTheme,
           activeIndex: activeIndex,
           onDestinationTap: onDestinationTap,
           vertical: vertical,
           previewMode: previewMode,
+          hiddenNavBranches: hiddenNavBranches,
+          navOrder: navOrder,
         );
-      case ShellModule.downloads:
-        return ShellDownloadsModule(
-          shellTheme: effectiveTheme,
-          activeIndex: activeIndex,
-          onDestinationTap: onDestinationTap,
-          vertical: vertical,
-        );
-      case ShellModule.selectables:
+      case ShellItem.selectables:
         final selectables = ref
             .watch(navBarProvider)
             .selectablesForBranch(activeIndex);
@@ -779,15 +782,39 @@ class ShonenxShellModules {
           vertical: vertical,
           previewMode: previewMode,
         );
-      case ShellModule.actions:
+      case ShellItem.actions:
         return ShellActionsModule(
           shellTheme: effectiveTheme,
           maxInlineActions: maxInlineActions,
           previewMode: previewMode,
+          vertical: vertical,
         );
-      case ShellModule.spacer:
-      case ShellModule.stackBreak:
-        return null;
+      case ShellItem.search:
+        return _ShellIconAction(
+          tooltip: context.l10n.navSearch,
+          icon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: effectiveTheme.inactiveFg,
+          ),
+          onTap: previewMode ? null : () => context.goDiscover(),
+        );
+      case ShellItem.settings:
+        return _ShellIconAction(
+          tooltip: context.l10n.navSettings,
+          icon: Icon(
+            Icons.settings_outlined,
+            size: 20,
+            color: effectiveTheme.inactiveFg,
+          ),
+          onTap: previewMode ? null : () => context.pushSettings(),
+        );
+      case ShellItem.divider:
+        return Container(
+          width: vertical ? 20 : 1,
+          height: vertical ? 1 : 20,
+          color: cs.outlineVariant.withValues(alpha: 0.45),
+        );
     }
   }
 
@@ -800,21 +827,51 @@ class ShonenxShellModules {
     required int activeIndex,
     required ValueChanged<int> onDestinationTap,
     required bool previewMode,
+    Set<int> hiddenNavBranches = const {},
+    List<int> navOrder = ShellPrefs.defaultNavOrder,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final destinations = navBarDestinations(context);
+    final allDestinations = navBarDestinations(context);
+    final destinations = [
+      for (final branch in navOrder)
+        if (!hiddenNavBranches.contains(branch) &&
+            branch >= 0 &&
+            branch < allDestinations.length)
+          allDestinations[branch],
+    ];
+    if (destinations.isEmpty) return const SizedBox.shrink();
+
     final activeDownloads = activeDownloadsCount(ref);
+    final selectedIdx = destinations.indexWhere(
+      (d) => d.branchIndex == activeIndex,
+    );
+    final safeSelectedIdx = selectedIdx >= 0 ? selectedIdx : 0;
     final indicatorColor = shellTheme.activeBg == Colors.transparent
         ? Colors.transparent
         : shellTheme.activeBg;
+
+    Widget iconFor(NavBarDestination d, bool selected) {
+      final icon = Icon(
+        selected ? d.activeIcon : d.icon,
+        size: effectiveEdge.isVertical ? shellTheme.iconSize : null,
+        color: selected ? shellTheme.activeFg : shellTheme.inactiveFg,
+      );
+      if (d.branchIndex != 3) return icon;
+      return Badge(
+        isLabelVisible: activeDownloads > 0,
+        label: Text('$activeDownloads'),
+        child: icon,
+      );
+    }
 
     if (effectiveEdge.isHorizontal) {
       return shellTheme.wrapBlur(
         radius: BorderRadius.zero,
         child: NavigationBar(
           height: (config.thickness + 16).clamp(52.0, 84.0),
-          selectedIndex: activeIndex,
-          onDestinationSelected: onDestinationTap,
+          selectedIndex: safeSelectedIdx,
+          onDestinationSelected: (i) =>
+              onDestinationTap(destinations[i].branchIndex),
           backgroundColor: shellTheme.barColor,
           indicatorColor: indicatorColor,
           elevation: 0,
@@ -827,34 +884,11 @@ class ShonenxShellModules {
               NavigationDestinationLabelBehavior.alwaysHide,
           },
           destinations: [
-            for (var i = 0; i < destinations.length; i++)
+            for (final d in destinations)
               NavigationDestination(
-                icon: Icon(destinations[i].icon, color: shellTheme.inactiveFg),
-                selectedIcon: Icon(
-                  destinations[i].icon,
-                  color: shellTheme.activeFg,
-                ),
-                label: destinations[i].label,
-              ),
-            if (config.has(ShellModule.downloads))
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: activeDownloads > 0,
-                  label: Text('$activeDownloads'),
-                  child: Icon(
-                    Icons.download_outlined,
-                    color: shellTheme.inactiveFg,
-                  ),
-                ),
-                selectedIcon: Badge(
-                  isLabelVisible: activeDownloads > 0,
-                  label: Text('$activeDownloads'),
-                  child: Icon(
-                    Icons.download_rounded,
-                    color: shellTheme.activeFg,
-                  ),
-                ),
-                label: context.l10n.navDownloads,
+                icon: iconFor(d, false),
+                selectedIcon: iconFor(d, true),
+                label: d.label,
               ),
           ],
         ),
@@ -864,8 +898,9 @@ class ShonenxShellModules {
     return shellTheme.wrapBlur(
       radius: BorderRadius.zero,
       child: NavigationRail(
-        selectedIndex: activeIndex,
-        onDestinationSelected: onDestinationTap,
+        selectedIndex: safeSelectedIdx,
+        onDestinationSelected: (i) =>
+            onDestinationTap(destinations[i].branchIndex),
         backgroundColor: shellTheme.barColor,
         indicatorColor: indicatorColor,
         groupAlignment: 0.0,
@@ -875,13 +910,13 @@ class ShonenxShellModules {
           ShellNavLabelMode.hidden => NavigationRailLabelType.none,
         },
         minWidth: config.thickness + 16,
-        leading: config.has(ShellModule.logo)
+        leading: config.has(ShellItem.logo)
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: SvgIcon(shellLogoSvg, size: 24, color: cs.primary),
               )
             : null,
-        trailing: config.has(ShellModule.actions)
+        trailing: config.has(ShellItem.actions)
             ? Expanded(
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -896,41 +931,11 @@ class ShonenxShellModules {
               )
             : null,
         destinations: [
-          for (var i = 0; i < destinations.length; i++)
+          for (final d in destinations)
             NavigationRailDestination(
-              icon: Icon(
-                destinations[i].icon,
-                size: shellTheme.iconSize,
-                color: shellTheme.inactiveFg,
-              ),
-              selectedIcon: Icon(
-                destinations[i].icon,
-                size: shellTheme.iconSize,
-                color: shellTheme.activeFg,
-              ),
-              label: Text(destinations[i].label),
-            ),
-          if (config.has(ShellModule.downloads))
-            NavigationRailDestination(
-              icon: Badge(
-                isLabelVisible: activeDownloads > 0,
-                label: Text('$activeDownloads'),
-                child: Icon(
-                  Icons.download_outlined,
-                  size: shellTheme.iconSize,
-                  color: shellTheme.inactiveFg,
-                ),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: activeDownloads > 0,
-                label: Text('$activeDownloads'),
-                child: Icon(
-                  Icons.download_rounded,
-                  size: shellTheme.iconSize,
-                  color: shellTheme.activeFg,
-                ),
-              ),
-              label: Text(context.l10n.navDownloads),
+              icon: iconFor(d, false),
+              selectedIcon: iconFor(d, true),
+              label: Text(d.label),
             ),
         ],
       ),
@@ -957,6 +962,7 @@ class ShonenxShellModules {
       horizontalNavBarHeight: config.thickness + 16,
       floatingEdgeMargin: base.floatingEdgeMargin,
       navLabelMode: base.navLabelMode,
+      indicatorStyle: base.indicatorStyle,
       useLiquidGlass: base.useLiquidGlass,
     );
   }

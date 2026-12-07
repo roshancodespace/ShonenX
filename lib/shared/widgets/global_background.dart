@@ -220,9 +220,16 @@ class _WallpaperImage extends StatelessWidget {
       );
     }
 
+    final mq = MediaQuery.of(context);
+    final cacheW = (mq.size.width * mq.devicePixelRatio).round().clamp(
+      480,
+      1920,
+    );
+
     return Image.file(
       File(imagePath),
       key: ValueKey(imagePath),
+      cacheWidth: cacheW,
       fit: BoxFit.cover,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,

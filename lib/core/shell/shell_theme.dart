@@ -22,6 +22,7 @@ class ShellTheme {
   final double horizontalNavBarHeight;
   final double floatingEdgeMargin;
   final ShellNavLabelMode navLabelMode;
+  final ShellIndicatorStyle indicatorStyle;
   final bool useLiquidGlass;
 
   const ShellTheme({
@@ -42,6 +43,7 @@ class ShellTheme {
     this.horizontalNavBarHeight = 70.0,
     this.floatingEdgeMargin = 8.0,
     this.navLabelMode = ShellNavLabelMode.selected,
+    this.indicatorStyle = ShellIndicatorStyle.pill,
     this.useLiquidGlass = false,
   });
 
@@ -51,6 +53,7 @@ class ShellTheme {
     required ShellLayoutMode layoutMode,
     double screenWidth = 1024,
     ShellNavLabelMode navLabelMode = ShellNavLabelMode.selected,
+    ShellIndicatorStyle indicatorStyle = ShellIndicatorStyle.pill,
   }) {
     final isMobile = screenWidth < 600;
     final isDesktop = screenWidth >= 1024;
@@ -213,7 +216,31 @@ class ShellTheme {
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
       ),
-    };
+    }.copyWith(indicatorStyle: indicatorStyle);
+  }
+
+  ShellTheme copyWith({ShellIndicatorStyle? indicatorStyle}) {
+    return ShellTheme(
+      barColor: barColor,
+      blurSigma: blurSigma,
+      activeBg: activeBg,
+      activeFg: activeFg,
+      inactiveFg: inactiveFg,
+      outerRadius: outerRadius,
+      innerRadius: innerRadius,
+      shadow: shadow,
+      useNavigationRail: useNavigationRail,
+      compactSideRail: compactSideRail,
+      showDotIndicator: showDotIndicator,
+      sideRailWidth: sideRailWidth,
+      iconSize: iconSize,
+      horizontalItemVPadding: horizontalItemVPadding,
+      horizontalNavBarHeight: horizontalNavBarHeight,
+      floatingEdgeMargin: floatingEdgeMargin,
+      navLabelMode: navLabelMode,
+      indicatorStyle: indicatorStyle ?? this.indicatorStyle,
+      useLiquidGlass: useLiquidGlass,
+    );
   }
 
   Widget wrapBlur({required BorderRadius radius, required Widget child}) {

@@ -168,6 +168,7 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
       layoutMode: layoutMode,
       screenWidth: screenWidth,
       navLabelMode: shellPrefs.navLabelMode,
+      indicatorStyle: shellPrefs.indicatorStyle,
     );
     final navState = ref.watch(navBarProvider);
     final showSecondary =
@@ -201,9 +202,10 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
 
         final activeBars = <ShellEdge, (int index, ShellBarConfig config)>{
           if (shellPrefs.primaryBar.enabled &&
-              shellPrefs.primaryBar.modules.isNotEmpty)
+              shellPrefs.primaryBar.containers.any((c) => c.items.isNotEmpty))
             primaryEdge: (0, shellPrefs.primaryBar),
-          if (showSecondary && shellPrefs.secondaryBar.modules.isNotEmpty)
+          if (showSecondary &&
+              shellPrefs.secondaryBar.containers.any((c) => c.items.isNotEmpty))
             secondaryEdge: (1, shellPrefs.secondaryBar),
         };
 
@@ -216,17 +218,17 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
             layoutMode: layoutMode,
             hugCurveRadius: shellPrefs.hugCurveRadius,
             isHighlighted: widget.highlightedBarIndex == entry.$1,
-            moduleBuilder:
+            itemBuilder:
                 (
                   ctx,
-                  module, {
+                  item, {
                   required vertical,
                   required maxInlineActions,
                   required hideGreeting,
-                }) => ShonenxShellModules.buildModule(
+                }) => ShonenxShellModules.buildItem(
                   context: ctx,
                   ref: ref,
-                  module: module,
+                  item: item,
                   config: entry.$2,
                   shellTheme: shellTheme,
                   style: shellPrefs.style,
@@ -236,6 +238,8 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   maxInlineActions: maxInlineActions,
                   hideGreeting: hideGreeting,
                   previewMode: widget.previewMode,
+                  hiddenNavBranches: shellPrefs.hiddenNavBranches,
+                  navOrder: shellPrefs.navOrder,
                 ),
             dockedMaterialNavBuilder: (ctx) =>
                 ShonenxShellModules.buildDockedNav(
@@ -247,6 +251,8 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   activeIndex: widget.activeIndex,
                   onDestinationTap: widget.onDestinationTap,
                   previewMode: widget.previewMode,
+                  hiddenNavBranches: shellPrefs.hiddenNavBranches,
+                  navOrder: shellPrefs.navOrder,
                 ),
           );
           if ((layoutMode == ShellLayoutMode.floating ||
@@ -321,28 +327,25 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
 
     return AppScaffold(
       extendBody: false,
-      body: ColoredBox(
-        color: shellTheme.barColor,
-        child: Column(
-          children: [
-            if (hasTop) barFor(ShellEdge.top),
-            Expanded(
-              child: Row(
-                children: [
-                  if (hasLeft) barFor(ShellEdge.left),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: canvasRadius,
-                      child: widget.child,
-                    ),
+      body: Column(
+        children: [
+          if (hasTop) barFor(ShellEdge.top),
+          Expanded(
+            child: Row(
+              children: [
+                if (hasLeft) barFor(ShellEdge.left),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: canvasRadius,
+                    child: widget.child,
                   ),
-                  if (hasRight) barFor(ShellEdge.right),
-                ],
-              ),
+                ),
+                if (hasRight) barFor(ShellEdge.right),
+              ],
             ),
-            if (hasBottom) barFor(ShellEdge.bottom),
-          ],
-        ),
+          ),
+          if (hasBottom) barFor(ShellEdge.bottom),
+        ],
       ),
     );
   }
@@ -368,81 +371,85 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
     final topInset = hasTop ? (_measuredTopHeight ?? 64.0) : 0.0;
     final bottomInset = hasBottom ? (_measuredBottomHeight ?? 64.0) : 0.0;
 
+    final cutoutRadius = BorderRadius.only(
+      topLeft: Radius.circular((hasTop || hasLeft) ? rHug : 0),
+      topRight: Radius.circular((hasTop || hasRight) ? rHug : 0),
+      bottomLeft: Radius.circular((hasBottom || hasLeft) ? rHug : 0),
+      bottomRight: Radius.circular((hasBottom || hasRight) ? rHug : 0),
+    );
+    final frameInsets = EdgeInsets.fromLTRB(
+      leftStrip,
+      topStrip,
+      rightStrip,
+      bottomStrip,
+    );
+
     return AppScaffold(
       extendBody: false,
-      body: ColoredBox(
-        color: shellTheme.barColor,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: topStrip,
+            bottom: bottomStrip,
+            left: leftStrip,
+            right: rightStrip,
+            child: ClipRRect(
+              borderRadius: cutoutRadius,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: hasLeft
+                      ? activeBars[ShellEdge.left]!.$2.thickness + 10
+                      : 0.0,
+                  right: hasRight
+                      ? activeBars[ShellEdge.right]!.$2.thickness + 10
+                      : 0.0,
+                ),
+                child: ShellFloatingInsets(
+                  insets: EdgeInsets.only(top: topInset, bottom: bottomInset),
+                  child: widget.child,
+                ),
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: CustomPaint(
+              painter: _HugFramePainter(
+                color: shellTheme.barColor,
+                insets: frameInsets,
+                borderRadius: cutoutRadius,
+              ),
+            ),
+          ),
+          if (hasTop)
+            Positioned(
+              top: topStrip,
+              left: leftStrip,
+              right: rightStrip,
+              child: barFor(ShellEdge.top),
+            ),
+          if (hasBottom)
+            Positioned(
+              bottom: bottomStrip,
+              left: leftStrip,
+              right: rightStrip,
+              child: barFor(ShellEdge.bottom),
+            ),
+          if (hasLeft)
             Positioned(
               top: topStrip,
               bottom: bottomStrip,
               left: leftStrip,
-              right: rightStrip,
-              child: ClipRRect(
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular((hasTop || hasLeft) ? rHug : 0),
-                  topRight: Radius.circular((hasTop || hasRight) ? rHug : 0),
-                  bottomLeft: Radius.circular(
-                    (hasBottom || hasLeft) ? rHug : 0,
-                  ),
-                  bottomRight: Radius.circular(
-                    (hasBottom || hasRight) ? rHug : 0,
-                  ),
-                ),
-                child: ColoredBox(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: hasLeft
-                          ? activeBars[ShellEdge.left]!.$2.thickness + 10
-                          : 0.0,
-                      right: hasRight
-                          ? activeBars[ShellEdge.right]!.$2.thickness + 10
-                          : 0.0,
-                    ),
-                    child: ShellFloatingInsets(
-                      insets: EdgeInsets.only(
-                        top: topInset,
-                        bottom: bottomInset,
-                      ),
-                      child: widget.child,
-                    ),
-                  ),
-                ),
-              ),
+              child: barFor(ShellEdge.left),
             ),
-            if (hasTop)
-              Positioned(
-                top: topStrip,
-                left: leftStrip,
-                right: rightStrip,
-                child: barFor(ShellEdge.top),
-              ),
-            if (hasBottom)
-              Positioned(
-                bottom: bottomStrip,
-                left: leftStrip,
-                right: rightStrip,
-                child: barFor(ShellEdge.bottom),
-              ),
-            if (hasLeft)
-              Positioned(
-                top: topStrip,
-                bottom: bottomStrip,
-                left: leftStrip,
-                child: barFor(ShellEdge.left),
-              ),
-            if (hasRight)
-              Positioned(
-                top: topStrip,
-                bottom: bottomStrip,
-                right: rightStrip,
-                child: barFor(ShellEdge.right),
-              ),
-          ],
-        ),
+          if (hasRight)
+            Positioned(
+              top: topStrip,
+              bottom: bottomStrip,
+              right: rightStrip,
+              child: barFor(ShellEdge.right),
+            ),
+        ],
       ),
     );
   }
@@ -510,9 +517,9 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
       extendBody: true,
       body: shellTheme.useLiquidGlass
           ? LiquidGlassView(
-              pixelRatio: 0.65,
+              pixelRatio: 0.5,
               realTimeCapture: true,
-              refreshRate: LiquidGlassRefreshRate.medium,
+              refreshRate: LiquidGlassRefreshRate.low,
               backgroundWidget: content,
               child: Stack(fit: StackFit.expand, children: bars),
             )
@@ -564,4 +571,32 @@ class _BarHeightReporterState extends State<_BarHeightReporter> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class _HugFramePainter extends CustomPainter {
+  final Color color;
+  final EdgeInsets insets;
+  final BorderRadius borderRadius;
+
+  const _HugFramePainter({
+    required this.color,
+    required this.insets,
+    required this.borderRadius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (insets == EdgeInsets.zero) return;
+    final outer = Path()..addRect(Offset.zero & size);
+    final innerRect = insets.deflateRect(Offset.zero & size);
+    final inner = Path()..addRRect(borderRadius.toRRect(innerRect));
+    final frame = Path.combine(PathOperation.difference, outer, inner);
+    canvas.drawPath(frame, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HugFramePainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.insets != insets ||
+      oldDelegate.borderRadius != borderRadius;
 }

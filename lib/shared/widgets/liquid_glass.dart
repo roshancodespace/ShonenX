@@ -102,11 +102,14 @@ class _LiquidGlassState extends State<LiquidGlass>
     super.initState();
     _flow =
         AnimationController(vsync: this, duration: const Duration(seconds: 10))
-          ..addListener(_tick)
-          ..repeat();
+          ..addListener(_tick);
     _ShaderCache.load().then((p) {
       if (mounted) setState(() => _program = p);
     });
+  }
+
+  void _ensureAnimating() {
+    if (!_flow.isAnimating) _flow.repeat();
   }
 
   void _tick() {
@@ -115,7 +118,11 @@ class _LiquidGlassState extends State<LiquidGlass>
         (next - _pointer).distanceSquared > 1e-7 || _ripples.isNotEmpty;
     _pointer = next;
     _ripples.removeWhere((r) => _now - r.start > 1.1);
-    if (dirty) setState(() {});
+    if (dirty) {
+      setState(() {});
+    } else if (_flow.isAnimating) {
+      _flow.stop();
+    }
   }
 
   @override
@@ -138,10 +145,13 @@ class _LiquidGlassState extends State<LiquidGlass>
       (local.dx / size.width).clamp(0.0, 1.0),
       (local.dy / size.height).clamp(0.0, 1.0),
     );
+    _ensureAnimating();
   }
 
-  void _addRipple(Offset local) =>
-      setState(() => _ripples.add(_Ripple(local, _now)));
+  void _addRipple(Offset local) {
+    _ensureAnimating();
+    setState(() => _ripples.add(_Ripple(local, _now)));
+  }
 
   ui.ImageFilter _buildFilter(Size size) {
     if (_program == null || size.isEmpty) {

@@ -14,6 +14,7 @@ class AppPillNavItem extends StatelessWidget {
   final BorderRadius? radius;
   final double iconSize;
   final bool showDotIndicator;
+  final bool outlineIndicator;
   final double horizontalVPadding;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -33,6 +34,7 @@ class AppPillNavItem extends StatelessWidget {
     this.radius,
     this.iconSize = 20,
     this.showDotIndicator = false,
+    this.outlineIndicator = false,
     this.horizontalVPadding = 9.0,
     this.onTap,
     this.onLongPress,
@@ -54,111 +56,124 @@ class AppPillNavItem extends StatelessWidget {
       child: Icon(icon, size: iconSize, color: fg),
     );
 
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        width: vertical ? double.infinity : null,
-        padding: vertical
-            ? const EdgeInsets.symmetric(vertical: 12, horizontal: 6)
-            : EdgeInsets.symmetric(
-                horizontal: showLabel ? 14 : 11,
-                vertical: horizontalVPadding,
-              ),
-        decoration: BoxDecoration(
-          color: active ? resolvedActiveBg : Colors.transparent,
-          borderRadius: borderRadius,
-        ),
-        child: vertical
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  iconWidget,
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, t, child) {
-                      if (t <= 0.01) return const SizedBox.shrink();
-                      return ClipRect(
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          heightFactor: t.clamp(0.0, 1.0),
-                          child: Opacity(
-                            opacity: t.clamp(0.0, 1.0),
-                            child: child,
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          width: (vertical && constraints.hasBoundedWidth)
+              ? double.infinity
+              : null,
+          padding: vertical
+              ? const EdgeInsets.symmetric(vertical: 12, horizontal: 10)
+              : EdgeInsets.symmetric(
+                  horizontal: showLabel ? 14 : 11,
+                  vertical: horizontalVPadding,
+                ),
+          decoration: BoxDecoration(
+            color: (active && !outlineIndicator)
+                ? resolvedActiveBg
+                : Colors.transparent,
+            borderRadius: borderRadius,
+            border: (active && outlineIndicator)
+                ? Border.all(color: cs.primary, width: 1.5)
+                : null,
+          ),
+          child: vertical
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    iconWidget,
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, t, child) {
+                        if (t <= 0.01) return const SizedBox.shrink();
+                        return ClipRect(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            heightFactor: t.clamp(0.0, 1.0),
+                            child: Opacity(
+                              opacity: t.clamp(0.0, 1.0),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: RotatedBox(
+                          quarterTurns: -1,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: fg,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: RotatedBox(
-                        quarterTurns: -1,
+                      ),
+                    ),
+                    if (showDotIndicator && active) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: fg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    iconWidget,
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, t, child) {
+                        if (t <= 0.01) return const SizedBox.shrink();
+                        return ClipRect(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: t.clamp(0.0, 1.0),
+                            child: Opacity(
+                              opacity: t.clamp(0.0, 1.0),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6),
                         child: Text(
                           label,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                          softWrap: false,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: fg,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                         ),
-                      ),
-                    ),
-                  ),
-                  if (showDotIndicator && active) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: fg,
-                        shape: BoxShape.circle,
                       ),
                     ),
                   ],
-                ],
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  iconWidget,
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: showLabel ? 1.0 : 0.0),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, t, child) {
-                      if (t <= 0.01) return const SizedBox.shrink();
-                      return ClipRect(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: t.clamp(0.0, 1.0),
-                          child: Opacity(
-                            opacity: t.clamp(0.0, 1.0),
-                            child: child,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: fg,
-                          fontWeight: active
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+        ),
       ),
     );
   }

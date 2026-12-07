@@ -35,6 +35,8 @@ final _riverpodLog = AppLogger.scope('RiverpodObserver');
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 250;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     if (!await FlutterSingleInstance().isFirstInstance()) {
       await FlutterSingleInstance().focus({"args": args});

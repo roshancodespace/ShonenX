@@ -107,10 +107,19 @@ class SmartImage extends StatelessWidget {
       final filePath = raw.startsWith('file://')
           ? Uri.parse(raw).toFilePath()
           : raw;
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final resolvedCacheW =
+          memCacheWidth ??
+          (safeWidth != null ? (safeWidth * dpr).round() : null);
+      final resolvedCacheH =
+          memCacheHeight ??
+          (safeHeight != null ? (safeHeight * dpr).round() : null);
       final img = Image.file(
         File(filePath),
         width: safeWidth,
         height: safeHeight,
+        cacheWidth: resolvedCacheW,
+        cacheHeight: resolvedCacheH,
         fit: fit,
         alignment: alignment,
         gaplessPlayback: true,

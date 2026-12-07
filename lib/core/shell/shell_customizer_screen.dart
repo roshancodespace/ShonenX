@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/nav_bar_destinations.dart';
@@ -132,15 +133,91 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
     ShellPrefsNotifier notifier,
   ) {
     final presets = ShellPreset.forWidth(MediaQuery.sizeOf(context).width);
-    return AppCardGroup(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final preset in presets)
-          _PresetTile(
-            preset: preset,
-            selected: preset.matches(shellPrefs),
-            onTap: () => notifier.applyPreset(preset),
-          ),
+        AppCardGroup(
+          children: [
+            for (final preset in presets)
+              _PresetTile(
+                preset: preset,
+                selected: preset.matches(shellPrefs),
+                onTap: () => notifier.applyPreset(preset),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Export JSON',
+                icon: Icons.upload_rounded,
+                variant: AppButtonVariant.tonal,
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: notifier.exportJson()));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Shell config copied to clipboard'),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppButton(
+                label: 'Import JSON',
+                icon: Icons.download_rounded,
+                variant: AppButtonVariant.outlined,
+                onPressed: () => _showImportDialog(context, notifier),
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Future<void> _showImportDialog(
+    BuildContext context,
+    ShellPrefsNotifier notifier,
+  ) async {
+    final controller = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import Shell Config'),
+        content: TextField(
+          controller: controller,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Paste exported JSON here...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (raw == null || raw.trim().isEmpty || !context.mounted) return;
+    final ok = notifier.importJson(raw);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? 'Shell config imported' : 'Invalid shell config JSON',
+        ),
+      ),
     );
   }
 
@@ -192,6 +269,19 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
               .toList(),
           onSelectionChanged: (sel) {
             if (sel.isNotEmpty) notifier.setNavLabelMode(sel.first);
+          },
+        ),
+        const SizedBox(height: 16),
+
+        _FieldLabel('Active Indicator'),
+        AppButtonGroup<ShellIndicatorStyle>(
+          expandSegments: true,
+          selected: {shellPrefs.indicatorStyle},
+          segments: ShellIndicatorStyle.values
+              .map((m) => ButtonSegment(value: m, label: Text(m.label)))
+              .toList(),
+          onSelectionChanged: (sel) {
+            if (sel.isNotEmpty) notifier.setIndicatorStyle(sel.first);
           },
         ),
         const SizedBox(height: 16),
@@ -308,14 +398,81 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
           const SizedBox(height: 12),
 
           ShellModulesEditor(
-            modules: activeBar.modules,
-            onAddModule: (m) => notifier.addBarModule(_selectedBar, m),
-            onRemoveAt: (index) =>
-                notifier.removeBarModuleAt(_selectedBar, index),
-            onReorder: (oldIndex, newIndex) =>
-                notifier.reorderBarModules(_selectedBar, oldIndex, newIndex),
+            containers: activeBar.containers,
+            onAddContainer: () => notifier.addContainer(_selectedBar),
+            onRemoveContainer: (cIdx) =>
+                notifier.removeContainer(_selectedBar, cIdx),
+            onReorderContainers: (o, n) =>
+                notifier.reorderContainers(_selectedBar, o, n),
+            onAddItem: (cIdx, item) =>
+                notifier.addItemToContainer(_selectedBar, cIdx, item),
+            onRemoveItem: (cIdx, iIdx) =>
+                notifier.removeItemFromContainer(_selectedBar, cIdx, iIdx),
+            onReorderItems: (cIdx, o, n) =>
+                notifier.reorderItemsInContainer(_selectedBar, cIdx, o, n),
+            onMoveItem: (fromC, iIdx, toC) =>
+                notifier.moveItemToContainer(_selectedBar, fromC, iIdx, toC),
+            onUpdateContainer: (cIdx, fn) =>
+                notifier.updateContainer(_selectedBar, cIdx, fn),
           ),
           const SizedBox(height: 16),
+
+          if (activeBar.has(ShellItem.navGroup)) ...[
+            _FieldLabel('Navigation Tabs (Drag to Reorder)'),
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: shellPrefs.navOrder.length,
+              onReorder: notifier.reorderNavBranches,
+              proxyDecorator: (child, index, animation) => Material(
+                color: Colors.transparent,
+                elevation: 4,
+                child: child,
+              ),
+              itemBuilder: (context, idx) {
+                final branch = shellPrefs.navOrder[idx];
+                final dest = destinations[branch];
+                final visible = !shellPrefs.hiddenNavBranches.contains(branch);
+                return Padding(
+                  key: ValueKey('nav_tab_$branch'),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: AppCardSurface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        ReorderableDragStartListener(
+                          index: idx,
+                          child: const Padding(
+                            padding: EdgeInsets.only(right: 10),
+                            child: Icon(Icons.drag_handle_rounded, size: 18),
+                          ),
+                        ),
+                        Icon(dest.activeIcon, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            dest.label,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: visible,
+                          onChanged: (_) => notifier.toggleNavBranch(branch),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
 
           _FieldLabel('Alignment'),
           AppChipGroup(

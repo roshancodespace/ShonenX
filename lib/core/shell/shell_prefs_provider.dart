@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
@@ -7,8 +9,11 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   static const _layoutKey = 'shell_layout_mode';
   static const _styleKey = 'shell_style';
   static const _navLabelModeKey = 'shell_nav_label_mode';
+  static const _indicatorStyleKey = 'shell_indicator_style';
   static const _hugCurveKey = 'shell_hug_curve_radius';
   static const _branchesKey = 'shell_top_bar_branches';
+  static const _hiddenNavKey = 'shell_hidden_nav_branches';
+  static const _navOrderKey = 'shell_nav_order';
   static const _primaryKey = 'shell_primary_bar';
   static const _secondaryKey = 'shell_secondary_bar';
 
@@ -28,6 +33,10 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       (e) => e.name == _storage.getString(_navLabelModeKey),
       orElse: () => ShellNavLabelMode.selected,
     );
+    final indicatorStyle = ShellIndicatorStyle.values.firstWhere(
+      (e) => e.name == _storage.getString(_indicatorStyleKey),
+      orElse: () => ShellIndicatorStyle.pill,
+    );
     final hugCurveRadius = (_storage.getDouble(_hugCurveKey) ?? 18.0).clamp(
       6.0,
       28.0,
@@ -36,6 +45,24 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     final branches = rawBranches == null
         ? const {0, 1, 2}
         : rawBranches.map(int.tryParse).whereType<int>().toSet();
+
+    final rawHiddenNav = _storage.getStringList(_hiddenNavKey);
+    final hiddenNav = rawHiddenNav == null
+        ? const <int>{}
+        : rawHiddenNav.map(int.tryParse).whereType<int>().toSet();
+
+    final rawOrder = _storage.getStringList(_navOrderKey);
+    final navOrder = rawOrder == null
+        ? List<int>.from(ShellPrefs.defaultNavOrder)
+        : rawOrder
+              .map(int.tryParse)
+              .whereType<int>()
+              .where((i) => i >= 0 && i <= 3)
+              .toSet()
+              .toList();
+    for (final d in ShellPrefs.defaultNavOrder) {
+      if (!navOrder.contains(d)) navOrder.add(d);
+    }
 
     final primary =
         ShellBarConfig.decode(_storage.getString(_primaryKey)) ??
@@ -59,8 +86,11 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       layoutMode: layoutMode,
       style: style,
       navLabelMode: navLabelMode,
+      indicatorStyle: indicatorStyle,
       hugCurveRadius: hugCurveRadius,
       secondaryBranches: branches,
+      hiddenNavBranches: hiddenNav,
+      navOrder: navOrder,
       primaryBar: primary,
       secondaryBar: secondary,
     );
@@ -70,14 +100,36 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     _storage.setString(_layoutKey, prev.layoutMode.name);
     _storage.setString(_styleKey, prev.style.name);
     _storage.setString(_navLabelModeKey, prev.navLabelMode.name);
+    _storage.setString(_indicatorStyleKey, prev.indicatorStyle.name);
     _storage.setDouble(_hugCurveKey, prev.hugCurveRadius);
     _storage.setStringList(
       _branchesKey,
       prev.secondaryBranches.map((e) => e.toString()).toList(),
     );
+    _storage.setStringList(
+      _hiddenNavKey,
+      prev.hiddenNavBranches.map((e) => e.toString()).toList(),
+    );
+    _storage.setStringList(
+      _navOrderKey,
+      prev.navOrder.map((e) => e.toString()).toList(),
+    );
     _storage.setString(_primaryKey, prev.primaryBar.encode());
     _storage.setString(_secondaryKey, prev.secondaryBar.encode());
     state = prev;
+  }
+
+  String exportJson() => const JsonEncoder.withIndent('  ').convert(state.toJson());
+
+  bool importJson(String raw) {
+    try {
+      final decoded = jsonDecode(raw.trim());
+      if (decoded is! Map<String, dynamic>) return false;
+      restore(ShellPrefs.fromJson(decoded));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void applyPreset(ShellPreset preset) {
@@ -107,6 +159,24 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     state = state.copyWith(navLabelMode: mode);
   }
 
+  void setIndicatorStyle(ShellIndicatorStyle style) {
+    _storage.setString(_indicatorStyleKey, style.name);
+    state = state.copyWith(indicatorStyle: style);
+  }
+
+  void reorderNavBranches(int oldIndex, int newIndex) {
+    final next = List<int>.from(state.navOrder);
+    var target = newIndex;
+    if (oldIndex < target) target--;
+    final moved = next.removeAt(oldIndex);
+    next.insert(target.clamp(0, next.length), moved);
+    _storage.setStringList(
+      _navOrderKey,
+      next.map((e) => e.toString()).toList(),
+    );
+    state = state.copyWith(navOrder: next);
+  }
+
   void setHugCurveRadius(double radius) {
     final clamped = radius.clamp(6.0, 28.0);
     _storage.setDouble(_hugCurveKey, clamped);
@@ -121,6 +191,20 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       next.map((e) => e.toString()).toList(),
     );
     state = state.copyWith(secondaryBranches: next);
+  }
+
+  void toggleNavBranch(int branchIndex) {
+    final next = Set<int>.from(state.hiddenNavBranches);
+    if (!next.remove(branchIndex)) {
+      // Keep at least one navigation destination visible
+      if (next.length >= 3) return;
+      next.add(branchIndex);
+    }
+    _storage.setStringList(
+      _hiddenNavKey,
+      next.map((e) => e.toString()).toList(),
+    );
+    state = state.copyWith(hiddenNavBranches: next);
   }
 
   void setBarEdge(int barIndex, ShellEdge edge) {
@@ -143,74 +227,135 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     _saveBars(nextState.primaryBar, nextState.secondaryBar);
   }
 
-  void setBarStackMode(int barIndex, ShellStackMode mode) =>
-      _updateBar(barIndex, (b) => b.copyWith(stackMode: mode));
-
   void setBarAlignment(int barIndex, ShellBarAlignment alignment) =>
       _updateBar(barIndex, (b) => b.copyWith(alignment: alignment));
 
-  void setBarThickness(int barIndex, double thickness) =>
-      _updateBar(barIndex, (b) => b.copyWith(thickness: thickness.clamp(42.0, 80.0)));
+  void setBarThickness(int barIndex, double thickness) => _updateBar(
+    barIndex,
+    (b) => b.copyWith(thickness: thickness.clamp(42.0, 80.0)),
+  );
 
   void setBarEnabled(int barIndex, bool enabled) =>
       _updateBar(barIndex, (b) => b.copyWith(enabled: enabled));
 
-  void toggleBarModule(int barIndex, ShellModule module) {
+  void addContainer(int barIndex, {List<ShellItem> items = const []}) {
+    _updateBar(
+      barIndex,
+      (b) => b.copyWith(
+        containers: [...b.containers, ShellContainer(items: items)],
+      ),
+    );
+  }
+
+  void removeContainer(int barIndex, int containerIndex) {
     _updateBar(barIndex, (b) {
-      final next = List<ShellModule>.from(b.modules);
-      if (!next.remove(module)) next.add(module);
-      return b.copyWith(modules: next);
+      if (containerIndex < 0 || containerIndex >= b.containers.length) return b;
+      final next = List<ShellContainer>.from(b.containers)
+        ..removeAt(containerIndex);
+      return b.copyWith(containers: next);
     });
   }
 
-  void addBarModule(int barIndex, ShellModule module) {
+  void reorderContainers(int barIndex, int oldIndex, int newIndex) {
     _updateBar(barIndex, (b) {
-      if (!module.isBreak && b.has(module)) return b;
-      return b.copyWith(modules: [...b.modules, module]);
-    });
-  }
-
-  void removeBarModuleAt(int barIndex, int index) {
-    _updateBar(barIndex, (b) {
-      if (index < 0 || index >= b.modules.length) return b;
-      final next = List<ShellModule>.from(b.modules)..removeAt(index);
-      return b.copyWith(modules: next);
-    });
-  }
-
-  void moveBarModule(int fromBar, int fromIndex, int toBar, [int? toIndex]) {
-    if (fromBar == toBar) {
-      reorderBarModules(fromBar, fromIndex, toIndex ?? fromIndex);
-      return;
-    }
-
-    final src = state.barAt(fromBar);
-    final dst = state.barAt(toBar);
-    if (fromIndex < 0 || fromIndex >= src.modules.length) return;
-
-    final module = src.modules[fromIndex];
-    final nextSrc = List<ShellModule>.from(src.modules)..removeAt(fromIndex);
-    final nextDst = List<ShellModule>.from(dst.modules);
-
-    if (module.isBreak || !dst.has(module)) {
-      final insertAt = (toIndex ?? nextDst.length).clamp(0, nextDst.length);
-      nextDst.insert(insertAt, module);
-    }
-
-    final nextState = state
-        .updateBar(fromBar, src.copyWith(modules: nextSrc))
-        .updateBar(toBar, dst.copyWith(modules: nextDst));
-    _saveBars(nextState.primaryBar, nextState.secondaryBar);
-  }
-
-  void reorderBarModules(int barIndex, int oldIndex, int newIndex) {
-    _updateBar(barIndex, (b) {
-      final next = List<ShellModule>.from(b.modules);
+      final next = List<ShellContainer>.from(b.containers);
       var target = newIndex;
       if (oldIndex < target) target--;
-      final item = next.removeAt(oldIndex);
-      next.insert(target, item);
-      return b.copyWith(modules: next);
+      final moved = next.removeAt(oldIndex);
+      next.insert(target.clamp(0, next.length), moved);
+      return b.copyWith(containers: next);
+    });
+  }
+
+  void addItemToContainer(int barIndex, int containerIndex, ShellItem item) {
+    _updateBar(barIndex, (b) {
+      if (containerIndex < 0 || containerIndex >= b.containers.length) return b;
+      if (!item.isRepeatable && b.has(item)) return b;
+      final next = List<ShellContainer>.from(b.containers);
+      final target = next[containerIndex];
+      next[containerIndex] = target.copyWith(items: [...target.items, item]);
+      return b.copyWith(containers: next);
+    });
+  }
+
+  void updateContainer(
+    int barIndex,
+    int containerIndex,
+    ShellContainer Function(ShellContainer) fn,
+  ) {
+    _updateBar(barIndex, (b) {
+      if (containerIndex < 0 || containerIndex >= b.containers.length) return b;
+      final next = List<ShellContainer>.from(b.containers);
+      next[containerIndex] = fn(next[containerIndex]);
+      return b.copyWith(containers: next);
+    });
+  }
+
+  void moveItemToContainer(
+    int barIndex,
+    int fromContainer,
+    int itemIndex,
+    int toContainer,
+  ) {
+    if (fromContainer == toContainer) return;
+    _updateBar(barIndex, (b) {
+      if (fromContainer < 0 ||
+          fromContainer >= b.containers.length ||
+          toContainer < 0 ||
+          toContainer >= b.containers.length) {
+        return b;
+      }
+      final next = List<ShellContainer>.from(b.containers);
+      final srcItems = List<ShellItem>.from(next[fromContainer].items);
+      if (itemIndex < 0 || itemIndex >= srcItems.length) return b;
+      final item = srcItems.removeAt(itemIndex);
+      final dstItems = List<ShellItem>.from(next[toContainer].items)..add(item);
+      next[toContainer] = next[toContainer].copyWith(items: dstItems);
+      if (srcItems.isEmpty) {
+        next.removeAt(fromContainer);
+      } else {
+        next[fromContainer] = next[fromContainer].copyWith(items: srcItems);
+      }
+      return b.copyWith(containers: next);
+    });
+  }
+
+  void removeItemFromContainer(
+    int barIndex,
+    int containerIndex,
+    int itemIndex,
+  ) {
+    _updateBar(barIndex, (b) {
+      if (containerIndex < 0 || containerIndex >= b.containers.length) return b;
+      final next = List<ShellContainer>.from(b.containers);
+      final items = List<ShellItem>.from(next[containerIndex].items);
+      if (itemIndex < 0 || itemIndex >= items.length) return b;
+      items.removeAt(itemIndex);
+      if (items.isEmpty) {
+        next.removeAt(containerIndex);
+      } else {
+        next[containerIndex] = next[containerIndex].copyWith(items: items);
+      }
+      return b.copyWith(containers: next);
+    });
+  }
+
+  void reorderItemsInContainer(
+    int barIndex,
+    int containerIndex,
+    int oldIndex,
+    int newIndex,
+  ) {
+    _updateBar(barIndex, (b) {
+      if (containerIndex < 0 || containerIndex >= b.containers.length) return b;
+      final next = List<ShellContainer>.from(b.containers);
+      final items = List<ShellItem>.from(next[containerIndex].items);
+      var target = newIndex;
+      if (oldIndex < target) target--;
+      final moved = items.removeAt(oldIndex);
+      items.insert(target.clamp(0, items.length), moved);
+      next[containerIndex] = next[containerIndex].copyWith(items: items);
+      return b.copyWith(containers: next);
     });
   }
 

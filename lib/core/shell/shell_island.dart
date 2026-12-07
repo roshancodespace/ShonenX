@@ -11,6 +11,7 @@ class ShellIsland extends StatelessWidget {
   final ShellLayoutMode layoutMode;
   final ShellEdge edge;
   final double hugCurveRadius;
+  final double? cornerRadiusOverride;
   final double minHeight;
   final EdgeInsetsGeometry padding;
 
@@ -21,6 +22,7 @@ class ShellIsland extends StatelessWidget {
     required this.layoutMode,
     required this.edge,
     this.hugCurveRadius = 18.0,
+    this.cornerRadiusOverride,
     this.minHeight = 48.0,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
   });
@@ -53,16 +55,17 @@ class ShellIsland extends StatelessWidget {
       );
     }
 
+    final outerR = cornerRadiusOverride ?? theme.outerRadius;
     if (theme.useLiquidGlass) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(theme.outerRadius),
+          borderRadius: BorderRadius.circular(outerR),
           boxShadow: theme.shadow,
         ),
         child: LiquidGlassLens(
           style: LiquidGlassStyle(
             shape: LiquidGlassShape.continuousRoundedRectangle(
-              cornerRadius: theme.outerRadius,
+              cornerRadius: outerR,
             ),
             specular: const LiquidGlassLight.specular(
               thickness: 4.5,
@@ -88,7 +91,7 @@ class ShellIsland extends StatelessWidget {
       );
     }
 
-    final radius = BorderRadius.circular(theme.outerRadius);
+    final radius = BorderRadius.circular(outerR);
     return theme.wrapBlur(
       radius: radius,
       child: DecoratedBox(

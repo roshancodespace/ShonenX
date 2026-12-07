@@ -32,15 +32,11 @@ class UiSettingsScreen extends ConsumerWidget {
         children: [
           SettingsSection(
             title: l10n.uiSettingsExperimental,
-            child: SettingsChoiceTile<bool>(
+            child: SettingsSwitchTile(
               icon: Icons.tv_rounded,
               title: l10n.uiSettingsExperimentalTvTitle,
               subtitle: l10n.uiSettingsExperimentalTvSubtitle,
               value: prefs.useNewUi,
-              segments: const [
-                ButtonSegment<bool>(value: false, label: Text('Normal')),
-                ButtonSegment<bool>(value: true, label: Text('TV Mode')),
-              ],
               onChanged: notifier.setUseNewUi,
             ),
           ),
@@ -49,18 +45,14 @@ class UiSettingsScreen extends ConsumerWidget {
             title: l10n.uiSettingsLayoutMotion,
             subtitle: l10n.uiSettingsLayoutMotionSubtitle,
             children: [
-              SettingsChoiceTile<SettingsStyle>(
-                title: 'UI Style',
-                value: prefs.settingsStyle,
-                segments: SettingsStyle.values
-                    .map(
-                      (s) => ButtonSegment<SettingsStyle>(
-                        value: s,
-                        label: Text(s.displayName),
-                      ),
-                    )
-                    .toList(),
-                onChanged: notifier.updateSettingsStyle,
+              SettingsSwitchTile(
+                icon: Icons.auto_awesome_rounded,
+                title: 'Expressive UI Style',
+                subtitle: 'Current: ${prefs.settingsStyle.displayName}',
+                value: prefs.settingsStyle == SettingsStyle.expressive,
+                onChanged: (enabled) => notifier.updateSettingsStyle(
+                  enabled ? SettingsStyle.expressive : SettingsStyle.classic,
+                ),
               ),
               SettingsActionTile(
                 icon: Icons.tune_rounded,
@@ -74,31 +66,19 @@ class UiSettingsScreen extends ConsumerWidget {
                   theme,
                 ),
               ),
-              SettingsChoiceTile<bool>(
+              SettingsSwitchTile(
+                icon: Icons.animation_rounded,
                 title: l10n.uiSettingsSheetPhysicsTitle,
-                subtitle: l10n.uiSettingsSheetPhysicsSubtitle,
+                subtitle:
+                    '${l10n.uiSettingsSheetPhysicsSubtitle} (${prefs.sheetPhysics ? l10n.uiSettingsSheetPhysicsHammer : l10n.uiSettingsSheetPhysicsSlideUp})',
                 value: prefs.sheetPhysics,
-                segments: [
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text(l10n.uiSettingsSheetPhysicsHammer),
-                  ),
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text(l10n.uiSettingsSheetPhysicsSlideUp),
-                  ),
-                ],
                 onChanged: notifier.setSheetPhysics,
               ),
-              SettingsChoiceTile<bool>(
+              SettingsSwitchTile(
                 icon: Icons.fullscreen_rounded,
                 title: 'Immersive Mode',
                 subtitle: 'Hide system bars or window frame across the app',
                 value: prefs.immersiveMode,
-                segments: const [
-                  ButtonSegment<bool>(value: false, label: Text('Edge-to-Edge')),
-                  ButtonSegment<bool>(value: true, label: Text('Immersive')),
-                ],
                 onChanged: notifier.updateImmersiveMode,
               ),
             ],

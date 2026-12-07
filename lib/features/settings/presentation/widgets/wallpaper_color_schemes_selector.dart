@@ -76,7 +76,7 @@ class _WallpaperColorSchemesSelectorState
 
     if (_isLoading) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
         child: SizedBox(
           height: 94,
           child: Row(
@@ -118,7 +118,7 @@ class _WallpaperColorSchemesSelectorState
       items: items,
       selectedId: widget.currentSeed?.toString(),
       onSelect: (item) => widget.onSelect(int.parse(item.id)),
-      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+      padding: EdgeInsets.zero,
     );
   }
 }

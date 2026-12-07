@@ -174,6 +174,7 @@ class _Tile extends ConsumerStatefulWidget {
   final Widget? title;
   final Widget? subtitle;
   final Widget? body;
+  final Widget? footer;
   final Widget Function(bool narrow)? control;
   final bool stackWhenNarrow;
   final VoidCallback? onTap;
@@ -186,6 +187,7 @@ class _Tile extends ConsumerStatefulWidget {
     this.title,
     this.subtitle,
     this.body,
+    this.footer,
     this.control,
     this.stackWhenNarrow = true,
     this.onTap,
@@ -272,41 +274,56 @@ class _TileState extends ConsumerState<_Tile> {
                               horizontal: narrow ? 12 : 16,
                               vertical: 12,
                             )),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (widget.leading != null) ...[
-                        widget.leading!,
-                        SizedBox(width: isClassic ? 14 : (narrow ? 12 : 16)),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.title != null) widget.title!,
-                            if (widget.subtitle != null) ...[
-                              const SizedBox(height: 2),
-                              widget.subtitle!,
-                            ],
-                            if (stacked) ...[
-                              const SizedBox(height: 10),
-                              SizedBox(width: double.infinity, child: control),
-                            ],
-                            if (widget.body != null) ...[
-                              if (widget.title != null ||
-                                  widget.subtitle != null)
-                                const SizedBox(height: 6),
-                              SizedBox(
-                                width: double.infinity,
-                                child: widget.body!,
-                              ),
-                            ],
+                      Row(
+                        children: [
+                          if (widget.leading != null) ...[
+                            widget.leading!,
+                            SizedBox(
+                              width: isClassic ? 14 : (narrow ? 12 : 16),
+                            ),
                           ],
-                        ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (widget.title != null) widget.title!,
+                                if (widget.subtitle != null) ...[
+                                  const SizedBox(height: 2),
+                                  widget.subtitle!,
+                                ],
+                                if (stacked) ...[
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: control,
+                                  ),
+                                ],
+                                if (widget.body != null) ...[
+                                  if (widget.title != null ||
+                                      widget.subtitle != null)
+                                    const SizedBox(height: 6),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: widget.body!,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (control != null && !stacked) ...[
+                            const SizedBox(width: 12),
+                            control,
+                          ],
+                        ],
                       ),
-                      if (control != null && !stacked) ...[
-                        const SizedBox(width: 12),
-                        control,
+                      if (widget.footer != null) ...[
+                        const SizedBox(height: 10),
+                        widget.footer!,
                       ],
                     ],
                   ),
@@ -446,26 +463,23 @@ class SettingsSection extends ConsumerWidget {
     return _SettingsStyleScope(
       style: style,
       child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: isClassic
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
+                  : _headerPadding,
+              child: Text(title, style: _sectionLabelStyle(colors)),
+            ),
+            if (subtitle != null)
               Padding(
-                padding: isClassic
-                    ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
-                    : _headerPadding,
-                child: Text(title, style: _sectionLabelStyle(colors)),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: _subtitle(colors, subtitle),
               ),
-              if (subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: _subtitle(colors, subtitle),
-                ),
-              SettingsGroup(children: children ?? [child!]),
-              SizedBox(height: isClassic ? 10 : 14),
-            ],
-          ),
+            SettingsGroup(children: children ?? [child!]),
+            SizedBox(height: isClassic ? 10 : 14),
+          ],
         ),
       ),
     );
@@ -650,41 +664,18 @@ class SettingsChoiceTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final leading = _leading(colors, icon, null);
     return _Tile(
       stackWhenNarrow: false,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              if (leading != null) ...[leading, const SizedBox(width: 12)],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _title(colors, title),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      _subtitle(colors, subtitle)!,
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          AppButtonGroup<T>(
-            expandSegments: true,
-            selected: {value},
-            segments: segments,
-            onSelectionChanged: (set) {
-              if (set.isNotEmpty) onChanged(set.first);
-            },
-          ),
-        ],
+      leading: _leading(colors, icon, null),
+      title: _title(colors, title),
+      subtitle: _subtitle(colors, subtitle),
+      footer: AppButtonGroup<T>(
+        expandSegments: true,
+        selected: {value},
+        segments: segments,
+        onSelectionChanged: (set) {
+          if (set.isNotEmpty) onChanged(set.first);
+        },
       ),
     );
   }
@@ -884,58 +875,25 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              ...[
-                Icon(widget.icon, size: 18, color: colors.primary),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _title(colors, widget.title),
-                    if (widget.subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      _subtitle(colors, widget.subtitle)!,
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                widget.label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          AppSlider(
-            focusNode: _effectiveFocusNode,
-            value: widget.value,
-            min: widget.min,
-            max: widget.max,
-            divisions: widget.divisions,
-            label: widget.label,
-            trackHeight: 6.0,
-            trackGap: 4.0,
-            thumbHeight: 22.0,
-            onChanged: widget.onChanged,
-          ),
-        ],
+    return _Tile(
+      stackWhenNarrow: false,
+      leading: _leading(colors, widget.icon, null),
+      title: _title(colors, widget.title),
+      subtitle: _subtitle(colors, widget.subtitle),
+      control: (_) => SettingsValueChip(label: widget.label),
+      footer: AppSlider(
+        focusNode: _effectiveFocusNode,
+        value: widget.value,
+        min: widget.min,
+        max: widget.max,
+        divisions: widget.divisions,
+        label: widget.label,
+        trackHeight: 6.0,
+        trackGap: 4.0,
+        thumbHeight: 22.0,
+        onChanged: widget.onChanged,
       ),
     );
   }

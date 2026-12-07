@@ -97,28 +97,30 @@ class ThemeWallpaperTab extends ConsumerWidget {
                 ),
               ),
               if (themePrefs.useImageColors &&
-                  themePrefs.customBackgroundImagePath != null) ...[
-                WallpaperColorSchemesSelector(
-                  imagePath: themePrefs.customBackgroundImagePath!,
-                  currentSeed:
-                      themePrefs.wallpaperSettings?.imageColorSeed,
-                  isDark: isDark,
-                  onSelect: (seedArgb) {
-                    notifier.updateTheme(
-                      (p) => p.copyWith(
-                        wallpaperSettings:
-                            (p.wallpaperSettings ??
-                                    WallpaperSettings(
-                                      imagePath: themePrefs
-                                          .customBackgroundImagePath!,
-                                    ))
-                                .copyWith(imageColorSeed: seedArgb),
-                        useImageColors: true,
-                      ),
-                    );
-                  },
+                  themePrefs.customBackgroundImagePath != null)
+                SettingsCustomTile(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: WallpaperColorSchemesSelector(
+                    imagePath: themePrefs.customBackgroundImagePath!,
+                    currentSeed:
+                        themePrefs.wallpaperSettings?.imageColorSeed,
+                    isDark: isDark,
+                    onSelect: (seedArgb) {
+                      notifier.updateTheme(
+                        (p) => p.copyWith(
+                          wallpaperSettings:
+                              (p.wallpaperSettings ??
+                                      WallpaperSettings(
+                                        imagePath: themePrefs
+                                            .customBackgroundImagePath!,
+                                      ))
+                                  .copyWith(imageColorSeed: seedArgb),
+                          useImageColors: true,
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ],
               SettingsActionTile(
                 icon: Icons.delete_outline_rounded,
                 title: l10n.themeWallpaperRemoveTitle,

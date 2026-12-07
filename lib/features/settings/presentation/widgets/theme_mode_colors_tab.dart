@@ -95,14 +95,10 @@ class ThemeModeColorsTab extends ConsumerWidget {
 
         SettingsSection(
           title: context.l10n.settingsColorSource,
+          subtitle: themePrefs.useDynamic
+              ? '$sourceName — ${context.l10n.settingsColorSourceDynamicNote}'
+              : sourceName,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-              child: Text(
-                '${context.l10n.settingsColorSource}: $sourceName',
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-              ),
-            ),
             SettingsSwitchTile(
               icon: Icons.palette_outlined,
               title: context.l10n.settingsDynamicColor,
@@ -207,14 +203,7 @@ class ThemeModeColorsTab extends ConsumerWidget {
               isDark,
             ),
           ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Text(
-              context.l10n.settingsColorSourceDynamicNote,
-              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-            ),
-          ),
+        ],
 
         SettingsSection(
           title: context.l10n.settingsColorTweaks,

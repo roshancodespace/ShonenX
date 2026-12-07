@@ -79,7 +79,7 @@ class _SubtitleTranslationSettingsSheetState
                 icon: Icons.translate_rounded,
                 title: l10n.subtitleTransEnable,
                 value: config.enabled,
-                onChanged: notifier.setEnabled,
+                onChanged: notifier.setEnabled
               ),
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_rounded,

@@ -635,175 +635,152 @@ class EpisodeClassicTile extends BaseEpisodeTile {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final filler = _fillerAccent(cs);
-    final dim = getDimColor(theme);
+    final dimColor = getDimColor(theme);
+    final labelColor = getLabelColor(theme);
+    final titleColor = getTitleColor(theme);
     final progressVal = clampedProgress;
-    final inCardGroup = AppCardScope.maybeOf(context) != null;
-
-    final nodeBg = isCurrent
-        ? cs.primary
-        : isWatched
-        ? cs.surfaceContainerHighest
-        : isFiller
-        ? filler.withValues(alpha: 0.18)
-        : cs.primaryContainer;
-
-    final nodeFg = isCurrent
-        ? cs.onPrimary
-        : isWatched
-        ? dim
-        : isFiller
-        ? filler
-        : cs.onPrimaryContainer;
-
     final lineColor = isWatched
-        ? dim.withValues(alpha: 0.35)
-        : cs.primary.withValues(alpha: 0.28);
+        ? dimColor.withValues(alpha: 0.5)
+        : cs.primary.withValues(alpha: 0.25);
 
-    return _TileSurface(
-      color: isCurrent
-          ? cs.primaryContainer.withValues(alpha: 0.28)
-          : (inCardGroup ? cs.surfaceContainerHigh : Colors.transparent),
-      selected: isCurrent,
-      enableHaptics: enableHaptics,
-      semanticLabel: '$_unitTitle $_formattedNum, $_resolvedTitle',
-      radiusOf: (pressed) => _radiusOf(
-        context,
-        pressed: pressed,
-        fallback: inCardGroup ? GlobalUI.uiRoundness : 0,
-      ),
-      onTap: onTap,
-      onLongPress: onLongPress ?? triggerMenuAction,
-      onSecondaryTap: onSecondaryTap ?? triggerMenuAction,
-      child: Stack(
-        children: [
-          buildFadedImage(theme),
-          Padding(
-            padding:
-                padding ??
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress ?? triggerMenuAction,
+        onSecondaryTap: onSecondaryTap ?? triggerMenuAction,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isCurrent
+                ? cs.primaryContainer.withValues(alpha: 0.22)
+                : null,
+          ),
+          child: Stack(
+            children: [
+              buildFadedImage(theme),
+              Padding(
+                padding:
+                    padding ??
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 2,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: lineColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: nodeBg,
-                        borderRadius: BorderRadius.circular(
-                          isCurrent ? 999 : 11,
-                        ),
-                      ),
-                      child: Icon(
-                        isWatched
-                            ? Icons.check_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 18,
-                        color: nodeFg,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Container(
-                      width: 2,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: lineColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            '$_unitUpper $_formattedNum',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: isFiller ? filler : getLabelColor(theme),
-                              height: 1,
-                            ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 2, height: 14, color: lineColor),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Icon(
+                            isWatched
+                                ? Icons.check_circle_rounded
+                                : Icons.play_circle_fill_rounded,
+                            size: 28,
+                            color: isWatched
+                                ? dimColor
+                                : isFiller
+                                ? filler
+                                : cs.primary,
                           ),
-                          if (isFiller)
-                            _Pill(
-                              label: 'FILLER',
-                              bg: filler.withValues(alpha: 0.18),
-                              fg: filler,
+                        ),
+                        Container(width: 2, height: 14, color: lineColor),
+                      ],
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$_unitUpper $_formattedNum',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: isFiller ? filler : labelColor,
+                                  height: 1,
+                                ),
+                              ),
+                              if (isFiller) ...[
+                                const SizedBox(width: 6),
+                                _Pill(
+                                  label: 'FILLER',
+                                  bg: filler.withValues(alpha: 0.18),
+                                  fg: filler,
+                                ),
+                              ],
+                              if (isDownloaded) ...[
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.download_done_rounded,
+                                  size: 14,
+                                  color: cs.primary,
+                                ),
+                              ],
+                              if (isCurrent) ...[
+                                const SizedBox(width: 6),
+                                _Pill(
+                                  label: isWatched
+                                      ? _completedLabel
+                                      : 'IN PROGRESS',
+                                  bg: isWatched
+                                      ? cs.secondaryContainer
+                                      : cs.primaryContainer,
+                                  fg: isWatched
+                                      ? cs.onSecondaryContainer
+                                      : cs.onPrimaryContainer,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _resolvedTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: isCurrent
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: titleColor,
+                              height: 1.15,
                             ),
-                          if (isDownloaded)
-                            Icon(
-                              Icons.download_done_rounded,
-                              size: 14,
-                              color: cs.primary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if ((displayDate != null &&
+                                  displayDate!.isNotEmpty) ||
+                              (durationText != null &&
+                                  durationText!.isNotEmpty) ||
+                              (episode.scanlator != null &&
+                                  episode.scanlator!.isNotEmpty)) ...[
+                            const SizedBox(height: 3),
+                            _MetaRow(
+                              date: displayDate,
+                              duration: durationText,
+                              scanlator: episode.scanlator,
+                              color: dimColor,
                             ),
-                          if (isCurrent)
-                            _Pill(
-                              label: isWatched
-                                  ? _completedLabel
-                                  : 'IN PROGRESS',
-                              bg: isWatched
-                                  ? cs.secondaryContainer
-                                  : cs.primary,
-                              fg: isWatched
-                                  ? cs.onSecondaryContainer
-                                  : cs.onPrimary,
-                            ),
+                          ],
+                          if (progressVal != null && progressVal > 0) ...[
+                            const SizedBox(height: 6),
+                            _ProgressBar(progress: progressVal, cs: cs),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        _resolvedTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: isCurrent
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          color: getTitleColor(theme),
-                          height: 1.15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      _MetaRow(
-                        date: displayDate,
-                        duration: durationText,
-                        scanlator: episode.scanlator,
-                        color: dim,
-                      ),
-                      if (progressVal != null && progressVal > 0) ...[
-                        const SizedBox(height: 6),
-                        _ProgressBar(progress: progressVal, cs: cs),
-                      ],
+                    ),
+                    if (hasActions) ...[
+                      const SizedBox(width: 8),
+                      _buildActions(context),
                     ],
-                  ),
+                  ],
                 ),
-                if (hasActions) ...[
-                  const SizedBox(width: 8),
-                  _buildActions(context),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

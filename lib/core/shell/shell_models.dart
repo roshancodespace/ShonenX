@@ -328,6 +328,7 @@ class ShellPrefs {
   static const defaultSecondaryBar = ShellBarConfig(
     enabled: true,
     edge: ShellEdge.top,
+    thickness: 44.0,
     containers: [
       ShellContainer(items: [ShellItem.profile, ShellItem.greeting]),
       ShellContainer(items: [ShellItem.selectables]),
@@ -493,6 +494,7 @@ class ShellPreset {
   static const _mobileSecondary = ShellBarConfig(
     enabled: true,
     edge: ShellEdge.top,
+    thickness: 44.0,
     containers: [
       ShellContainer(items: [ShellItem.profile, ShellItem.greeting]),
       ShellContainer(items: [ShellItem.selectables, ShellItem.actions]),
@@ -510,6 +512,7 @@ class ShellPreset {
   static const _desktopSecondary = ShellBarConfig(
     enabled: true,
     edge: ShellEdge.top,
+    thickness: 44.0,
     containers: [
       ShellContainer(items: [ShellItem.profile, ShellItem.greeting]),
       ShellContainer(items: [ShellItem.selectables]),
@@ -688,6 +691,7 @@ class ShellPreset {
       secondaryBar: ShellBarConfig(
         enabled: true,
         edge: ShellEdge.top,
+        thickness: 44.0,
         containers: [
           ShellContainer(items: [ShellItem.profile]),
           ShellContainer(items: [ShellItem.selectables]),

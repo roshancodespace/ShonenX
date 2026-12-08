@@ -6,37 +6,18 @@
 
 -keep class com.roshancodespace.shonenx.** { *; }
 -keep class io.flutter.embedding.** { *; }
--keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugins.** { *; }
 
-# Fix WorkManager / RoomDatabase reflection crash under R8
--keep class androidx.startup.** { *; }
--keep class androidx.work.** { *; }
--keep class androidx.room.** { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
-
-# JNI / Native / Rust / MediaKit / Isar / RuntimeBridge plugins
+# JNI / Native bridges without consumer ProGuard rules
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
 -keep,includedescriptorclasses class org.rustls.platformverifier.** { *; }
 -keep class com.flutter_rust_bridge.** { *; }
--keep class com.github.dart_lang.jni.** { *; }
--keep class com.github.dart_lang.jni_flutter.** { *; }
--keep class com.alexmercerind.media_kit.** { *; }
--keep class com.alexmercerind.media_kit_video.** { *; }
--keep class com.alexmercerind.mediakitandroidhelper.** { *; }
--keep class dev.isar.** { *; }
--keep class com.ryan.runtimebridge.** { *; }
--keep class com.dexterous.flutterlocalnotifications.** { *; }
--keep class com.it_nomads.fluttersecurestorage.** { *; }
--keep class uz.shs.better_player_plus.** { *; }
--keep class com.abandoft.webview_all_android.** { *; }
--keep class com.okmsbun.flutter_device_apps_android.** { *; }
 -keep class soko.ekibun.flutter_qjs.** { *; }
--keep class dev.shonenx.extension_framework.** { *; }
 
-# Keep Kotlin stdlib & coroutines intact for dynamically loaded RuntimeBridge APK
+# Extension runtime host (DexClassLoader delegates to base.apk's classloader)
+-keep class dev.shonenx.extension_framework.** { *; }
 -keep class kotlin.** { *; }
 -keep class kotlinx.** { *; }
 

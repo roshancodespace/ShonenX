@@ -126,7 +126,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -236,7 +236,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -386,7 +386,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -501,7 +501,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -601,7 +601,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'

@@ -45,7 +45,11 @@ Future<void> runNavStartupTasks(
   try {
     final updateVersion = await ref.read(runtimeUpdateProvider.future);
     if (updateVersion != null && navContext.mounted) {
-      await showRuntimeSetupSheet(navContext, ref);
+      await showRuntimeSetupSheet(
+        navContext,
+        ref,
+        updateVersion: updateVersion,
+      );
     }
   } catch (_) {}
 

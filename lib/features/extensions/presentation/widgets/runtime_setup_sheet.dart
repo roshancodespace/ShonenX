@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -14,19 +16,28 @@ Future<void> showRuntimeSetupSheet(
   BuildContext context,
   WidgetRef ref, {
   VoidCallback? onComplete,
+  String? updateVersion,
 }) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => RuntimeSetupSheet(onComplete: onComplete),
+    builder: (context) => RuntimeSetupSheet(
+      onComplete: onComplete,
+      updateVersion: updateVersion,
+    ),
   );
 }
 
 class RuntimeSetupSheet extends ConsumerStatefulWidget {
   final VoidCallback? onComplete;
+  final String? updateVersion;
 
-  const RuntimeSetupSheet({super.key, this.onComplete});
+  const RuntimeSetupSheet({
+    super.key,
+    this.onComplete,
+    this.updateVersion,
+  });
 
   @override
   ConsumerState<RuntimeSetupSheet> createState() => _RuntimeSetupSheetState();
@@ -68,11 +79,15 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     }
     if (!mounted) return;
     setState(() {
-      _status = jvm.status.isReady
-          ? 'JVM Runtime Ready'
-          : (avail ? 'Provisioned (ready to initialize)' : 'Provisioning required');
+      if (widget.updateVersion != null) {
+        _status = 'Runtime update available (${widget.updateVersion})';
+      } else {
+        _status = jvm.status.isReady
+            ? 'JVM Runtime Ready'
+            : (avail ? 'Provisioned (ready to initialize)' : 'Provisioning required');
+      }
     });
-    if (jvm.status.isReady) {
+    if (jvm.status.isReady && widget.updateVersion == null) {
       widget.onComplete?.call();
     }
   }
@@ -86,7 +101,11 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     });
     try {
       final service = await ShonenXExtensionService.ensureInitialized();
+      final jvm = service.framework.runtimes.find('jvm');
+      final shouldForce =
+          (jvm?.status.isReady ?? false) || widget.updateVersion != null;
       await service.provisionJvmRuntime(
+        force: shouldForce,
         onProgress: (p) {
           if (!mounted) return;
           setState(() {
@@ -97,6 +116,14 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       );
       await service.framework.runtimes.acquireTransport('jvm');
       await service.refreshInstalledSources();
+      final installedTag =
+          widget.updateVersion ?? await fetchLatestRuntimeHostTag();
+      if (installedTag != null) {
+        await ref
+            .read(sharedPreferencesProvider)
+            .setString(kRuntimeHostVersionKey, installedTag);
+      }
+      ref.invalidate(runtimeUpdateProvider);
       ref.read(enabledExtensionManagersProvider.notifier).enableAll([
         'aniyomi',
         'mihon',
@@ -165,6 +192,8 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
           AppButton(
             label: !isSupported
                 ? 'Unsupported Platform'
+                : widget.updateVersion != null
+                ? 'Update Runtime (${widget.updateVersion})'
                 : (isReady ? 'Reinitialize Runtime' : 'Provision & Initialize'),
             isLoading: _busy,
             onPressed: (_busy || !isSupported) ? null : _provisionAndInit,

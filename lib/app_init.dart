@@ -103,17 +103,19 @@ class AppInit {
 
       final windowOptions = WindowOptions(
         center: true,
-
         backgroundColor: Platform.isWindows
             ? const Color(0xFF000000)
             : Colors.transparent,
-
         titleBarStyle: isTilingWm ? TitleBarStyle.hidden : null,
-
         windowButtonVisibility: Platform.isLinux && !isTilingWm,
       );
 
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager
+            .setBrightness(
+              WidgetsBinding.instance.platformDispatcher.platformBrightness,
+            )
+            .catchError((_) {});
         await windowManager.show();
         await windowManager.focus();
       });

@@ -39,7 +39,9 @@ void _syncDesktopTitleBarTheme(Brightness brightness) {
   if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) return;
   if (_lastWindowBrightness == brightness) return;
   _lastWindowBrightness = brightness;
-  windowManager.setBrightness(brightness).catchError((_) {});
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    windowManager.setBrightness(brightness).catchError((_) {});
+  });
 }
 
 void main(List<String> args) async {
@@ -145,7 +147,9 @@ class ShonenXApp extends ConsumerWidget {
 
     final themePrefs = ref.watch(themePrefsProvider);
     final isExpressive = ref.watch(
-      uiPrefsProvider.select((u) => u.settingsStyle == SettingsStyle.expressive),
+      uiPrefsProvider.select(
+        (u) => u.settingsStyle == SettingsStyle.expressive,
+      ),
     );
     final appLocale = ref.watch(appLocaleProvider);
     log.d('Theme changed: ${themePrefs.themeMode}, Locale: $appLocale');

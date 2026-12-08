@@ -86,14 +86,13 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: l10n.settingsSecuritySubtitle,
                 onTap: () => context.pushSettingsSecurity(),
               ),
-              if (Platform.isAndroid) ...[
+              if (Platform.isAndroid)
                 SettingsNavTile(
                   icon: Icons.security_outlined,
                   title: l10n.settingsPermissions,
                   subtitle: l10n.settingsPermissionsSubtitle,
                   onTap: () => context.pushSettingsPermissions(),
                 ),
-              ],
             ],
           ),
 

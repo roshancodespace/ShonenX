@@ -95,12 +95,14 @@ class ShellContainer {
   final ShellStyle? styleOverride;
   final double? cornerRadius;
   final double? itemSpacing;
+  final bool breakBefore;
 
   const ShellContainer({
     required this.items,
     this.styleOverride,
     this.cornerRadius,
     this.itemSpacing,
+    this.breakBefore = false,
   });
 
   bool has(ShellItem item) => items.contains(item);
@@ -113,13 +115,17 @@ class ShellContainer {
     bool clearCornerRadius = false,
     double? itemSpacing,
     bool clearItemSpacing = false,
+    bool? breakBefore,
   }) => ShellContainer(
     items: items ?? this.items,
     styleOverride: clearStyleOverride
         ? null
         : (styleOverride ?? this.styleOverride),
-    cornerRadius: clearCornerRadius ? null : (cornerRadius ?? this.cornerRadius),
+    cornerRadius: clearCornerRadius
+        ? null
+        : (cornerRadius ?? this.cornerRadius),
     itemSpacing: clearItemSpacing ? null : (itemSpacing ?? this.itemSpacing),
+    breakBefore: breakBefore ?? this.breakBefore,
   );
 
   @override
@@ -129,6 +135,7 @@ class ShellContainer {
           styleOverride == other.styleOverride &&
           cornerRadius == other.cornerRadius &&
           itemSpacing == other.itemSpacing &&
+          breakBefore == other.breakBefore &&
           listEquals(items, other.items);
 
   @override
@@ -136,6 +143,7 @@ class ShellContainer {
     styleOverride,
     cornerRadius,
     itemSpacing,
+    breakBefore,
     Object.hashAll(items),
   );
 
@@ -144,6 +152,7 @@ class ShellContainer {
     if (styleOverride != null) 'styleOverride': styleOverride!.name,
     if (cornerRadius != null) 'cornerRadius': cornerRadius,
     if (itemSpacing != null) 'itemSpacing': itemSpacing,
+    if (breakBefore) 'breakBefore': true,
   };
 
   factory ShellContainer.fromJson(Map<String, dynamic> map) {
@@ -159,6 +168,7 @@ class ShellContainer {
       ),
       cornerRadius: (map['cornerRadius'] as num?)?.toDouble(),
       itemSpacing: (map['itemSpacing'] as num?)?.toDouble(),
+      breakBefore: map['breakBefore'] as bool? ?? false,
     );
   }
 }
@@ -342,7 +352,7 @@ class ShellPrefs {
     this.navLabelMode = ShellNavLabelMode.selected,
     this.indicatorStyle = ShellIndicatorStyle.pill,
     this.hugCurveRadius = 18.0,
-    this.secondaryBranches = const {0, 1, 2},
+    this.secondaryBranches = const {0, 1, 2, 3},
     this.hiddenNavBranches = const {},
     this.navOrder = defaultNavOrder,
     this.primaryBar = defaultPrimaryBar,
@@ -487,7 +497,8 @@ class ShellPreset {
     enabled: true,
     edge: ShellEdge.bottom,
     containers: [
-      ShellContainer(items: [ShellItem.navGroup]),
+      ShellContainer(items: [ShellItem.selectables]),
+      ShellContainer(items: [ShellItem.navGroup], breakBefore: true),
     ],
   );
 
@@ -497,7 +508,7 @@ class ShellPreset {
     thickness: 48.0,
     containers: [
       ShellContainer(items: [ShellItem.profile, ShellItem.greeting]),
-      ShellContainer(items: [ShellItem.selectables, ShellItem.actions]),
+      ShellContainer(items: [ShellItem.actions]),
     ],
   );
 
@@ -527,10 +538,10 @@ class ShellPreset {
     ShellPreset(
       id: 'mobile_default',
       label: 'Default',
-      subtitle: 'Floating bottom nav + compact top islands',
+      subtitle: 'Floating bottom nav + switcher above, top islands',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
     ),
@@ -540,7 +551,7 @@ class ShellPreset {
       subtitle: 'Docked edge-to-edge bars',
       layoutMode: ShellLayoutMode.docked,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
     ),
@@ -550,14 +561,14 @@ class ShellPreset {
       subtitle: 'Edge-hugging bottom & top islands',
       layoutMode: ShellLayoutMode.hug,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
     ),
     ShellPreset(
       id: 'mobile_single_dock',
       label: 'Single Dock',
-      subtitle: 'All-in-one bottom bar',
+      subtitle: 'All-in-one stacked bottom dock',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
       secondaryBranches: {},
@@ -565,8 +576,12 @@ class ShellPreset {
         enabled: true,
         edge: ShellEdge.bottom,
         containers: [
-          ShellContainer(items: [ShellItem.profile, ShellItem.navGroup]),
-          ShellContainer(items: [ShellItem.selectables, ShellItem.actions]),
+          ShellContainer(items: [ShellItem.selectables]),
+          ShellContainer(
+            items: [ShellItem.profile, ShellItem.navGroup],
+            breakBefore: true,
+          ),
+          ShellContainer(items: [ShellItem.actions]),
         ],
       ),
       secondaryBar: ShellBarConfig(
@@ -581,7 +596,7 @@ class ShellPreset {
       subtitle: 'Blurred translucent floating pills',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.frosted,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
     ),
@@ -591,7 +606,7 @@ class ShellPreset {
       subtitle: 'Refractive Apple-style floating glass',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.liquidGlass,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
     ),
@@ -618,7 +633,7 @@ class ShellPreset {
       subtitle: 'Floating left rail + top header',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _desktopPrimary,
       secondaryBar: _desktopSecondary,
     ),
@@ -628,7 +643,7 @@ class ShellPreset {
       subtitle: 'Docked left rail + top header',
       layoutMode: ShellLayoutMode.docked,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _desktopPrimary,
       secondaryBar: _desktopSecondary,
     ),
@@ -638,14 +653,14 @@ class ShellPreset {
       subtitle: 'Edge-hugging rail & header with concave fillets',
       layoutMode: ShellLayoutMode.hug,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _desktopPrimary,
       secondaryBar: _desktopSecondary,
     ),
     ShellPreset(
       id: 'desktop_single_rail',
       label: 'Single Rail',
-      subtitle: 'Compact left rail with profile, nav & actions',
+      subtitle: 'Compact left rail with profile, nav, switcher & actions',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
       secondaryBranches: {},
@@ -655,7 +670,8 @@ class ShellPreset {
         containers: [
           ShellContainer(items: [ShellItem.profile]),
           ShellContainer(items: [ShellItem.navGroup]),
-          ShellContainer(items: [ShellItem.selectables, ShellItem.actions]),
+          ShellContainer(items: [ShellItem.selectables]),
+          ShellContainer(items: [ShellItem.actions]),
         ],
       ),
       secondaryBar: ShellBarConfig(
@@ -670,7 +686,7 @@ class ShellPreset {
       subtitle: 'Refractive glass rail & top bar',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.liquidGlass,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: _desktopPrimary,
       secondaryBar: _desktopSecondary,
     ),
@@ -680,23 +696,21 @@ class ShellPreset {
       subtitle: 'Dual-row top navigation, zero sidebars',
       layoutMode: ShellLayoutMode.floating,
       style: ShellStyle.materialPill,
-      secondaryBranches: {0, 1, 2},
+      secondaryBranches: {0, 1, 2, 3},
       primaryBar: ShellBarConfig(
         enabled: true,
-        edge: ShellEdge.bottom,
+        edge: ShellEdge.top,
         containers: [
+          ShellContainer(items: [ShellItem.profile]),
           ShellContainer(items: [ShellItem.navGroup]),
+          ShellContainer(items: [ShellItem.selectables], breakBefore: true),
+          ShellContainer(items: [ShellItem.actions]),
         ],
       ),
       secondaryBar: ShellBarConfig(
-        enabled: true,
-        edge: ShellEdge.top,
-        thickness: 48.0,
-        containers: [
-          ShellContainer(items: [ShellItem.profile]),
-          ShellContainer(items: [ShellItem.selectables]),
-          ShellContainer(items: [ShellItem.actions]),
-        ],
+        enabled: false,
+        edge: ShellEdge.bottom,
+        containers: [],
       ),
     ),
   ];

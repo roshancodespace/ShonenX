@@ -13,6 +13,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -932,8 +933,61 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               t.episodeNumber,
         };
 
+        final isClassic =
+            ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
+            SettingsStyle.classic;
+
+        final coverColumns = panelTier.pick(
+          compact: 1,
+          medium: 1,
+          expanded: 2,
+          large: 2,
+          ultraLarge: 3,
+        );
+        final gridColumns = panelTier.pick(
+          compact: 2,
+          medium: 3,
+          expanded: 4,
+          large: 5,
+          ultraLarge: 6,
+        );
+        final boxSize = panelTier.pickOrFold(
+          compact: 48.0,
+          medium: 52.0,
+          large: 58.0,
+        );
+        final boxPad = panelTier.pickOrFold(
+          compact: 10.0,
+          medium: 12.0,
+          large: 16.0,
+        );
+        final boxSpacing = isClassic
+            ? panelTier.pickOrFold(compact: 6.0, medium: 8.0, large: 10.0)
+            : 3.0;
+        final boxColumns =
+            ((panelWidth - boxPad * 2 + boxSpacing) / (boxSize + boxSpacing))
+                .floor()
+                .clamp(1, 20);
+
+        final activeColumns = switch (viewMode) {
+          EpisodeViewMode.classic => 1,
+          EpisodeViewMode.compact => 1,
+          EpisodeViewMode.cover => coverColumns,
+          EpisodeViewMode.grid => gridColumns,
+          EpisodeViewMode.box => boxColumns,
+        };
+
         Widget buildItem(BuildContext context, int i) {
           final ep = episodes[i];
+          final borderRadius = AppCardGrid.radiusForIndex(
+            index: i,
+            itemCount: episodes.length,
+            crossAxisCount: activeColumns,
+            isClassic: isClassic,
+            outerRadius: 20.0,
+            innerRadius: 6.0,
+            classicRadius: 12.0,
+          );
           final isCurrent = currentEpisodeNumber == ep.number;
           final isWatched =
               effectiveWatchedProgress >= ep.number ||
@@ -976,6 +1030,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
+                borderRadius: borderRadius,
                 actions: actions,
                 onTap: () => widget.onEpisodeTap(ep, source),
               );
@@ -988,6 +1043,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
+                borderRadius: borderRadius,
                 actions: actions,
                 onTap: () => widget.onEpisodeTap(ep, source),
               );
@@ -1000,6 +1056,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isDownloaded: isDownloaded,
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
+                borderRadius: borderRadius,
                 actions: actions,
                 onTap: () => widget.onEpisodeTap(ep, source),
               );
@@ -1012,6 +1069,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
+                borderRadius: borderRadius,
                 onTap: () => widget.onEpisodeTap(ep, source),
               );
           }
@@ -1030,28 +1088,23 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               controller: widget.useScrollController ? _scrollController : null,
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
               itemCount: episodes.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, __) => SizedBox(height: isClassic ? 6 : 3),
               itemBuilder: buildItem,
             );
 
           case EpisodeViewMode.cover:
-            final coverColumns = panelTier.pick(
-              compact: 1,
-              medium: 1,
-              expanded: 2,
-              large: 2,
-              ultraLarge: 3,
-            );
             final coverPad = panelTier.pickOrFold(
               compact: 10.0,
               medium: 12.0,
               large: 16.0,
             );
-            final coverSpacing = panelTier.pickOrFold(
-              compact: 8.0,
-              medium: 10.0,
-              large: 12.0,
-            );
+            final coverSpacing = isClassic
+                ? panelTier.pickOrFold(
+                    compact: 8.0,
+                    medium: 10.0,
+                    large: 12.0,
+                  )
+                : 3.0;
 
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
@@ -1067,23 +1120,18 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             );
 
           case EpisodeViewMode.grid:
-            final gridColumns = panelTier.pick(
-              compact: 2,
-              medium: 3,
-              expanded: 4,
-              large: 5,
-              ultraLarge: 6,
-            );
             final gridPad = panelTier.pickOrFold(
               compact: 10.0,
               medium: 12.0,
               large: 16.0,
             );
-            final gridSpacing = panelTier.pickOrFold(
-              compact: 8.0,
-              medium: 10.0,
-              large: 14.0,
-            );
+            final gridSpacing = isClassic
+                ? panelTier.pickOrFold(
+                    compact: 8.0,
+                    medium: 10.0,
+                    large: 14.0,
+                  )
+                : 3.0;
 
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
@@ -1099,27 +1147,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             );
 
           case EpisodeViewMode.box:
-            final boxSize = panelTier.pickOrFold(
-              compact: 48.0,
-              medium: 52.0,
-              large: 58.0,
-            );
-            final boxPad = panelTier.pickOrFold(
-              compact: 10.0,
-              medium: 12.0,
-              large: 16.0,
-            );
-            final boxSpacing = panelTier.pickOrFold(
-              compact: 6.0,
-              medium: 8.0,
-              large: 10.0,
-            );
-
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
               padding: EdgeInsets.all(boxPad),
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: boxSize,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: boxColumns,
                 crossAxisSpacing: boxSpacing,
                 mainAxisSpacing: boxSpacing,
                 childAspectRatio: 1,

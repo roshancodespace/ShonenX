@@ -115,7 +115,7 @@ Future<List<SourceInfo>> _buildSourcesList(
   try {
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
     final service = await ref.watch(shonenXExtensionServiceProvider.future);
-    final installed = await service.refreshInstalledSources(
+    final installed = await service.getInstalledSources(
       mediaType: frameworkType,
     );
 

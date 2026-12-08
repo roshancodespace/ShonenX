@@ -1,16 +1,19 @@
 import 'dart:io';
 
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_grid.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 
 Future<void> showRuntimeSetupSheet(
   BuildContext context,
@@ -22,10 +25,8 @@ Future<void> showRuntimeSetupSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => RuntimeSetupSheet(
-      onComplete: onComplete,
-      updateVersion: updateVersion,
-    ),
+    builder: (context) =>
+        RuntimeSetupSheet(onComplete: onComplete, updateVersion: updateVersion),
   );
 }
 
@@ -33,11 +34,7 @@ class RuntimeSetupSheet extends ConsumerStatefulWidget {
   final VoidCallback? onComplete;
   final String? updateVersion;
 
-  const RuntimeSetupSheet({
-    super.key,
-    this.onComplete,
-    this.updateVersion,
-  });
+  const RuntimeSetupSheet({super.key, this.onComplete, this.updateVersion});
 
   @override
   ConsumerState<RuntimeSetupSheet> createState() => _RuntimeSetupSheetState();
@@ -45,14 +42,32 @@ class RuntimeSetupSheet extends ConsumerStatefulWidget {
 
 class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
   bool _busy = false;
+  bool _checkingUpdate = false;
   String _status = 'Checking runtime...';
   double? _progress;
   String? _error;
+  String? _installedVersion;
+  String? _latestVersion;
+  String? _selectedVersion;
+  List<RuntimeHostRelease> _releases = const [];
 
   @override
   void initState() {
     super.initState();
+    _latestVersion = widget.updateVersion;
+    _installedVersion = ref
+        .read(sharedPreferencesProvider)
+        .getString(kRuntimeHostVersionKey);
     _checkInitialState();
+  }
+
+  bool get _hasUpdate =>
+      _latestVersion != null && _latestVersion != _installedVersion;
+
+  String get _platformBackendLabel {
+    if (Platform.isAndroid) return 'Android • DexClassLoader';
+    if (Platform.isIOS) return 'iOS • OpenJDK Zero';
+    return '${Platform.operatingSystem} • JVM Sidecar';
   }
 
   Future<void> _checkInitialState() async {
@@ -71,41 +86,108 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       }
       return;
     }
+
     final avail = await jvm.isAvailable();
-    if (avail && !jvm.status.isReady) {
+    if (mounted) {
+      setState(() {
+        _checkingUpdate = true;
+        _status = avail
+            ? (_hasUpdate
+                  ? 'Update available ($_latestVersion)'
+                  : (jvm.status.isReady
+                        ? 'JVM Runtime Ready'
+                        : 'Provisioned (ready to initialize)'))
+            : 'Provisioning required';
+      });
+    }
+
+    final results = await Future.wait([
+      widget.updateVersion != null
+          ? Future.value(widget.updateVersion)
+          : fetchLatestRuntimeHostTag(),
+      fetchRuntimeHostReleases(),
+    ]);
+    if (!mounted) return;
+
+    final releases = results[1] as List<RuntimeHostRelease>;
+    final latest =
+        (results[0] as String?) ??
+        (releases.isNotEmpty ? releases.first.tag : null);
+
+    final hasUpdateNow = avail && latest != null && latest != _installedVersion;
+    if (avail && !jvm.status.isReady && !hasUpdateNow) {
       await jvm.initialize();
       await service.refreshInstalledSources();
       ref.invalidateAllSources();
     }
+
     if (!mounted) return;
     setState(() {
-      if (widget.updateVersion != null) {
-        _status = 'Runtime update available (${widget.updateVersion})';
-      } else {
-        _status = jvm.status.isReady
-            ? 'JVM Runtime Ready'
-            : (avail ? 'Provisioned (ready to initialize)' : 'Provisioning required');
-      }
+      _checkingUpdate = false;
+      _releases = releases;
+      _latestVersion = latest;
+      _selectedVersion ??= widget.updateVersion ?? latest ?? _installedVersion;
+      _status = hasUpdateNow
+          ? 'Update available ($latest)'
+          : (jvm.status.isReady
+                ? 'JVM Runtime Ready'
+                : (avail
+                      ? 'Provisioned (ready to initialize)'
+                      : 'Provisioning required'));
     });
-    if (jvm.status.isReady && widget.updateVersion == null) {
+
+    if (jvm.status.isReady && !hasUpdateNow) {
       widget.onComplete?.call();
     }
   }
 
-  Future<void> _provisionAndInit() async {
+  RuntimeHostRelease? get _selectedRelease {
+    final tag = _selectedVersion;
+    if (tag == null) return null;
+    for (final r in _releases) {
+      if (r.tag == tag) return r;
+    }
+    return null;
+  }
+
+  Future<void> _provisionAndInit({bool forceJre = false}) async {
     setState(() {
       _busy = true;
       _error = null;
-      _status = 'Provisioning runtime...';
+      _status = forceJre
+          ? 'Force reinitializing runtime...'
+          : 'Provisioning runtime...';
       _progress = null;
     });
     try {
       final service = await ShonenXExtensionService.ensureInitialized();
       final jvm = service.framework.runtimes.find('jvm');
-      final shouldForce =
-          (jvm?.status.isReady ?? false) || widget.updateVersion != null;
+      final selected = _selectedRelease;
+      final selectedTag = selected?.tag ?? _selectedVersion;
+      final isSwitchingVersion =
+          selectedTag != null && selectedTag != _installedVersion;
+      final shouldForceBridge =
+          forceJre ||
+          (jvm?.status.isReady ?? false) ||
+          _hasUpdate ||
+          isSwitchingVersion;
+
+      final artifactOverride = selected == null
+          ? null
+          : JvmBridgeArtifact(
+              version: selected.tag,
+              desktopJarUrl: Platform.isAndroid
+                  ? ShonenXExtensionService.defaultBridgeArtifact.desktopJarUrl
+                  : selected.downloadUrl,
+              androidApkUrl: Platform.isAndroid
+                  ? selected.downloadUrl
+                  : ShonenXExtensionService.defaultBridgeArtifact.androidApkUrl,
+            );
+
       await service.provisionJvmRuntime(
-        force: shouldForce,
+        force: shouldForceBridge,
+        forceJre: forceJre,
+        artifactOverride: artifactOverride,
         onProgress: (p) {
           if (!mounted) return;
           setState(() {
@@ -115,9 +197,9 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
         },
       );
       await service.framework.runtimes.acquireTransport('jvm');
+      await service.refreshAvailableSources(forceRefresh: true);
       await service.refreshInstalledSources();
-      final installedTag =
-          widget.updateVersion ?? await fetchLatestRuntimeHostTag();
+      final installedTag = selectedTag ?? _latestVersion;
       if (installedTag != null) {
         await ref
             .read(sharedPreferencesProvider)
@@ -136,6 +218,10 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       setState(() {
         _busy = false;
         _progress = null;
+        if (installedTag != null) {
+          _installedVersion = installedTag;
+          _selectedVersion = installedTag;
+        }
         _status = 'JVM Runtime Ready';
       });
       widget.onComplete?.call();
@@ -152,54 +238,288 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final jvm = ShonenXExtensionService.instance?.framework.runtimes.find('jvm');
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final jvm = ShonenXExtensionService.instance?.framework.runtimes.find(
+      'jvm',
+    );
     final isReady = jvm?.status.isReady ?? false;
     final isSupported =
         jvm == null || jvm.supportedPlatforms.contains(HostPlatform.current);
 
+    final (containerColor, onContainerColor, statusIcon) = _error != null
+        ? (cs.errorContainer, cs.onErrorContainer, Icons.error_outline_rounded)
+        : _hasUpdate
+        ? (
+            cs.tertiaryContainer,
+            cs.onTertiaryContainer,
+            Icons.system_update_rounded,
+          )
+        : isReady
+        ? (
+            cs.primaryContainer,
+            cs.onPrimaryContainer,
+            Icons.check_circle_rounded,
+          )
+        : (
+            cs.surfaceContainerHigh,
+            cs.onSurface,
+            Icons.download_for_offline_rounded,
+          );
+
     return AppBottomSheet(
-      title: 'Extension Runtime Setup (${Platform.operatingSystem.toUpperCase()})',
+      title: 'Extension Runtime',
+      subtitle: _platformBackendLabel,
+      titleIcon: Icons.memory_rounded,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(_status, style: Theme.of(context).textTheme.titleSmall),
-          if (jvm is JvmRuntimeProvider) ...[
-            const SizedBox(height: 4),
-            Text(
-              jvm.defaultBridgePath,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-          ],
+          AppCardGrid(
+            rows: [
+              [
+                AppCardGridItem(
+                  color: containerColor,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(statusIcon, size: 22, color: onContainerColor),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _status,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: onContainerColor,
+                          ),
+                        ),
+                      ),
+                      if (_checkingUpdate)
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: onContainerColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              [
+                AppCardGridItem(
+                  child: _GridMetricTile(
+                    icon: Icons.inventory_2_rounded,
+                    label: 'Installed',
+                    value:
+                        _installedVersion ??
+                        (isReady ? 'Legacy / Unknown' : 'Not installed'),
+                  ),
+                ),
+                AppCardGridItem(
+                  child: _GridMetricTile(
+                    icon: Icons.new_releases_rounded,
+                    label: 'Latest',
+                    value:
+                        _latestVersion ??
+                        (_checkingUpdate ? 'Checking...' : 'Unavailable'),
+                    valueColor: _hasUpdate ? cs.tertiary : null,
+                  ),
+                ),
+              ],
+              if (_releases.isNotEmpty)
+                [
+                  AppCardGridItem(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Release',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const Spacer(),
+                        AppDropdown<String>(
+                          value: _releases.any((r) => r.tag == _selectedVersion)
+                              ? _selectedVersion
+                              : _releases.first.tag,
+                          isExpanded: false,
+                          compact: true,
+                          hint: 'Select release',
+                          items: _releases
+                              .map(
+                                (r) => DropdownMenuItem<String>(
+                                  value: r.tag,
+                                  child: Text(
+                                    r.tag == _latestVersion
+                                        ? '${r.tag} (latest)'
+                                        : r.tag,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: _busy
+                              ? null
+                              : (val) {
+                                  if (val != null) {
+                                    setState(() => _selectedVersion = val);
+                                  }
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              if (jvm is JvmRuntimeProvider)
+                [
+                  AppCardGridItem(
+                    child: _GridMetricTile(
+                      icon: Icons.folder_rounded,
+                      label: 'Bridge Path',
+                      value: jvm.defaultBridgePath,
+                      monospace: true,
+                    ),
+                  ),
+                ],
+              if (_error != null)
+                [
+                  AppCardGridItem(
+                    color: cs.errorContainer.withValues(alpha: 0.6),
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      _error!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+            ],
+          ),
           if (_progress != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             AppProgressIndicator(
               type: AppProgressType.linear,
               value: _progress,
             ),
           ],
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: TextStyle(color: cs.error, fontSize: 12),
-            ),
-          ],
           const SizedBox(height: 16),
-          AppButton(
-            label: !isSupported
-                ? 'Unsupported Platform'
-                : widget.updateVersion != null
-                ? 'Update Runtime (${widget.updateVersion})'
-                : (isReady ? 'Reinitialize Runtime' : 'Provision & Initialize'),
-            isLoading: _busy,
-            onPressed: (_busy || !isSupported) ? null : _provisionAndInit,
-          ),
+          if (isSupported && isReady)
+            AppActionButtonGroup(
+              expandItems: true,
+              variant: AppActionGroupVariant.tonal,
+              items: [
+                AppActionItem(
+                  icon: (_selectedVersion != null &&
+                          _selectedVersion != _installedVersion)
+                      ? Icons.download_rounded
+                      : (_hasUpdate
+                            ? Icons.system_update_rounded
+                            : Icons.refresh_rounded),
+                  label: (_selectedVersion != null &&
+                          _selectedVersion != _installedVersion)
+                      ? 'Install $_selectedVersion'
+                      : (_hasUpdate
+                            ? 'Update ($_latestVersion)'
+                            : 'Reinitialize Bridge'),
+                  backgroundColor: _hasUpdate ? cs.tertiary : cs.primary,
+                  foregroundColor: _hasUpdate ? cs.onTertiary : cs.onPrimary,
+                  enabled: !_busy,
+                  onTap: _busy ? null : () => _provisionAndInit(forceJre: false),
+                ),
+                AppActionItem(
+                  icon: Icons.restart_alt_rounded,
+                  label: 'Force Reinitialize',
+                  tooltip: 'Re-download Bridge + JRE',
+                  isDestructive: true,
+                  enabled: !_busy,
+                  onTap: _busy ? null : () => _provisionAndInit(forceJre: true),
+                ),
+              ],
+            )
+          else
+            AppButton(
+              label: !isSupported
+                  ? 'Unsupported Platform'
+                  : (_selectedVersion != null &&
+                        _selectedVersion != _installedVersion)
+                  ? 'Install $_selectedVersion'
+                  : _hasUpdate
+                  ? 'Update Runtime ($_latestVersion)'
+                  : 'Provision & Initialize',
+              isLoading: _busy,
+              onPressed: (_busy || !isSupported)
+                  ? null
+                  : () => _provisionAndInit(forceJre: false),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _GridMetricTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool monospace;
+
+  const _GridMetricTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.monospace = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 15, color: cs.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          maxLines: monospace ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: monospace ? 11 : null,
+            fontFamily: monospace ? 'monospace' : null,
+            color: valueColor ?? cs.onSurface,
+          ),
+        ),
+      ],
     );
   }
 }

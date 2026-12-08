@@ -46,8 +46,9 @@ class ExtensionAdapter {
     var url = input.trim();
     if (url.isEmpty) return url;
 
-    // GitHub blob/tree → raw.
-    if (url.startsWith('https://github.com/')) {
+    // GitHub blob/tree → raw (never rewrite /releases/ URLs).
+    if (url.startsWith('https://github.com/') &&
+        (url.contains('/blob/') || url.contains('/tree/'))) {
       url = url
           .replaceFirst(
             'https://github.com/',
@@ -186,11 +187,7 @@ class ExtensionAdapter {
     return repos;
   }
 
-  Future<bool> addRepo(
-    String url,
-    String engineId,
-    fw.MediaType type,
-  ) async {
+  Future<bool> addRepo(String url, String engineId, fw.MediaType type) async {
     final normalizedUrl = normalizeRepoUrl(url, engineId);
     final engine = _resolveManager(engineId);
 

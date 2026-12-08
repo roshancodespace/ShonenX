@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/remote_config/providers/remote_config_provider.dart';
 import 'package:shonenx/core/remote_config/ui/remote_config_ui.dart';
 import 'package:shonenx/core/router/app_router.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
 import 'package:shonenx/features/updates/services/update_service.dart';
@@ -11,8 +12,10 @@ Future<void> runNavStartupTasks(
   WidgetRef ref, {
   required bool Function() isMounted,
 }) async {
-  final config = await ref.read(remoteConfigStateProvider.future);
-  if (config != null && !config.applicationEnabled) return;
+  try {
+    final config = await ref.read(remoteConfigStateProvider.future);
+    if (config != null && !config.applicationEnabled) return;
+  } catch (_) {}
   if (!isMounted()) return;
 
   final navContext = rootNavigatorKey.currentContext;
@@ -51,7 +54,9 @@ Future<void> runNavStartupTasks(
         updateVersion: updateVersion,
       );
     }
-  } catch (_) {}
+  } catch (e, st) {
+    AppLogger.w('NavStartup', 'Runtime update check failed', e, st);
+  }
 
   if (!isMounted() || !navContext.mounted) return;
 

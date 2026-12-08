@@ -340,6 +340,24 @@ class ShellModulesEditor extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (cIdx > 0)
+                            IconButton(
+                              tooltip: container.breakBefore
+                                  ? 'New row/column enabled (tap to merge)'
+                                  : 'Start on new row/column',
+                              icon: Icon(
+                                Icons.wrap_text_rounded,
+                                size: 18,
+                                color: container.breakBefore
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => onUpdateContainer(
+                                cIdx,
+                                (c) => c.copyWith(breakBefore: !c.breakBefore),
+                              ),
+                            ),
                           if (canAddItems)
                             AppButton(
                               label: 'Item',

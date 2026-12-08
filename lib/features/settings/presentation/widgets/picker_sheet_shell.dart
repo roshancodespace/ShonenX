@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
@@ -248,16 +249,71 @@ class PickerOptionsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCardGroup(
-      children: [
+    final cs = Theme.of(context).colorScheme;
+    final cols = MediaQuery.sizeOf(context).width >= 720 ? 3 : 2;
+
+    return AppCardGrid.count(
+      crossAxisCount: cols,
+      items: [
         for (final option in options)
-          PickerOptionCard(
-            selected: option.selected,
-            icon: option.icon,
-            title: option.title,
-            subtitle: option.subtitle,
-            selectedColor: selectedColor,
+          AppCardGridItem(
+            color: option.selected
+                ? Color.alphaBlend(
+                    selectedColor.withValues(alpha: 0.15),
+                    cs.surfaceContainerHigh,
+                  )
+                : null,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             onTap: option.onTap,
+            child: Row(
+              children: [
+                Icon(
+                  option.icon,
+                  size: 20,
+                  color: option.selected ? selectedColor : cs.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        option.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: option.selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: option.selected
+                              ? cs.onSurface
+                              : cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        option.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: cs.onSurfaceVariant.withValues(
+                            alpha: option.selected ? 0.9 : 0.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (option.selected) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.check_rounded, size: 16, color: selectedColor),
+                ],
+              ],
+            ),
           ),
       ],
     );

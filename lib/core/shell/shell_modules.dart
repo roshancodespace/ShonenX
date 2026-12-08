@@ -155,7 +155,7 @@ class ShellGreetingModule extends ConsumerWidget {
           return const SizedBox.shrink();
         }
         return Padding(
-          padding: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -572,9 +572,14 @@ class ShellActionsModule extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final available = vertical
+        final rawAvailable = vertical
             ? constraints.maxHeight
             : constraints.maxWidth;
+        final available = rawAvailable.isFinite
+            ? rawAvailable
+            : (vertical
+                  ? (size.height - 220.0).clamp(menuExtent, double.infinity)
+                  : (size.width - 180.0).clamp(menuExtent, double.infinity));
         final inlineCount = _fitInlineCount(
           available,
           total: all.length,

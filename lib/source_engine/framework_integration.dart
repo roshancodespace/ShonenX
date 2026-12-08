@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 
@@ -25,6 +24,7 @@ class ShonenXExtensionService {
   final ExtensionFramework framework;
   List<ExtensionSource> _installedCache = const [];
   List<ExtensionSource> _availableCache = const [];
+  bool _hasLoadedInstalled = false;
 
   ShonenXExtensionService._(this.framework);
 
@@ -56,7 +56,7 @@ class ShonenXExtensionService {
           CloudStreamEngine(),
           SoraEngine(),
         ],
-        logLevel: kDebugMode ? LogLevel.debug : LogLevel.info,
+        logLevel: LogLevel.warning,
         onLog: (record) {
           switch (record.level) {
             case LogLevel.debug:
@@ -111,6 +111,7 @@ class ShonenXExtensionService {
     );
     if (engineId == null && mediaType == null) {
       _installedCache = list;
+      _hasLoadedInstalled = true;
     } else {
       final merged = <String, ExtensionSource>{
         for (final s in _installedCache)
@@ -154,6 +155,17 @@ class ShonenXExtensionService {
     return list;
   }
 
+  /// Returns cached installed sources for [mediaType], loading once if not yet populated.
+  Future<List<ExtensionSource>> getInstalledSources({
+    MediaType? mediaType,
+  }) async {
+    if (!_hasLoadedInstalled) {
+      await refreshInstalledSources();
+    }
+    if (mediaType == null) return _installedCache;
+    return _installedCache.where((s) => s.mediaType == mediaType).toList();
+  }
+
   /// Looks up a cached installed source by [id] or [name] and optional [mediaType].
   ExtensionSource? findInstalledSource({
     required String id,
@@ -179,9 +191,20 @@ class ShonenXExtensionService {
   /// Provisions the JVM runtime with progress callbacks.
   Future<void> provisionJvmRuntime({
     bool force = false,
+    bool forceJre = false,
+    JvmBridgeArtifact? artifactOverride,
     void Function(RuntimeProvisionProgress progress)? onProgress,
   }) async {
     final jvm = framework.runtimes.require('jvm');
+    if (jvm is JvmRuntimeProvider) {
+      await jvm.provision(
+        force: force,
+        forceJre: forceJre,
+        artifactOverride: artifactOverride,
+        onProgress: onProgress,
+      );
+      return;
+    }
     await jvm.provision(force: force, onProgress: onProgress);
   }
 

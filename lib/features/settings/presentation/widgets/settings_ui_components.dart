@@ -9,6 +9,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_grid.dart';
 
 const _compactBreakpoint = 400.0;
 const _narrowTileWidth = 360.0;
@@ -43,16 +44,33 @@ extension _PositionRadius on _Position {
 
 class _GroupPosition extends InheritedWidget {
   final _Position position;
+  final BorderRadius? customRadius;
+  final int columns;
 
-  const _GroupPosition({required this.position, required super.child});
+  const _GroupPosition({
+    required this.position,
+    this.customRadius,
+    this.columns = 1,
+    required super.child,
+  });
 
   static _Position of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_GroupPosition>()?.position ??
       _Position.single;
 
+  static BorderRadius? customRadiusOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_GroupPosition>()
+      ?.customRadius;
+
+  static int columnsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GroupPosition>()?.columns ??
+      1;
+
   @override
   bool updateShouldNotify(_GroupPosition oldWidget) =>
-      position != oldWidget.position;
+      position != oldWidget.position ||
+      customRadius != oldWidget.customRadius ||
+      columns != oldWidget.columns;
 }
 
 Text _title(
@@ -210,127 +228,118 @@ class _TileState extends ConsumerState<_Tile> {
         _SettingsStyleScope.maybeOf(context) ??
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
+    final customRadius = _GroupPosition.customRadiusOf(context);
     final radius = isClassic
         ? BorderRadius.circular(10)
         : (_pressed
               ? BorderRadius.circular(_outerRadius)
-              : _GroupPosition.of(context).radius);
+              : (customRadius ?? _GroupPosition.of(context).radius));
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final narrow = constraints.maxWidth < _narrowTileWidth;
-        final control = widget.control?.call(narrow);
-        final stacked = narrow && widget.stackWhenNarrow && control != null;
+    final cols = _GroupPosition.columnsOf(context);
+    final estimatedWidth = (MediaQuery.sizeOf(context).width - 32) / cols;
+    final narrow = estimatedWidth < _narrowTileWidth;
+    final control = widget.control?.call(narrow);
+    final stacked = narrow && widget.stackWhenNarrow && control != null;
 
-        return AppFocusHover(
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-          canRequestFocus: widget.onTap != null,
-          scaleFactor: 1.0,
-          onHighlightChanged: widget.onTap == null
-              ? null
-              : (v) => setState(() => _pressed = v),
-          builder: (context, isFocused, isHovered) {
-            final overlay = _pressed
-                ? 0.12
-                : (isHovered || isFocused)
-                ? 0.08
-                : 0.0;
-            final fill = overlay == 0
-                ? base
-                : (base == Colors.transparent
-                      ? colors.onSurface.withValues(alpha: overlay)
-                      : Color.alphaBlend(
-                          colors.onSurface.withValues(alpha: overlay),
-                          base,
-                        ));
+    return AppFocusHover(
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      canRequestFocus: widget.onTap != null,
+      scaleFactor: 1.0,
+      onHighlightChanged: widget.onTap == null
+          ? null
+          : (v) => setState(() => _pressed = v),
+      builder: (context, isFocused, isHovered) {
+        final overlay = _pressed
+            ? 0.12
+            : (isHovered || isFocused)
+            ? 0.08
+            : 0.0;
+        final fill = overlay == 0
+            ? base
+            : (base == Colors.transparent
+                  ? colors.onSurface.withValues(alpha: overlay)
+                  : Color.alphaBlend(
+                      colors.onSurface.withValues(alpha: overlay),
+                      base,
+                    ));
 
-            return AnimatedContainer(
-              duration: _morphDuration,
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(color: fill, borderRadius: radius),
-              foregroundDecoration: isFocused
-                  ? BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(color: colors.primary, width: 2),
-                    )
-                  : null,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: isClassic ? 52.0 : _minTileHeight,
-                ),
-                child: Padding(
-                  padding:
-                      widget.padding ??
-                      (isClassic
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            )
-                          : EdgeInsets.symmetric(
-                              horizontal: narrow ? 12 : 16,
-                              vertical: 12,
-                            )),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
+        return AnimatedContainer(
+          duration: _morphDuration,
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(color: fill, borderRadius: radius),
+          foregroundDecoration: isFocused
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: colors.primary, width: 2),
+                )
+              : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: isClassic ? 52.0 : _minTileHeight,
+            ),
+            child: Padding(
+              padding:
+                  widget.padding ??
+                  (isClassic
+                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                      : EdgeInsets.symmetric(
+                          horizontal: narrow ? 12 : 16,
+                          vertical: 12,
+                        )),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          if (widget.leading != null) ...[
-                            widget.leading!,
-                            SizedBox(
-                              width: isClassic ? 14 : (narrow ? 12 : 16),
-                            ),
+                      if (widget.leading != null) ...[
+                        widget.leading!,
+                        SizedBox(width: isClassic ? 14 : (narrow ? 12 : 16)),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.title != null) widget.title!,
+                            if (widget.subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              widget.subtitle!,
+                            ],
+                            if (stacked) ...[
+                              const SizedBox(height: 10),
+                              SizedBox(width: double.infinity, child: control),
+                            ],
+                            if (widget.body != null) ...[
+                              if (widget.title != null ||
+                                  widget.subtitle != null)
+                                const SizedBox(height: 6),
+                              SizedBox(
+                                width: double.infinity,
+                                child: widget.body!,
+                              ),
+                            ],
                           ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (widget.title != null) widget.title!,
-                                if (widget.subtitle != null) ...[
-                                  const SizedBox(height: 2),
-                                  widget.subtitle!,
-                                ],
-                                if (stacked) ...[
-                                  const SizedBox(height: 10),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: control,
-                                  ),
-                                ],
-                                if (widget.body != null) ...[
-                                  if (widget.title != null ||
-                                      widget.subtitle != null)
-                                    const SizedBox(height: 6),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: widget.body!,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (control != null && !stacked) ...[
-                            const SizedBox(width: 12),
-                            control,
-                          ],
-                        ],
+                        ),
                       ),
-                      if (widget.footer != null) ...[
-                        const SizedBox(height: 10),
-                        widget.footer!,
+                      if (control != null && !stacked) ...[
+                        const SizedBox(width: 12),
+                        control,
                       ],
                     ],
                   ),
-                ),
+                  if (widget.footer != null) ...[
+                    const SizedBox(height: 10),
+                    widget.footer!,
+                  ],
+                ],
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -402,8 +411,14 @@ class SettingsGroupItem extends ConsumerWidget {
 class SettingsGroup extends ConsumerWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry? padding;
+  final int? crossAxisCount;
 
-  const SettingsGroup({super.key, required this.children, this.padding});
+  const SettingsGroup({
+    super.key,
+    required this.children,
+    this.padding,
+    this.crossAxisCount,
+  });
 
   _Position _positionOf(int index) {
     if (children.length == 1) return _Position.single;
@@ -412,11 +427,63 @@ class SettingsGroup extends ConsumerWidget {
     return _Position.middle;
   }
 
+  BorderRadius _bentoRadius({
+    required int rowIndex,
+    required int rowCount,
+    required int colIndex,
+    required int colCount,
+  }) {
+    final isTop = rowIndex == 0;
+    final isBottom = rowIndex == rowCount - 1;
+    final isLeft = colIndex == 0;
+    final isRight = colIndex == colCount - 1;
+    const outer = Radius.circular(_outerRadius);
+    const inner = Radius.circular(_innerRadius);
+    return BorderRadius.only(
+      topLeft: (isTop && isLeft) ? outer : inner,
+      topRight: (isTop && isRight) ? outer : inner,
+      bottomLeft: (isBottom && isLeft) ? outer : inner,
+      bottomRight: (isBottom && isRight) ? outer : inner,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (children.isEmpty) return const SizedBox.shrink();
     final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
+    final width = MediaQuery.sizeOf(context).width;
+    final cols =
+        crossAxisCount ??
+        (width >= 960 && children.length >= 3
+            ? 3
+            : (width >= 560 && children.length >= 2 ? 2 : 1));
+
+    if (cols <= 1) {
+      return _SettingsStyleScope(
+        style: style,
+        child: Padding(
+          padding: padding ?? _sectionPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0 && !isClassic) const SizedBox(height: _groupGap),
+                _GroupPosition(position: _positionOf(i), child: children[i]),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    final rows = <List<Widget>>[];
+    for (var i = 0; i < children.length; i += cols) {
+      final end = (i + cols > children.length) ? children.length : i + cols;
+      rows.add(children.sublist(i, end));
+    }
+    final gap = isClassic ? 6.0 : _groupGap;
 
     return _SettingsStyleScope(
       style: style,
@@ -426,9 +493,31 @@ class SettingsGroup extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0 && !isClassic) const SizedBox(height: _groupGap),
-              _GroupPosition(position: _positionOf(i), child: children[i]),
+            for (var r = 0; r < rows.length; r++) ...[
+              if (r > 0) SizedBox(height: gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < rows[r].length; c++) ...[
+                      if (c > 0) SizedBox(width: gap),
+                      Expanded(
+                        child: _GroupPosition(
+                          position: _Position.single,
+                          columns: rows[r].length,
+                          customRadius: _bentoRadius(
+                            rowIndex: r,
+                            rowCount: rows.length,
+                            colIndex: c,
+                            colCount: rows[r].length,
+                          ),
+                          child: rows[r][c],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ],
         ),
@@ -482,6 +571,117 @@ class SettingsSection extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class SettingsGridSection extends ConsumerWidget {
+  final String title;
+  final String? subtitle;
+  final List<List<AppCardGridItem>>? rows;
+  final List<AppCardGridItem>? items;
+  final int crossAxisCount;
+
+  const SettingsGridSection({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.rows,
+    this.items,
+    this.crossAxisCount = 2,
+  }) : assert(
+         (rows != null) ^ (items != null),
+         'Provide either rows or items, not both.',
+       );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final isClassic = style == SettingsStyle.classic;
+
+    final grid = rows != null
+        ? AppCardGrid(padding: _sectionPadding, rows: rows!)
+        : AppCardGrid.count(
+            padding: _sectionPadding,
+            crossAxisCount: crossAxisCount,
+            items: items!,
+          );
+
+    return _SettingsStyleScope(
+      style: style,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: isClassic
+                ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
+                : _headerPadding,
+            child: Text(title, style: _sectionLabelStyle(colors)),
+          ),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: _subtitle(colors, subtitle),
+            ),
+          grid,
+          SizedBox(height: isClassic ? 10 : 14),
+        ],
+      ),
+    );
+  }
+}
+
+class SettingsGridTile extends StatelessWidget {
+  final IconData? icon;
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const SettingsGridTile({
+    super.key,
+    this.icon,
+    this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            if (leading != null)
+              leading!
+            else if (icon != null)
+              SettingsIconBadge(icon: icon),
+            const Spacer(),
+            trailing ??
+                Icon(
+                  Icons.north_east_rounded,
+                  size: 16,
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _title(colors, title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          _subtitle(
+            colors,
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          )!,
+        ],
+      ],
     );
   }
 }

@@ -75,10 +75,15 @@ class ShellBar extends StatelessWidget {
   }) {
     final gap = container.itemSpacing ?? 8.0;
     final built = <Widget>[];
+    ShellItem? prevItem;
     for (final item in container.items) {
       var widget = itemBuilder(context, item, vertical: vertical);
       if (widget != null) {
-        if (built.isNotEmpty) {
+        final isProfileGreetingPair =
+            !vertical &&
+            prevItem == ShellItem.profile &&
+            item == ShellItem.greeting;
+        if (built.isNotEmpty && !isProfileGreetingPair) {
           built.add(
             SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
           );
@@ -90,6 +95,7 @@ class ShellBar extends StatelessWidget {
           widget = Flexible(fit: FlexFit.loose, child: widget);
         }
         built.add(widget);
+        prevItem = item;
       }
     }
     return built;
@@ -135,17 +141,77 @@ class ShellBar extends StatelessWidget {
     );
   }
 
-  bool _isAdaptiveContainer(ShellContainer container, {required bool vertical}) =>
-      container.has(ShellItem.actions) ||
-      (!vertical && container.has(ShellItem.greeting));
-
   Widget _buildBarLayout(
     BuildContext context, {
     required bool vertical,
     required double availableExtent,
   }) {
-    final islands = <Widget>[];
+    final lanes = <List<ShellContainer>>[];
     for (final container in config.containers) {
+      if (container.breakBefore && lanes.isNotEmpty) {
+        lanes.add([container]);
+      } else if (lanes.isEmpty) {
+        lanes.add([container]);
+      } else {
+        lanes.last.add(container);
+      }
+    }
+
+    final builtLanes = <Widget>[];
+    for (final lane in lanes) {
+      final w = _buildLaneLayout(
+        context,
+        lane,
+        vertical: vertical,
+        availableExtent: availableExtent,
+      );
+      if (w != null) builtLanes.add(w);
+    }
+
+    if (builtLanes.isEmpty) return const SizedBox.shrink();
+    if (builtLanes.length == 1) return builtLanes.first;
+
+    final reverseEdge =
+        effectiveEdge == ShellEdge.bottom || effectiveEdge == ShellEdge.right;
+    final scaleAlignment = switch (effectiveEdge) {
+      ShellEdge.bottom => Alignment.bottomCenter,
+      ShellEdge.top => Alignment.topCenter,
+      ShellEdge.left => Alignment.centerLeft,
+      ShellEdge.right => Alignment.centerRight,
+      ShellEdge.auto => Alignment.center,
+    };
+
+    final spacedLanes = <Widget>[
+      for (var i = 0; i < builtLanes.length; i++) ...[
+        if (i > 0) SizedBox(width: vertical ? 6 : 0, height: vertical ? 0 : 6),
+        Builder(
+          builder: (_) {
+            final level = reverseEdge ? (builtLanes.length - 1 - i) : i;
+            final laneScale = (1.0 - 0.15 * level).clamp(0.55, 1.0);
+            if (laneScale == 1.0) return builtLanes[i];
+            return Transform.scale(
+              scale: laneScale,
+              alignment: scaleAlignment,
+              child: builtLanes[i],
+            );
+          },
+        ),
+      ],
+    ];
+
+    return vertical
+        ? Row(mainAxisSize: MainAxisSize.min, children: spacedLanes)
+        : Column(mainAxisSize: MainAxisSize.min, children: spacedLanes);
+  }
+
+  Widget? _buildLaneLayout(
+    BuildContext context,
+    List<ShellContainer> laneContainers, {
+    required bool vertical,
+    required double availableExtent,
+  }) {
+    final islands = <Widget>[];
+    for (final container in laneContainers) {
       final items = _buildContainerItems(
         context,
         container,
@@ -160,13 +226,18 @@ class ShellBar extends StatelessWidget {
             : Row(mainAxisSize: MainAxisSize.min, children: items),
         vertical: vertical,
       );
-      if (_isAdaptiveContainer(container, vertical: vertical)) {
-        island = Flexible(fit: FlexFit.loose, child: island);
+      if (!vertical && container.has(ShellItem.greeting)) {
+        island = ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: (availableExtent * 0.55).clamp(110.0, 280.0),
+          ),
+          child: island,
+        );
       }
       islands.add(island);
     }
 
-    if (islands.isEmpty) return const SizedBox.shrink();
+    if (islands.isEmpty) return null;
 
     final mainAlign = switch (config.alignment) {
       ShellBarAlignment.start => MainAxisAlignment.start,
@@ -183,18 +254,14 @@ class ShellBar extends StatelessWidget {
       ],
     ];
 
-    final constrainedExtent = availableExtent < 400 ? 400.0 : availableExtent;
-
     if (vertical) {
       return SingleChildScrollView(
         scrollDirection: Axis.vertical,
         physics: const BouncingScrollPhysics(),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: availableExtent,
-            maxHeight: constrainedExtent,
-          ),
+          constraints: BoxConstraints(minHeight: availableExtent),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: islands.length == 1
                 ? MainAxisAlignment.center
@@ -209,11 +276,9 @@ class ShellBar extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: availableExtent,
-          maxWidth: constrainedExtent,
-        ),
+        constraints: BoxConstraints(minWidth: availableExtent),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: islands.length == 1
               ? (config.alignment == ShellBarAlignment.spaceBetween
                     ? MainAxisAlignment.center

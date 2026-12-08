@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class MediaInfo {
   final String title;
@@ -74,24 +74,18 @@ class MediaInfo {
 
 MediaInfo? parseMediaInfoString(String jsonString) {
   try {
-    String cleanString = jsonString.replaceAll(r'\"', '"');
-
+    final cleanString = jsonString.replaceAll(r'\"', '"');
     final Map<String, dynamic> data = jsonDecode(cleanString);
-
     return MediaInfo.fromMap(data);
-  } catch (e) {
+  } catch (_) {
     return null;
   }
 }
 
-extension DEpisodeX on DEpisode {
-  MediaInfo? toMediaInfo() {
-    return parseMediaInfoString(url ?? '{}');
-  }
+extension MediaEpisodeX on fw.MediaEpisode {
+  MediaInfo? toMediaInfo() => parseMediaInfoString(url);
 }
 
-extension DMediaX on DMedia {
-  MediaInfo? toMediaInfo() {
-    return parseMediaInfoString(url ?? '{}');
-  }
+extension MediaItemX on fw.MediaItem {
+  MediaInfo? toMediaInfo() => parseMediaInfoString(url);
 }

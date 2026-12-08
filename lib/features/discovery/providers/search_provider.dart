@@ -6,6 +6,7 @@ import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.da
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/source_engine/adapters/base_source_adapter.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -283,7 +284,8 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
     final genres = arg.genres;
     final tags = arg.tags;
 
-    if (arg.query.isEmpty && genres.isEmpty && tags.isEmpty) {
+    if (arg.query.isEmpty && genres.isEmpty && tags.isEmpty && arg.filters.isEmpty) {
+      var anyHasNextPage = false;
       final futures = targetSources.map((info) async {
         try {
           final source = arg.type.usesAnimeSources
@@ -295,6 +297,9 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
           } catch (_) {}
           if (items.isEmpty) {
             items = await source.search('', arg.type, page: page);
+          }
+          if (source is BaseSourceAdapter && source.lastHasNextPage) {
+            anyHasNextPage = true;
           }
           return _applySourceFilters(items);
         } catch (_) {
@@ -308,23 +313,28 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
 
       return PaginatedResult(
         items: merged,
-        hasNextPage: merged.isNotEmpty && merged.length >= 8,
+        hasNextPage: merged.isNotEmpty && (anyHasNextPage || merged.length >= 8),
       );
     }
 
+    var anyHasNextPage = false;
     final futures = targetSources.map((info) async {
       try {
         final source = arg.type.usesAnimeSources
             ? ref.read(animeSourceProvider(info))
             : ref.read(mangaSourceProvider(info));
         final allFilterValues = arg.filters.values.expand((v) => v).toList();
-        return await source.search(
+        final items = await source.search(
           arg.query,
           arg.type,
           page: page,
-          genres: allFilterValues,
+          genres: [...genres, ...allFilterValues],
           tags: tags,
         );
+        if (source is BaseSourceAdapter && source.lastHasNextPage) {
+          anyHasNextPage = true;
+        }
+        return items;
       } catch (_) {
         return <UnifiedMedia>[];
       }
@@ -336,7 +346,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
 
     return PaginatedResult(
       items: merged,
-      hasNextPage: merged.isNotEmpty && merged.length >= 8,
+      hasNextPage: merged.isNotEmpty && (anyHasNextPage || merged.length >= 8),
     );
   }
 

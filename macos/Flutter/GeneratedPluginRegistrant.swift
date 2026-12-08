@@ -15,7 +15,6 @@ import flutter_qjs
 import flutter_secure_storage_darwin
 import flutter_timezone
 import isar_community_flutter_libs
-import anymex_extension_runtime_bridge
 import local_auth_darwin
 import open_file_mac
 import package_info_plus
@@ -44,7 +43,6 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   FlutterSecureStorageDarwinPlugin.register(with: registry.registrar(forPlugin: "FlutterSecureStorageDarwinPlugin"))
   FlutterTimezonePlugin.register(with: registry.registrar(forPlugin: "FlutterTimezonePlugin"))
   IsarFlutterLibsPlugin.register(with: registry.registrar(forPlugin: "IsarFlutterLibsPlugin"))
-  AnymexExtensionRuntimeBridgePlugin.register(with: registry.registrar(forPlugin: "AnymexExtensionRuntimeBridgePlugin"))
   LocalAuthPlugin.register(with: registry.registrar(forPlugin: "LocalAuthPlugin"))
   OpenFilePlugin.register(with: registry.registrar(forPlugin: "OpenFilePlugin"))
   FPPPackageInfoPlusPlugin.register(with: registry.registrar(forPlugin: "FPPPackageInfoPlusPlugin"))

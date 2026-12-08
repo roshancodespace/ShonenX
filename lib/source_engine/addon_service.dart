@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/addon_info.dart';
 
 class AddonNotInstalledException implements Exception {
@@ -16,19 +16,15 @@ class AddonNotInstalledException implements Exception {
 }
 
 class AddonService {
-  bridge.AddonManager get _bridgeManager {
-    if (Get.isRegistered<bridge.AddonManager>()) {
-      return Get.find<bridge.AddonManager>();
-    }
-    return Get.put<bridge.AddonManager>(bridge.AddonManager());
-  }
+  fw.AddonManager? get _manager =>
+      ShonenXExtensionService.instance?.framework.addons;
 
   bool isTorrentUrl(String url) => DownloadUrlHelper.isTorrent(url);
 
   Future<bool> isAddonInstalled(String addonId) async {
-    final addon = _bridgeManager.byId(addonId);
+    final addon = _manager?.byId(addonId);
     if (addon == null) return false;
-    return await addon.isInstalled();
+    return addon.isInstalled();
   }
 
   Future<String> resolveTorrentStream({
@@ -36,46 +32,39 @@ class AddonService {
     String? episode,
     String? title,
   }) async {
-    final addon = _bridgeManager.byId('torrserver');
-    if (addon == null || addon is! bridge.TorrServerAddon) {
+    final addon = _manager?.byId('torrserver');
+    if (addon is! fw.TorrServerAddon) {
       throw const AddonNotInstalledException(
-        'TorrServer addon is not registered in the addon manager.',
+        'TorrServer addon is not registered in extension_framework.',
       );
     }
 
-    final installed = await addon.isInstalled();
-    if (!installed) {
+    if (!await addon.isInstalled()) {
       throw const AddonNotInstalledException(
         'TorrServer addon is required to play torrent streams. Please install it in Settings > Addons.',
       );
     }
 
-    return await addon.startStream(url: url, title: title, episode: episode);
+    return addon.startStream(url: url, title: title, episode: episode);
   }
 
   Future<void> stopTorrentStream() async {
     try {
-      final addon = _bridgeManager.byId('torrserver');
-      if (addon is bridge.TorrServerAddon) {
-        await addon.stopStream();
+      final addon = _manager?.byId('torrserver');
+      if (addon is fw.TorrServerAddon) {
+        await addon.stop();
       }
     } catch (_) {}
   }
 }
 
-final addonServiceProvider = Provider<AddonService>((ref) {
-  return AddonService();
-});
+final addonServiceProvider = Provider<AddonService>((ref) => AddonService());
 
 class AddonListNotifier extends Notifier<List<AddonInfo>> {
-  final List<StreamSubscription> _subscriptions = [];
+  final List<StreamSubscription<fw.AddonState>> _subscriptions = [];
 
-  bridge.AddonManager get _bridgeManager {
-    if (Get.isRegistered<bridge.AddonManager>()) {
-      return Get.find<bridge.AddonManager>();
-    }
-    return Get.put<bridge.AddonManager>(bridge.AddonManager());
-  }
+  fw.AddonManager? get _manager =>
+      ShonenXExtensionService.instance?.framework.addons;
 
   @override
   List<AddonInfo> build() {
@@ -86,87 +75,76 @@ class AddonListNotifier extends Notifier<List<AddonInfo>> {
       _subscriptions.clear();
     });
 
-    _bindListeners();
-    return _mapAddons();
-  }
+    final manager = _manager;
+    if (manager == null) return const [];
 
-  void _bindListeners() {
-    for (final sub in _subscriptions) {
-      sub.cancel();
+    for (final addon in manager.all) {
+      _subscriptions.add(addon.stateStream.listen((_) => _syncState()));
     }
-    _subscriptions.clear();
-
-    for (final addon in _bridgeManager.addons) {
-      _subscriptions.add(addon.installed.listen((_) => _syncState()));
-      _subscriptions.add(addon.downloading.listen((_) => _syncState()));
-      _subscriptions.add(addon.progress.listen((_) => _syncState()));
-      _subscriptions.add(addon.hasUpdate.listen((_) => _syncState()));
-
-      addon
-          .isInstalled()
-          .then((val) {
-            addon.installed.value = val;
-            _syncState();
-          })
-          .catchError((_) {});
-    }
+    return _mapAddons(manager.all);
   }
 
-  void _syncState() {
-    state = _mapAddons();
-  }
-
-  List<AddonInfo> _mapAddons() {
-    return _bridgeManager.addons.map((addon) {
+  List<AddonInfo> _mapAddons(List<fw.FrameworkAddon> addons) {
+    return addons.map((addon) {
+      final s = addon.state;
       return AddonInfo(
         id: addon.id,
         name: addon.name,
-        description: _getDescription(addon.id),
-        icon: addon.icon,
-        isInstalled: addon.installed.value,
-        isDownloading: addon.downloading.value,
-        downloadProgress: addon.progress.value,
-        hasUpdate: addon.hasUpdate.value,
+        description: addon.description,
+        icon: addon.id == 'torrserver'
+            ? Icons.downloading_rounded
+            : Icons.extension_rounded,
+        isInstalled: s.isInstalled,
+        isDownloading: s.isDownloading,
+        downloadProgress: s.progress,
+        hasUpdate: s.hasUpdate,
       );
     }).toList();
   }
 
-  String _getDescription(String id) {
-    switch (id) {
-      case 'torrserver':
-        return 'Torrent streaming engine';
-      default:
-        return 'Helper addon';
-    }
+  void _syncState() {
+    final manager = _manager;
+    if (manager == null) return;
+    state = _mapAddons(manager.all);
   }
 
-  Future<void> install(String id) async {
-    final addon = _bridgeManager.byId(id);
+  Future<void> refresh() async {
+    final manager = _manager;
+    if (manager == null) return;
+    for (final addon in manager.all) {
+      await addon.isInstalled();
+    }
+    _syncState();
+  }
+
+  Future<void> checkForUpdates() async {
+    final manager = _manager;
+    if (manager == null) return;
+    await manager.checkForUpdates();
+    _syncState();
+  }
+
+  Future<void> install(String addonId) async {
+    final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.install();
     _syncState();
   }
 
-  Future<void> uninstall(String id) async {
-    final addon = _bridgeManager.byId(id);
+  Future<void> uninstall(String addonId) async {
+    final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.uninstall();
     _syncState();
   }
 
-  Future<void> update(String id) async {
-    final addon = _bridgeManager.byId(id);
+  Future<void> update(String addonId) async {
+    final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.update();
     _syncState();
   }
-
-  Future<void> checkForUpdates() async {
-    await _bridgeManager.checkForUpdates();
-    _syncState();
-  }
 }
 
-final addonListProvider = NotifierProvider<AddonListNotifier, List<AddonInfo>>(
-  AddonListNotifier.new,
-);
+final addonListProvider =
+    NotifierProvider<AddonListNotifier, List<AddonInfo>>(AddonListNotifier.new);

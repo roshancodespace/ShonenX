@@ -3,6 +3,7 @@ import 'package:shonenx/source_engine/source_registry.dart';
 
 extension SourceInvalidation on Ref {
   void invalidateAllSources() {
+    read(extensionCatalogVersionProvider.notifier).bump();
     invalidate(extensionManagerProvider);
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);
@@ -13,6 +14,7 @@ extension SourceInvalidation on Ref {
 
 extension WidgetSourceInvalidation on WidgetRef {
   void invalidateAllSources() {
+    read(extensionCatalogVersionProvider.notifier).bump();
     invalidate(extensionManagerProvider);
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);

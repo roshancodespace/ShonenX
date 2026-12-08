@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:anymex_extension_runtime_bridge/Settings/KvStore.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
-import 'package:isar_community/isar.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 
 class ExtRepo {
   final String name;
@@ -20,14 +17,14 @@ final extensionAdapterProvider = Provider<ExtensionAdapter>(
   (ref) => ExtensionAdapter(),
 );
 
-final activeExtReposProvider = Provider<List<ExtRepo>>((ref) {
+final activeExtReposProvider = FutureProvider<List<ExtRepo>>((ref) async {
   final adapter = ref.watch(extensionAdapterProvider);
   return adapter.getAllRepos();
 });
 
 class ExtensionAdapter {
-  bridge.ExtensionManager get _bridgeManager =>
-      Get.find<bridge.ExtensionManager>();
+  fw.ExtensionFramework? get _framework =>
+      ShonenXExtensionService.instance?.framework;
 
   static final _log = AppLogger.scope('ExtensionAdapter');
 
@@ -166,24 +163,22 @@ class ExtensionAdapter {
 
   // --- Repo CRUD ---
 
-  List<ExtRepo> getAllRepos() {
+  Future<List<ExtRepo>> getAllRepos() async {
+    final fwInstance = _framework;
+    if (fwInstance == null) return const [];
     final seen = <String>{};
     final repos = <ExtRepo>[];
 
-    for (final m in _bridgeManager.managers) {
-      final mId = m.id.replaceAll('-desktop', '');
-
-      for (final type in bridge.ItemType.values) {
-        for (final r in m.getReposRx(type).value) {
-          if (seen.add(repoKey(r.url))) {
-            repos.add(
-              ExtRepo(
-                name: extractRepoDisplayName(r.url, r.name),
-                url: r.url,
-                managerId: r.managerId ?? mId,
-              ),
-            );
-          }
+    for (final engine in fwInstance.engines.supported) {
+      for (final r in await engine.getRepositories()) {
+        if (seen.add(repoKey(r.url))) {
+          repos.add(
+            ExtRepo(
+              name: extractRepoDisplayName(r.url, r.name),
+              url: r.url,
+              managerId: r.engineId,
+            ),
+          );
         }
       }
     }
@@ -194,32 +189,23 @@ class ExtensionAdapter {
   Future<bool> addRepo(
     String url,
     String engineId,
-    bridge.ItemType type,
+    fw.MediaType type,
   ) async {
     final normalizedUrl = normalizeRepoUrl(url, engineId);
-    final manager = _resolveManager(engineId);
+    final engine = _resolveManager(engineId);
 
-    if (manager == null) {
+    if (engine == null) {
       final name = _getEngineDisplayName(engineId);
-      throw Exception(
-        '$name engine is not initialized. '
-        'On desktop, please ensure the AnymeX Runtime Host is downloaded and ready.',
-      );
+      throw Exception('$name engine is not initialized.');
     }
 
     try {
-      await manager.addRepo(normalizedUrl, type);
+      await engine.addRepository(normalizedUrl, mediaTypes: {type});
       return true;
     } catch (e, st) {
       _log
           .child('addRepo')
           .e('Failed to add $normalizedUrl to $engineId', e, st);
-      if (e.toString().contains('Failed to fetch repo')) {
-        throw Exception(
-          'Failed to fetch repository from $normalizedUrl. '
-          'Please verify the URL is valid and accessible.',
-        );
-      }
       rethrow;
     }
   }
@@ -227,28 +213,17 @@ class ExtensionAdapter {
   Future<bool> removeRepo(
     String url,
     String engineId, [
-    bridge.ItemType? type,
+    fw.MediaType? type,
   ]) async {
-    final manager = _resolveManager(engineId);
-    if (manager == null) {
-      _log.child('removeRepo').w('Manager not found for $engineId');
+    final engine = _resolveManager(engineId);
+    if (engine == null) {
+      _log.child('removeRepo').w('Engine not found for $engineId');
       return false;
     }
 
     final cleanUrl = url.trim();
-
     try {
-      if (type != null) {
-        await manager.removeRepo(cleanUrl, type);
-      } else {
-        // Type unknown — try each. Bridge removeRepo is safe for non-existent URLs.
-        for (final t in bridge.ItemType.values) {
-          final repos = manager.getReposRx(t).value;
-          if (repos.any((r) => repoKey(r.url) == repoKey(cleanUrl))) {
-            await manager.removeRepo(cleanUrl, t);
-          }
-        }
-      }
+      await engine.removeRepository(cleanUrl);
       return true;
     } catch (e, st) {
       _log.child('removeRepo').e('Failed to remove $url from $engineId', e, st);
@@ -257,93 +232,65 @@ class ExtensionAdapter {
   }
 
   Future<void> clearAllRepos() async {
-    for (final m in _bridgeManager.managers) {
-      for (final type in bridge.ItemType.values) {
-        final repos = List.of(m.getReposRx(type).value);
-        for (final r in repos) {
-          try {
-            await m.removeRepo(r.url, type);
-          } catch (e) {
-            _log.child('clearAllRepos').w('Failed to remove ${r.url}: $e');
-          }
-        }
-        // Ensure Rx is empty even if removeRepo didn't clear it fully.
-        m.getReposRx(type).value = const [];
+    final fwInstance = _framework;
+    if (fwInstance == null) return;
+    for (final engine in fwInstance.engines.supported) {
+      final repos = await engine.getRepositories();
+      for (final r in repos) {
         try {
-          m.getAvailableRx(type).value = const [];
-          m.getRawAvailableRx(type).value = const [];
-        } catch (_) {}
+          await engine.removeRepository(r.url);
+        } catch (e) {
+          _log.child('clearAllRepos').w('Failed to remove ${r.url}: $e');
+        }
       }
     }
   }
 
   Future<void> uninstallAllExtensions() async {
-    for (final m in _bridgeManager.managers) {
-      for (final type in bridge.ItemType.values) {
-        final installed = List.of(m.getInstalledRx(type).value);
-        for (final source in installed) {
-          try {
-            await m.uninstallSource(source);
-          } catch (e) {
-            _log
-                .child('uninstallAllExtensions')
-                .w('Failed to uninstall ${source.name}: $e');
-          }
+    final fwInstance = _framework;
+    if (fwInstance == null) return;
+    for (final engine in fwInstance.engines.supported) {
+      final installed = await engine.fetchInstalled();
+      for (final source in installed) {
+        try {
+          await engine.uninstall(source);
+        } catch (e) {
+          _log
+              .child('uninstallAllExtensions')
+              .w('Failed to uninstall ${source.name}: $e');
         }
-        m.getInstalledRx(type).value = const [];
       }
     }
+    await ShonenXExtensionService.instance?.refreshInstalledSources();
   }
 
   Future<void> resetExtensionPreferencesAndCache() async {
-    try {
-      final isar = bridge.AnymeXExtensionBridge.context.isar;
-      await isar.writeTxn(() async {
-        final allEntries = await isar.kvEntrys.where().findAll();
-        final toDelete = allEntries
-            .where(
-              (e) =>
-                  e.key.startsWith('sourcePrefs_') ||
-                  e.key.startsWith('cs_meta_') ||
-                  e.key.startsWith('desktop_cs_meta_') ||
-                  e.key.startsWith('desktop_ext_version_') ||
-                  e.key.startsWith('desktop_ext_icon_'),
-            )
-            .map((e) => e.id)
-            .toList();
-        await isar.kvEntrys.deleteAll(toDelete);
-      });
-    } catch (e, st) {
-      _log
-          .child('resetExtensionPreferencesAndCache')
-          .e('Failed to clear Isar entries', e, st);
-    }
-
-    for (final m in _bridgeManager.managers) {
+    final fwInstance = _framework;
+    if (fwInstance == null) return;
+    await fwInstance.storage.clear();
+    for (final engine in fwInstance.engines.supported) {
       try {
-        if (m.supportsAnime) unawaited(m.fetchAnimeExtensions());
-        if (m.supportsManga) unawaited(m.fetchMangaExtensions());
-        if (m.supportsNovel) unawaited(m.fetchNovelExtensions());
+        unawaited(engine.fetchAvailable(forceRefresh: true));
       } catch (e) {
         _log
             .child('resetExtensionPreferencesAndCache')
-            .w('Re-fetch failed for ${m.id}: $e');
+            .w('Re-fetch failed for ${engine.id}: $e');
       }
     }
   }
 
   // --- Internals ---
 
-  bridge.Extension? _resolveManager(String engineId) {
-    return _bridgeManager.findById(engineId) ??
-        _bridgeManager.findById('$engineId-desktop');
+  fw.ExtensionEngine? _resolveManager(String engineId) {
+    final clean = engineId.replaceAll('-desktop', '');
+    return _framework?.engines.find(clean);
   }
 
   String _getEngineDisplayName(String id) {
     final clean = id.replaceAll('-desktop', '').toLowerCase();
     return switch (clean) {
-      'mangayomi' => 'Mangayomi',
-      'aniyomi' => 'Tachiyomi / Aniyomi',
+      'mihon' => 'Mihon / Tachiyomi',
+      'aniyomi' => 'Aniyomi',
       'cloudstream' => 'CloudStream',
       'kotatsu' => 'Kotatsu',
       'sora' => 'Sora',

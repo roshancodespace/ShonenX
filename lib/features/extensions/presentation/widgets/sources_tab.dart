@@ -1,12 +1,9 @@
 import 'dart:io';
 
-import 'package:anymex_extension_runtime_bridge/Services/Aniyomi/Models/Source.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/source_settings_sheet.dart';
@@ -469,7 +466,8 @@ class _GroupHeaderTile extends ConsumerWidget {
                       : IconButton(
                           onPressed: () {
                             if (Platform.isAndroid &&
-                                source.bridgeSource is ASource) {
+                                (source.bridgeSource?.engineId == 'aniyomi' ||
+                                    source.bridgeSource?.engineId == 'mihon')) {
                               showInstallMethodSheet(
                                 context,
                                 source,
@@ -614,11 +612,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         widget.engineFilter == 'Tachiyomi' ||
         widget.engineFilter == 'CloudStream' ||
         widget.engineFilter == 'Kotatsu';
-    if (isBridgeFilter &&
-        !bridge.AnymeXRuntimeBridge.controller.isReady.value) {
-      final loaded = await bridge.AnymeXRuntimeBridge.isLoaded();
-      if (!loaded) {
-        await bridge.AnymeXRuntimeBridge.checkAndInitialize();
+    final jvm = ShonenXExtensionService.instance?.framework.runtimes.find('jvm');
+    if (isBridgeFilter && jvm != null && !jvm.status.isReady) {
+      if (await jvm.isAvailable()) {
+        await jvm.initialize();
       }
     }
   }
@@ -663,35 +660,38 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         error: (error, _) => Center(child: Text('Error: $error')),
       );
     } else {
-      return Obx(() {
-        final animeSources =
-            ref.watch(availableAnimeSourcesProvider).value ?? [];
-        final mangaSources =
-            ref.watch(availableMangaSourcesProvider).value ?? [];
-        final novelSources =
-            ref.watch(availableNovelSourcesProvider).value ?? [];
-        final enabledManagers = ref.watch(enabledExtensionManagersProvider);
+      ref.watch(extensionCatalogVersionProvider);
+      final animeSources =
+          ref.watch(availableAnimeSourcesProvider).value ?? [];
+      final mangaSources =
+          ref.watch(availableMangaSourcesProvider).value ?? [];
+      final novelSources =
+          ref.watch(availableNovelSourcesProvider).value ?? [];
+      final enabledManagers = ref.watch(enabledExtensionManagersProvider);
 
-        final unified = ExtensionsService.getFilteredSources(
-          type: widget.type,
-          isInstalled: false,
-          engineFilter: widget.engineFilter,
-          searchQuery: widget.searchQuery,
-          langFilter: widget.langFilter,
-          animeSources: animeSources,
-          mangaSources: mangaSources,
-          novelSources: novelSources,
-          enabledManagers: enabledManagers.toList(),
-        );
-        return _buildContent(context, unified);
-      });
+      final unified = ExtensionsService.getFilteredSources(
+        type: widget.type,
+        isInstalled: false,
+        engineFilter: widget.engineFilter,
+        searchQuery: widget.searchQuery,
+        langFilter: widget.langFilter,
+        animeSources: animeSources,
+        mangaSources: mangaSources,
+        novelSources: novelSources,
+        enabledManagers: enabledManagers.toList(),
+      );
+      return _buildContent(context, unified);
     }
   }
 
   Widget _buildContent(BuildContext context, List<UnifiedSource> sources) {
     if (sources.isEmpty) {
       final isRuntimeReady =
-          bridge.AnymeXRuntimeBridge.controller.isReady.value;
+          ShonenXExtensionService.instance?.framework.runtimes
+              .find('jvm')
+              ?.status
+              .isReady ??
+          false;
       final isBridgeFilter =
           widget.engineFilter == 'Tachiyomi' ||
           widget.engineFilter == 'CloudStream' ||
@@ -762,8 +762,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           const SizedBox(width: 12),
                           OutlinedButton.icon(
                             onPressed: () async {
-                              await bridge
-                                  .AnymeXRuntimeBridge.checkAndInitialize();
+                              final jvm = ShonenXExtensionService
+                                  .instance?.framework.runtimes
+                                  .find('jvm');
+                              if (jvm != null && await jvm.isAvailable()) {
+                                await jvm.initialize();
+                              }
                               ref.invalidate(availableAnimeSourcesProvider);
                               ref.invalidate(availableMangaSourcesProvider);
                               ref.invalidate(availableNovelSourcesProvider);
@@ -1292,12 +1296,24 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   ),
                 ),
               if (!isSubItem)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () =>
-                      controller.uninstallSource(context, source, widget.type),
-                ),
+                isProcessing
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: AppProgressIndicator(
+                            type: AppProgressType.circular,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      )
+                    : IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () =>
+                            controller.uninstallSource(context, source, widget.type),
+                      ),
             ],
           ] else if (!widget.isInstalled) ...[
             isProcessing
@@ -1312,7 +1328,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 : FilledButton.tonalIcon(
                     onPressed: () {
                       if (Platform.isAndroid &&
-                          source.bridgeSource is ASource) {
+                          (source.bridgeSource?.engineId == 'aniyomi' ||
+                              source.bridgeSource?.engineId == 'mihon')) {
                         showInstallMethodSheet(context, source, controller);
                       } else {
                         controller.installSource(context, source);
@@ -1406,7 +1423,6 @@ void showInstallMethodSheet(
                   subtitle: 'Installs as a standard Android app.',
                   onTap: () {
                     Navigator.pop(context);
-                    (source.bridgeSource as ASource).isPrivate = false;
                     controller.installSource(context, source);
                   },
                 ),
@@ -1417,7 +1433,6 @@ void showInstallMethodSheet(
                       'Installs internally. Does not show up in device settings or launcher.',
                   onTap: () {
                     Navigator.pop(context);
-                    (source.bridgeSource as ASource).isPrivate = true;
                     controller.installSource(context, source);
                   },
                 ),

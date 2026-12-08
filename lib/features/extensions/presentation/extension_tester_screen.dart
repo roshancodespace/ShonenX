@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -154,22 +154,25 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
         });
 
         try {
-          final manager = ref.read(extensionManagerProvider);
+          final service = ShonenXExtensionService.instance;
           final itemType = _selectedMediaType == MediaType.ANIME
-              ? bridge.ItemType.anime
-              : bridge.ItemType.manga;
+              ? fw.MediaType.anime
+              : fw.MediaType.manga;
 
-          final installed = manager.getInstalledRx(itemType).value;
+          if (service != null) {
+            final installed = await service.framework.fetchInstalled(
+              mediaType: itemType,
+            );
+            final sourcesToUninstall = installed
+                .where((e) => failedSelectedIds.contains(e.id))
+                .toList();
+            await Future.wait(
+              sourcesToUninstall.map((e) => service.framework.uninstall(e)),
+            );
+            await service.refreshInstalledSources(mediaType: itemType);
+          }
 
-          final sourcesToUninstall = installed
-              .where((e) => failedSelectedIds.contains(e.id))
-              .toList();
-
-          await Future.wait(
-            sourcesToUninstall.map((e) => manager.uninstallSource(e)),
-          );
-
-          if (itemType == bridge.ItemType.anime) {
+          if (itemType == fw.MediaType.anime) {
             ref.invalidate(availableAnimeSourcesProvider);
           } else {
             ref.invalidate(availableMangaSourcesProvider);

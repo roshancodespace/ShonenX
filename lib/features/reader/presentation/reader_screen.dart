@@ -99,7 +99,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       } catch (_) {}
     }
     try {
-      WakelockPlus.disable();
+      WakelockPlus.disable().catchError((_) {});
     } catch (_) {}
     super.dispose();
   }
@@ -133,7 +133,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   void _tryEnableWakelock() {
     try {
       if (ref.read(readerPrefsProvider).keepScreenOn) {
-        WakelockPlus.enable();
+        WakelockPlus.enable().catchError((_) {});
       }
     } catch (_) {}
   }

@@ -76,19 +76,9 @@ public final class GeneratedPluginRegistrant {
       Log.e(TAG, "Error registering plugin flutter_web_auth_2, com.linusu.flutter_web_auth_2.FlutterWebAuth2Plugin", e);
     }
     try {
-      flutterEngine.getPlugins().add(new com.zaihui.installplugin.InstallPlugin());
-    } catch (Exception e) {
-      Log.e(TAG, "Error registering plugin install_plugin, com.zaihui.installplugin.InstallPlugin", e);
-    }
-    try {
       flutterEngine.getPlugins().add(new dev.isar.isar_flutter_libs.IsarFlutterLibsPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin isar_community_flutter_libs, dev.isar.isar_flutter_libs.IsarFlutterLibsPlugin", e);
-    }
-    try {
-      flutterEngine.getPlugins().add(new com.ryan.runtimebridge.AnymexExtensionRuntimeBridgePlugin());
-    } catch (Exception e) {
-      Log.e(TAG, "Error registering plugin anymex_extension_runtime_bridge, com.ryan.runtimebridge.AnymexExtensionRuntimeBridgePlugin", e);
     }
     try {
       flutterEngine.getPlugins().add(new com.github.dart_lang.jni.JniPlugin());
@@ -144,6 +134,11 @@ public final class GeneratedPluginRegistrant {
       flutterEngine.getPlugins().add(new io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin shared_preferences_android, io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin", e);
+    }
+    try {
+      flutterEngine.getPlugins().add(new dev.shonenx.extension_framework.ExtensionFrameworkPlugin());
+    } catch (Exception e) {
+      Log.e(TAG, "Error registering plugin shonenx_extension_runtime, dev.shonenx.extension_framework.ExtensionFrameworkPlugin", e);
     }
     try {
       flutterEngine.getPlugins().add(new com.tekartik.sqflite.SqflitePlugin());

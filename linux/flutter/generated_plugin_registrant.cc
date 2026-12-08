@@ -12,7 +12,6 @@
 #include <flutter_qjs/flutter_qjs_plugin.h>
 #include <flutter_timezone/flutter_timezone_plugin.h>
 #include <isar_community_flutter_libs/isar_flutter_libs_plugin.h>
-#include <anymex_extension_runtime_bridge/anymex_extension_runtime_bridge_plugin.h>
 #include <open_file_linux/open_file_linux_plugin.h>
 #include <screen_retriever_linux/screen_retriever_linux_plugin.h>
 #include <url_launcher_linux/url_launcher_plugin.h>
@@ -41,9 +40,6 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) isar_community_flutter_libs_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "IsarFlutterLibsPlugin");
   isar_flutter_libs_plugin_register_with_registrar(isar_community_flutter_libs_registrar);
-  g_autoptr(FlPluginRegistrar) anymex_extension_runtime_bridge_registrar =
-      fl_plugin_registry_get_registrar_for_plugin(registry, "AnymexExtensionRuntimeBridgePlugin");
-  anymex_extension_runtime_bridge_plugin_register_with_registrar(anymex_extension_runtime_bridge_registrar);
   g_autoptr(FlPluginRegistrar) open_file_linux_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "OpenFileLinuxPlugin");
   open_file_linux_plugin_register_with_registrar(open_file_linux_registrar);

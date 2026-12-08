@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 
 final sessionManagerProvider = Provider<SessionManager>(
   (ref) => SessionManager(),
@@ -202,20 +201,17 @@ class SessionManager {
     return null;
   }
 
-  /// Injects cookies and user-agent into AnymeXRuntimeBridge memory maps.
+  /// Injects cookies and user-agent into the extension framework network manager.
   void _syncHostToBridge(String host, String cookie, String userAgent) {
     if (host.isEmpty) return;
-    final cleanHost = host.startsWith('www.') ? host.substring(4) : host;
-    final withWww = 'www.$cleanHost';
-
-    final targets = <String>{host, cleanHost, withWww};
-    for (final target in targets) {
-      if (cookie.isNotEmpty) {
-        bridge.AnymeXRuntimeBridge.cookiesMap[target] = cookie;
-      }
-      if (userAgent.isNotEmpty) {
-        bridge.AnymeXRuntimeBridge.userAgentMap[target] = userAgent;
-      }
+    final network = ShonenXExtensionService.instance?.framework.network;
+    if (network == null) return;
+    final origin = 'https://$host';
+    if (cookie.isNotEmpty) {
+      unawaited(network.setCookies(origin, cookie));
+    }
+    if (userAgent.isNotEmpty) {
+      unawaited(network.setUserAgent(origin, userAgent));
     }
   }
 
@@ -231,18 +227,19 @@ class SessionManager {
     String cookie,
     String userAgent,
   ) async {
-    if (!bridge.AnymeXRuntimeBridge.controller.isReady.value || host.isEmpty) {
+    final network = ShonenXExtensionService.instance?.framework.network;
+    if (network == null || host.isEmpty) {
       return;
     }
     final origin = 'https://$host';
     try {
       if (cookie.isNotEmpty) {
-        await bridge.AnymeXRuntimeBridge.setCookies(origin, cookie);
+        await network.setCookies(origin, cookie);
       }
       if (userAgent.isNotEmpty) {
-        await bridge.AnymeXRuntimeBridge.setUserAgent(origin, userAgent);
+        await network.setUserAgent(origin, userAgent);
       }
-      _log.d('Pushed cookies & UA to native extension runtime for $origin');
+      _log.d('Pushed cookies & UA to extension framework for $origin');
     } catch (e) {
       _log.w('Failed to push to native extension runtime for $origin: $e');
     }
@@ -347,13 +344,11 @@ class SessionManager {
     _sessions.remove(cleanHost);
     _sessions.remove(withWww);
 
-    bridge.AnymeXRuntimeBridge.cookiesMap.remove(host);
-    bridge.AnymeXRuntimeBridge.cookiesMap.remove(cleanHost);
-    bridge.AnymeXRuntimeBridge.cookiesMap.remove(withWww);
-
-    bridge.AnymeXRuntimeBridge.userAgentMap.remove(host);
-    bridge.AnymeXRuntimeBridge.userAgentMap.remove(cleanHost);
-    bridge.AnymeXRuntimeBridge.userAgentMap.remove(withWww);
+    unawaited(
+      ShonenXExtensionService.instance?.framework.network
+          .clearCookies('https://$host') ??
+          Future.value(),
+    );
 
     unawaited(_persistSessions());
     _log.i('Cleared session for $cleanHost');
@@ -361,8 +356,7 @@ class SessionManager {
 
   Future<void> clearAllSessions() async {
     _sessions.clear();
-    bridge.AnymeXRuntimeBridge.cookiesMap.clear();
-    bridge.AnymeXRuntimeBridge.userAgentMap.clear();
+    await ShonenXExtensionService.instance?.framework.network.clearCookies();
 
     try {
       final prefs = await SharedPreferences.getInstance();

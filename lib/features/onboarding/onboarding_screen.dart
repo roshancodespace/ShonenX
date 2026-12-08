@@ -23,8 +23,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_card_layout.dart';
@@ -1500,7 +1499,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildExtensionsPage(ThemeData theme, ColorScheme cs) {
     final inbuiltCount = ref.watch(inbuiltAnimeSourcesProvider).length;
-    final isRuntimeReady = bridge.AnymeXRuntimeBridge.controller.isReady.value;
+    final isRuntimeReady =
+        ShonenXExtensionService.instance?.framework.runtimes
+            .find('jvm')
+            ?.status
+            .isReady ??
+        false;
 
     final String description;
     if (inbuiltCount > 0) {
@@ -1548,7 +1552,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '• External Runtime Engines: Connect to Mangayomi, Aniyomi, CloudStream, Kotatsu, and Sora via the extension runtime bridge.\n• Inbuilt Sources: ShonenX also comes with custom native sources directly integrated into the app.\n\nNote: ShonenX uses a minimal customized fork of AnymeXExtensionRuntimeBridge originally created by RyanYuuki.',
+                        '• External Runtime Engines: Connect to Aniyomi, Mihon, Kotatsu, CloudStream, and Sora via extension_framework.\n• Inbuilt Sources: ShonenX also comes with custom native sources directly integrated into the app.',
                         style: TextStyle(
                           fontSize: 13,
                           color: cs.onSurfaceVariant,

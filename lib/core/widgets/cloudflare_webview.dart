@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:shonenx/core/network/session_manager.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -50,11 +49,9 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
 
   Future<void> _initController() async {
     final host = _parsedUri.host;
-    final cleanHost = host.replaceFirst('www.', '');
 
-    final bridgeUA =
-        bridge.AnymeXRuntimeBridge.userAgentMap[host] ??
-        bridge.AnymeXRuntimeBridge.userAgentMap[cleanHost];
+    final bridgeUA = ShonenXExtensionService.instance?.framework.network
+        .getUserAgentForUrl(widget.url);
     final savedUA = SessionManager().getUserAgentSync(widget.url);
     final uaToUse = (bridgeUA != null && bridgeUA.isNotEmpty)
         ? bridgeUA

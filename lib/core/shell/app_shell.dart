@@ -230,14 +230,8 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
             layoutMode: layoutMode,
             hugCurveRadius: shellPrefs.hugCurveRadius,
             isHighlighted: widget.highlightedBarIndex == entry.$1,
-            itemBuilder:
-                (
-                  ctx,
-                  item, {
-                  required vertical,
-                  required maxInlineActions,
-                  required hideGreeting,
-                }) => ShonenxShellModules.buildItem(
+            itemBuilder: (ctx, item, {required vertical}) =>
+                ShonenxShellModules.buildItem(
                   context: ctx,
                   ref: ref,
                   item: item,
@@ -247,8 +241,6 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   activeIndex: widget.activeIndex,
                   onDestinationTap: widget.onDestinationTap,
                   vertical: vertical,
-                  maxInlineActions: maxInlineActions,
-                  hideGreeting: hideGreeting,
                   previewMode: widget.previewMode,
                   hiddenNavBranches: shellPrefs.hiddenNavBranches,
                   navOrder: shellPrefs.navOrder,

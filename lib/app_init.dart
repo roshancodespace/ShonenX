@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:anymex_extension_runtime_bridge/Settings/KvStore.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:isar_community/isar.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
@@ -144,9 +142,6 @@ class AppInit {
           DownloadTaskSchema,
           NotificationSubscriptionSchema,
           AppNotificationItemSchema,
-
-          // Bridge
-          KvEntrySchema,
         ],
         directory: dir.path,
         name: 'shonenx_db',
@@ -270,28 +265,9 @@ class AppInit {
     final log = AppLogger.scope('AppInit').child('setupBridge');
 
     try {
-      await AnymeXExtensionBridge.init(
-        getDirectory: AnymeXExtensionBridge.defaultGetDirectory(
-          baseDirectory: await getDatabaseDirectory('ShonenX'),
-        ),
-        projectName: "ShonenX",
-      );
-
-      await AnymeXRuntimeBridge.checkAndInitialize();
-
-      final extManager = Get.find<ExtensionManager>();
-
-      int retryCount = 0;
-      while (extManager.managers.isEmpty && retryCount < 100) {
-        await Future.delayed(const Duration(milliseconds: 50));
-        retryCount++;
-      }
-
+      await ShonenXExtensionService.ensureInitialized();
       ref.read(extensionAdapterProvider);
-
-      // await extManager.onRuntimeBridgeInitialization();
-
-      log.s('Extension bridge ready');
+      log.s('Extension framework ready');
     } catch (e, st) {
       log.e('BRIDGE INIT FAILED', e, st);
       rethrow;

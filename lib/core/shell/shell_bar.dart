@@ -8,8 +8,6 @@ typedef ShellItemBuilder =
       BuildContext context,
       ShellItem item, {
       required bool vertical,
-      required int maxInlineActions,
-      required bool hideGreeting,
     });
 
 class ShellBar extends StatelessWidget {
@@ -74,22 +72,22 @@ class ShellBar extends StatelessWidget {
     BuildContext context,
     ShellContainer container, {
     required bool vertical,
-    required int maxInlineActions,
-    required bool hideGreeting,
   }) {
     final gap = container.itemSpacing ?? 8.0;
     final built = <Widget>[];
     for (final item in container.items) {
-      final widget = itemBuilder(
-        context,
-        item,
-        vertical: vertical,
-        maxInlineActions: maxInlineActions,
-        hideGreeting: hideGreeting,
-      );
+      var widget = itemBuilder(context, item, vertical: vertical);
       if (widget != null) {
         if (built.isNotEmpty) {
-          built.add(SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0));
+          built.add(
+            SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
+          );
+        }
+        final isAdaptive =
+            item == ShellItem.actions ||
+            (!vertical && item == ShellItem.greeting);
+        if (isAdaptive) {
+          widget = Flexible(fit: FlexFit.loose, child: widget);
         }
         built.add(widget);
       }
@@ -137,45 +135,102 @@ class ShellBar extends StatelessWidget {
     );
   }
 
+  bool _isAdaptiveContainer(ShellContainer container, {required bool vertical}) =>
+      container.has(ShellItem.actions) ||
+      (!vertical && container.has(ShellItem.greeting));
+
+  Widget _buildBarLayout(
+    BuildContext context, {
+    required bool vertical,
+    required double availableExtent,
+  }) {
+    final islands = <Widget>[];
+    for (final container in config.containers) {
+      final items = _buildContainerItems(
+        context,
+        container,
+        vertical: vertical,
+      );
+      if (items.isEmpty) continue;
+      Widget island = _wrapIsland(
+        context,
+        container,
+        vertical
+            ? Column(mainAxisSize: MainAxisSize.min, children: items)
+            : Row(mainAxisSize: MainAxisSize.min, children: items),
+        vertical: vertical,
+      );
+      if (_isAdaptiveContainer(container, vertical: vertical)) {
+        island = Flexible(fit: FlexFit.loose, child: island);
+      }
+      islands.add(island);
+    }
+
+    if (islands.isEmpty) return const SizedBox.shrink();
+
+    final mainAlign = switch (config.alignment) {
+      ShellBarAlignment.start => MainAxisAlignment.start,
+      ShellBarAlignment.center => MainAxisAlignment.center,
+      ShellBarAlignment.end => MainAxisAlignment.end,
+      ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
+    };
+
+    final spacedChildren = <Widget>[
+      for (var i = 0; i < islands.length; i++) ...[
+        if (i > 0 && config.alignment != ShellBarAlignment.spaceBetween)
+          SizedBox(width: vertical ? 0 : 8, height: vertical ? 8 : 0),
+        islands[i],
+      ],
+    ];
+
+    final constrainedExtent = availableExtent < 400 ? 400.0 : availableExtent;
+
+    if (vertical) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.vertical,
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: availableExtent,
+            maxHeight: constrainedExtent,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisAlignment: islands.length == 1
+                ? MainAxisAlignment.center
+                : mainAlign,
+            children: spacedChildren,
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: availableExtent,
+          maxWidth: constrainedExtent,
+        ),
+        child: Row(
+          mainAxisAlignment: islands.length == 1
+              ? (config.alignment == ShellBarAlignment.spaceBetween
+                    ? MainAxisAlignment.center
+                    : mainAlign)
+              : mainAlign,
+          children: spacedChildren,
+        ),
+      ),
+    );
+  }
+
   Widget _buildHorizontalBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
-        final hideGreeting = w < 460;
-        final maxInlineActions = w < 400
-            ? 0
-            : (w < 540 ? 1 : (w < 720 ? 2 : (w < 960 ? 4 : 8)));
-
-        final islands = <Widget>[];
-        for (final container in config.containers) {
-          final items = _buildContainerItems(
-            context,
-            container,
-            vertical: false,
-            maxInlineActions: maxInlineActions,
-            hideGreeting: hideGreeting,
-          );
-          if (items.isEmpty) continue;
-          islands.add(
-            _wrapIsland(
-              context,
-              container,
-              Row(mainAxisSize: MainAxisSize.min, children: items),
-              vertical: false,
-            ),
-          );
-        }
-
-        if (islands.isEmpty) return const SizedBox.shrink();
-
-        final mainAlign = switch (config.alignment) {
-          ShellBarAlignment.start => MainAxisAlignment.start,
-          ShellBarAlignment.center => MainAxisAlignment.center,
-          ShellBarAlignment.end => MainAxisAlignment.end,
-          ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
-        };
 
         final availableWidth =
             (w -
@@ -184,27 +239,10 @@ class ShellBar extends StatelessWidget {
                         : (_isHug ? 0 : shellTheme.floatingEdgeMargin * 2)))
                 .clamp(0.0, double.infinity);
 
-        final row = SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: availableWidth),
-            child: Row(
-              mainAxisAlignment: islands.length == 1
-                  ? (config.alignment == ShellBarAlignment.spaceBetween
-                        ? MainAxisAlignment.center
-                        : mainAlign)
-                  : mainAlign,
-              children: [
-                for (var i = 0; i < islands.length; i++) ...[
-                  if (i > 0 &&
-                      config.alignment != ShellBarAlignment.spaceBetween)
-                    const SizedBox(width: 8),
-                  islands[i],
-                ],
-              ],
-            ),
-          ),
+        final row = _buildBarLayout(
+          context,
+          vertical: false,
+          availableExtent: availableWidth,
         );
 
         if (_isDocked) {
@@ -265,36 +303,6 @@ class ShellBar extends StatelessWidget {
         final h = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : MediaQuery.sizeOf(context).height;
-        final maxInlineActions = h < 500 ? 1 : (h < 700 ? 2 : 4);
-
-        final islands = <Widget>[];
-        for (final container in config.containers) {
-          final items = _buildContainerItems(
-            context,
-            container,
-            vertical: true,
-            maxInlineActions: maxInlineActions,
-            hideGreeting: true,
-          );
-          if (items.isEmpty) continue;
-          islands.add(
-            _wrapIsland(
-              context,
-              container,
-              Column(mainAxisSize: MainAxisSize.min, children: items),
-              vertical: true,
-            ),
-          );
-        }
-
-        if (islands.isEmpty) return const SizedBox.shrink();
-
-        final mainAlign = switch (config.alignment) {
-          ShellBarAlignment.start => MainAxisAlignment.start,
-          ShellBarAlignment.center => MainAxisAlignment.center,
-          ShellBarAlignment.end => MainAxisAlignment.end,
-          ShellBarAlignment.spaceBetween => MainAxisAlignment.spaceBetween,
-        };
 
         final availableHeight =
             (h -
@@ -303,26 +311,10 @@ class ShellBar extends StatelessWidget {
                         : (_isHug ? 0 : shellTheme.floatingEdgeMargin * 2)))
                 .clamp(0.0, double.infinity);
 
-        final col = SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          physics: const BouncingScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: availableHeight),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisAlignment: islands.length == 1
-                  ? MainAxisAlignment.center
-                  : mainAlign,
-              children: [
-                for (var i = 0; i < islands.length; i++) ...[
-                  if (i > 0 &&
-                      config.alignment != ShellBarAlignment.spaceBetween)
-                    const SizedBox(height: 8),
-                  islands[i],
-                ],
-              ],
-            ),
-          ),
+        final col = _buildBarLayout(
+          context,
+          vertical: true,
+          availableExtent: availableHeight,
         );
 
         if (_isDocked) {

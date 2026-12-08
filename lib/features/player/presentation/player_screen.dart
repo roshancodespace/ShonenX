@@ -66,7 +66,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     try {
-      WakelockPlus.enable();
+      WakelockPlus.enable().catchError((_) {});
     } catch (_) {}
     _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _initSystemUI();
@@ -103,7 +103,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     try {
-      WakelockPlus.disable();
+      WakelockPlus.disable().catchError((_) {});
     } catch (_) {}
     _controlsTimer?.cancel();
     _lockedIconTimer?.cancel();

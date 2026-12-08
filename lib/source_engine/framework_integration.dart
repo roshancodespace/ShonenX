@@ -1,0 +1,212 @@
+import 'dart:io';
+
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
+
+/// ShonenX integration service wrapping [ExtensionFramework] via its public API.
+class ShonenXExtensionService {
+  static final _log = AppLogger.scope('ExtensionFramework');
+
+  static ShonenXExtensionService? _instance;
+
+  /// Active initialized service instance when bootstrapped via [create] or [ensureInitialized].
+  static ShonenXExtensionService? get instance => _instance;
+
+  final ExtensionFramework framework;
+  List<ExtensionSource> _installedCache = const [];
+  List<ExtensionSource> _availableCache = const [];
+
+  ShonenXExtensionService._(this.framework);
+
+  /// Cached installed sources across all registered engines.
+  List<ExtensionSource> get installedSources => _installedCache;
+
+  /// Cached available sources across all registered engines.
+  List<ExtensionSource> get availableSources => _availableCache;
+
+  /// Initializes [ExtensionFramework] with all supported ecosystems registered.
+  static Future<ShonenXExtensionService> create({
+    Directory? storageDirectory,
+    ExtensionStorage? storage,
+    List<RuntimeProvider> runtimes = const [],
+    bool registerDefaultRuntimes = true,
+    CloudflareChallengeHandler? onSolveCloudflare,
+  }) async {
+    final framework = await ExtensionFramework.initialize(
+      config: FrameworkConfig(
+        storageDirectory: storageDirectory,
+        storage: storage,
+        runtimes: runtimes,
+        registerDefaultRuntimes: registerDefaultRuntimes,
+        onSolveCloudflare: onSolveCloudflare,
+        engines: [
+          AniyomiEngine(),
+          MihonEngine(),
+          KotatsuEngine(),
+          CloudStreamEngine(),
+          SoraEngine(),
+        ],
+        logLevel: kDebugMode ? LogLevel.debug : LogLevel.info,
+        onLog: (record) {
+          switch (record.level) {
+            case LogLevel.debug:
+              _log.d(record.message);
+            case LogLevel.info:
+              _log.i(record.message);
+            case LogLevel.warning:
+              _log.w(record.message);
+            case LogLevel.error:
+              _log.e(record.message, record.error, record.stackTrace);
+          }
+        },
+      ),
+    );
+    final service = ShonenXExtensionService._(framework);
+    _instance = service;
+    return service;
+  }
+
+  /// Returns the shared [ShonenXExtensionService], initializing it once if needed.
+  static Future<ShonenXExtensionService> ensureInitialized({
+    CloudflareChallengeHandler? onSolveCloudflare,
+  }) async {
+    if (_instance != null) return _instance!;
+    final service = await create(onSolveCloudflare: onSolveCloudflare);
+    await service.refreshInstalledSources();
+    return service;
+  }
+
+  /// Refreshes the in-memory [installedSources] cache from all engines.
+  Future<List<ExtensionSource>> refreshInstalledSources({
+    String? engineId,
+    MediaType? mediaType,
+  }) async {
+    final list = await framework.fetchInstalled(
+      engineId: engineId,
+      mediaType: mediaType,
+    );
+    if (engineId == null && mediaType == null) {
+      _installedCache = list;
+    } else {
+      final merged = <String, ExtensionSource>{
+        for (final s in _installedCache)
+          if (!((engineId == null || s.engineId == engineId) &&
+              (mediaType == null || s.mediaType == mediaType)))
+            s.uniqueKey: s,
+      };
+      for (final s in list) {
+        merged[s.uniqueKey] = s;
+      }
+      _installedCache = merged.values.toList();
+    }
+    return list;
+  }
+
+  /// Refreshes the in-memory [availableSources] cache from all engines.
+  Future<List<ExtensionSource>> refreshAvailableSources({
+    String? engineId,
+    MediaType? mediaType,
+    bool forceRefresh = false,
+  }) async {
+    final list = await framework.fetchAvailable(
+      engineId: engineId,
+      mediaType: mediaType,
+      forceRefresh: forceRefresh,
+    );
+    if (engineId == null && mediaType == null) {
+      _availableCache = list;
+    } else {
+      final merged = <String, ExtensionSource>{
+        for (final s in _availableCache)
+          if (!((engineId == null || s.engineId == engineId) &&
+              (mediaType == null || s.mediaType == mediaType)))
+            s.uniqueKey: s,
+      };
+      for (final s in list) {
+        merged[s.uniqueKey] = s;
+      }
+      _availableCache = merged.values.toList();
+    }
+    return list;
+  }
+
+  /// Looks up a cached installed source by [id] or [name] and optional [mediaType].
+  ExtensionSource? findInstalledSource({
+    required String id,
+    String? name,
+    MediaType? mediaType,
+  }) {
+    for (final s in _installedCache) {
+      if (mediaType != null && s.mediaType != mediaType) continue;
+      if (s.id == id || (name != null && s.name == name)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// Checks whether the JVM runtime is provisioned and ready.
+  Future<bool> isJvmRuntimeAvailable() async {
+    final jvm = framework.runtimes.find('jvm');
+    if (jvm == null) return false;
+    return jvm.isAvailable();
+  }
+
+  /// Provisions the JVM runtime with progress callbacks.
+  Future<void> provisionJvmRuntime({
+    bool force = false,
+    void Function(RuntimeProvisionProgress progress)? onProgress,
+  }) async {
+    final jvm = framework.runtimes.require('jvm');
+    await jvm.provision(force: force, onProgress: onProgress);
+  }
+
+  /// Registers a repository URL for [engineId] and refreshes available extensions.
+  Future<List<ExtensionSource>> addRepositoryAndRefresh({
+    required String engineId,
+    required String repoUrl,
+    String? name,
+  }) async {
+    final engine = framework.engines.require(engineId);
+    await engine.addRepository(repoUrl, name: name);
+    return framework.fetchAvailable(engineId: engineId, forceRefresh: true);
+  }
+
+  /// Executes a search across [source] with cooperative cancellation.
+  Future<MediaPage> searchSource(
+    ExtensionSource source,
+    String query, {
+    int page = 1,
+    CancellationToken? cancellationToken,
+  }) async {
+    final session = framework.openSession(source);
+    try {
+      return await session.search(
+        query,
+        page,
+        cancellationToken: cancellationToken,
+      );
+    } on ExtensionException catch (e) {
+      _log.w('Search failed for ${source.name}: ${e.message}');
+      rethrow;
+    } finally {
+      await session.dispose();
+    }
+  }
+
+  Future<void> dispose() async {
+    if (identical(_instance, this)) {
+      _instance = null;
+    }
+    await framework.dispose();
+  }
+}
+
+/// Riverpod provider exposing [ShonenXExtensionService] once initialized.
+final shonenXExtensionServiceProvider = FutureProvider<ShonenXExtensionService>(
+  (ref) async {
+    return ShonenXExtensionService.ensureInitialized();
+  },
+);

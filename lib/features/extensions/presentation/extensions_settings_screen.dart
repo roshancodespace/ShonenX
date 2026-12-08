@@ -16,7 +16,9 @@ import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 
 import 'widgets/extension_guide_sheet.dart';
 import 'widgets/manage_repos_sheet.dart';
@@ -77,10 +79,11 @@ class _ExtensionsSettingsScreenState
           autoAddManager: widget.autoAddManager,
         );
       } else {
-        final repos = ref.read(activeExtReposProvider);
-        if (repos.isEmpty) {
-          ExtensionGuideSheet.show(context);
-        }
+        ref.read(activeExtReposProvider.future).then((repos) {
+          if (mounted && repos.isEmpty) {
+            ExtensionGuideSheet.show(context);
+          }
+        });
       }
     });
   }
@@ -482,22 +485,29 @@ class _ExtensionsSettingsScreenState
               enabledExtensionManagersProvider.notifier,
             );
 
-            final isRuntimeReady = AppInit.isBridgeInitialized;
+            final jvmReady = ShonenXExtensionService
+                    .instance
+                    ?.framework
+                    .runtimes
+                    .find('jvm')
+                    ?.status
+                    .isReady ??
+                AppInit.isBridgeInitialized;
             final cs = Theme.of(context).colorScheme;
             final l10n = context.l10n;
 
             final engines = [
               (
-                'mangayomi',
-                'Mangayomi Engine',
-                l10n.extensionsEngineMangayomiDesc,
-                Icons.auto_awesome_mosaic_rounded,
-              ),
-              (
                 'aniyomi',
-                'Tachiyomi / Aniyomi Engine',
+                'Aniyomi Engine',
                 l10n.extensionsEngineAniyomiDesc,
                 Icons.video_library_rounded,
+              ),
+              (
+                'mihon',
+                'Mihon / Tachiyomi Engine',
+                l10n.extensionsEngineAniyomiDesc,
+                Icons.menu_book_rounded,
               ),
               (
                 'cloudstream',
@@ -509,49 +519,13 @@ class _ExtensionsSettingsScreenState
                 'kotatsu',
                 'Kotatsu Engine',
                 l10n.extensionsEngineKotatsuDesc,
-                Icons.menu_book_rounded,
+                Icons.auto_stories_outlined,
               ),
               (
                 'sora',
                 'Sora Engine',
                 l10n.extensionsEngineSoraDesc,
                 Icons.auto_stories_rounded,
-              ),
-              (
-                'lnreader',
-                'LNReader Engine',
-                'Light novel extensions from LNReader repositories',
-                Icons.menu_book_outlined,
-              ),
-              (
-                'legado',
-                'Legado Engine',
-                'Book and novel extensions from Legado sources',
-                Icons.library_books_outlined,
-              ),
-              (
-                'ireader',
-                'IReader Engine',
-                'Novel extensions from IReader repositories',
-                Icons.chrome_reader_mode_outlined,
-              ),
-              (
-                'tsundoku',
-                'Tsundoku Engine',
-                'Manga and comic extensions from Tsundoku',
-                Icons.collections_bookmark_outlined,
-              ),
-              (
-                'stremio',
-                'Stremio Engine',
-                'Video add-ons from Stremio manifests',
-                Icons.live_tv_rounded,
-              ),
-              (
-                'nuvio',
-                'Nuvio Engine',
-                'Plugin extensions from Nuvio repositories',
-                Icons.extension_rounded,
               ),
             ];
 
@@ -582,17 +556,14 @@ class _ExtensionsSettingsScreenState
                         final id = e.$1;
                         final title = e.$2;
                         final desc = e.$3;
-                        final isRuntimeEngine = [
-                          'mangayomi',
+                        final isJvmEngine = const {
                           'aniyomi',
+                          'mihon',
                           'cloudstream',
                           'kotatsu',
-                          'sora',
-                        ].contains(id);
+                        }.contains(id);
 
-                        final isEnabled =
-                            enabled.contains(id) &&
-                            (!isRuntimeEngine || isRuntimeReady);
+                        final isEnabled = enabled.contains(id);
 
                         return SettingsSwitchTile(
                           icon: e.$4,
@@ -600,31 +571,20 @@ class _ExtensionsSettingsScreenState
                           subtitle: desc,
                           value: isEnabled,
                           onChanged: (val) {
-                            if (val && isRuntimeEngine) {
-                              if (!isRuntimeReady) {
-                                showRuntimeSetupSheet(
-                                  context,
-                                  ref,
-                                  onComplete: () {
-                                    notifier.toggleManager(id, true);
-                                    ref.invalidate(
-                                      availableAnimeSourcesProvider,
-                                    );
-                                    ref.invalidate(
-                                      availableMangaSourcesProvider,
-                                    );
-                                    ref.invalidate(
-                                      availableNovelSourcesProvider,
-                                    );
-                                  },
-                                );
-                                return;
-                              }
+                            if (val && isJvmEngine && !jvmReady) {
+                              showRuntimeSetupSheet(
+                                context,
+                                ref,
+                                onComplete: () {
+                                  AppInit.isBridgeInitialized = true;
+                                  notifier.toggleManager(id, true);
+                                  ref.invalidateAllSources();
+                                },
+                              );
+                              return;
                             }
                             notifier.toggleManager(id, val);
-                            ref.invalidate(availableAnimeSourcesProvider);
-                            ref.invalidate(availableMangaSourcesProvider);
-                            ref.invalidate(availableNovelSourcesProvider);
+                            ref.invalidateAllSources();
                           },
                         );
                       }).toList(),

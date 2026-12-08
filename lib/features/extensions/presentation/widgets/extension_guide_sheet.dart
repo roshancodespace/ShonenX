@@ -1,7 +1,6 @@
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -26,7 +25,12 @@ class ExtensionGuideSheet extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final roundness = GlobalUI.uiRoundness;
-    final isRuntimeReady = bridge.AnymeXRuntimeBridge.controller.isReady.value;
+    final isRuntimeReady =
+        ShonenXExtensionService.instance?.framework.runtimes
+            .find('jvm')
+            ?.status
+            .isReady ??
+        false;
 
     return AppBottomSheet(
       title: 'Extensions Quick Guide',
@@ -153,7 +157,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       isRuntimeReady
-                          ? 'External engines (Mangayomi, Aniyomi, CloudStream, etc.) are connected via runtime bridge.'
+                          ? 'External engines (Aniyomi, Mihon, Kotatsu, CloudStream, Sora) are connected via extension_framework.'
                           : 'Set up the runtime bridge to enable external extension engines.',
                       style: textTheme.labelSmall?.copyWith(
                         color: cs.onSurfaceVariant,

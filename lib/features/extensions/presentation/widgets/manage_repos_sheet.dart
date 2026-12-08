@@ -1,9 +1,8 @@
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
@@ -17,6 +16,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 
 class ManageReposSheet extends ConsumerStatefulWidget {
   final String? managerId;
@@ -40,7 +40,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   final _controller = TextEditingController();
   bool _isLoading = false;
   late String _selectedEngineId;
-  late bridge.ItemType _selectedType;
+  late fw.MediaType _selectedType;
   late int _selectedTab = widget.autoAddUrl != null ? 1 : 0;
 
   @override
@@ -69,24 +69,25 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
 
     if (widget.autoAddType != null &&
         widget.autoAddType!.toLowerCase() == 'manga') {
-      _selectedType = bridge.ItemType.manga;
+      _selectedType = fw.MediaType.manga;
     } else if (widget.autoAddType != null &&
         widget.autoAddType!.toLowerCase() == 'novel') {
-      _selectedType = bridge.ItemType.novel;
+      _selectedType = fw.MediaType.novel;
     } else if (widget.autoAddType != null &&
         widget.autoAddType!.toLowerCase() == 'anime') {
-      _selectedType = bridge.ItemType.anime;
+      _selectedType = fw.MediaType.anime;
     } else if (_selectedEngineId == 'kotatsu' ||
+        _selectedEngineId == 'mihon' ||
         _selectedEngineId == 'tsundoku') {
-      _selectedType = bridge.ItemType.manga;
+      _selectedType = fw.MediaType.manga;
     } else if (const {
       'lnreader',
       'legado',
       'ireader',
     }.contains(_selectedEngineId)) {
-      _selectedType = bridge.ItemType.novel;
+      _selectedType = fw.MediaType.novel;
     } else {
-      _selectedType = bridge.ItemType.anime;
+      _selectedType = fw.MediaType.anime;
     }
 
     if (widget.autoAddUrl != null && widget.autoAddUrl!.isNotEmpty) {
@@ -136,16 +137,15 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
 
     // Check if repository already exists in active repositories for selected type
     try {
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      final targetManager =
-          bridgeManager.findById(_selectedEngineId) ??
-          bridgeManager.findById('$_selectedEngineId-desktop');
-      if (targetManager != null) {
-        final existingRepos = targetManager.getReposRx(_selectedType).value;
+      final engine = ShonenXExtensionService.instance?.framework.engines.find(
+        _selectedEngineId.replaceAll('-desktop', ''),
+      );
+      if (engine != null) {
+        final existingRepos = await engine.getRepositories();
         if (existingRepos.any(
           (r) => r.url.trim().toLowerCase() == parsedUrl.trim().toLowerCase(),
         )) {
-          final typeName = _selectedType == bridge.ItemType.anime
+          final typeName = _selectedType == fw.MediaType.anime
               ? 'Anime'
               : 'Manga';
           _showSnackBar(
@@ -169,12 +169,16 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
       if (mounted) {
         if (added) {
           _controller.clear();
+          final engineId = _selectedEngineId.replaceAll('-desktop', '');
+          await ShonenXExtensionService.instance?.refreshAvailableSources(
+            engineId: engineId,
+            forceRefresh: true,
+          );
+          if (!mounted) return;
           // Invalidate so the UI rebuilds with fresh data
           ref.invalidate(activeExtReposProvider);
-          ref.invalidate(availableAnimeSourcesProvider);
-          ref.invalidate(availableMangaSourcesProvider);
-          ref.invalidate(availableNovelSourcesProvider);
-          final typeName = _selectedType == bridge.ItemType.anime
+          ref.invalidateAllSources();
+          final typeName = _selectedType == fw.MediaType.anime
               ? 'Anime'
               : 'Manga';
           _showSnackBar(
@@ -208,10 +212,14 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
       final removed = await adapter.removeRepo(url, managerId);
 
       if (removed) {
+        final engineId = managerId.replaceAll('-desktop', '');
+        await ShonenXExtensionService.instance?.refreshAvailableSources(
+          engineId: engineId,
+          forceRefresh: true,
+        );
+        if (!mounted) return;
         ref.invalidate(activeExtReposProvider);
-        ref.invalidate(availableAnimeSourcesProvider);
-        ref.invalidate(availableMangaSourcesProvider);
-        ref.invalidate(availableNovelSourcesProvider);
+        ref.invalidateAllSources();
         if (mounted) {
           _showSnackBar('Repository removed successfully.', isSuccess: true);
         }
@@ -393,9 +401,9 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         setState(() {
           _selectedEngineId = id;
           if (id == 'kotatsu') {
-            _selectedType = bridge.ItemType.manga;
+            _selectedType = fw.MediaType.manga;
           } else if (id == 'cloudstream') {
-            _selectedType = bridge.ItemType.anime;
+            _selectedType = fw.MediaType.anime;
           }
         });
       },
@@ -407,7 +415,8 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final roundness = GlobalUI.uiRoundness;
-    final activeRepos = ref.watch(activeExtReposProvider);
+    final activeRepos =
+        ref.watch(activeExtReposProvider).asData?.value ?? const [];
 
     return AppBottomSheet(
       title: 'Manage Repositories',
@@ -463,23 +472,23 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
               const SizedBox(height: 16),
               _buildSectionHeader(context, 'REPOSITORY TYPE'),
               const SizedBox(height: 2),
-              AppButtonGroup<bridge.ItemType>(
+              AppButtonGroup<fw.MediaType>(
                 expandSegments: true,
                 segments: [
-                  ButtonSegment<bridge.ItemType>(
-                    value: bridge.ItemType.anime,
+                  ButtonSegment<fw.MediaType>(
+                    value: fw.MediaType.anime,
                     enabled: !_isLoading && _selectedEngineId != 'kotatsu',
                     icon: const Icon(Icons.movie_filter_rounded, size: 18),
                     label: const Text('Anime'),
                   ),
-                  ButtonSegment<bridge.ItemType>(
-                    value: bridge.ItemType.manga,
+                  ButtonSegment<fw.MediaType>(
+                    value: fw.MediaType.manga,
                     enabled: !_isLoading && _selectedEngineId != 'cloudstream',
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
                     label: const Text('Manga'),
                   ),
-                  ButtonSegment<bridge.ItemType>(
-                    value: bridge.ItemType.novel,
+                  ButtonSegment<fw.MediaType>(
+                    value: fw.MediaType.novel,
                     enabled: !_isLoading,
                     icon: const Icon(Icons.auto_stories_outlined, size: 18),
                     label: const Text('Novel'),

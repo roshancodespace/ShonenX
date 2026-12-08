@@ -208,15 +208,18 @@ class PlayerController extends Notifier<PlayerState> {
       });
     }
 
+    final addonService = ref.read(addonServiceProvider);
+    final streamServer = ref.read(streamServerProvider);
+
     ref.onDispose(() {
       _isDisposed = true;
-      WakelockPlus.disable();
+      unawaited(WakelockPlus.disable().catchError((_) {}));
       _endingSkipCooldownTimer?.cancel();
       _progressTracker.cancel();
       _engine.dispose();
-      unawaited(ref.read(addonServiceProvider).stopTorrentStream());
+      unawaited(addonService.stopTorrentStream());
       if (_currentHlsStreamId != null) {
-        ref.read(streamServerProvider).unregister(_currentHlsStreamId!);
+        streamServer.unregister(_currentHlsStreamId!);
         _currentHlsStreamId = null;
       }
     });
@@ -242,9 +245,9 @@ class PlayerController extends Notifier<PlayerState> {
       if (_isDisposed) return;
       final status = _engine.statusNotifier.value;
       if (status == PlayerStatus.playing) {
-        WakelockPlus.enable();
+        unawaited(WakelockPlus.enable().catchError((_) {}));
       } else {
-        WakelockPlus.disable();
+        unawaited(WakelockPlus.disable().catchError((_) {}));
       }
       _updateDiscordRpc();
     });
@@ -1141,7 +1144,7 @@ class PlayerController extends Notifier<PlayerState> {
     if (_engine.statusNotifier.value == PlayerStatus.playing) {
       _engine.pause();
     }
-    WakelockPlus.disable();
+    unawaited(WakelockPlus.disable().catchError((_) {}));
     unawaited(_progressTracker.flushProgress(skipCapture: true));
   }
 
@@ -1149,9 +1152,9 @@ class PlayerController extends Notifier<PlayerState> {
     if (_isDisposed) return;
     _engine.syncState();
     if (_engine.statusNotifier.value == PlayerStatus.playing) {
-      WakelockPlus.enable();
+      unawaited(WakelockPlus.enable().catchError((_) {}));
     } else {
-      WakelockPlus.disable();
+      unawaited(WakelockPlus.disable().catchError((_) {}));
     }
   }
 

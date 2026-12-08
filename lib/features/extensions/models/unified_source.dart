@@ -1,5 +1,4 @@
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/source_engine/models/source_info.dart';
 
 class UnifiedSource {
@@ -11,7 +10,7 @@ class UnifiedSource {
 
   final bool isNsfw;
   final SourceInfo? sourceInfo;
-  final bridge.Source? bridgeSource;
+  final fw.ExtensionSource? bridgeSource;
 
   UnifiedSource.fromSourceInfo(this.sourceInfo, [this.bridgeSource])
     : id = sourceInfo!.id,
@@ -22,17 +21,17 @@ class UnifiedSource {
       isNsfw = sourceInfo.isNsfw;
 
   UnifiedSource.fromBridgeSource(this.bridgeSource)
-    : id = bridgeSource!.id ?? '',
-      name = bridgeSource.name ?? 'N/A',
+    : id = bridgeSource!.id,
+      name = bridgeSource.name,
       lang = bridgeSource.lang,
       iconUrl = bridgeSource.iconUrl,
       isInbuilt = false,
-      isNsfw = bridgeSource.isNsfw ?? false,
+      isNsfw = bridgeSource.isNsfw,
       sourceInfo = null;
 
   bool get hasUpdate => bridgeSource?.hasUpdate ?? false;
   String? get version => bridgeSource?.version;
-  String? get versionLast => bridgeSource?.versionLast;
+  String? get versionLast => bridgeSource?.latestVersion;
 
   bool get effectiveNsfw {
     if (isNsfw) return true;

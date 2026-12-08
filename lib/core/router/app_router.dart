@@ -38,6 +38,7 @@ import 'package:shonenx/features/settings/presentation/ui_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/backup_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/import_preview_screen.dart';
 import 'package:shonenx/features/settings/presentation/debug_settings_screen.dart';
+import 'package:shonenx/features/settings/presentation/extension_framework_debug_screen.dart';
 import "package:shonenx/features/notifications/presentation/notifications_settings_screen.dart";
 import 'package:shonenx/features/settings/presentation/content_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/logs_screen.dart';
@@ -359,6 +360,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'tracker-bio',
                 builder: (context, state) => const TrackerBioDebugScreen(),
+              ),
+              GoRoute(
+                path: 'extension-framework',
+                builder: (context, state) =>
+                    const ExtensionFrameworkDebugScreen(),
               ),
             ],
           ),

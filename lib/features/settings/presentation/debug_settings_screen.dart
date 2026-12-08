@@ -71,6 +71,19 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            title: 'Extension Framework Debug',
+            child: SettingsActionTile(
+              icon: Icons.extension_outlined,
+              title: 'Extension Runtime Workbench',
+              subtitle:
+                  'Test JVM provisioning, engines, repos, install, and execution',
+              onTap: () {
+                context.push('/settings/debug/extension-framework');
+              },
+            ),
+          ),
+
+          SettingsSection(
             title: 'App State & Onboarding',
             children: [
               SettingsActionTile(

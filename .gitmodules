@@ -20,3 +20,6 @@
 [submodule "packages/media_kit"]
 	path = packages/media_kit
 	url = https://github.com/roshancodespace/media-kit.git
+[submodule "packages/shonenx_extension_runtime"]
+	path = packages/shonenx_extension_runtime
+	url = https://github.com/roshancodespace/shonenx_extension_runtime.git

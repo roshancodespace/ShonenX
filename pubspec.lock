@@ -25,21 +25,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
-  antlr4:
-    dependency: transitive
-    description:
-      name: antlr4
-      sha256: "752b4a6e4ad97953652a2b2bbf5377f46c94b579d3372b50080c7e5858234a05"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.13.2"
-  anymex_extension_runtime_bridge:
-    dependency: "direct main"
-    description:
-      path: "packages/anymex_extension_bridge"
-      relative: true
-    source: path
-    version: "1.6.1"
   app_links:
     dependency: "direct main"
     description:
@@ -310,14 +295,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.7"
-  d4rt:
-    dependency: transitive
-    description:
-      name: d4rt
-      sha256: "42f63dcb886279272b617700c166f16e7730baa19572029edc8b4501d3a39360"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.4"
   dart_style:
     dependency: transitive
     description:
@@ -374,15 +351,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.0.3"
-  epubx:
-    dependency: transitive
-    description:
-      path: "."
-      ref: dev
-      resolved-ref: c8203a489fae5683001556b1d323e35f356294fb
-      url: "https://github.com/kodjodevf/epubx.dart.git"
-    source: git
-    version: "4.0.3"
   equatable:
     dependency: transitive
     description:
@@ -391,14 +359,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-  expressions:
-    dependency: transitive
-    description:
-      name: expressions
-      sha256: f3b0e99563a9a1bde1138e728eb722f292cc7d2aec55d28136c49b1a370306c5
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.5+3"
   fake_async:
     dependency: transitive
     description:
@@ -884,14 +844,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.1"
-  http_interceptor:
-    dependency: transitive
-    description:
-      name: http_interceptor
-      sha256: "288c6ded4a2c66de2730a16b30cbd29d05d042a5e61304d9b4be0e16378f4082"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.0"
   http_multi_server:
     dependency: transitive
     description:
@@ -932,14 +884,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.2"
-  install_plugin:
-    dependency: transitive
-    description:
-      name: install_plugin
-      sha256: "6fb67ba0781e75de4f2f2266ed25e835bfd277c5bfc2ed034af52774355857c6"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.0"
   intl:
     dependency: "direct main"
     description:
@@ -1012,14 +956,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.2"
-  js_packer:
-    dependency: transitive
-    description:
-      name: js_packer
-      sha256: "1d31c768594787acbab3573573e751fa6cf1e085ddacfd9cafd3d74eddb27060"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.6"
   json_annotation:
     dependency: transitive
     description:
@@ -1522,14 +1458,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.2.0"
-  pseudom:
-    dependency: transitive
-    description:
-      name: pseudom
-      sha256: "3df7b5aa28adc8e035820db8954e34466aa94353a02e28fd72e54d0ed68b0ecf"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.1"
   pub_semver:
     dependency: transitive
     description:
@@ -1546,14 +1474,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
-  quiver:
-    dependency: transitive
-    description:
-      name: quiver
-      sha256: ea0b925899e64ecdfbf9c7becb60d5b50e706ade44a85b2363be2a22d88117d2
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.2.2"
   record_use:
     dependency: transitive
     description:
@@ -1794,6 +1714,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
+  shonenx_extension_runtime:
+    dependency: "direct main"
+    description:
+      path: "packages/shonenx_extension_runtime"
+      relative: true
+    source: path
+    version: "0.1.0"
   skeletonizer:
     dependency: "direct main"
     description:
@@ -2263,22 +2190,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.6.1"
-  xpath_selector:
-    dependency: transitive
-    description:
-      name: xpath_selector
-      sha256: "6d8295565a34a6e2821a0721592e584c70421e52a0f54955e0c8e41963db7c90"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.0.2"
-  xpath_selector_html_parser:
-    dependency: transitive
-    description:
-      name: xpath_selector_html_parser
-      sha256: ebc562a07832a4062a2bc1c238fd59a81d31d841f15460caeed412ce078af9e0
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.0.1"
   xxh3:
     dependency: transitive
     description:

@@ -1,14 +1,13 @@
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
 import 'package:collection/collection.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
@@ -29,24 +28,27 @@ class ExtensionsController extends Notifier<Set<String>> {
 
   void _checkForUpdatesInBackground() {
     Future.microtask(() async {
+      final service = ShonenXExtensionService.instance;
+      if (service == null) return;
       try {
-        final bridgeManager = Get.find<bridge.ExtensionManager>();
-        await bridgeManager.refreshExtensions(refreshAvailableSource: true);
+        await service.refreshAvailableSources(forceRefresh: true);
+        await service.refreshInstalledSources();
         ref.invalidateAllSources();
       } catch (_) {}
     });
   }
 
   Future<void> installSource(BuildContext context, UnifiedSource source) async {
-    if (source.bridgeSource == null) return;
+    final ext = source.bridgeSource;
+    final service = ShonenXExtensionService.instance;
+    if (ext == null || service == null) return;
     state = {...state, source.id};
     try {
-      await bridge
-          .getSourceManager(source.bridgeSource!)
-          .installSource(source.bridgeSource!);
+      await service.framework.install(ext);
+      await service.refreshInstalledSources(engineId: ext.engineId);
       ref.invalidateAllSources();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('${source.name} installed successfully!'),
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -56,7 +58,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('Failed to install ${source.name}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -74,19 +76,20 @@ class ExtensionsController extends Notifier<Set<String>> {
     String name,
     List<UnifiedSource> groupSources,
   ) async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
     final ids = groupSources.map((s) => s.id).toSet();
     state = {...state, ...ids, name};
     try {
       for (final source in groupSources) {
         if (source.bridgeSource != null) {
-          await bridge
-              .getSourceManager(source.bridgeSource!)
-              .installSource(source.bridgeSource!);
+          await service.framework.install(source.bridgeSource!);
         }
       }
+      await service.refreshInstalledSources();
       ref.invalidateAllSources();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('Installed all variants of $name!'),
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -96,7 +99,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('Failed to install variants of $name: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -119,45 +122,34 @@ class ExtensionsController extends Notifier<Set<String>> {
   ) {
     ConfirmationBottomSheet.show(
       context,
-      title: 'Uninstall Extension',
-      message: 'Are you sure you want to uninstall $name?',
+      title: 'Uninstall $name',
+      message: 'Are you sure you want to uninstall all variants of $name?',
       confirmText: 'Uninstall',
       isDestructive: true,
       onConfirm: () async {
-        final ids = groupSources.map((s) => s.id).toSet();
-        state = {...state, ...ids, name};
+        final service = ShonenXExtensionService.instance;
+        if (service == null) return;
+        state = {...state, name};
         try {
-          final bridgeManager = Get.find<bridge.ExtensionManager>();
-          final installed = switch (type) {
-            MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-            MediaType.MANGA => bridgeManager.installedMangaExtensions,
-            MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-            _ => bridgeManager.installedAnimeExtensions,
-          };
-          final targetExts = installed
-              .where((e) => ids.contains(e.id) || (e.name ?? 'N/A') == name)
-              .toList();
-
-          await Future.wait(
-            targetExts.map(
-              (e) => bridge.getSourceManager(e).uninstallSource(e),
-            ),
-          );
-
+          for (final s in groupSources) {
+            if (s.bridgeSource != null) {
+              await service.framework.uninstall(s.bridgeSource!);
+            }
+          }
+          await service.refreshInstalledSources();
           ref.invalidateAllSources();
+        } catch (e) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
               SnackBar(
-                content: Text('Uninstalled $name'),
+                content: Text('Failed to uninstall $name: $e'),
+                backgroundColor: Theme.of(context).colorScheme.error,
                 behavior: SnackBarBehavior.floating,
               ),
             );
           }
-        } catch (_) {
         } finally {
-          state = {...state}
-            ..removeAll(ids)
-            ..remove(name);
+          state = {...state}..remove(name);
         }
       },
     );
@@ -168,39 +160,43 @@ class ExtensionsController extends Notifier<Set<String>> {
     UnifiedSource source,
     MediaType type,
   ) {
-    final displayName = source.lang != null && source.lang != 'all'
-        ? '${source.name} (${source.lang!.toUpperCase()})'
-        : source.name;
-
     ConfirmationBottomSheet.show(
       context,
-      title: 'Uninstall Extension',
-      message: 'Are you sure you want to uninstall $displayName?',
+      title: 'Uninstall ${source.name}',
+      message: 'Are you sure you want to uninstall ${source.name}?',
       confirmText: 'Uninstall',
       isDestructive: true,
       onConfirm: () async {
-        state = {...state, source.id};
-        try {
-          final bridgeManager = Get.find<bridge.ExtensionManager>();
-          final installed = switch (type) {
-            MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-            MediaType.MANGA => bridgeManager.installedMangaExtensions,
-            MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-            _ => bridgeManager.installedAnimeExtensions,
-          };
-          final extSource = installed.firstWhere((e) => e.id == source.id);
-          await bridge.getSourceManager(extSource).uninstallSource(extSource);
-
-          ref.invalidateAllSources();
+        final service = ShonenXExtensionService.instance;
+        final ext = source.bridgeSource ??
+            service?.findInstalledSource(id: source.id, name: source.name);
+        if (service == null || ext == null) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
               SnackBar(
-                content: Text('$displayName uninstalled'),
+                content: Text('Could not locate installed source ${source.name}'),
+                backgroundColor: Theme.of(context).colorScheme.error,
                 behavior: SnackBarBehavior.floating,
               ),
             );
           }
-        } catch (_) {
+          return;
+        }
+        state = {...state, source.id};
+        try {
+          await service.framework.uninstall(ext);
+          await service.refreshInstalledSources(engineId: ext.engineId);
+          ref.invalidateAllSources();
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(
+                content: Text('Failed to uninstall ${source.name}: $e'),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
         } finally {
           state = {...state}..remove(source.id);
         }
@@ -213,43 +209,15 @@ class ExtensionsController extends Notifier<Set<String>> {
     UnifiedSource source,
     MediaType type,
   ) async {
-    bridge.Source? extSource = source.bridgeSource;
-    if (extSource == null) {
-      try {
-        final bridgeManager = Get.find<bridge.ExtensionManager>();
-        final installed = switch (type) {
-          MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-          MediaType.MANGA => bridgeManager.installedMangaExtensions,
-          MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-          _ => bridgeManager.installedAnimeExtensions,
-        };
-        extSource = installed.firstWhereOrNull((e) => e.id == source.id);
-      } catch (_) {}
-    }
-    if (extSource == null) return;
+    final service = ShonenXExtensionService.instance;
+    final ext = source.bridgeSource ??
+        service?.findInstalledSource(id: source.id, name: source.name);
+    if (service == null || ext == null) return;
     state = {...state, source.id};
     try {
-      await bridge.getSourceManager(extSource).updateSource(extSource);
+      await service.framework.engines.require(ext.engineId).update(ext);
+      await service.refreshInstalledSources(engineId: ext.engineId);
       ref.invalidateAllSources();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${source.name} updated successfully!'),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update ${source.name}: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     } finally {
       state = {...state}..remove(source.id);
     }
@@ -260,58 +228,33 @@ class ExtensionsController extends Notifier<Set<String>> {
     String name,
     MediaType type,
   ) async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
     state = {...state, name};
     try {
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      final installed = switch (type) {
-        MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-        MediaType.MANGA => bridgeManager.installedMangaExtensions,
-        MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-        _ => bridgeManager.installedAnimeExtensions,
-      };
-      final variants = installed
-          .where((e) => (e.name ?? 'N/A') == name && (e.hasUpdate ?? false))
-          .toList();
-
-      await Future.wait(
-        variants.map((e) => bridge.getSourceManager(e).updateSource(e)),
-      );
-
+      for (final s in service.installedSources.where(
+        (e) => e.name == name,
+      )) {
+        await service.framework.engines.require(s.engineId).update(s);
+      }
+      await service.refreshInstalledSources();
       ref.invalidateAllSources();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Updated all variants of $name'),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update $name: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     } finally {
       state = {...state}..remove(name);
     }
   }
 
   Future<void> updateAllSources(BuildContext context) async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
     try {
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      await bridgeManager.updateAll();
-      ref.invalidate(availableAnimeSourcesProvider);
-      ref.invalidate(availableMangaSourcesProvider);
-      ref.invalidate(availableNovelSourcesProvider);
-      ref.invalidate(allAvailableSourcesProvider);
+      for (final ext in service.installedSources.where((s) => s.hasUpdate)) {
+        await service.framework.engines.require(ext.engineId).update(ext);
+      }
+      await service.refreshInstalledSources();
+      ref.invalidateAllSources();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: const Text('Updated all extensions!'),
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -321,7 +264,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('Failed to update extensions: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -333,15 +276,14 @@ class ExtensionsController extends Notifier<Set<String>> {
   }
 
   Future<void> refreshAll(BuildContext context) async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
     try {
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      await bridgeManager.refreshExtensions(refreshAvailableSource: true);
-      ref.invalidate(availableAnimeSourcesProvider);
-      ref.invalidate(availableMangaSourcesProvider);
-      ref.invalidate(availableNovelSourcesProvider);
-      ref.invalidate(allAvailableSourcesProvider);
+      await service.refreshAvailableSources(forceRefresh: true);
+      await service.refreshInstalledSources();
+      ref.invalidateAllSources();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text('Checked for extension updates'),
             behavior: SnackBarBehavior.floating,
@@ -350,7 +292,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text('Failed to check for updates: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -397,22 +339,22 @@ class ExtensionsController extends Notifier<Set<String>> {
 
 class ExtensionsService {
   static List<String> getAvailableLanguages() {
-    final Set<String> langs = {'All'};
-    try {
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      for (final e in [
-        ...bridgeManager.availableAnimeExtensions,
-        ...bridgeManager.installedAnimeExtensions,
-        ...bridgeManager.availableMangaExtensions,
-        ...bridgeManager.installedMangaExtensions,
-        ...bridgeManager.availableNovelExtensions,
-        ...bridgeManager.installedNovelExtensions,
-      ]) {
-        if (e.lang != null) langs.add(e.lang!);
+    final langs = <String>{'All'};
+    final service = ShonenXExtensionService.instance;
+    if (service != null) {
+      for (final e in [...service.availableSources, ...service.installedSources]) {
+        langs.add(e.lang);
       }
-    } catch (_) {}
+    }
     return langs.toList()..sort();
   }
+
+  static fw.MediaType _toFrameworkType(MediaType type) => switch (type) {
+    MediaType.ANIME => fw.MediaType.anime,
+    MediaType.MANGA => fw.MediaType.manga,
+    MediaType.NOVEL => fw.MediaType.novel,
+    _ => fw.MediaType.anime,
+  };
 
   static List<UnifiedSource> getFilteredSources({
     required MediaType type,
@@ -425,9 +367,16 @@ class ExtensionsService {
     required List<SourceInfo> novelSources,
     required List<String> enabledManagers,
   }) {
-    final bridgeManager = Get.find<bridge.ExtensionManager>();
-    List<UnifiedSource> unified = [];
+    final service = ShonenXExtensionService.instance;
+    final fwType = _toFrameworkType(type);
+    final installedList = (service?.installedSources ?? const <fw.ExtensionSource>[])
+        .where((e) => e.mediaType == fwType)
+        .toList();
+    final availableList = (service?.availableSources ?? const <fw.ExtensionSource>[])
+        .where((e) => e.mediaType == fwType)
+        .toList();
 
+    List<UnifiedSource> unified = [];
     if (isInstalled) {
       final sources = switch (type) {
         MediaType.ANIME => animeSources,
@@ -435,52 +384,42 @@ class ExtensionsService {
         MediaType.NOVEL => novelSources,
         _ => animeSources,
       };
-      final installedRx = switch (type) {
-        MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-        MediaType.MANGA => bridgeManager.installedMangaExtensions,
-        MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-        _ => bridgeManager.installedAnimeExtensions,
-      };
-      final installedMap = {for (final e in installedRx) e.id ?? '': e};
+      final installedMap = {for (final e in installedList) e.id: e};
       final validSources = sources
           .where(
-            (s) =>
-                s.type == SourceType.inbuilt || installedMap.containsKey(s.id),
+            (s) => s.type == SourceType.inbuilt || installedMap.containsKey(s.id),
           )
           .toList();
       unified = validSources
           .map((s) => UnifiedSource.fromSourceInfo(s, installedMap[s.id]))
           .toList();
     } else {
-      final available = switch (type) {
-        MediaType.ANIME => bridgeManager.availableAnimeExtensions,
-        MediaType.MANGA => bridgeManager.availableMangaExtensions,
-        MediaType.NOVEL => bridgeManager.availableNovelExtensions,
-        _ => bridgeManager.availableAnimeExtensions,
+      final installedKeys = <String>{
+        for (final e in installedList) ...[
+          e.id.toLowerCase(),
+          for (final key in const ['pkgName', 'internalName', 'sourceId', 'jarName'])
+            if (e.metadata[key] != null &&
+                e.metadata[key].toString().isNotEmpty)
+              e.metadata[key].toString().toLowerCase(),
+        ],
       };
-      final installed = switch (type) {
-        MediaType.ANIME => bridgeManager.installedAnimeExtensions,
-        MediaType.MANGA => bridgeManager.installedMangaExtensions,
-        MediaType.NOVEL => bridgeManager.installedNovelExtensions,
-        _ => bridgeManager.installedAnimeExtensions,
-      };
-      final installedIds = installed.map((e) => e.id ?? '').toSet();
-
-      final uninstalledAvailable = available.where((s) {
-        if (installedIds.contains(s.id)) return false;
-        final mId = (s.managerId ?? bridge.getSourceManager(s).id).replaceAll(
-          '-desktop',
-          '',
-        );
-        return enabledManagers.contains(mId);
+      final uninstalledAvailable = availableList.where((s) {
+        final keys = [
+          s.id.toLowerCase(),
+          for (final key in const ['pkgName', 'internalName', 'sourceId', 'jarName'])
+            if (s.metadata[key] != null &&
+                s.metadata[key].toString().isNotEmpty)
+              s.metadata[key].toString().toLowerCase(),
+        ];
+        if (keys.any(installedKeys.contains)) return false;
+        return enabledManagers.contains(s.engineId);
       }).toList();
-
       unified = uninstalledAvailable
           .map((s) => UnifiedSource.fromBridgeSource(s))
           .toList();
     }
 
-    var filteredSources = unified.where((s) {
+    final filteredSources = unified.where((s) {
       final name = s.name.toLowerCase();
       final id = s.id.toLowerCase();
       final query = searchQuery.toLowerCase();
@@ -491,41 +430,19 @@ class ExtensionsService {
         }
       }
       if (engineFilter != 'All') {
-        String mId = '';
-        if (s.sourceInfo != null) {
-          if (s.isInbuilt) {
-            if (engineFilter != 'Mangayomi') return false;
-            mId = 'mangayomi';
-          } else {
-            final allInst = [
-              ...bridgeManager.installedAnimeExtensions,
-              ...bridgeManager.installedMangaExtensions,
-              ...bridgeManager.installedNovelExtensions,
-            ];
-            final match = allInst.firstWhereOrNull(
-              (e) => e.id == s.id || e.name == s.name,
-            );
-            if (match != null) {
-              mId = (match.managerId ?? bridge.getSourceManager(match).id)
-                  .replaceAll('-desktop', '');
-            }
-          }
-        } else if (s.bridgeSource != null) {
-          mId =
-              (s.bridgeSource!.managerId ??
-                      bridge.getSourceManager(s.bridgeSource!).id)
-                  .replaceAll('-desktop', '');
-        }
-        String targetId = engineFilter.toLowerCase();
-        if (targetId == 'tachiyomi') targetId = 'aniyomi';
-        if (mId.isNotEmpty && !mId.toLowerCase().contains(targetId)) {
+        var targetId = engineFilter.toLowerCase();
+        if (targetId == 'tachiyomi') targetId = 'mihon';
+        final mId = s.bridgeSource?.engineId ?? '';
+        if (s.isInbuilt) {
+          if (targetId != 'inbuilt') return false;
+        } else if (mId.isNotEmpty && !mId.toLowerCase().contains(targetId)) {
           return false;
         }
       }
       return name.contains(query) || id.contains(query);
     }).toList();
 
-    final Map<String, UnifiedSource> uniqueSources = {};
+    final uniqueSources = <String, UnifiedSource>{};
     for (final s in filteredSources) {
       uniqueSources[s.id] = s;
     }
@@ -561,8 +478,8 @@ class ExtensionsService {
     bool isInstalled,
     List<String> order,
   ) {
-    final Map<String, List<UnifiedSource>> inbuiltGroupedByName = {};
-    final Map<String, List<UnifiedSource>> extensionGroupedByName = {};
+    final inbuiltGroupedByName = <String, List<UnifiedSource>>{};
+    final extensionGroupedByName = <String, List<UnifiedSource>>{};
 
     for (final s in filteredSources) {
       if (s.isInbuilt) {
@@ -572,16 +489,14 @@ class ExtensionsService {
       }
     }
 
-    final Map<String, Map<String, List<UnifiedSource>>> groupedByLang = {};
-
+    final groupedByLang = <String, Map<String, List<UnifiedSource>>>{};
     if (inbuiltGroupedByName.isNotEmpty) {
       groupedByLang['Inbuilt'] = inbuiltGroupedByName;
     }
 
     for (final name in extensionGroupedByName.keys) {
       final sources = extensionGroupedByName[name]!;
-      String groupLang = 'All';
-
+      var groupLang = 'All';
       if (sources.length > 1) {
         final allVariant = sources
             .where(
@@ -590,10 +505,7 @@ class ExtensionsService {
                   s.lang?.toLowerCase() == 'multi',
             )
             .firstOrNull;
-        if (allVariant != null) {
-          groupLang = allVariant.lang!;
-        }
-
+        if (allVariant != null) groupLang = allVariant.lang!;
         sources.removeWhere(
           (s) =>
               s.lang?.toLowerCase() == 'all' ||
@@ -608,7 +520,6 @@ class ExtensionsService {
               groupLang.toLowerCase() == 'multi')
           ? 'All'
           : groupLang.toUpperCase();
-
       groupedByLang.putIfAbsent(displayLang, () => {})[name] = sources;
     }
 
@@ -621,7 +532,7 @@ class ExtensionsService {
         return a.compareTo(b);
       });
 
-    final Map<String, Map<String, List<UnifiedSource>>> sortedResult = {};
+    final sortedResult = <String, Map<String, List<UnifiedSource>>>{};
     for (final lang in sortedLangs) {
       final nameGroups = groupedByLang[lang]!;
       final sortedNames = nameGroups.keys.toList();
@@ -639,11 +550,7 @@ class ExtensionsService {
       } else {
         sortedNames.sort();
       }
-      final Map<String, List<UnifiedSource>> sortedNameGroups = {};
-      for (final name in sortedNames) {
-        sortedNameGroups[name] = nameGroups[name]!;
-      }
-      sortedResult[lang] = sortedNameGroups;
+      sortedResult[lang] = {for (final name in sortedNames) name: nameGroups[name]!};
     }
 
     return sortedResult;

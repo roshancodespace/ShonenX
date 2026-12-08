@@ -1,112 +1,83 @@
-import 'dart:io';
-
-import 'package:anymex_extension_runtime_bridge/Services/Mangayomi/MangayomiExtensions.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
+
 export 'addon_service.dart';
 export 'models/addon_info.dart';
 
+final extensionCatalogVersionProvider =
+    NotifierProvider<ExtensionCatalogVersionNotifier, int>(
+  ExtensionCatalogVersionNotifier.new,
+);
+
+class ExtensionCatalogVersionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
 final extensionManagerProvider =
-    NotifierProvider<ExtensionManagerNotifier, bridge.Extension>(
-      ExtensionManagerNotifier.new,
-    );
+    NotifierProvider<ExtensionManagerNotifier, fw.ExtensionEngine?>(
+  ExtensionManagerNotifier.new,
+);
 
-class ExtensionManagerNotifier extends Notifier<bridge.Extension> {
+class ExtensionManagerNotifier extends Notifier<fw.ExtensionEngine?> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
-
   static const _key = 'currentManager';
 
-  late final bridge.ExtensionManager _manager =
-      Get.find<bridge.ExtensionManager>();
-
   @override
-  bridge.Extension build() {
-    final saved = _storage.getString(_key);
-
-    if (saved == 'cloudstream' || saved == 'cloudstream-desktop') {
-      final ext = _manager.findById(
-        Platform.isAndroid ? 'cloudstream' : 'cloudstream-desktop',
-      );
-      if (ext != null) return ext;
-    }
-
-    if (saved == 'aniyomi' || saved == 'aniyomi-desktop' || saved == null) {
-      final ext = _manager.findById(
-        Platform.isAndroid ? 'aniyomi' : 'aniyomi-desktop',
-      );
-      if (ext != null) return ext;
-    }
-
-    return _manager.get<MangayomiExtensions>();
+  fw.ExtensionEngine? build() {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return null;
+    final saved = (_storage.getString(_key) ?? 'aniyomi').replaceAll('-desktop', '');
+    return service.framework.engines.find(saved) ??
+        service.framework.engines.find('aniyomi') ??
+        service.framework.engines.all.firstOrNull;
   }
 
   void setManager(String id) {
-    String effectiveId = id;
-    if (!Platform.isAndroid) {
-      if (id == 'aniyomi') effectiveId = 'aniyomi-desktop';
-      if (id == 'cloudstream') effectiveId = 'cloudstream-desktop';
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
+    final normalized = id.replaceAll('-desktop', '');
+    final engine = service.framework.engines.find(normalized);
+    if (engine != null && engine.id != state?.id) {
+      state = engine;
+      _storage.setString(_key, normalized);
     }
-
-    if (state.id == effectiveId) {
-      return;
-    }
-
-    final ext = _manager.findById(effectiveId);
-    if (ext != null) {
-      state = ext;
-    } else {
-      state = _manager.get<MangayomiExtensions>();
-    }
-    _storage.setString(_key, effectiveId);
   }
 }
 
 final enabledExtensionManagersProvider =
     NotifierProvider<EnabledExtensionManagersNotifier, Set<String>>(
-      EnabledExtensionManagersNotifier.new,
-    );
+  EnabledExtensionManagersNotifier.new,
+);
 
 class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
   static const _key = 'enabledExtensionManagers';
-  static const _defaultStandalone = {'mangayomi', 'sora'};
+  static const _defaultEngines = {'aniyomi', 'mihon', 'kotatsu', 'cloudstream', 'sora'};
 
   @override
   Set<String> build() {
     final saved = _storage.getStringList(_key);
-    final Set<String> initial = saved != null
-        ? saved.toSet()
-        : _defaultStandalone;
-
-    if (!bridge.AnymeXRuntimeBridge.controller.isReady.value) {
-      final filtered = initial.where((id) {
-        final base = id.replaceAll('-desktop', '');
-        return base != 'aniyomi' && base != 'cloudstream' && base != 'kotatsu';
-      }).toSet();
-      return filtered.isEmpty ? _defaultStandalone : filtered;
-    }
-
-    return initial;
+    if (saved == null) return _defaultEngines;
+    final normalized = saved.map((e) => e.replaceAll('-desktop', '')).toSet();
+    return normalized.isEmpty ? _defaultEngines : normalized;
   }
 
   void toggleManager(String managerId, bool enabled) {
-    final next = Set<String>.from(state);
     final baseId = managerId.replaceAll('-desktop', '');
-    final desktopId = '$baseId-desktop';
-
+    final next = Set<String>.from(state);
     if (enabled) {
       next.add(baseId);
-      next.add(desktopId);
     } else {
       next.remove(baseId);
-      next.remove(desktopId);
     }
     state = next;
     _storage.setStringList(_key, next.toList());
@@ -114,24 +85,72 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
 
   void disableAll(List<String> managers) {
     final next = Set<String>.from(state);
-    for (var manager in managers) {
-      next.remove(manager);
-      next.remove('$manager-desktop');
+    for (final manager in managers) {
+      next.remove(manager.replaceAll('-desktop', ''));
     }
     state = next;
     _storage.setStringList(_key, next.toList());
   }
 
   void enableAll(List<String> managers) {
-    final next = Set<String>.from(state);
-    next.addAll(managers);
+    final next = Set<String>.from(state)
+      ..addAll(managers.map((m) => m.replaceAll('-desktop', '')));
     state = next;
     _storage.setStringList(_key, next.toList());
   }
 
   void setAll(Set<String> managers) {
-    state = managers;
-    _storage.setStringList(_key, managers.toList());
+    state = managers.map((m) => m.replaceAll('-desktop', '')).toSet();
+    _storage.setStringList(_key, state.toList());
+  }
+}
+
+Future<List<SourceInfo>> _buildSourcesList(
+  Ref ref, {
+  required List<SourceInfo> inbuilt,
+  required fw.MediaType frameworkType,
+  required MediaType appType,
+  required String orderPrefKey,
+}) async {
+  try {
+    final enabledManagers = ref.watch(enabledExtensionManagersProvider);
+    final service = await ref.watch(shonenXExtensionServiceProvider.future);
+    final installed = await service.refreshInstalledSources(
+      mediaType: frameworkType,
+    );
+
+    final extensions = installed
+        .where((ext) => enabledManagers.contains(ext.engineId))
+        .map(
+          (ext) => SourceInfo(
+            id: ext.id,
+            name: ext.name,
+            type: SourceType.extension,
+            mediaType: appType,
+            iconUrl: ext.iconUrl,
+            baseUrl: ext.baseUrl,
+            lang: ext.lang,
+            isNsfw: ext.isNsfw,
+          ),
+        )
+        .toList();
+
+    final allSources = [...inbuilt, ...extensions];
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      final order = prefs.getStringList(orderPrefKey) ?? [];
+      if (order.isNotEmpty) {
+        final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
+        allSources.sort((a, b) {
+          final indexA = orderMap[a.id] ?? 9999;
+          final indexB = orderMap[b.id] ?? 9999;
+          return indexA.compareTo(indexB);
+        });
+      }
+    } catch (_) {}
+    return allSources;
+  } catch (_) {
+    return inbuilt;
   }
 }
 
@@ -151,65 +170,13 @@ final availableAnimeSourcesProvider = FutureProvider<List<SourceInfo>>(
           ),
         )
         .toList();
-
-    try {
-      final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      final worker1 = ever(bridgeManager.installedAnimeExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      final worker2 = ever(bridgeManager.availableAnimeExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      final worker3 = ever(bridge.AnymeXRuntimeBridge.controller.isReady, (_) {
-        ref.invalidateSelf();
-      });
-      ref.onDispose(() {
-        worker1.dispose();
-        worker2.dispose();
-        worker3.dispose();
-      });
-      final extensionsRaw = bridgeManager.installedAnimeExtensions.where((ext) {
-        final mId = (ext.managerId ?? bridge.getSourceManager(ext).id)
-            .replaceAll('-desktop', '');
-        return enabledManagers.contains(mId) ||
-            enabledManagers.contains(
-              ext.managerId ?? bridge.getSourceManager(ext).id,
-            );
-      }).toList();
-
-      final extensions = extensionsRaw
-          .map(
-            (ext) => SourceInfo(
-              id: ext.id ?? "Unknown",
-              name: ext.name ?? "Unknown",
-              type: SourceType.extension,
-              mediaType: MediaType.ANIME,
-              iconUrl: ext.iconUrl,
-              baseUrl: ext.baseUrl,
-              lang: ext.lang,
-              isNsfw: ext.isNsfw ?? false,
-            ),
-          )
-          .toList();
-
-      final allSources = [...inbuilt, ...extensions];
-      try {
-        final prefs = ref.read(sharedPreferencesProvider);
-        final order = prefs.getStringList('source_order_ANIME') ?? [];
-        if (order.isNotEmpty) {
-          final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
-          allSources.sort((a, b) {
-            final indexA = orderMap[a.id] ?? 9999;
-            final indexB = orderMap[b.id] ?? 9999;
-            return indexA.compareTo(indexB);
-          });
-        }
-      } catch (_) {}
-      return allSources;
-    } catch (e) {
-      return inbuilt;
-    }
+    return _buildSourcesList(
+      ref,
+      inbuilt: inbuilt,
+      frameworkType: fw.MediaType.anime,
+      appType: MediaType.ANIME,
+      orderPrefKey: 'source_order_ANIME',
+    );
   },
   name: 'availableAnimeSourcesProvider',
 );
@@ -229,65 +196,13 @@ final availableMangaSourcesProvider = FutureProvider<List<SourceInfo>>(
           ),
         )
         .toList();
-
-    try {
-      final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      final worker1 = ever(bridgeManager.installedMangaExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      final worker2 = ever(bridgeManager.availableMangaExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      final worker3 = ever(bridge.AnymeXRuntimeBridge.controller.isReady, (_) {
-        ref.invalidateSelf();
-      });
-      ref.onDispose(() {
-        worker1.dispose();
-        worker2.dispose();
-        worker3.dispose();
-      });
-      final extensionsRaw = bridgeManager.installedMangaExtensions.where((ext) {
-        final mId = (ext.managerId ?? bridge.getSourceManager(ext).id)
-            .replaceAll('-desktop', '');
-        return enabledManagers.contains(mId) ||
-            enabledManagers.contains(
-              ext.managerId ?? bridge.getSourceManager(ext).id,
-            );
-      }).toList();
-
-      final extensions = extensionsRaw
-          .map(
-            (ext) => SourceInfo(
-              id: ext.id ?? "Unknown",
-              name: ext.name ?? "Unknown",
-              type: SourceType.extension,
-              mediaType: MediaType.MANGA,
-              iconUrl: ext.iconUrl,
-              baseUrl: ext.baseUrl,
-              lang: ext.lang,
-              isNsfw: ext.isNsfw ?? false,
-            ),
-          )
-          .toList();
-
-      final allSources = [...inbuilt, ...extensions];
-      try {
-        final prefs = ref.read(sharedPreferencesProvider);
-        final order = prefs.getStringList('source_order_MANGA') ?? [];
-        if (order.isNotEmpty) {
-          final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
-          allSources.sort((a, b) {
-            final indexA = orderMap[a.id] ?? 9999;
-            final indexB = orderMap[b.id] ?? 9999;
-            return indexA.compareTo(indexB);
-          });
-        }
-      } catch (_) {}
-      return allSources;
-    } catch (e) {
-      return inbuilt;
-    }
+    return _buildSourcesList(
+      ref,
+      inbuilt: inbuilt,
+      frameworkType: fw.MediaType.manga,
+      appType: MediaType.MANGA,
+      orderPrefKey: 'source_order_MANGA',
+    );
   },
   name: 'availableMangaSourcesProvider',
 );
@@ -295,62 +210,13 @@ final availableMangaSourcesProvider = FutureProvider<List<SourceInfo>>(
 final availableNovelSourcesProvider = FutureProvider<List<SourceInfo>>(
   retry: (retryCount, error) => null,
   (ref) async {
-    final inbuilt = <SourceInfo>[];
-
-    try {
-      final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-      final bridgeManager = Get.find<bridge.ExtensionManager>();
-      final worker1 = ever(bridgeManager.installedNovelExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      final worker2 = ever(bridgeManager.availableNovelExtensions, (_) {
-        ref.invalidateSelf();
-      });
-      ref.onDispose(() {
-        worker1.dispose();
-        worker2.dispose();
-      });
-      final extensionsRaw = bridgeManager.installedNovelExtensions.where((ext) {
-        final mId = (ext.managerId ?? bridge.getSourceManager(ext).id)
-            .replaceAll('-desktop', '');
-        return enabledManagers.contains(mId) ||
-            enabledManagers.contains(
-              ext.managerId ?? bridge.getSourceManager(ext).id,
-            );
-      }).toList();
-
-      final extensions = extensionsRaw
-          .map(
-            (ext) => SourceInfo(
-              id: ext.id ?? "Unknown",
-              name: ext.name ?? "Unknown",
-              type: SourceType.extension,
-              mediaType: MediaType.MANGA,
-              iconUrl: ext.iconUrl,
-              baseUrl: ext.baseUrl,
-              lang: ext.lang,
-              isNsfw: ext.isNsfw ?? false,
-            ),
-          )
-          .toList();
-
-      final allSources = [...inbuilt, ...extensions];
-      try {
-        final prefs = ref.read(sharedPreferencesProvider);
-        final order = prefs.getStringList('source_order_NOVEL') ?? [];
-        if (order.isNotEmpty) {
-          final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
-          allSources.sort((a, b) {
-            final indexA = orderMap[a.id] ?? 9999;
-            final indexB = orderMap[b.id] ?? 9999;
-            return indexA.compareTo(indexB);
-          });
-        }
-      } catch (_) {}
-      return allSources;
-    } catch (e) {
-      return inbuilt;
-    }
+    return _buildSourcesList(
+      ref,
+      inbuilt: const [],
+      frameworkType: fw.MediaType.novel,
+      appType: MediaType.MANGA,
+      orderPrefKey: 'source_order_NOVEL',
+    );
   },
   name: 'availableNovelSourcesProvider',
 );

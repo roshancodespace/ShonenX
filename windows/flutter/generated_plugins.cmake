@@ -9,7 +9,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_windows
   flutter_timezone
   isar_community_flutter_libs
-  anymex_extension_runtime_bridge
   local_auth_windows
   permission_handler_windows
   screen_brightness_windows

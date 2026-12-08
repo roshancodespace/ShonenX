@@ -149,44 +149,51 @@ class ShellGreetingModule extends ConsumerWidget {
         : 'Guest';
     final greeting = _greeting(context);
 
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 80 * scale) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(greeting.icon, size: 11 * scale, color: cs.primary),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  greeting.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 11 * scale,
-                    height: 1.1,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(greeting.icon, size: 11 * scale, color: cs.primary),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      greeting.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 11 * scale,
+                        height: 1.1,
+                      ),
+                    ),
                   ),
+                ],
+              ),
+              Text(
+                username,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  height: 1.15,
                 ),
               ),
             ],
           ),
-          Text(
-            username,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.2,
-              height: 1.15,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -526,64 +533,95 @@ List<ShellActionSpec> _buildShellActions(
 
 class ShellActionsModule extends ConsumerWidget {
   final ShellTheme shellTheme;
-  final int maxInlineActions;
   final bool previewMode;
   final bool vertical;
 
   const ShellActionsModule({
     super.key,
     required this.shellTheme,
-    required this.maxInlineActions,
     required this.previewMode,
     this.vertical = false,
   });
 
+  int _fitInlineCount(
+    double availableExtent, {
+    required int total,
+    required double itemExtent,
+    required double menuExtent,
+    required double gap,
+  }) {
+    if (!availableExtent.isFinite) return total;
+    final allExtent = total * itemExtent + (total - 1).clamp(0, total) * gap;
+    if (allExtent <= availableExtent) return total;
+    for (var k = total - 1; k >= 1; k--) {
+      final needed = k * itemExtent + menuExtent + k * gap;
+      if (needed <= availableExtent) return k;
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = _buildShellActions(context, ref, shellTheme);
-    final inlineCount = maxInlineActions.clamp(0, all.length);
-    final inline = all.take(inlineCount).toList();
-    final overflow = all.skip(inlineCount).toList();
-
-    if (inline.isEmpty) {
-      return ShellActionsMenuButton(
-        color: shellTheme.inactiveFg,
-        previewMode: previewMode,
-        actions: overflow,
-      );
-    }
-
     final size = MediaQuery.sizeOf(context);
     final gap = vertical
         ? (size.height >= 900 ? 10.0 : (size.height >= 700 ? 6.0 : 2.0))
         : (size.width >= 1000 ? 8.0 : (size.width >= 600 ? 4.0 : 2.0));
+    final itemExtent = shellTheme.iconSize + 12.0;
+    const menuExtent = 34.0;
 
-    final rawItems = [
-      for (final a in inline)
-        _ShellIconAction(
-          icon: a.icon,
-          tooltip: a.tooltip,
-          size: shellTheme.iconSize,
-          onTap: previewMode ? null : a.onTap,
-        ),
-      if (overflow.isNotEmpty)
-        ShellActionsMenuButton(
-          color: shellTheme.inactiveFg,
-          previewMode: previewMode,
-          actions: overflow,
-        ),
-    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = vertical
+            ? constraints.maxHeight
+            : constraints.maxWidth;
+        final inlineCount = _fitInlineCount(
+          available,
+          total: all.length,
+          itemExtent: itemExtent,
+          menuExtent: menuExtent,
+          gap: gap,
+        );
+        final inline = all.take(inlineCount).toList();
+        final overflow = all.skip(inlineCount).toList();
 
-    final children = [
-      for (var i = 0; i < rawItems.length; i++) ...[
-        if (i > 0) SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
-        rawItems[i],
-      ],
-    ];
+        if (inline.isEmpty) {
+          return ShellActionsMenuButton(
+            color: shellTheme.inactiveFg,
+            previewMode: previewMode,
+            actions: overflow,
+          );
+        }
 
-    return vertical
-        ? Column(mainAxisSize: MainAxisSize.min, children: children)
-        : Row(mainAxisSize: MainAxisSize.min, children: children);
+        final rawItems = [
+          for (final a in inline)
+            _ShellIconAction(
+              icon: a.icon,
+              tooltip: a.tooltip,
+              size: shellTheme.iconSize,
+              onTap: previewMode ? null : a.onTap,
+            ),
+          if (overflow.isNotEmpty)
+            ShellActionsMenuButton(
+              color: shellTheme.inactiveFg,
+              previewMode: previewMode,
+              actions: overflow,
+            ),
+        ];
+
+        final children = [
+          for (var i = 0; i < rawItems.length; i++) ...[
+            if (i > 0)
+              SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
+            rawItems[i],
+          ],
+        ];
+
+        return vertical
+            ? Column(mainAxisSize: MainAxisSize.min, children: children)
+            : Row(mainAxisSize: MainAxisSize.min, children: children);
+      },
+    );
   }
 }
 
@@ -757,8 +795,6 @@ class ShonenxShellModules {
     required int activeIndex,
     required ValueChanged<int> onDestinationTap,
     required bool vertical,
-    required int maxInlineActions,
-    required bool hideGreeting,
     required bool previewMode,
     Set<int> hiddenNavBranches = const {},
     List<int> navOrder = ShellPrefs.defaultNavOrder,
@@ -782,7 +818,7 @@ class ShonenxShellModules {
           size: (32 * scale).clamp(24.0, 44.0),
         );
       case ShellItem.greeting:
-        if (vertical || hideGreeting) return null;
+        if (vertical) return null;
         return ShellGreetingModule(scale: scale);
       case ShellItem.navGroup:
         return ShellDestinationsModule(
@@ -811,7 +847,6 @@ class ShonenxShellModules {
       case ShellItem.actions:
         return ShellActionsModule(
           shellTheme: effectiveTheme,
-          maxInlineActions: maxInlineActions,
           previewMode: previewMode,
           vertical: vertical,
         );

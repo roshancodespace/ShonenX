@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    as bridge;
+
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -12,103 +12,87 @@ import 'package:shonenx/source_engine/utils/parsers.dart';
 abstract class BaseSourceAdapter implements MediaSource {
   @override
   final SourceInfo sourceInfo;
-  final bridge.Source source;
+  final fw.ExtensionSource source;
+  final fw.ExtensionSession session;
 
-  BaseSourceAdapter({required this.sourceInfo, required this.source});
+  BaseSourceAdapter({
+    required this.sourceInfo,
+    required this.source,
+    required this.session,
+  });
 
   ScopedLogger get log;
 
   MediaType get mediaType => sourceInfo.mediaType;
 
-  final Map<String, bridge.SourcePreference> _preferencesCache = {};
+  final Map<String, fw.SourcePreference> _preferencesCache = {};
 
   @override
   Future<List<SourceSetting>> getSettingsSchema() async {
     final methodLog = log.child('getSettingsSchema');
     try {
-      final schema = await source.methods.getPreference();
+      final schema = await session.getPreferences();
       _preferencesCache.clear();
-      final List<SourceSetting> settings = [];
+      final settings = <SourceSetting>[];
 
       for (final pref in schema) {
-        if (pref.key == null || pref.type == null) continue;
-        _preferencesCache[pref.key!] = pref;
+        if (pref.key.isEmpty) continue;
+        _preferencesCache[pref.key] = pref;
 
-        try {
-          if (pref.type == 'switch' || pref.type == 'checkbox') {
-            final title =
-                pref.switchPreferenceCompat?.title ??
-                pref.checkBoxPreference?.title ??
-                pref.key!;
-            final description =
-                pref.switchPreferenceCompat?.summary ??
-                pref.checkBoxPreference?.summary ??
-                '';
-            final defaultValue =
-                pref.switchPreferenceCompat?.value ??
-                pref.checkBoxPreference?.value ??
-                false;
-
+        switch (pref.type) {
+          case 'switch' || 'checkbox':
             settings.add(
               SourceSetting(
-                id: pref.key!,
-                name: title,
-                description: description,
+                id: pref.key,
+                name: pref.title.isNotEmpty ? pref.title : pref.key,
+                description: pref.summary ?? '',
                 type: SettingType.boolean,
-                defaultValue: defaultValue,
+                defaultValue: pref.value is bool
+                    ? pref.value
+                    : (pref.defaultValue is bool ? pref.defaultValue : false),
               ),
             );
-          } else if (pref.type == 'list') {
-            final listPref = pref.listPreference;
-            final options = listPref?.entryValues ?? listPref?.entries ?? [];
-
+          case 'list':
+            final options =
+                pref.entryValues.isNotEmpty ? pref.entryValues : pref.entries;
             settings.add(
               SourceSetting(
-                id: pref.key!,
-                name: listPref?.title ?? pref.key!,
-                description: listPref?.summary ?? '',
+                id: pref.key,
+                name: pref.title.isNotEmpty ? pref.title : pref.key,
+                description: pref.summary ?? '',
                 type: SettingType.select,
-                defaultValue:
-                    listPref?.value ??
+                defaultValue: pref.value?.toString() ??
                     (options.isNotEmpty ? options.first : ''),
                 options: options,
               ),
             );
-          } else if (pref.type == 'multi_select') {
-            final multiPref = pref.multiSelectListPreference;
-            final options = multiPref?.entryValues ?? multiPref?.entries ?? [];
-
+          case 'multi_select':
+            final options =
+                pref.entryValues.isNotEmpty ? pref.entryValues : pref.entries;
             settings.add(
               SourceSetting(
-                id: pref.key!,
-                name: multiPref?.title ?? pref.key!,
-                description: multiPref?.summary ?? '',
+                id: pref.key,
+                name: pref.title.isNotEmpty ? pref.title : pref.key,
+                description: pref.summary ?? '',
                 type: SettingType.multiSelect,
-                defaultValue: multiPref?.values ?? [],
+                defaultValue: pref.value is List ? pref.value : const [],
                 options: options,
               ),
             );
-          } else if (pref.type == 'text') {
-            final textPref = pref.editTextPreference;
+          case 'text':
             settings.add(
               SourceSetting(
-                id: pref.key!,
-                name: textPref?.title ?? pref.key!,
-                description: textPref?.summary ?? '',
+                id: pref.key,
+                name: pref.title.isNotEmpty ? pref.title : pref.key,
+                description: pref.summary ?? '',
                 type: SettingType.text,
-                defaultValue: textPref?.value ?? '',
+                defaultValue: pref.value?.toString() ?? '',
               ),
             );
-          } else {
+          default:
             methodLog.w(
               '[${sourceInfo.name}] Unsupported setting type: ${pref.type}',
             );
-          }
-        } catch (e) {
-          methodLog.e(
-            '[${sourceInfo.name}] Failed to parse setting ${pref.key}',
-            e,
-          );
         }
       }
 
@@ -126,53 +110,28 @@ abstract class BaseSourceAdapter implements MediaSource {
   Future<bool> saveSetting(String settingId, dynamic value) async {
     final methodLog = log.child('saveSetting');
     try {
-      bridge.SourcePreference? pref = _preferencesCache[settingId];
+      var pref = _preferencesCache[settingId];
       if (pref == null) {
-        final schema = await source.methods.getPreference();
+        final schema = await session.getPreferences();
         for (final p in schema) {
-          if (p.key != null) {
-            _preferencesCache[p.key!] = p;
+          if (p.key.isNotEmpty) {
+            _preferencesCache[p.key] = p;
           }
         }
         pref = _preferencesCache[settingId];
       }
 
-      final targetPref = pref ?? bridge.SourcePreference(key: settingId);
-
-      if (targetPref.type == 'checkbox' ||
-          targetPref.checkBoxPreference != null) {
-        targetPref.checkBoxPreference?.value = value is bool
-            ? value
-            : (value.toString().toLowerCase() == 'true');
-      } else if (targetPref.type == 'switch' ||
-          targetPref.switchPreferenceCompat != null) {
-        targetPref.switchPreferenceCompat?.value = value is bool
-            ? value
-            : (value.toString().toLowerCase() == 'true');
-      } else if (targetPref.type == 'list' ||
-          targetPref.listPreference != null) {
-        targetPref.listPreference?.value = value?.toString();
-        final entryValues = targetPref.listPreference?.entryValues;
-        if (entryValues != null) {
-          final idx = entryValues.indexOf(value?.toString() ?? '');
-          if (idx != -1) targetPref.listPreference?.valueIndex = idx;
-        }
-      } else if (targetPref.type == 'multi_select' ||
-          targetPref.multiSelectListPreference != null) {
-        final list = value is List
-            ? value.map((e) => e.toString()).toList()
-            : <String>[];
-        targetPref.multiSelectListPreference?.values = list;
-      } else if (targetPref.type == 'text' ||
-          targetPref.editTextPreference != null) {
-        targetPref.editTextPreference?.value = value?.toString();
-      }
+      final targetPref = pref ??
+          fw.SourcePreference(
+            key: settingId,
+            title: settingId,
+            type: value is bool ? 'switch' : 'text',
+          );
 
       methodLog.i(
         '[${sourceInfo.name}] Saving setting $settingId to source ${sourceInfo.id}',
       );
-      final success = await source.methods.setPreference(targetPref, value);
-      return success;
+      return await session.setPreference(targetPref, value);
     } catch (e, st) {
       methodLog.e(
         '[${sourceInfo.name}] Failed to save setting $settingId',
@@ -192,53 +151,51 @@ abstract class BaseSourceAdapter implements MediaSource {
     final standaloneOptions = <FilterOption>[];
 
     for (final item in raw) {
-      try {
-        final dynamic d = item;
-        final String name = (d.name as String?)?.trim() ?? '';
-        if (name.isEmpty) continue;
-
-        List<dynamic>? values;
-        try {
-          final v = d.values;
-          if (v is List && v.isNotEmpty) values = v;
-        } catch (_) {}
-
-        if (values != null) {
-          final options = <FilterOption>[];
-          for (final child in values) {
-            try {
-              final dynamic c = child;
-              final label = (c.name?.toString() ?? c.toString()).trim();
-              if (label.isEmpty) continue;
-              String id = label;
-              try {
-                final val = c.value?.toString();
-                if (val != null && val.isNotEmpty) id = val;
-              } catch (_) {}
-              options.add(FilterOption(id: id, label: label));
-            } catch (_) {}
-          }
-          if (options.isNotEmpty) {
-            final typeName = item.runtimeType.toString().toLowerCase();
-            final isSingle =
-                typeName.contains('select') || typeName.contains('sort');
-            groups.add(
-              FilterGroup(
-                id: name.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
-                label: name,
-                type: isSingle
-                    ? FilterControlType.singleSelect
-                    : (options.length > 15
-                          ? FilterControlType.searchableMultiSelect
-                          : FilterControlType.multiSelect),
-                options: options,
+      if (item is! Map) continue;
+      final name = item['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final typeStr = (item['type'] ?? '').toString().toLowerCase();
+      if (typeStr == 'header' || typeStr == 'separator') continue;
+      final values = item['values'] ?? (item['state'] is List ? item['state'] : null);
+      if (values is List && values.isNotEmpty) {
+        final options = <FilterOption>[];
+        for (final child in values) {
+          if (child is Map) {
+            final label = child['name']?.toString().trim() ?? '';
+            if (label.isEmpty) continue;
+            final val = child['value']?.toString();
+            options.add(
+              FilterOption(
+                id: (val != null && val.isNotEmpty) ? val : label,
+                label: label,
               ),
             );
+          } else {
+            final label = child.toString().trim();
+            if (label.isNotEmpty) {
+              options.add(FilterOption(id: label, label: label));
+            }
           }
-        } else {
-          standaloneOptions.add(FilterOption(id: name, label: name));
         }
-      } catch (_) {}
+        if (options.isNotEmpty) {
+          final isSingle =
+              typeStr.contains('select') || typeStr.contains('sort');
+          groups.add(
+            FilterGroup(
+              id: name.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+              label: name,
+              type: isSingle
+                  ? FilterControlType.singleSelect
+                  : (options.length > 15
+                      ? FilterControlType.searchableMultiSelect
+                      : FilterControlType.multiSelect),
+              options: options,
+            ),
+          );
+        }
+      } else {
+        standaloneOptions.add(FilterOption(id: name, label: name));
+      }
     }
 
     if (standaloneOptions.isNotEmpty) {
@@ -260,7 +217,7 @@ abstract class BaseSourceAdapter implements MediaSource {
   Future<List<dynamic>> _getRawFilters() async {
     if (_cachedRawFilters != null) return _cachedRawFilters!;
     try {
-      _cachedRawFilters = await source.methods.getFilterList();
+      _cachedRawFilters = await session.getFilterList();
       return _cachedRawFilters!;
     } catch (e, st) {
       log.w('[${sourceInfo.name}] Failed to fetch filters', e, st);
@@ -268,76 +225,90 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
   }
 
-  List<dynamic> _applySelectedFilters(
-    List<dynamic> rawFilters,
-    Set<String> selectedIds,
-  ) {
-    if (selectedIds.isEmpty) return const [];
-    for (final item in rawFilters) {
-      try {
-        final dynamic d = item;
-        List<dynamic>? values;
-        try {
-          final v = d.values;
-          if (v is List && v.isNotEmpty) values = v;
-        } catch (_) {}
+  UnifiedMedia _toUnifiedMedia(fw.MediaItem e) {
+    return UnifiedMedia(
+      id: '${e.url}|${e.title}',
+      type: mediaType,
+      sourceId: sourceInfo.id,
+      sourceName: sourceInfo.name,
+      providerId: e.url,
+      url: e.url,
+      title: MediaTitle(english: e.title),
+      cover: e.coverUrl,
+      description: e.description,
+    );
+  }
 
-        if (values != null) {
-          final typeName = item.runtimeType.toString().toLowerCase();
-          if (typeName.contains('select') || typeName.contains('sort')) {
-            for (var i = 0; i < values.length; i++) {
-              final dynamic c = values[i];
-              final label = (c.name?.toString() ?? c.toString()).trim();
-              String? val;
-              try {
-                val = c.value?.toString();
-              } catch (_) {}
-              if (selectedIds.contains(label) ||
-                  (val != null && selectedIds.contains(val))) {
-                try {
-                  if (typeName.contains('sort')) {
-                    d.state.index = i;
-                  } else {
-                    d.state = i;
-                  }
-                } catch (_) {}
-                break;
-              }
-            }
-          } else {
-            for (final child in values) {
-              final dynamic c = child;
-              final label = (c.name?.toString() ?? c.toString()).trim();
-              String? val;
-              try {
-                val = c.value?.toString();
-              } catch (_) {}
-              final isMatch =
-                  selectedIds.contains(label) ||
-                  (val != null && selectedIds.contains(val));
-              try {
-                if (c.state is bool) {
-                  c.state = isMatch;
-                } else if (c.state is int) {
-                  c.state = isMatch ? 1 : 0;
-                }
-              } catch (_) {}
-            }
+  bool _lastHasNextPage = false;
+
+  /// Whether the most recent [search] or [getTrending] page reported a next page.
+  bool get lastHasNextPage => _lastHasNextPage;
+
+  List<dynamic> _buildFilterPayload({
+    required List<dynamic> rawFilters,
+    required List<String> genres,
+    required List<String> tags,
+    required List<String> sort,
+  }) {
+    if (rawFilters.isEmpty) return const [];
+    final selected = <String>{
+      for (final g in genres) g.trim().toLowerCase(),
+      for (final t in tags) t.trim().toLowerCase(),
+      for (final s in sort) s.trim().toLowerCase(),
+    }..removeWhere((e) => e.isEmpty || e == 'search_match');
+    if (selected.isEmpty) return const [];
+
+    bool anyChanged = false;
+
+    Map<String, dynamic> mapNode(dynamic node) {
+      if (node is! Map) return <String, dynamic>{};
+      final type = (node['type'] ?? '').toString();
+      final name = (node['name'] ?? '').toString().trim().toLowerCase();
+      final currentState = node['state'];
+
+      switch (type) {
+        case 'CheckBox':
+          final match = selected.contains(name);
+          if (match) anyChanged = true;
+          return {'state': match || (currentState == true)};
+        case 'TriState':
+          final match = selected.contains(name);
+          if (match) anyChanged = true;
+          return {'state': match ? 1 : (currentState is int ? currentState : 0)};
+        case 'Select':
+          final values = (node['values'] as List?)
+                  ?.map((e) => e.toString().trim().toLowerCase())
+                  .toList() ??
+              const <String>[];
+          final idx = values.indexWhere(selected.contains);
+          if (idx >= 0) {
+            anyChanged = true;
+            return {'state': idx};
           }
-        } else {
-          final name = (d.name as String?)?.trim() ?? '';
-          final isMatch = selectedIds.contains(name);
-          try {
-            if (d.state is bool) {
-              d.state = isMatch;
-            } else if (d.state is int) {
-              d.state = isMatch ? 1 : 0;
-            }
-          } catch (_) {}
-        }
-      } catch (_) {}
+          return {'state': currentState is int ? currentState : 0};
+        case 'Sort':
+          final values = (node['values'] as List?)
+                  ?.map((e) => e.toString().trim().toLowerCase())
+                  .toList() ??
+              const <String>[];
+          final idx = values.indexWhere(selected.contains);
+          if (idx >= 0) {
+            anyChanged = true;
+            return {
+              'state': {'index': idx, 'ascending': false},
+            };
+          }
+          return {'state': currentState};
+        case 'Group':
+          final children = (currentState is List) ? currentState : const [];
+          return {'state': children.map(mapNode).toList()};
+        default:
+          return {'state': currentState};
+      }
     }
-    return rawFilters;
+
+    final payload = rawFilters.map(mapNode).toList();
+    return anyChanged ? payload : const [];
   }
 
   @override
@@ -353,40 +324,28 @@ abstract class BaseSourceAdapter implements MediaSource {
   }) async {
     final methodLog = log.child('search');
     try {
-      final extraDetails = [
-        if (genres.isNotEmpty) 'genres=$genres',
-        if (tags.isNotEmpty) 'tags=$tags',
-      ];
-      final extraStr = extraDetails.isNotEmpty
-          ? ' (${extraDetails.join(', ')})'
-          : '';
-      methodLog.i('[${sourceInfo.name}] query="$query" page=$page$extraStr');
-      final selectedIds = {...genres, ...tags};
-      final rawFilters = selectedIds.isNotEmpty
-          ? _applySelectedFilters(await _getRawFilters(), selectedIds)
-          : const <dynamic>[];
-      final results = await source.methods.search(query, page, rawFilters);
-      methodLog.d('[${sourceInfo.name}] results=${results.list.length}');
-
-      final parsed = results.list
-          .map(
-            (e) => UnifiedMedia(
-              id: '${e.url!}|${e.title!}',
-              type: mediaType,
-              sourceId: sourceInfo.id,
-              sourceName: sourceInfo.name,
-              providerId: e.url!,
-              url: e.url,
-              title: MediaTitle(english: e.title),
-              cover: e.cover,
-              description: e.description,
-            ),
-          )
-          .toList();
-
-      return parsed;
+      methodLog.i('[${sourceInfo.name}] query="$query" page=$page');
+      List<dynamic> filters = const [];
+      if (genres.isNotEmpty ||
+          tags.isNotEmpty ||
+          sort.any((s) => s != 'SEARCH_MATCH')) {
+        final raw = await _getRawFilters();
+        filters = _buildFilterPayload(
+          rawFilters: raw,
+          genres: genres,
+          tags: tags,
+          sort: sort,
+        );
+      }
+      final results = await session.search(query, page, filters: filters);
+      _lastHasNextPage = results.hasNextPage;
+      methodLog.d(
+        '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
+      );
+      return results.items.map(_toUnifiedMedia).toList();
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] search failed', e, st);
+      _lastHasNextPage = false;
       return [];
     }
   }
@@ -396,33 +355,20 @@ abstract class BaseSourceAdapter implements MediaSource {
     final methodLog = log.child('getTrending');
     try {
       methodLog.i('[${sourceInfo.name}] page=$page');
-      bridge.Pages results = await source.methods.getPopular(page);
-      if (results.list.isEmpty) {
-        results = await source.methods.getLatestUpdates(page);
+      var results = await session.getPopular(page);
+      if (results.items.isEmpty) {
+        results = await session.getLatest(page);
       }
-      methodLog.d('[${sourceInfo.name}] results=${results.list.length}');
+      _lastHasNextPage = results.hasNextPage;
+      methodLog.d(
+        '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
+      );
 
-      final list = results.list
-          .map(
-            (e) => UnifiedMedia(
-              id: '${e.url!}|${e.title!}',
-              type: mediaType,
-              sourceId: sourceInfo.id,
-              sourceName: sourceInfo.name,
-              providerId: e.url!,
-              url: e.url,
-              title: MediaTitle(english: e.title),
-              cover: e.cover,
-              description: e.description,
-            ),
-          )
-          .toList();
+      final list = results.items.map(_toUnifiedMedia).toList();
+      if (list.isNotEmpty) return list;
 
-      if (list.isNotEmpty) {
-        return list;
-      }
       methodLog.i(
-        '[${sourceInfo.name}] getTrending returned empty, falling back to search("")',
+        '[${sourceInfo.name}] getTrending empty, falling back to search("")',
       );
       return await search('', mediaType, page: page);
     } catch (e, st) {
@@ -434,17 +380,17 @@ abstract class BaseSourceAdapter implements MediaSource {
       try {
         return await search('', mediaType, page: page);
       } catch (_) {
+        _lastHasNextPage = false;
         return [];
       }
     }
   }
 
-  Future<bridge.DMedia> getRawDetail(String providerId) async {
+  Future<fw.MediaDetail> getRawDetail(String providerId) async {
     final parts = providerId.split('|');
-    final detail = await source.methods.getDetail(
-      bridge.DMedia(url: parts[0], title: parts.length > 1 ? parts[1] : ''),
+    return session.getDetail(
+      fw.MediaItem(url: parts[0], title: parts.length > 1 ? parts[1] : ''),
     );
-    return detail;
   }
 
   @override
@@ -452,11 +398,9 @@ abstract class BaseSourceAdapter implements MediaSource {
     final methodLog = log.child('getDetails');
     try {
       final detail = await getRawDetail(providerId);
-
-      final extraInfo = detail.toMediaInfo();
-
+      final extraInfo = detail.item.toMediaInfo();
       final parts = providerId.split('|');
-      final parsed = UnifiedMedia(
+      return UnifiedMedia(
         id: providerId,
         type: mediaType,
         idMal: extraInfo?.malId?.toString(),
@@ -464,12 +408,11 @@ abstract class BaseSourceAdapter implements MediaSource {
         sourceName: sourceInfo.name,
         providerId: parts[0],
         url: parts[0],
-        title: MediaTitle(english: detail.title),
-        cover: detail.cover,
-        description: detail.description,
-        genres: detail.genre,
+        title: MediaTitle(english: detail.item.title),
+        cover: detail.item.coverUrl,
+        description: detail.item.description,
+        genres: detail.item.genres,
       );
-      return parsed;
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] getDetails failed', e, st);
       throw Exception('[${sourceInfo.name}] Failed to get details');

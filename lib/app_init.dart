@@ -268,7 +268,9 @@ class AppInit {
 
     try {
       await ShonenXExtensionService.ensureInitialized();
-      ref.read(extensionAdapterProvider);
+      if (ref.context.mounted) {
+        ref.read(extensionAdapterProvider);
+      }
       log.s('Extension framework ready');
     } catch (e, st) {
       log.e('BRIDGE INIT FAILED', e, st);

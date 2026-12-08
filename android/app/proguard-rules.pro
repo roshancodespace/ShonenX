@@ -34,6 +34,11 @@
 -keep class com.abandoft.webview_all_android.** { *; }
 -keep class com.okmsbun.flutter_device_apps_android.** { *; }
 -keep class soko.ekibun.flutter_qjs.** { *; }
+-keep class dev.shonenx.extension_framework.** { *; }
+
+# Keep Kotlin stdlib & coroutines intact for dynamically loaded RuntimeBridge APK
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
 
 # Gson
 -keep class com.google.gson.** { *; }

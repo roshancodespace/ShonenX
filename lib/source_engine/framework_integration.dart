@@ -9,6 +9,14 @@ import 'package:shonenx/core/utils/app_logger.dart';
 class ShonenXExtensionService {
   static final _log = AppLogger.scope('ExtensionFramework');
 
+  static const JvmBridgeArtifact defaultBridgeArtifact = JvmBridgeArtifact(
+    version: '1.0.0',
+    desktopJarUrl:
+        'https://github.com/roshancodespace/shonenx_extension_runtime/releases/latest/download/extension_desktop_runtime.jar',
+    androidApkUrl:
+        'https://github.com/roshancodespace/shonenx_extension_runtime/releases/latest/download/extension_runtime_host.apk',
+  );
+
   static ShonenXExtensionService? _instance;
 
   /// Active initialized service instance when bootstrapped via [create] or [ensureInitialized].
@@ -63,6 +71,20 @@ class ShonenXExtensionService {
         },
       ),
     );
+    if (registerDefaultRuntimes && !runtimes.any((r) => r.id == 'jvm')) {
+      final existingJvm = framework.runtimes.find('jvm');
+      if (existingJvm is JvmRuntimeProvider &&
+          existingJvm.bridgeArtifact == null) {
+        framework.runtimes.register(
+          JvmRuntimeProvider(
+            rootDirectory: framework.rootDirectory,
+            httpClient: existingJvm.httpClient,
+            logger: framework.logger,
+            bridgeArtifact: defaultBridgeArtifact,
+          ),
+        );
+      }
+    }
     final service = ShonenXExtensionService._(framework);
     _instance = service;
     return service;

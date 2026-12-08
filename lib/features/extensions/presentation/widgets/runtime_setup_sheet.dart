@@ -51,6 +51,15 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       if (mounted) setState(() => _status = 'JVM runtime not registered');
       return;
     }
+    if (!jvm.supportedPlatforms.contains(HostPlatform.current)) {
+      if (mounted) {
+        setState(
+          () => _status =
+              'JVM runtime is not supported on ${Platform.operatingSystem}',
+        );
+      }
+      return;
+    }
     final avail = await jvm.isAvailable();
     if (avail && !jvm.status.isReady) {
       await jvm.initialize();
@@ -119,6 +128,8 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     final cs = Theme.of(context).colorScheme;
     final jvm = ShonenXExtensionService.instance?.framework.runtimes.find('jvm');
     final isReady = jvm?.status.isReady ?? false;
+    final isSupported =
+        jvm == null || jvm.supportedPlatforms.contains(HostPlatform.current);
 
     return AppBottomSheet(
       title: 'Extension Runtime Setup (${Platform.operatingSystem.toUpperCase()})',
@@ -152,9 +163,11 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
           ],
           const SizedBox(height: 16),
           AppButton(
-            label: isReady ? 'Reinitialize Runtime' : 'Provision & Initialize',
+            label: !isSupported
+                ? 'Unsupported Platform'
+                : (isReady ? 'Reinitialize Runtime' : 'Provision & Initialize'),
             isLoading: _busy,
-            onPressed: _busy ? null : _provisionAndInit,
+            onPressed: (_busy || !isSupported) ? null : _provisionAndInit,
           ),
         ],
       ),

@@ -1720,7 +1720,7 @@ packages:
       path: "packages/shonenx_extension_runtime"
       relative: true
     source: path
-    version: "0.1.5"
+    version: "0.1.6"
   skeletonizer:
     dependency: "direct main"
     description:

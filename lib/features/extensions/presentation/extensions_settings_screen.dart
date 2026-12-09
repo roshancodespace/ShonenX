@@ -49,7 +49,7 @@ class _ExtensionsSettingsScreenState
   String _selectedLangFilter = 'All';
   String _selectedEngineFilter = 'All';
   String _selectedRepoFilter = 'All';
-  fw.MediaType _selectedMediaType = fw.MediaType.anime;
+  fw.MediaType _selectedMediaType = fw.MediaType.video;
   Timer? _debounceTimer;
 
   void _onSearchTextChanged() {
@@ -91,9 +91,12 @@ class _ExtensionsSettingsScreenState
 
   List<fw.ExtensionEngine> _enginesForCurrentMode() {
     final engines = ref.read(extensionAdapterProvider).supportedEngines;
-    return engines
-        .where((e) => e.supportedMediaTypes.contains(_selectedMediaType))
-        .toList();
+    return engines.where((e) {
+      if (ExtensionsController.isWatchType(_selectedMediaType)) {
+        return e.supportedMediaTypes.any(ExtensionsController.isWatchType);
+      }
+      return e.supportedMediaTypes.contains(_selectedMediaType);
+    }).toList();
   }
 
   List<ExtRepo> _reposForCurrentFilters(
@@ -104,9 +107,11 @@ class _ExtensionsSettingsScreenState
       if (engineFilter != 'All' && repo.managerId != engineFilter) {
         return false;
       }
-      if (repo.mediaTypes.isNotEmpty &&
-          !repo.mediaTypes.contains(_selectedMediaType)) {
-        return false;
+      if (repo.mediaTypes.isNotEmpty) {
+        final matches = ExtensionsController.isWatchType(_selectedMediaType)
+            ? repo.mediaTypes.any(ExtensionsController.isWatchType)
+            : repo.mediaTypes.contains(_selectedMediaType);
+        if (!matches) return false;
       }
       return true;
     }).toList();
@@ -510,12 +515,17 @@ class _ExtensionsSettingsScreenState
   }
 
   Widget _buildModeSelector() {
-    final segments = fw.MediaType.values.map((type) {
+    const modeTypes = [
+      fw.MediaType.video,
+      fw.MediaType.manga,
+      fw.MediaType.novel,
+    ];
+    final segments = modeTypes.map((type) {
       return ButtonSegment<fw.MediaType>(
         value: type,
         icon: Icon(ExtensionAdapter.mediaTypeIcon(type), size: 17),
         label: Text(
-          type.label,
+          type == fw.MediaType.video ? 'Video' : type.label,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       );

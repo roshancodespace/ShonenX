@@ -135,10 +135,10 @@ class _GroupHeaderTile extends ConsumerWidget {
     final isNsfw = groupSources.any((s) => s.effectiveNsfw);
     final controller = ref.read(extensionsControllerProvider.notifier);
     final availableList = switch (type) {
-      fw.MediaType.anime => ref.watch(availableAnimeSourcesProvider).value,
+      fw.MediaType.anime || fw.MediaType.video =>
+        ref.watch(availableVideoAndAnimeSourcesProvider).value,
       fw.MediaType.manga => ref.watch(availableMangaSourcesProvider).value,
       fw.MediaType.novel => ref.watch(availableNovelSourcesProvider).value,
-      fw.MediaType.video => ref.watch(availableVideoSourcesProvider).value,
     };
 
     return SettingsCustomTile(
@@ -559,10 +559,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
     if (widget.isInstalled) {
       final sourcesAsync = switch (widget.type) {
-        fw.MediaType.anime => ref.watch(availableAnimeSourcesProvider),
+        fw.MediaType.anime || fw.MediaType.video =>
+          ref.watch(availableVideoAndAnimeSourcesProvider),
         fw.MediaType.manga => ref.watch(availableMangaSourcesProvider),
         fw.MediaType.novel => ref.watch(availableNovelSourcesProvider),
-        fw.MediaType.video => ref.watch(availableVideoSourcesProvider),
       };
 
       return sourcesAsync.when(
@@ -991,14 +991,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             Builder(
               builder: (context) {
                 final availableList = switch (widget.type) {
-                  fw.MediaType.anime =>
-                    ref.watch(availableAnimeSourcesProvider).value,
+                  fw.MediaType.anime || fw.MediaType.video =>
+                    ref.watch(availableVideoAndAnimeSourcesProvider).value,
                   fw.MediaType.manga =>
                     ref.watch(availableMangaSourcesProvider).value,
                   fw.MediaType.novel =>
                     ref.watch(availableNovelSourcesProvider).value,
-                  fw.MediaType.video =>
-                    ref.watch(availableVideoSourcesProvider).value,
                 };
                 final isDefault = controller.isDefaultSource(
                   source,

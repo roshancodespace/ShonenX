@@ -5,9 +5,9 @@ import 'package:shonenx/source_engine/source_registry.dart';
 
 extension MediaTypeSourceResolution on MediaType {
   FutureProvider<List<SourceInfo>> get availableSourcesProvider {
-    if (this == MediaType.ANIME) {
-      return availableAnimeSourcesProvider;
-    } else if (this == MediaType.MOVIE || this == MediaType.TV) {
+    if (this == MediaType.ANIME ||
+        this == MediaType.MOVIE ||
+        this == MediaType.TV) {
       return availableVideoAndAnimeSourcesProvider;
     } else if (this == MediaType.NOVEL) {
       return availableNovelSourcesProvider;

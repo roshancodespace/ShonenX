@@ -278,6 +278,9 @@ class ExtensionsController extends Notifier<Set<String>> {
     }
   }
 
+  static bool isWatchType(fw.MediaType type) =>
+      type == fw.MediaType.video || type == fw.MediaType.anime;
+
   static String orderPrefKey(fw.MediaType type) => switch (type) {
     fw.MediaType.anime => 'source_order_ANIME',
     fw.MediaType.manga => 'source_order_MANGA',
@@ -286,10 +289,14 @@ class ExtensionsController extends Notifier<Set<String>> {
   };
 
   Future<void> setDefaultSource(UnifiedSource source, fw.MediaType type) async {
-    final prefKey = orderPrefKey(type);
-    final order = _storage.getStringList(prefKey) ?? [];
-    final newOrder = [source.id, ...order.where((id) => id != source.id)];
-    await _storage.setStringList(prefKey, newOrder);
+    final keys = isWatchType(type)
+        ? const ['source_order_VIDEO', 'source_order_ANIME']
+        : [orderPrefKey(type)];
+    for (final prefKey in keys) {
+      final order = _storage.getStringList(prefKey) ?? [];
+      final newOrder = [source.id, ...order.where((id) => id != source.id)];
+      await _storage.setStringList(prefKey, newOrder);
+    }
     ref.invalidate(availableAnimeSourcesProvider);
     ref.invalidate(availableMangaSourcesProvider);
     ref.invalidate(availableNovelSourcesProvider);
@@ -339,20 +346,30 @@ class ExtensionsService {
     required List<String> enabledManagers,
   }) {
     final service = ShonenXExtensionService.instance;
+    bool matches(fw.MediaType candidate) =>
+        ExtensionsController.isWatchType(type)
+            ? ExtensionsController.isWatchType(candidate)
+            : candidate == type;
+
     final installedList = (service?.installedSources ?? const <fw.ExtensionSource>[])
-        .where((e) => e.mediaType == type)
+        .where((e) => matches(e.mediaType))
         .toList();
     final availableList = (service?.availableSources ?? const <fw.ExtensionSource>[])
-        .where((e) => e.mediaType == type)
+        .where((e) => matches(e.mediaType))
         .toList();
 
     List<UnifiedSource> unified = [];
     if (isInstalled) {
       final sources = switch (type) {
-        fw.MediaType.anime => animeSources,
+        fw.MediaType.anime || fw.MediaType.video => () {
+          final seen = <String>{};
+          return [
+            for (final s in [...videoSources, ...animeSources])
+              if (seen.add(s.id)) s,
+          ];
+        }(),
         fw.MediaType.manga => mangaSources,
         fw.MediaType.novel => novelSources,
-        fw.MediaType.video => videoSources,
       };
       final installedMap = {for (final e in installedList) e.id: e};
       final validSources = sources

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
+import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/media_kit_settings.dart';
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
@@ -365,22 +366,424 @@ class PlayerSettingsScreen extends ConsumerWidget {
                   );
                 },
               ),
-              if (playerPrefs.gesturePrefs.enableGestures)
+              if (playerPrefs.gesturePrefs.enableGestures) ...[
+                SettingsSwitchTile(
+                  icon: Icons.vibration_rounded,
+                  title: 'Haptic Feedback',
+                  subtitle: 'Subtle vibration on seek, speed change, and pinch',
+                  value: playerPrefs.gesturePrefs.enableHaptics,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(enableHaptics: val),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.pinch_rounded,
+                  title: 'Pinch to Toggle Fit',
+                  subtitle: 'Pinch in or out to cycle screen fit mode',
+                  value: playerPrefs.gesturePrefs.enablePinchZoom,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(enablePinchZoom: val),
+                  ),
+                ),
+                SettingsActionTile(
+                  icon: Icons.restart_alt_rounded,
+                  title: 'Reset Gesture Defaults',
+                  subtitle: 'Restore all gesture zones and settings',
+                  onTap: () => prefsNotifier.updateGesturePrefs(
+                    const GesturePrefs(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (playerPrefs.gesturePrefs.enableGestures) ...[
+            SettingsSection(
+              title: 'Tap & Seek Gestures',
+              children: [
+                SettingsSwitchTile(
+                  icon: Icons.touch_app_outlined,
+                  title: 'Double-Tap Seek',
+                  subtitle: 'Double-tap left or right side to skip',
+                  value: playerPrefs.gesturePrefs.enableDoubleTapSeek,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(enableDoubleTapSeek: val),
+                  ),
+                ),
+                if (playerPrefs.gesturePrefs.enableDoubleTapSeek) ...[
+                  SettingsDropdownTile<int>(
+                    icon: Icons.replay_10_rounded,
+                    title: 'Seek Backward',
+                    value:
+                        const [5, 10, 15, 20, 30].contains(
+                          playerPrefs.gesturePrefs.seekBackwardSeconds,
+                        )
+                        ? playerPrefs.gesturePrefs.seekBackwardSeconds
+                        : 10,
+                    items: const [5, 10, 15, 20, 30]
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text('${s}s'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            seekBackwardSeconds: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  SettingsDropdownTile<int>(
+                    icon: Icons.forward_10_rounded,
+                    title: 'Seek Forward',
+                    value:
+                        const [5, 10, 15, 20, 30].contains(
+                          playerPrefs.gesturePrefs.seekForwardSeconds,
+                        )
+                        ? playerPrefs.gesturePrefs.seekForwardSeconds
+                        : 10,
+                    items: const [5, 10, 15, 20, 30]
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text('${s}s'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            seekForwardSeconds: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+                SettingsDropdownTile<CenterDoubleTapAction>(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: 'Center Double-Tap',
+                  value: playerPrefs.gesturePrefs.centerDoubleTapAction,
+                  items: const [
+                    DropdownMenuItem(
+                      value: CenterDoubleTapAction.togglePlayPause,
+                      child: Text('Play / Pause'),
+                    ),
+                    DropdownMenuItem(
+                      value: CenterDoubleTapAction.toggleControls,
+                      child: Text('Toggle Controls'),
+                    ),
+                    DropdownMenuItem(
+                      value: CenterDoubleTapAction.none,
+                      child: Text('Disabled'),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      prefsNotifier.updateGesturePrefs(
+                        playerPrefs.gesturePrefs.copyWith(
+                          centerDoubleTapAction: val,
+                        ),
+                      );
+                    }
+                  },
+                ),
+                SettingsDropdownTile<int>(
+                  icon: Icons.timer_outlined,
+                  title: 'Double-Tap Window',
+                  value:
+                      const [180, 240, 300, 400].contains(
+                        playerPrefs.gesturePrefs.doubleTapTimeoutMs,
+                      )
+                      ? playerPrefs.gesturePrefs.doubleTapTimeoutMs
+                      : 240,
+                  items: const [180, 240, 300, 400]
+                      .map(
+                        (ms) => DropdownMenuItem(
+                          value: ms,
+                          child: Text('${ms}ms'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      prefsNotifier.updateGesturePrefs(
+                        playerPrefs.gesturePrefs.copyWith(
+                          doubleTapTimeoutMs: val,
+                        ),
+                      );
+                    }
+                  },
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.swipe_rounded,
+                  title: 'Horizontal Swipe Seek',
+                  subtitle: 'Drag horizontally to scrub timeline',
+                  value: playerPrefs.gesturePrefs.enableHorizontalSeek,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(
+                      enableHorizontalSeek: val,
+                    ),
+                  ),
+                ),
+                if (playerPrefs.gesturePrefs.enableHorizontalSeek)
+                  SettingsDropdownTile<double>(
+                    icon: Icons.tune_rounded,
+                    title: 'Swipe Seek Range',
+                    value:
+                        const [45.0, 60.0, 90.0, 120.0, 180.0].contains(
+                          playerPrefs.gesturePrefs.horizontalSeekSensitivity,
+                        )
+                        ? playerPrefs.gesturePrefs.horizontalSeekSensitivity
+                        : 90.0,
+                    items: const [45.0, 60.0, 90.0, 120.0, 180.0]
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text('${s.toInt()}s / screen'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            horizontalSeekSensitivity: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+              ],
+            ),
+            SettingsSection(
+              title: 'Volume & Brightness Gestures',
+              children: [
+                SettingsSwitchTile(
+                  icon: Icons.light_mode_rounded,
+                  title: 'Brightness Swipe',
+                  subtitle: 'Swipe vertically to adjust screen brightness',
+                  value: playerPrefs.gesturePrefs.enableBrightnessSwipe,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(
+                      enableBrightnessSwipe: val,
+                    ),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.volume_up_rounded,
+                  title: 'Volume Swipe',
+                  subtitle: 'Swipe vertically to adjust system volume',
+                  value: playerPrefs.gesturePrefs.enableVolumeSwipe,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(enableVolumeSwipe: val),
+                  ),
+                ),
                 SettingsSwitchTile(
                   icon: Icons.swap_horiz_rounded,
                   title: l10n.playerSwapVolumeBrightness,
                   subtitle: l10n.playerSwapVolumeBrightnessSubtitle,
                   value: playerPrefs.gesturePrefs.swapVolumeAndBrightness,
-                  onChanged: (val) {
-                    prefsNotifier.updateGesturePrefs(
-                      playerPrefs.gesturePrefs.copyWith(
-                        swapVolumeAndBrightness: val,
-                      ),
-                    );
-                  },
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(
+                      swapVolumeAndBrightness: val,
+                    ),
+                  ),
                 ),
-            ],
-          ),
+                if (playerPrefs.gesturePrefs.enableBrightnessSwipe)
+                  SettingsDropdownTile<double>(
+                    icon: Icons.brightness_medium_rounded,
+                    title: 'Brightness Sensitivity',
+                    value:
+                        const [1.0, 1.5, 2.0, 2.5].contains(
+                          playerPrefs.gesturePrefs.brightnessSensitivity,
+                        )
+                        ? playerPrefs.gesturePrefs.brightnessSensitivity
+                        : 1.5,
+                    items: const [1.0, 1.5, 2.0, 2.5]
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text('${v}x'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            brightnessSensitivity: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                if (playerPrefs.gesturePrefs.enableVolumeSwipe)
+                  SettingsDropdownTile<double>(
+                    icon: Icons.volume_down_rounded,
+                    title: 'Volume Sensitivity',
+                    value:
+                        const [1.0, 1.5, 2.0, 2.5].contains(
+                          playerPrefs.gesturePrefs.volumeSensitivity,
+                        )
+                        ? playerPrefs.gesturePrefs.volumeSensitivity
+                        : 1.5,
+                    items: const [1.0, 1.5, 2.0, 2.5]
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text('${v}x'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            volumeSensitivity: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                SettingsSwitchTile(
+                  icon: Icons.brightness_auto_rounded,
+                  title: 'Restore Brightness on Exit',
+                  subtitle: 'Reset brightness when leaving the player',
+                  value: playerPrefs.gesturePrefs.restoreBrightnessOnExit,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(
+                      restoreBrightnessOnExit: val,
+                    ),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.volume_off_outlined,
+                  title: 'Restore Volume on Exit',
+                  subtitle: 'Reset system volume when leaving the player',
+                  value: playerPrefs.gesturePrefs.restoreSystemVolumeOnExit,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(
+                      restoreSystemVolumeOnExit: val,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SettingsSection(
+              title: 'Hold-to-Speed Gesture',
+              children: [
+                SettingsSwitchTile(
+                  icon: Icons.fast_forward_outlined,
+                  title: 'Hold-to-Speed',
+                  subtitle: 'Long-press to temporarily boost playback speed',
+                  value: playerPrefs.gesturePrefs.enableHoldSpeed,
+                  onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                    playerPrefs.gesturePrefs.copyWith(enableHoldSpeed: val),
+                  ),
+                ),
+                if (playerPrefs.gesturePrefs.enableHoldSpeed) ...[
+                  SettingsDropdownTile<HoldSpeedZone>(
+                    icon: Icons.crop_free_rounded,
+                    title: 'Trigger Zone',
+                    value: playerPrefs.gesturePrefs.holdSpeedZone,
+                    items: const [
+                      DropdownMenuItem(
+                        value: HoldSpeedZone.rightOnly,
+                        child: Text('Right Side'),
+                      ),
+                      DropdownMenuItem(
+                        value: HoldSpeedZone.leftAndRight,
+                        child: Text('Left & Right'),
+                      ),
+                      DropdownMenuItem(
+                        value: HoldSpeedZone.anywhere,
+                        child: Text('Anywhere'),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(holdSpeedZone: val),
+                        );
+                      }
+                    },
+                  ),
+                  SettingsDropdownTile<double>(
+                    icon: Icons.shutter_speed_rounded,
+                    title: 'Default Hold Speed',
+                    value:
+                        const [1.5, 1.75, 2.0, 2.5, 3.0].contains(
+                          playerPrefs.gesturePrefs.defaultHoldSpeed,
+                        )
+                        ? playerPrefs.gesturePrefs.defaultHoldSpeed
+                        : 2.0,
+                    items: const [1.5, 1.75, 2.0, 2.5, 3.0]
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text('${s}x'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        prefsNotifier.updateGesturePrefs(
+                          playerPrefs.gesturePrefs.copyWith(
+                            defaultHoldSpeed: val,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  SettingsSwitchTile(
+                    icon: Icons.unfold_more_rounded,
+                    title: 'Drag to Adjust Speed',
+                    subtitle: 'Slide up/down while holding to scrub speed',
+                    value: playerPrefs.gesturePrefs.enableHoldSpeedDragAdjust,
+                    onChanged: (val) => prefsNotifier.updateGesturePrefs(
+                      playerPrefs.gesturePrefs.copyWith(
+                        enableHoldSpeedDragAdjust: val,
+                      ),
+                    ),
+                  ),
+                  if (playerPrefs.gesturePrefs.enableHoldSpeedDragAdjust)
+                    SettingsDropdownTile<double>(
+                      icon: Icons.linear_scale_rounded,
+                      title: 'Speed Step',
+                      value:
+                          const [0.1, 0.25].contains(
+                            playerPrefs.gesturePrefs.holdSpeedStep,
+                          )
+                          ? playerPrefs.gesturePrefs.holdSpeedStep
+                          : 0.25,
+                      items: const [0.1, 0.25]
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('${s}x'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          prefsNotifier.updateGesturePrefs(
+                            playerPrefs.gesturePrefs.copyWith(
+                              holdSpeedStep: val,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );

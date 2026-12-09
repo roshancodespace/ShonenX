@@ -582,7 +582,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     onHideControls: _hideControls,
                     onRightClick: _toggleEpisodePanel,
                     onSeek: engine.seekRelative,
+                    onSeekTo: engine.seekTo,
                     onSetSpeed: engine.setSpeed,
+                    onTogglePlayPause: () {
+                      if (engine.statusNotifier.value == PlayerStatus.playing) {
+                        engine.pause();
+                      } else {
+                        engine.play();
+                      }
+                    },
+                    onTogglePinchFit: () =>
+                        ref.read(playerPrefsProvider.notifier).cycleFit(),
+                    currentFitLabel: switch (ref.watch(
+                      playerPrefsProvider.select((s) => s.fit),
+                    )) {
+                      BoxFit.contain => 'Fit Screen (Contain)',
+                      BoxFit.cover => 'Fill Screen (Cover)',
+                      BoxFit.fill => 'Stretch (Fill)',
+                      _ => 'Fit Changed',
+                    },
+                    getPosition: () => engine.currentPosition,
+                    getDuration: () => engine.durationNotifier.value,
+                    baseSpeed: playerState.playbackSpeed,
                     isLocked: _lockControls,
                     onToggleLockedIcon: _toggleLockedIcon,
                   ),

@@ -215,19 +215,22 @@ jobs:
   build-linux:
     needs: resolve-release-tag
     if: github.event_name == 'push' || github.event.inputs.build_linux == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      options: --privileged
+    runs-on: ubuntu-24.04
 
     steps:
-      - name: Install system dependencies & optimize Arch container
+      - name: Install system dependencies
         run: |
-          pacman -Sy --needed --noconfirm git jq zip unzip curl xz tar clang cmake ninja pkgconf gtk3 libsecret webkit2gtk-4.1 mpv alsa-lib rustup flatpak flatpak-builder
-          pacman -Scc --noconfirm
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-13-dev \
+            libsecret-1-dev libwebkit2gtk-4.1-dev \
+            libmpv-dev mpv libasound2-dev \
+            patchelf desktop-file-utils \
+            flatpak flatpak-builder jq zip unzip curl xz-utils
 
       - name: Setup Rust toolchain (Linux)
-        run: rustup default stable
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Trust git directory
         run: git config --global --add safe.directory '*'
@@ -322,16 +325,9 @@ jobs:
           EXE_NAME=$(basename "$EXE_PATH")
           echo "Found executable: $EXE_NAME"
 
+          rm -rf $APPDIR
           mkdir -p $APPDIR
           cp -r $BUNDLE_DIR/* $APPDIR/
-
-          cat << EOF > $APPDIR/AppRun
-          #!/bin/sh
-          HERE="\$(dirname "\$(readlink -f "\${0}")")"
-          export LD_LIBRARY_PATH="\${HERE}/lib:\${LD_LIBRARY_PATH}"
-          exec "\${HERE}/$EXE_NAME" "\$@"
-          EOF
-          chmod +x $APPDIR/AppRun
 
           cat << EOF > $APPDIR/$EXE_NAME.desktop
           [Desktop Entry]
@@ -341,7 +337,7 @@ jobs:
           Icon=$EXE_NAME
           Type=Application
           Terminal=false
-          Categories=Utility;
+          Categories=AudioVideo;Video;
           EOF
 
           if [ -f "linux/application_icon.png" ]; then
@@ -350,10 +346,35 @@ jobs:
             echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" | base64 -d > $APPDIR/$EXE_NAME.png
           fi
 
-          curl -sLO https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -sLO https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage
+
+          ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
+            --appdir $APPDIR \
+            --deploy-deps-only=$APPDIR/$EXE_NAME \
+            --deploy-deps-only=$APPDIR/lib
+
+          cat << EOF > $APPDIR/AppRun
+          #!/bin/sh
+          HERE="\$(dirname "\$(readlink -f "\${0}")")"
+          export LD_LIBRARY_PATH="\${HERE}/lib:\${HERE}/usr/lib:\${LD_LIBRARY_PATH}"
+          exec "\${HERE}/$EXE_NAME" "\$@"
+          EOF
+          chmod +x $APPDIR/AppRun
+
+          curl -sLO https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
 
-          ./appimagetool-x86_64.AppImage --appimage-extract-and-run $APPDIR ShonenX-linux-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run $APPDIR ShonenX-x86_64.AppImage
+
+          # Verify no missing shared libraries inside the built AppImage
+          rm -rf squashfs-root
+          ./ShonenX-x86_64.AppImage --appimage-extract >/dev/null
+          if LD_LIBRARY_PATH="squashfs-root/lib:squashfs-root/usr/lib" ldd "squashfs-root/$EXE_NAME" squashfs-root/lib/*.so | grep -q "not found"; then
+            LD_LIBRARY_PATH="squashfs-root/lib:squashfs-root/usr/lib" ldd "squashfs-root/$EXE_NAME" squashfs-root/lib/*.so | grep "not found"
+            exit 1
+          fi
+          rm -rf squashfs-root
 
       - name: Build Flatpak
         run: |
@@ -373,7 +394,7 @@ jobs:
           name: linux-artifacts
           path: |
             ShonenX-linux.zip
-            ShonenX-linux-x86_64.AppImage
+            ShonenX-x86_64.AppImage
             ShonenX-linux-x86_64.flatpak
 
   build-windows:

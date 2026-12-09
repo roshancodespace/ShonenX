@@ -32,6 +32,9 @@ modules:
       - /share/applications
       - /share/man
     buildsystem: meson
+    build-options:
+      env:
+        PKG_CONFIG_PATH: /app/lib/pkgconfig:/app/lib/x86_64-linux-gnu/pkgconfig:/app/share/pkgconfig
     config-opts:
       - -Dlibmpv=true
       - -Dcplayer=false
@@ -49,11 +52,12 @@ modules:
       - name: libplacebo
         buildsystem: meson
         config-opts:
+          - --libdir=lib
           - -Dopengl=enabled
           - -Dvulkan=disabled
           - -Dglslang=disabled
           - -Dd3d11=disabled
-          - -Ddemos=False
+          - -Ddemos=false
         cleanup:
           - /include
           - /lib/pkgconfig

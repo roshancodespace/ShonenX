@@ -7,6 +7,12 @@
 # MainActivity and Flutter embedding entrypoints (kept via AndroidManifest / Flutter consumer rules)
 -keep class com.roshancodespace.shonenx.MainActivity { *; }
 
+# Fix WorkManager / RoomDatabase reflection crash under R8
+-keep class androidx.startup.** { *; }
+-keep class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+
 # JNI / Native bridges without consumer ProGuard rules
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;

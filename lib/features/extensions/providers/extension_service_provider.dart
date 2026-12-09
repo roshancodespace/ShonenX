@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -9,8 +10,14 @@ class ExtRepo {
   final String name;
   final String url;
   final String managerId;
+  final Set<fw.MediaType> mediaTypes;
 
-  ExtRepo({required this.name, required this.url, required this.managerId});
+  ExtRepo({
+    required this.name,
+    required this.url,
+    required this.managerId,
+    this.mediaTypes = const {},
+  });
 }
 
 final extensionAdapterProvider = Provider<ExtensionAdapter>(
@@ -22,18 +29,51 @@ final activeExtReposProvider = FutureProvider<List<ExtRepo>>((ref) async {
   return adapter.getAllRepos();
 });
 
+final jvmRuntimeReadyProvider = FutureProvider<bool>((ref) async {
+  final service = ShonenXExtensionService.instance ??
+      await ShonenXExtensionService.ensureInitialized();
+  final jvm = service.framework.runtimes.find('jvm');
+  if (jvm == null) return false;
+  if (jvm.status.isReady) return true;
+  if (await jvm.isAvailable()) {
+    try {
+      await jvm.initialize();
+      return jvm.status.isReady;
+    } catch (_) {
+      return false;
+    }
+  }
+  return false;
+});
+
 class ExtensionAdapter {
   fw.ExtensionFramework? get _framework =>
       ShonenXExtensionService.instance?.framework;
 
   static final _log = AppLogger.scope('ExtensionAdapter');
 
-  // --- URL helpers ---
+  List<fw.ExtensionEngine> get supportedEngines =>
+      _framework?.engines.supported ?? const [];
 
-  /// Canonical key for deduplication/comparison.
+  bool isEngineRuntimeReady(fw.ExtensionEngine engine) {
+    if (engine.requiredRuntimeId != 'jvm') return true;
+    return _framework?.runtimes.find('jvm')?.status.isReady ?? false;
+  }
+
+  Future<bool> ensureEngineRuntimeReady(fw.ExtensionEngine engine) async {
+    if (engine.requiredRuntimeId != 'jvm') return true;
+    final jvm = _framework?.runtimes.find('jvm');
+    if (jvm == null) return false;
+    if (jvm.status.isReady) return true;
+    if (await jvm.isAvailable()) {
+      await jvm.initialize();
+      return jvm.status.isReady;
+    }
+    return false;
+  }
+
   static String repoKey(String url) {
     var key = url.trim().toLowerCase();
-    // Strip trailing slashes and fragments/query.
     final uri = Uri.tryParse(key);
     if (uri != null && uri.hasScheme) {
       key = uri.replace(fragment: '', query: '').toString();
@@ -46,7 +86,6 @@ class ExtensionAdapter {
     var url = input.trim();
     if (url.isEmpty) return url;
 
-    // GitHub blob/tree → raw (never rewrite /releases/ URLs).
     if (url.startsWith('https://github.com/') &&
         (url.contains('/blob/') || url.contains('/tree/'))) {
       url = url
@@ -58,7 +97,6 @@ class ExtensionAdapter {
           .replaceFirst('/tree/', '/');
     }
 
-    // Ensure scheme.
     if (!url.startsWith('http://') &&
         !url.startsWith('https://') &&
         !url.startsWith('cloudstreamrepo://')) {
@@ -68,17 +106,13 @@ class ExtensionAdapter {
     final lower = url.toLowerCase();
     final engine = engineId.replaceAll('-desktop', '').toLowerCase();
 
-    if (engine == 'aniyomi' || engine == 'tachiyomi') {
+    if (engine == 'aniyomi' || engine == 'mihon' || engine == 'tachiyomi') {
       if (!lower.endsWith('.json') &&
           !lower.endsWith('.pb') &&
           !lower.endsWith('.pb.gz')) {
         url = url.endsWith('/')
             ? '${url}index.min.json'
             : '$url/index.min.json';
-      }
-    } else if (engine == 'mangayomi') {
-      if (!lower.endsWith('.json')) {
-        url = url.endsWith('/') ? '${url}index.json' : '$url/index.json';
       }
     } else if (engine == 'cloudstream') {
       if (url.startsWith('cloudstreamrepo://')) {
@@ -178,6 +212,7 @@ class ExtensionAdapter {
               name: extractRepoDisplayName(r.url, r.name),
               url: r.url,
               managerId: r.engineId,
+              mediaTypes: r.mediaTypes,
             ),
           );
         }
@@ -194,6 +229,18 @@ class ExtensionAdapter {
     if (engine == null) {
       final name = _getEngineDisplayName(engineId);
       throw Exception('$name engine is not initialized.');
+    }
+
+    if (!engine.supportedMediaTypes.contains(type)) {
+      throw Exception(
+        '${engine.displayName} does not support ${type.label} repositories.',
+      );
+    }
+
+    if (!await ensureEngineRuntimeReady(engine)) {
+      throw Exception(
+        '${engine.displayName} requires the JVM Runtime to be set up first.',
+      );
     }
 
     try {
@@ -276,22 +323,42 @@ class ExtensionAdapter {
     }
   }
 
-  // --- Internals ---
-
   fw.ExtensionEngine? _resolveManager(String engineId) {
     final clean = engineId.replaceAll('-desktop', '');
     return _framework?.engines.find(clean);
   }
 
-  String _getEngineDisplayName(String id) {
+  String _getEngineDisplayName(String id) => engineDisplayName(id);
+
+  static String engineDisplayName(String id) {
     final clean = id.replaceAll('-desktop', '').toLowerCase();
     return switch (clean) {
-      'mihon' => 'Mihon / Tachiyomi',
+      'mihon' => 'Mihon',
       'aniyomi' => 'Aniyomi',
       'cloudstream' => 'CloudStream',
       'kotatsu' => 'Kotatsu',
       'sora' => 'Sora',
       _ => id.toUpperCase(),
+    };
+  }
+
+  static IconData engineIcon(String id) {
+    return switch (id.replaceAll('-desktop', '').toLowerCase()) {
+      'aniyomi' => Icons.video_library_rounded,
+      'mihon' => Icons.menu_book_rounded,
+      'kotatsu' => Icons.auto_stories_outlined,
+      'cloudstream' => Icons.live_tv_rounded,
+      'sora' => Icons.javascript_rounded,
+      _ => Icons.extension_rounded,
+    };
+  }
+
+  static IconData mediaTypeIcon(fw.MediaType type) {
+    return switch (type) {
+      fw.MediaType.anime => Icons.movie_outlined,
+      fw.MediaType.manga => Icons.menu_book_outlined,
+      fw.MediaType.novel => Icons.auto_stories_outlined,
+      fw.MediaType.video => Icons.live_tv_outlined,
     };
   }
 }

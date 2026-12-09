@@ -1,22 +1,22 @@
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
-import 'package:shonenx/shared/widgets/app_snackbar.dart';
+import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class ManageReposSheet extends ConsumerStatefulWidget {
   final String? managerId;
@@ -43,56 +43,65 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   late fw.MediaType _selectedType;
   late int _selectedTab = widget.autoAddUrl != null ? 1 : 0;
 
+  List<fw.ExtensionEngine> get _engines =>
+      ref.read(extensionAdapterProvider).supportedEngines;
+
+  fw.ExtensionEngine? get _selectedEngine {
+    for (final engine in _engines) {
+      if (engine.id == _selectedEngineId) return engine;
+    }
+    return _engines.firstOrNull;
+  }
+
+  fw.MediaType _resolveInitialType(
+    fw.ExtensionEngine? engine,
+    String? rawType,
+  ) {
+    final supported = engine?.supportedMediaTypes ?? const {fw.MediaType.anime};
+    if (rawType != null && rawType.isNotEmpty) {
+      final lower = rawType.toLowerCase();
+      for (final t in supported) {
+        if (t.name == lower) return t;
+      }
+      if (lower == 'movie' || lower == 'tv') {
+        if (supported.contains(fw.MediaType.video)) return fw.MediaType.video;
+      }
+    }
+    return supported.first;
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.autoAddManager != null &&
-        _availableEngines.any((e) => e.$1 == widget.autoAddManager)) {
-      _selectedEngineId = widget.autoAddManager!;
+    final engines = _engines;
+    final requested = widget.autoAddManager?.replaceAll('-desktop', '') ??
+        widget.managerId?.replaceAll('-desktop', '');
+
+    if (requested != null && engines.any((e) => e.id == requested)) {
+      _selectedEngineId = requested;
     } else if (widget.autoAddUrl != null) {
       final lower = widget.autoAddUrl!.toLowerCase();
-      _selectedEngineId = _availableEngines
-          .map((e) => e.$1)
+      _selectedEngineId = engines
+          .map((e) => e.id)
           .firstWhere(
             (id) => lower.contains(id),
-            orElse: () =>
-                widget.managerId?.replaceAll('-desktop', '') ?? 'aniyomi',
+            orElse: () => engines.firstOrNull?.id ?? 'aniyomi',
           );
     } else {
-      _selectedEngineId =
-          widget.managerId?.replaceAll('-desktop', '') ?? 'aniyomi';
+      _selectedEngineId = engines.firstOrNull?.id ?? 'aniyomi';
     }
 
-    if (!_availableEngines.any((e) => e.$1 == _selectedEngineId)) {
-      _selectedEngineId = 'aniyomi';
-    }
-
-    if (widget.autoAddType != null &&
-        widget.autoAddType!.toLowerCase() == 'manga') {
-      _selectedType = fw.MediaType.manga;
-    } else if (widget.autoAddType != null &&
-        widget.autoAddType!.toLowerCase() == 'novel') {
-      _selectedType = fw.MediaType.novel;
-    } else if (widget.autoAddType != null &&
-        widget.autoAddType!.toLowerCase() == 'anime') {
-      _selectedType = fw.MediaType.anime;
-    } else if (_selectedEngineId == 'kotatsu' ||
-        _selectedEngineId == 'mihon' ||
-        _selectedEngineId == 'tsundoku') {
-      _selectedType = fw.MediaType.manga;
-    } else if (const {
-      'lnreader',
-      'legado',
-      'ireader',
-    }.contains(_selectedEngineId)) {
-      _selectedType = fw.MediaType.novel;
-    } else {
-      _selectedType = fw.MediaType.anime;
-    }
+    _selectedType = _resolveInitialType(_selectedEngine, widget.autoAddType);
 
     if (widget.autoAddUrl != null && widget.autoAddUrl!.isNotEmpty) {
       _controller.text = widget.autoAddUrl!;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _addRepo());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final engine = _selectedEngine;
+        final adapter = ref.read(extensionAdapterProvider);
+        if (engine != null && adapter.isEngineRuntimeReady(engine)) {
+          _addRepo();
+        }
+      });
     }
   }
 
@@ -101,12 +110,6 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     SnackbarUtils.dismissCurrent();
     _controller.dispose();
     super.dispose();
-  }
-
-  String? _parseRepoUrl(String input) {
-    input = input.trim();
-    if (input.isEmpty) return null;
-    return ExtensionAdapter.normalizeRepoUrl(input, _selectedEngineId);
   }
 
   void _showSnackBar(
@@ -126,74 +129,70 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   }
 
   Future<void> _addRepo() async {
+    final engine = _selectedEngine;
+    if (engine == null) return;
+
+    final adapter = ref.read(extensionAdapterProvider);
+    final runtimeReady = await adapter.ensureEngineRuntimeReady(engine);
+    if (!runtimeReady) {
+      if (!mounted) return;
+      _showSnackBar(
+        'Set up the JVM runtime before adding ${engine.displayName} repositories.',
+        isError: true,
+      );
+      return;
+    }
+
     final url = _controller.text.trim();
     if (url.isEmpty) return;
 
-    final parsedUrl = _parseRepoUrl(url);
-    if (parsedUrl == null) {
+    final parsedUrl = ExtensionAdapter.normalizeRepoUrl(url, engine.id);
+    if (parsedUrl.isEmpty) {
       _showSnackBar('Invalid repository URL.', isError: true);
       return;
     }
 
-    // Check if repository already exists in active repositories for selected type
     try {
-      final engine = ShonenXExtensionService.instance?.framework.engines.find(
-        _selectedEngineId.replaceAll('-desktop', ''),
-      );
-      if (engine != null) {
-        final existingRepos = await engine.getRepositories();
-        if (existingRepos.any(
-          (r) => r.url.trim().toLowerCase() == parsedUrl.trim().toLowerCase(),
-        )) {
-          final typeName = _selectedType == fw.MediaType.anime
-              ? 'Anime'
-              : 'Manga';
-          _showSnackBar(
-            '$typeName repository is already in your active list for ${_getEngineName(_selectedEngineId)}.',
-            isError: true,
-          );
-          return;
-        }
+      final existingRepos = await engine.getRepositories();
+      if (existingRepos.any(
+        (r) =>
+            ExtensionAdapter.repoKey(r.url) ==
+            ExtensionAdapter.repoKey(parsedUrl),
+      )) {
+        _showSnackBar(
+          'This repository is already added to ${engine.displayName}.',
+          isError: true,
+        );
+        return;
       }
     } catch (_) {}
 
     setState(() => _isLoading = true);
     try {
-      final adapter = ref.read(extensionAdapterProvider);
-      final added = await adapter.addRepo(
-        parsedUrl,
-        _selectedEngineId,
-        _selectedType,
-      );
+      final added = await adapter.addRepo(parsedUrl, engine.id, _selectedType);
+      if (!mounted) return;
 
-      if (mounted) {
-        if (added) {
-          _controller.clear();
-          final engineId = _selectedEngineId.replaceAll('-desktop', '');
-          await ShonenXExtensionService.instance?.refreshAvailableSources(
-            engineId: engineId,
-            forceRefresh: true,
-          );
-          if (!mounted) return;
-          // Invalidate so the UI rebuilds with fresh data
-          ref.invalidate(activeExtReposProvider);
-          ref.invalidateAllSources();
-          final typeName = _selectedType == fw.MediaType.anime
-              ? 'Anime'
-              : 'Manga';
-          _showSnackBar(
-            '$typeName repository added to ${_getEngineName(_selectedEngineId)} successfully!',
-            isSuccess: true,
-          );
-        } else {
-          _showSnackBar(
-            'Failed to add repository to ${_getEngineName(_selectedEngineId)}.',
-            isError: true,
-          );
-        }
+      if (added) {
+        _controller.clear();
+        await ShonenXExtensionService.instance?.refreshAvailableSources(
+          engineId: engine.id,
+          forceRefresh: true,
+        );
+        if (!mounted) return;
+        ref.invalidate(activeExtReposProvider);
+        ref.invalidateAllSources();
+        _showSnackBar(
+          '${_selectedType.label} repository added to ${engine.displayName}.',
+          isSuccess: true,
+        );
+      } else {
+        _showSnackBar(
+          'Failed to add repository to ${engine.displayName}.',
+          isError: true,
+        );
       }
     } catch (e) {
-      String message = e.toString();
+      var message = e.toString();
       if (message.startsWith('Exception: ')) {
         message = message.substring('Exception: '.length);
       }
@@ -210,23 +209,19 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     try {
       final adapter = ref.read(extensionAdapterProvider);
       final removed = await adapter.removeRepo(url, managerId);
+      if (!mounted) return;
 
       if (removed) {
-        final engineId = managerId.replaceAll('-desktop', '');
         await ShonenXExtensionService.instance?.refreshAvailableSources(
-          engineId: engineId,
+          engineId: managerId.replaceAll('-desktop', ''),
           forceRefresh: true,
         );
         if (!mounted) return;
         ref.invalidate(activeExtReposProvider);
         ref.invalidateAllSources();
-        if (mounted) {
-          _showSnackBar('Repository removed successfully.', isSuccess: true);
-        }
+        _showSnackBar('Repository removed.', isSuccess: true);
       } else {
-        if (mounted) {
-          _showSnackBar('Failed to remove repository.', isError: true);
-        }
+        _showSnackBar('Failed to remove repository.', isError: true);
       }
     } catch (e) {
       if (mounted) {
@@ -237,20 +232,6 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     }
   }
 
-  static const _availableEngines = [
-    ('aniyomi', 'Tachiyomi / Aniyomi', Icons.video_library_rounded),
-    ('mangayomi', 'Mangayomi', Icons.auto_awesome_mosaic_rounded),
-    ('cloudstream', 'CloudStream', Icons.cloud_queue_rounded),
-    ('kotatsu', 'Kotatsu', Icons.menu_book_rounded),
-    ('sora', 'Sora', Icons.auto_stories_rounded),
-    ('lnreader', 'LNReader', Icons.menu_book_outlined),
-    ('legado', 'Legado', Icons.library_books_outlined),
-    ('ireader', 'IReader', Icons.chrome_reader_mode_outlined),
-    ('tsundoku', 'Tsundoku', Icons.collections_bookmark_outlined),
-    ('stremio', 'Stremio', Icons.live_tv_rounded),
-    ('nuvio', 'Nuvio', Icons.extension_rounded),
-  ];
-
   Future<void> _confirmClearAllRepos() async {
     final confirmed = await AppDialog.show<bool>(
       context: context,
@@ -260,7 +241,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         color: Theme.of(context).colorScheme.error,
       ),
       child: Text(
-        'This will remove all added extension repositories across all engines.\n\nAre you sure you want to delete all repositories?',
+        'This will remove all added extension repositories across all engines.',
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
@@ -284,14 +265,11 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     if (confirmed == true) {
       setState(() => _isLoading = true);
       try {
-        final adapter = ref.read(extensionAdapterProvider);
-        await adapter.clearAllRepos();
+        await ref.read(extensionAdapterProvider).clearAllRepos();
         ref.invalidate(activeExtReposProvider);
-        ref.invalidate(availableAnimeSourcesProvider);
-        ref.invalidate(availableMangaSourcesProvider);
-        ref.invalidate(availableNovelSourcesProvider);
+        ref.invalidateAllSources();
         if (mounted) {
-          _showSnackBar('All repositories have been deleted.', isSuccess: true);
+          _showSnackBar('All repositories deleted.', isSuccess: true);
         }
       } catch (e) {
         if (mounted) {
@@ -300,23 +278,6 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
-    }
-  }
-
-  String _getEngineName(String id) {
-    switch (id.replaceAll('-desktop', '').toLowerCase()) {
-      case 'mangayomi':
-        return 'Mangayomi';
-      case 'aniyomi':
-        return 'Tachiyomi / Aniyomi';
-      case 'cloudstream':
-        return 'CloudStream';
-      case 'kotatsu':
-        return 'Kotatsu';
-      case 'sora':
-        return 'Sora';
-      default:
-        return id.toUpperCase();
     }
   }
 
@@ -378,35 +339,28 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     );
   }
 
-  Widget _buildEngineChip({
-    required BuildContext context,
-    required String id,
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required double roundness,
+  Widget _buildBadge(
+    BuildContext context,
+    String label, {
+    Color? background,
+    Color? foreground,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return AppChip(
-      label: label,
-      selected: isSelected,
-      showBorder: false,
-      enabled: !_isLoading,
-      avatar: Icon(
-        icon,
-        size: 16,
-        color: isSelected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background ?? cs.primaryContainer.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(999),
       ),
-      onSelected: (_) {
-        setState(() {
-          _selectedEngineId = id;
-          if (id == 'kotatsu') {
-            _selectedType = fw.MediaType.manga;
-          } else if (id == 'cloudstream') {
-            _selectedType = fw.MediaType.anime;
-          }
-        });
-      },
+      child: Text(
+        label,
+        style: TextStyle(
+          color: foreground ?? cs.onPrimaryContainer,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+        ),
+      ),
     );
   }
 
@@ -414,9 +368,21 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final roundness = GlobalUI.uiRoundness;
     final activeRepos =
         ref.watch(activeExtReposProvider).asData?.value ?? const [];
+    final jvmReadyAsync = ref.watch(jvmRuntimeReadyProvider);
+    final jvmReady = jvmReadyAsync.value ?? false;
+
+    final engines = _engines;
+    final selectedEngine = _selectedEngine;
+    final supportedTypes =
+        selectedEngine?.supportedMediaTypes.toList() ??
+        const [fw.MediaType.anime];
+    final effectiveType = supportedTypes.contains(_selectedType)
+        ? _selectedType
+        : supportedTypes.first;
+    final needsJvmSetup =
+        selectedEngine?.requiredRuntimeId == 'jvm' && !jvmReady;
 
     return AppBottomSheet(
       title: 'Manage Repositories',
@@ -448,85 +414,175 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
             const SizedBox(height: 16),
             if (_selectedTab == 1) ...[
               _buildSectionHeader(context, 'TARGET ENGINE'),
-              const SizedBox(height: 2),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: _availableEngines.map((engine) {
-                    final isSelected = _selectedEngineId == engine.$1;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _buildEngineChip(
-                        context: context,
-                        id: engine.$1,
-                        label: engine.$2,
-                        icon: engine.$3,
-                        isSelected: isSelected,
-                        roundness: roundness,
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildSectionHeader(context, 'REPOSITORY TYPE'),
-              const SizedBox(height: 2),
-              AppButtonGroup<fw.MediaType>(
-                expandSegments: true,
-                segments: [
-                  ButtonSegment<fw.MediaType>(
-                    value: fw.MediaType.anime,
-                    enabled: !_isLoading && _selectedEngineId != 'kotatsu',
-                    icon: const Icon(Icons.movie_filter_rounded, size: 18),
-                    label: const Text('Anime'),
-                  ),
-                  ButtonSegment<fw.MediaType>(
-                    value: fw.MediaType.manga,
-                    enabled: !_isLoading && _selectedEngineId != 'cloudstream',
-                    icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Manga'),
-                  ),
-                  ButtonSegment<fw.MediaType>(
-                    value: fw.MediaType.novel,
+              AppChipGroup(
+                children: engines.map((engine) {
+                  final isSelected = engine.id == selectedEngine?.id;
+                  final locked = engine.requiredRuntimeId == 'jvm' && !jvmReady;
+                  return AppChip(
+                    label: locked
+                        ? '${engine.displayName} (Runtime)'
+                        : engine.displayName,
+                    selected: isSelected,
+                    showBorder: false,
+                    showCheckmark: false,
                     enabled: !_isLoading,
-                    icon: const Icon(Icons.auto_stories_outlined, size: 18),
-                    label: const Text('Novel'),
+                    avatar: Icon(
+                      locked
+                          ? Icons.lock_outline_rounded
+                          : ExtensionAdapter.engineIcon(engine.id),
+                      size: 16,
+                      color: isSelected
+                          ? cs.onPrimaryContainer
+                          : (locked ? cs.error : cs.onSurfaceVariant),
+                    ),
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedEngineId = engine.id;
+                        if (!engine.supportedMediaTypes.contains(
+                          _selectedType,
+                        )) {
+                          _selectedType = engine.supportedMediaTypes.first;
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              if (selectedEngine != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Supports ${selectedEngine.supportedMediaTypes.map((m) => m.label).join(', ')} • '
+                  '${selectedEngine.requiredRuntimeId == 'jvm' ? (jvmReady ? 'JVM Runtime Ready' : 'Requires JVM Runtime') : 'Built-in JS (No setup)'}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: needsJvmSetup ? cs.error : cs.onSurfaceVariant,
+                    fontWeight: needsJvmSetup ? FontWeight.w600 : null,
                   ),
-                ],
-                selected: {_selectedType},
-                onSelectionChanged: _isLoading
-                    ? null
-                    : (newSelection) {
-                        setState(() => _selectedType = newSelection.first);
-                      },
-              ),
+                ),
+              ],
               const SizedBox(height: 16),
-              _buildSectionHeader(context, 'REPOSITORY URL'),
-              const SizedBox(height: 2),
-              AppSearchBar(
-                controller: _controller,
-                autofocus: false,
-                hintText: 'https://... (GitHub, JSON, or repo URL)',
-                leading: Icon(Icons.link_rounded, color: cs.primary, size: 20),
-                onBackPressed: () => Navigator.of(context).pop(),
-                onClearPressed: () {
-                  _controller.clear();
-                  setState(() {});
-                },
-                onSubmitted: (_) => _addRepo(),
-              ),
-              const SizedBox(height: 16),
-              AppButton(
-                label: _isLoading
-                    ? 'Adding Repository...'
-                    : 'Add to ${_getEngineName(_selectedEngineId)}',
-                icon: Icons.add_link_rounded,
-                variant: AppButtonVariant.primary,
-                isLoading: _isLoading,
-                isExpanded: true,
-                onPressed: _isLoading ? null : _addRepo,
-              ),
+              if (needsJvmSetup) ...[
+                AppCardGroup(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    AppCardSurface(
+                      color: cs.errorContainer.withValues(alpha: 0.45),
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.memory_rounded,
+                                color: cs.onErrorContainer,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${selectedEngine!.displayName} requires JVM Runtime',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: cs.onErrorContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Set up the runtime before adding repositories or installing extensions for ${selectedEngine.displayName}. Sora works without runtime setup.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onErrorContainer.withValues(alpha: 0.9),
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          AppButton(
+                            label: 'Setup Runtime',
+                            icon: Icons.download_rounded,
+                            variant: AppButtonVariant.primary,
+                            size: AppButtonSize.small,
+                            onPressed: () {
+                              showRuntimeSetupSheet(
+                                context,
+                                ref,
+                                onComplete: () {
+                                  ref.invalidate(jvmRuntimeReadyProvider);
+                                  if (mounted) setState(() {});
+                                },
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                _buildSectionHeader(context, 'REPOSITORY TYPE'),
+                if (supportedTypes.length == 1)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppChip(
+                      label: supportedTypes.first.label,
+                      icon: ExtensionAdapter.mediaTypeIcon(
+                        supportedTypes.first,
+                      ),
+                      selected: true,
+                      showCheckmark: false,
+                      showBorder: false,
+                    ),
+                  )
+                else
+                  AppButtonGroup<fw.MediaType>(
+                    expandSegments: true,
+                    segments: supportedTypes
+                        .map(
+                          (type) => ButtonSegment<fw.MediaType>(
+                            value: type,
+                            enabled: !_isLoading,
+                            icon: Icon(
+                              ExtensionAdapter.mediaTypeIcon(type),
+                              size: 18,
+                            ),
+                            label: Text(type.label),
+                          ),
+                        )
+                        .toList(),
+                    selected: {effectiveType},
+                    onSelectionChanged: _isLoading
+                        ? null
+                        : (newSelection) {
+                            setState(() => _selectedType = newSelection.first);
+                          },
+                  ),
+                const SizedBox(height: 16),
+                _buildSectionHeader(context, 'REPOSITORY URL'),
+                AppSearchBar(
+                  controller: _controller,
+                  autofocus: false,
+                  hintText: 'https://... (GitHub, JSON, or repo URL)',
+                  leading: Icon(Icons.link_rounded, color: cs.primary, size: 20),
+                  onBackPressed: () => Navigator.of(context).pop(),
+                  onClearPressed: () {
+                    _controller.clear();
+                    setState(() {});
+                  },
+                  onSubmitted: (_) => _addRepo(),
+                ),
+                const SizedBox(height: 16),
+                AppButton(
+                  label: _isLoading
+                      ? 'Adding Repository...'
+                      : 'Add ${effectiveType.label} Repo to ${selectedEngine?.displayName ?? ''}',
+                  icon: Icons.add_link_rounded,
+                  variant: AppButtonVariant.primary,
+                  isLoading: _isLoading,
+                  isExpanded: true,
+                  onPressed: _isLoading ? null : _addRepo,
+                ),
+              ],
             ] else ...[
               if (activeRepos.isNotEmpty)
                 Row(
@@ -545,43 +601,20 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     ),
                   ],
                 ),
-
-              // Active Repositories List
-              if (activeRepos.isEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 32,
-                    horizontal: 20,
+              if (activeRepos.isEmpty)
+                AppEmptyState(
+                  icon: Icons.folder_open_rounded,
+                  title: 'No repositories added',
+                  subtitle:
+                      'Add a repository for Aniyomi, Mihon, Kotatsu, CloudStream, or Sora to browse extensions.',
+                  action: AppButton(
+                    label: 'Add Repository',
+                    icon: Icons.add_link_rounded,
+                    variant: AppButtonVariant.tonal,
+                    onPressed: () => setState(() => _selectedTab = 1),
                   ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.folder_open_rounded,
-                        size: 40,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No repositories added yet',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Add repository URLs above to discover and install extensions for anime, manga, and novels.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
+                )
+              else
                 AppCardGroup(
                   padding: EdgeInsets.zero,
                   children: activeRepos.map((repo) {
@@ -589,7 +622,12 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                       repo.url,
                       repo.name,
                     );
-                    final engineName = _getEngineName(repo.managerId);
+                    final engineName = ExtensionAdapter.engineDisplayName(
+                      repo.managerId,
+                    );
+                    final typesLabel = repo.mediaTypes.isEmpty
+                        ? ''
+                        : repo.mediaTypes.map((m) => m.label).join(' • ');
 
                     return AppCardSurface(
                       padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
@@ -600,19 +638,23 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Flexible(
-                                      child: _buildRepoTitle(
+                                    _buildRepoTitle(context, displayName),
+                                    _buildBadge(context, engineName),
+                                    if (typesLabel.isNotEmpty)
+                                      _buildBadge(
                                         context,
-                                        displayName,
+                                        typesLabel,
+                                        background: cs.secondaryContainer,
+                                        foreground: cs.onSecondaryContainer,
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _buildBadge(context, engineName, roundness),
                                   ],
                                 ),
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 4),
                                 Text(
                                   repo.url,
                                   style: theme.textTheme.bodySmall?.copyWith(
@@ -632,7 +674,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                             icon: const Icon(Icons.copy_rounded),
                             foregroundColor: cs.onSurfaceVariant,
                             tooltip: 'Copy URL',
-                            size: 34,
+                            size: 36,
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: repo.url));
                               _showSnackBar('URL copied to clipboard');
@@ -643,7 +685,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                             icon: const Icon(Icons.delete_outline_rounded),
                             foregroundColor: cs.error,
                             tooltip: 'Remove Repository',
-                            size: 34,
+                            size: 36,
                             onPressed: () =>
                                 _removeRepo(repo.url, repo.managerId),
                           ),
@@ -652,30 +694,9 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     );
                   }).toList(),
                 ),
-              ],
             ],
             const SizedBox(height: 16),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBadge(BuildContext context, String label, double roundness) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(roundness * 0.4),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: cs.primary,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
         ),
       ),
     );

@@ -8,6 +8,8 @@ extension SourceInvalidation on Ref {
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);
     invalidate(availableNovelSourcesProvider);
+    invalidate(availableVideoSourcesProvider);
+    invalidate(availableVideoAndAnimeSourcesProvider);
     invalidate(allAvailableSourcesProvider);
   }
 }
@@ -19,6 +21,8 @@ extension WidgetSourceInvalidation on WidgetRef {
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);
     invalidate(availableNovelSourcesProvider);
+    invalidate(availableVideoSourcesProvider);
+    invalidate(availableVideoAndAnimeSourcesProvider);
     invalidate(allAvailableSourcesProvider);
   }
 }

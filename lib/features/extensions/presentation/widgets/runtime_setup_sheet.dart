@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
@@ -118,6 +119,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     if (avail && !jvm.status.isReady && !hasUpdateNow) {
       await jvm.initialize();
       await service.refreshInstalledSources();
+      ref.invalidate(jvmRuntimeReadyProvider);
       ref.invalidateAllSources();
     }
 
@@ -206,6 +208,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
             .setString(kRuntimeHostVersionKey, installedTag);
       }
       ref.invalidate(runtimeUpdateProvider);
+      ref.invalidate(jvmRuntimeReadyProvider);
       ref.read(enabledExtensionManagersProvider.notifier).enableAll([
         'aniyomi',
         'mihon',

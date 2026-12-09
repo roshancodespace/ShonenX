@@ -105,10 +105,8 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
         managerId = 'aniyomi';
         type = 'anime';
       } else if (scheme == 'tachiyomi') {
-        managerId = 'aniyomi';
+        managerId = 'mihon';
         type = 'manga';
-      } else if (scheme == 'mangayomi') {
-        managerId = 'mangayomi';
       } else if (scheme.contains('cloudstream')) {
         managerId = 'cloudstream';
         if (url == null &&
@@ -131,7 +129,6 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
         type = 'manga';
       } else if (scheme == 'sora') {
         managerId = 'sora';
-        type = 'novel';
       } else if (scheme == 'shonenx' && host == 'add-repo') {
         managerId = uri.queryParameters['manager'] ?? 'aniyomi';
         type = uri.queryParameters['type'];

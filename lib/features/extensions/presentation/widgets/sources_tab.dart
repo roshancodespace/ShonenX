@@ -1,25 +1,30 @@
 import 'dart:io';
 
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
+import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/source_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/providers/media_source.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/source_invalidation.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
+
 import 'extension_beginner_sheet.dart';
 import 'runtime_setup_sheet.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class _LangHeaderTile extends StatelessWidget {
   final String lang;
@@ -31,30 +36,26 @@ class _LangHeaderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return ListTile(
       title: Text(
         lang,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
+          color: cs.primary,
         ),
       ),
       subtitle: Text(
         '$count extensions',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: Theme.of(
-            context,
-          ).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+          color: cs.onSurfaceVariant.withValues(alpha: 0.8),
         ),
       ),
       trailing: AnimatedRotation(
         turns: isExpanded ? 0.5 : 0.0,
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOutCubic,
-        child: Icon(
-          Icons.expand_more,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        child: Icon(Icons.expand_more, color: cs.onSurfaceVariant),
       ),
       onTap: onTap,
     );
@@ -63,7 +64,7 @@ class _LangHeaderTile extends StatelessWidget {
 
 class _SourceSettingsButton extends ConsumerWidget {
   final SourceInfo sourceInfo;
-  final MediaType type;
+  final fw.MediaType type;
   final double iconSize;
 
   const _SourceSettingsButton({
@@ -74,7 +75,9 @@ class _SourceSettingsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sourceImpl = type == MediaType.ANIME
+    final isWatchType =
+        type == fw.MediaType.anime || type == fw.MediaType.video;
+    final sourceImpl = isWatchType
         ? ref.read(animeSourceProvider(sourceInfo)) as MediaSource
         : ref.read(mangaSourceProvider(sourceInfo)) as MediaSource;
 
@@ -85,11 +88,10 @@ class _SourceSettingsButton extends ConsumerWidget {
           return const SizedBox.shrink();
         }
 
-        return IconButton(
-          visualDensity: VisualDensity.compact,
+        return AppIconButton(
           icon: Icon(Icons.settings_outlined, size: iconSize),
-          padding: EdgeInsets.all(iconSize <= 16 ? 4 : 8),
-          constraints: iconSize <= 16 ? const BoxConstraints() : null,
+          tooltip: 'Source Settings',
+          size: iconSize <= 16 ? 32 : 38,
           onPressed: () {
             showModalBottomSheet(
               context: context,
@@ -113,7 +115,7 @@ class _GroupHeaderTile extends ConsumerWidget {
   final bool isExpanded;
   final VoidCallback onTap;
   final bool isInstalled;
-  final MediaType type;
+  final fw.MediaType type;
 
   const _GroupHeaderTile({
     required this.name,
@@ -132,11 +134,12 @@ class _GroupHeaderTile extends ConsumerWidget {
         .contains(name);
     final isNsfw = groupSources.any((s) => s.effectiveNsfw);
     final controller = ref.read(extensionsControllerProvider.notifier);
-    final availableList = type == MediaType.ANIME
-        ? ref.watch(availableAnimeSourcesProvider).value
-        : (type == MediaType.MANGA
-              ? ref.watch(availableMangaSourcesProvider).value
-              : ref.watch(availableNovelSourcesProvider).value);
+    final availableList = switch (type) {
+      fw.MediaType.anime => ref.watch(availableAnimeSourcesProvider).value,
+      fw.MediaType.manga => ref.watch(availableMangaSourcesProvider).value,
+      fw.MediaType.novel => ref.watch(availableNovelSourcesProvider).value,
+      fw.MediaType.video => ref.watch(availableVideoSourcesProvider).value,
+    };
 
     return SettingsCustomTile(
       padding: EdgeInsets.zero,
@@ -184,59 +187,29 @@ class _GroupHeaderTile extends ConsumerWidget {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     ),
                   )
                 else if (isInstalled) ...[
                   if (groupSources.any((s) => s.hasUpdate))
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: InkWell(
-                        onTap: () =>
+                      child: AppButton(
+                        label: 'Update',
+                        icon: Icons.arrow_upward_rounded,
+                        variant: AppButtonVariant.tonal,
+                        size: AppButtonSize.small,
+                        onPressed: () =>
                             controller.updateVariantGroup(context, name, type),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(
-                              alpha: 0.15,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.4,
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.arrow_upward_rounded,
-                                size: 13,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'UPDATE',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: theme.colorScheme.primary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
+                  AppIconButton(
                     icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Uninstall all variants',
+                    size: 38,
                     onPressed: () => controller.uninstallVariantGroup(
                       context,
                       name,
@@ -244,39 +217,31 @@ class _GroupHeaderTile extends ConsumerWidget {
                       type,
                     ),
                   ),
-                ] else if (!isInstalled) ...[
+                ] else ...[
                   if (isGroupProcessing)
                     const Padding(
                       padding: EdgeInsets.all(12),
                       child: SizedBox(
                         width: 20,
                         height: 20,
-                        child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                        child: AppProgressIndicator(
+                          type: AppProgressType.circular,
+                          strokeWidth: 2,
+                        ),
                       ),
                     )
                   else
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: FilledButton.tonalIcon(
+                      child: AppButton(
+                        label: 'Install All',
+                        icon: Icons.download_rounded,
+                        variant: AppButtonVariant.tonal,
+                        size: AppButtonSize.small,
                         onPressed: () => controller.installVariantGroup(
                           context,
                           name,
                           groupSources,
-                        ),
-                        icon: const Icon(Icons.download_rounded, size: 16),
-                        label: const Text(
-                          'Install All',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 0,
-                          ),
-                          minimumSize: const Size(0, 32),
                         ),
                       ),
                     ),
@@ -355,21 +320,13 @@ class _GroupHeaderTile extends ConsumerWidget {
             .toUpperCase();
     final versionStr = source.version ?? source.versionLast;
 
-    String? engineStr;
-    if (source.isInbuilt) {
-      engineStr = 'INBUILT';
-    } else if (source.bridgeSource != null) {
-      final typeStr = source.bridgeSource.runtimeType.toString().toLowerCase();
-      if (typeStr.contains('aniyomi') || typeStr.contains('anymex')) {
-        engineStr = 'ANIYOMI';
-      } else if (typeStr.contains('tachiyomi')) {
-        engineStr = 'TACHIYOMI';
-      } else if (typeStr.contains('cloudstream')) {
-        engineStr = 'CLOUDSTREAM';
-      } else if (typeStr.contains('kotatsu')) {
-        engineStr = 'KOTATSU';
-      }
-    }
+    final engineStr = source.isInbuilt
+        ? 'INBUILT'
+        : (source.bridgeSource != null
+              ? ExtensionAdapter.engineDisplayName(
+                  source.bridgeSource!.engineId,
+                ).toUpperCase()
+              : null);
 
     final infoParts = [langStr];
     if (versionStr != null && versionStr.isNotEmpty) {
@@ -429,9 +386,8 @@ class _GroupHeaderTile extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-
             if (isInstalled && source.sourceInfo != null) ...[
-              IconButton(
+              AppIconButton(
                 icon: Icon(
                   isDefault ? Icons.push_pin_rounded : Icons.push_pin_outlined,
                   size: 16,
@@ -439,9 +395,8 @@ class _GroupHeaderTile extends ConsumerWidget {
                 tooltip: isDefault
                     ? 'Pinned as Default Source'
                     : 'Pin as Default Source',
+                size: 32,
                 onPressed: () => controller.setDefaultSource(source, type),
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               ),
               _SourceSettingsButton(
                 sourceInfo: source.sourceInfo!,
@@ -460,10 +415,16 @@ class _GroupHeaderTile extends ConsumerWidget {
                           child: SizedBox(
                             width: 16,
                             height: 16,
-                            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              strokeWidth: 2,
+                            ),
                           ),
                         )
-                      : IconButton(
+                      : AppIconButton(
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          tooltip: 'Install',
+                          size: 32,
                           onPressed: () {
                             if (Platform.isAndroid &&
                                 (source.bridgeSource?.engineId == 'aniyomi' ||
@@ -477,12 +438,6 @@ class _GroupHeaderTile extends ConsumerWidget {
                               controller.installSource(context, source);
                             }
                           },
-                          icon: const Icon(Icons.download_rounded, size: 18),
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
                         );
                 },
               ),
@@ -521,20 +476,14 @@ class _UpdatesHeaderTile extends ConsumerWidget {
               ),
             ),
           ),
-          TextButton.icon(
+          AppButton(
+            label: 'Update All',
+            icon: Icons.update_rounded,
+            variant: AppButtonVariant.text,
+            size: AppButtonSize.small,
             onPressed: () => ref
                 .read(extensionsControllerProvider.notifier)
                 .updateAllSources(context),
-            icon: const Icon(Icons.update, size: 16),
-            label: const Text(
-              'Update All',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            ),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
           ),
         ],
       ),
@@ -544,51 +493,28 @@ class _UpdatesHeaderTile extends ConsumerWidget {
   }
 }
 
-abstract class SourceListItem {}
-
-class LangHeaderItem extends SourceListItem {
-  final String lang;
-  final int count;
-  final bool isExpanded;
-  LangHeaderItem(this.lang, this.count, this.isExpanded);
-}
-
-class GroupHeaderItem extends SourceListItem {
-  final String name;
-  final List<UnifiedSource> sources;
-  final bool isExpanded;
-  final String groupKey;
-  GroupHeaderItem(this.name, this.sources, this.isExpanded, this.groupKey);
-}
-
-class SingleSourceItem extends SourceListItem {
-  final UnifiedSource source;
-  final bool isSubItem;
-  SingleSourceItem(this.source, this.isSubItem);
-}
-
-class UpdatesHeaderItem extends SourceListItem {
-  final List<UnifiedSource> outdatedSources;
-  final bool isExpanded;
-  UpdatesHeaderItem(this.outdatedSources, this.isExpanded);
-}
-
 class SourcesTab extends ConsumerStatefulWidget {
   final String engineFilter;
-  final MediaType type;
+  final String repoFilter;
+  final fw.MediaType type;
   final String searchQuery;
   final String langFilter;
   final bool isInstalled;
   final VoidCallback? onBrowseAvailable;
+  final VoidCallback? onOpenRepos;
+  final VoidCallback? onResetFilters;
 
   const SourcesTab({
     super.key,
     this.engineFilter = 'All',
+    this.repoFilter = 'All',
     required this.type,
     required this.searchQuery,
     required this.langFilter,
     required this.isInstalled,
     this.onBrowseAvailable,
+    this.onOpenRepos,
+    this.onResetFilters,
   });
 
   @override
@@ -608,274 +534,223 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _checkRuntimeIfNeeded() async {
-    final isBridgeFilter =
-        widget.engineFilter == 'Tachiyomi' ||
-        widget.engineFilter == 'CloudStream' ||
-        widget.engineFilter == 'Kotatsu';
-    final jvm = ShonenXExtensionService.instance?.framework.runtimes.find('jvm');
-    if (isBridgeFilter && jvm != null && !jvm.status.isReady) {
+    final engine = ShonenXExtensionService.instance?.framework.engines.find(
+      widget.engineFilter,
+    );
+    final requiresJvm = engine?.requiredRuntimeId == 'jvm';
+    final jvm = ShonenXExtensionService.instance?.framework.runtimes.find(
+      'jvm',
+    );
+    if (requiresJvm && jvm != null && !jvm.status.isReady) {
       if (await jvm.isAvailable()) {
         await jvm.initialize();
+        ref.invalidate(jvmRuntimeReadyProvider);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final animeSources = ref.watch(availableAnimeSourcesProvider).value ?? [];
+    final mangaSources = ref.watch(availableMangaSourcesProvider).value ?? [];
+    final novelSources = ref.watch(availableNovelSourcesProvider).value ?? [];
+    final videoSources = ref.watch(availableVideoSourcesProvider).value ?? [];
+    final enabledManagers = ref.watch(enabledExtensionManagersProvider);
+
     if (widget.isInstalled) {
       final sourcesAsync = switch (widget.type) {
-        MediaType.ANIME => ref.watch(availableAnimeSourcesProvider),
-        MediaType.MANGA => ref.watch(availableMangaSourcesProvider),
-        MediaType.NOVEL => ref.watch(availableNovelSourcesProvider),
-        _ => ref.watch(availableAnimeSourcesProvider),
+        fw.MediaType.anime => ref.watch(availableAnimeSourcesProvider),
+        fw.MediaType.manga => ref.watch(availableMangaSourcesProvider),
+        fw.MediaType.novel => ref.watch(availableNovelSourcesProvider),
+        fw.MediaType.video => ref.watch(availableVideoSourcesProvider),
       };
 
       return sourcesAsync.when(
-        data: (sources) {
-          final animeSources = widget.type == MediaType.ANIME
-              ? sources
-              : <SourceInfo>[];
-          final mangaSources = widget.type == MediaType.MANGA
-              ? sources
-              : <SourceInfo>[];
-          final novelSources = widget.type == MediaType.NOVEL
-              ? sources
-              : <SourceInfo>[];
-          final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-
+        data: (_) {
           final unified = ExtensionsService.getFilteredSources(
             type: widget.type,
             isInstalled: true,
             engineFilter: widget.engineFilter,
+            repoFilter: widget.repoFilter,
             searchQuery: widget.searchQuery,
             langFilter: widget.langFilter,
             animeSources: animeSources,
             mangaSources: mangaSources,
             novelSources: novelSources,
+            videoSources: videoSources,
             enabledManagers: enabledManagers.toList(),
           );
           return _buildContent(context, unified);
         },
-        loading: () => const Center(child: AppProgressIndicator(type: AppProgressType.circular)),
-        error: (error, _) => Center(child: Text('Error: $error')),
-      );
-    } else {
-      ref.watch(extensionCatalogVersionProvider);
-      final animeSources =
-          ref.watch(availableAnimeSourcesProvider).value ?? [];
-      final mangaSources =
-          ref.watch(availableMangaSourcesProvider).value ?? [];
-      final novelSources =
-          ref.watch(availableNovelSourcesProvider).value ?? [];
-      final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-
-      final unified = ExtensionsService.getFilteredSources(
-        type: widget.type,
-        isInstalled: false,
-        engineFilter: widget.engineFilter,
-        searchQuery: widget.searchQuery,
-        langFilter: widget.langFilter,
-        animeSources: animeSources,
-        mangaSources: mangaSources,
-        novelSources: novelSources,
-        enabledManagers: enabledManagers.toList(),
-      );
-      return _buildContent(context, unified);
-    }
-  }
-
-  Widget _buildContent(BuildContext context, List<UnifiedSource> sources) {
-    if (sources.isEmpty) {
-      final isRuntimeReady =
-          ShonenXExtensionService.instance?.framework.runtimes
-              .find('jvm')
-              ?.status
-              .isReady ??
-          false;
-      final isBridgeFilter =
-          widget.engineFilter == 'Tachiyomi' ||
-          widget.engineFilter == 'CloudStream' ||
-          widget.engineFilter == 'Kotatsu';
-
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (isBridgeFilter && !isRuntimeReady) ...[
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.extension_off_rounded,
-                        size: 48,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Engine Not Ready',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'This engine requires a runtime component to execute extensions. It may take a moment to initialize or require setup.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: () =>
-                                showRuntimeSetupSheet(context, ref),
-                            icon: const Icon(Icons.download_rounded, size: 18),
-                            label: const Text('Setup Runtime Bridge'),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 14,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final jvm = ShonenXExtensionService
-                                  .instance?.framework.runtimes
-                                  .find('jvm');
-                              if (jvm != null && await jvm.isAvailable()) {
-                                await jvm.initialize();
-                              }
-                              ref.invalidate(availableAnimeSourcesProvider);
-                              ref.invalidate(availableMangaSourcesProvider);
-                              ref.invalidate(availableNovelSourcesProvider);
-                            },
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Recheck'),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                Icon(
-                  widget.isInstalled
-                      ? Icons.extension_off_outlined
-                      : Icons.search_off_outlined,
-                  size: 64,
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  widget.searchQuery.isEmpty && widget.langFilter == 'All'
-                      ? (widget.isInstalled
-                            ? 'No extensions installed'
-                            : 'No available extensions')
-                      : 'No extensions found',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                if (widget.isInstalled &&
-                    widget.searchQuery.isEmpty &&
-                    widget.langFilter == 'All') ...[
-                  Text(
-                    'Explore the online catalog to find and install ${widget.type == MediaType.ANIME ? 'anime' : (widget.type == MediaType.MANGA ? 'manga' : 'novel')} sources.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (widget.onBrowseAvailable != null)
-                    FilledButton.icon(
-                      onPressed: widget.onBrowseAvailable,
-                      icon: const Icon(Icons.explore_outlined),
-                      label: Text(
-                        'Get ${widget.type == MediaType.ANIME ? 'Anime' : (widget.type == MediaType.MANGA ? 'Manga' : 'Novel')} Extensions',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                ],
-                if (!widget.isInstalled &&
-                    widget.searchQuery.isEmpty &&
-                    widget.langFilter == 'All') ...[
-                  Text(
-                    widget.engineFilter == 'Mangayomi'
-                        ? 'Add a Mangayomi repository to fetch and install extensions.'
-                        : (widget.engineFilter == 'CloudStream'
-                              ? 'Add a CloudStream repository to fetch and install extensions.'
-                              : (widget.engineFilter == 'Tachiyomi'
-                                    ? 'Add a Tachiyomi repository to fetch and install extensions.'
-                                    : 'Add repositories via Manage Repos to fetch and install extensions across all enabled engines.')),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.tonalIcon(
-                    onPressed: () => ExtensionBeginnerSheet.show(context),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.errorContainer,
-                      foregroundColor: Theme.of(
-                        context,
-                      ).colorScheme.onErrorContainer,
-                    ),
-                    icon: const Icon(Icons.help_outline_rounded),
-                    label: const Text(
-                      'Retarded? Interactive Beginner Guide',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ],
-            ],
-          ),
+        loading: () => const Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
+        error: (error, _) => AppEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Failed to load extensions',
+          subtitle: error.toString(),
         ),
       );
     }
 
-    final prefKey = widget.type == MediaType.ANIME
-        ? 'source_order_ANIME'
-        : (widget.type == MediaType.MANGA
-              ? 'source_order_MANGA'
-              : 'source_order_NOVEL');
+    ref.watch(extensionCatalogVersionProvider);
+    final unified = ExtensionsService.getFilteredSources(
+      type: widget.type,
+      isInstalled: false,
+      engineFilter: widget.engineFilter,
+      repoFilter: widget.repoFilter,
+      searchQuery: widget.searchQuery,
+      langFilter: widget.langFilter,
+      animeSources: animeSources,
+      mangaSources: mangaSources,
+      novelSources: novelSources,
+      videoSources: videoSources,
+      enabledManagers: enabledManagers.toList(),
+    );
+    return _buildContent(context, unified);
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    final jvmReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
+    final adapter = ref.read(extensionAdapterProvider);
+    final selectedEngine = widget.engineFilter == 'All'
+        ? null
+        : adapter.supportedEngines
+              .where((e) => e.id == widget.engineFilter)
+              .firstOrNull;
+    final selectedNeedsJvm =
+        selectedEngine?.requiredRuntimeId == 'jvm' && !jvmReady;
+    final hasSearchOrFilter =
+        widget.searchQuery.isNotEmpty ||
+        widget.langFilter != 'All' ||
+        widget.repoFilter != 'All';
+
+    if (selectedNeedsJvm) {
+      return AppEmptyState(
+        icon: Icons.memory_rounded,
+        title: '${selectedEngine!.displayName} requires JVM Runtime',
+        subtitle:
+            'Set up the runtime to discover and install ${selectedEngine.displayName} extensions.',
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            AppButton(
+              label: 'Setup Runtime',
+              icon: Icons.download_rounded,
+              variant: AppButtonVariant.primary,
+              onPressed: () => showRuntimeSetupSheet(context, ref),
+            ),
+            AppButton(
+              label: 'Recheck',
+              icon: Icons.refresh_rounded,
+              variant: AppButtonVariant.outlined,
+              onPressed: () async {
+                final jvm = ShonenXExtensionService.instance?.framework.runtimes
+                    .find('jvm');
+                if (jvm != null && await jvm.isAvailable()) {
+                  await jvm.initialize();
+                }
+                ref.invalidate(jvmRuntimeReadyProvider);
+                ref.invalidateAllSources();
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (hasSearchOrFilter) {
+      return AppEmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'No ${widget.type.label.toLowerCase()} extensions found',
+        subtitle: 'Try a different search query or reset your active filters.',
+        action: widget.onResetFilters != null
+            ? AppButton(
+                label: 'Reset Filters',
+                icon: Icons.close_rounded,
+                variant: AppButtonVariant.tonal,
+                onPressed: widget.onResetFilters,
+              )
+            : null,
+      );
+    }
+
+    if (widget.isInstalled) {
+      return AppEmptyState(
+        icon: Icons.extension_off_outlined,
+        title: 'No ${widget.type.label.toLowerCase()} extensions installed',
+        subtitle: !jvmReady
+            ? 'Set up the JVM runtime for Aniyomi, Mihon, Kotatsu, or CloudStream, or browse Sora extensions.'
+            : 'Browse the catalog to install ${widget.type.label.toLowerCase()} extensions.',
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            if (widget.onBrowseAvailable != null)
+              AppButton(
+                label: 'Browse ${widget.type.label}',
+                icon: Icons.explore_outlined,
+                variant: AppButtonVariant.primary,
+                onPressed: widget.onBrowseAvailable,
+              ),
+            if (!jvmReady)
+              AppButton(
+                label: 'Setup Runtime',
+                icon: Icons.memory_rounded,
+                variant: AppButtonVariant.tonal,
+                onPressed: () => showRuntimeSetupSheet(context, ref),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final repos = ref.watch(activeExtReposProvider).asData?.value ?? const [];
+    final supportedEngineNames = adapter.supportedEngines
+        .where((e) => e.supportedMediaTypes.contains(widget.type))
+        .map((e) => e.displayName)
+        .join(', ');
+
+    return AppEmptyState(
+      icon: Icons.storage_rounded,
+      title: repos.isEmpty
+          ? 'No repositories added'
+          : 'No ${widget.type.label.toLowerCase()} extensions available',
+      subtitle: selectedEngine != null
+          ? 'Add a ${selectedEngine.displayName} repository to browse ${widget.type.label.toLowerCase()} extensions.'
+          : 'Supported engines for ${widget.type.label}: $supportedEngineNames.',
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          if (widget.onOpenRepos != null)
+            AppButton(
+              label: 'Manage Repos',
+              icon: Icons.add_link_rounded,
+              variant: AppButtonVariant.primary,
+              onPressed: widget.onOpenRepos,
+            ),
+          AppButton(
+            label: 'Setup Walkthrough',
+            icon: Icons.help_outline_rounded,
+            variant: AppButtonVariant.tonal,
+            onPressed: () => ExtensionBeginnerSheet.show(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, List<UnifiedSource> sources) {
+    if (sources.isEmpty) {
+      return _buildEmptyState(context);
+    }
+
+    final prefKey = ExtensionsController.orderPrefKey(widget.type);
     final prefs = ref.watch(sharedPreferencesProvider);
     final order = prefs.getStringList(prefKey) ?? [];
 
@@ -900,10 +775,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
 
     final sectionWidgets = <Widget>[];
-
-    if (!widget.isInstalled && sources.isNotEmpty) {
-      sectionWidgets.add(_buildCatalogInfoBanner(context));
-    }
 
     if (widget.isInstalled && outdatedSources.isNotEmpty) {
       sectionWidgets.add(
@@ -936,44 +807,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildCatalogInfoBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    final roundness = ref.watch(
-      themePrefsProvider.select((s) => s.uiRoundness),
-    );
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(roundness * 0.5),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 18,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Online Catalog — extensions here are not installed yet. Tap "Install" to add them to your sources.',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildUpdatesSection(
     BuildContext context,
     List<UnifiedSource> outdatedSources,
@@ -998,28 +831,25 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     final groupSources = outdatedGroups[name]!;
                     if (groupSources.length == 1) {
                       return _buildItem(context, groupSources.first, false);
-                    } else {
-                      final groupKey = '__UPDATE_GROUP__$name';
-                      final isGroupExpanded = _expandedGroups.contains(
-                        groupKey,
-                      );
-                      return _GroupHeaderTile(
-                        name: name,
-                        groupSources: groupSources,
-                        isExpanded: isGroupExpanded,
-                        onTap: () {
-                          setState(() {
-                            if (isGroupExpanded) {
-                              _expandedGroups.remove(groupKey);
-                            } else {
-                              _expandedGroups.add(groupKey);
-                            }
-                          });
-                        },
-                        isInstalled: widget.isInstalled,
-                        type: widget.type,
-                      );
                     }
+                    final groupKey = '__UPDATE_GROUP__$name';
+                    final isGroupExpanded = _expandedGroups.contains(groupKey);
+                    return _GroupHeaderTile(
+                      name: name,
+                      groupSources: groupSources,
+                      isExpanded: isGroupExpanded,
+                      onTap: () {
+                        setState(() {
+                          if (isGroupExpanded) {
+                            _expandedGroups.remove(groupKey);
+                          } else {
+                            _expandedGroups.add(groupKey);
+                          }
+                        });
+                      },
+                      isInstalled: widget.isInstalled,
+                      type: widget.type,
+                    );
                   }).toList(),
                 )
               : const SizedBox.shrink(),
@@ -1059,28 +889,25 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     final groupSources = nameGroups[name]!;
                     if (groupSources.length == 1) {
                       return _buildItem(context, groupSources.first, false);
-                    } else {
-                      final groupKey = '${lang}_$name';
-                      final isGroupExpanded = _expandedGroups.contains(
-                        groupKey,
-                      );
-                      return _GroupHeaderTile(
-                        name: name,
-                        groupSources: groupSources,
-                        isExpanded: isGroupExpanded,
-                        onTap: () {
-                          setState(() {
-                            if (isGroupExpanded) {
-                              _expandedGroups.remove(groupKey);
-                            } else {
-                              _expandedGroups.add(groupKey);
-                            }
-                          });
-                        },
-                        isInstalled: widget.isInstalled,
-                        type: widget.type,
-                      );
                     }
+                    final groupKey = '${lang}_$name';
+                    final isGroupExpanded = _expandedGroups.contains(groupKey);
+                    return _GroupHeaderTile(
+                      name: name,
+                      groupSources: groupSources,
+                      isExpanded: isGroupExpanded,
+                      onTap: () {
+                        setState(() {
+                          if (isGroupExpanded) {
+                            _expandedGroups.remove(groupKey);
+                          } else {
+                            _expandedGroups.add(groupKey);
+                          }
+                        });
+                      },
+                      isInstalled: widget.isInstalled,
+                      type: widget.type,
+                    );
                   }).toList(),
                 )
               : const SizedBox.shrink(),
@@ -1100,21 +927,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final controller = ref.read(extensionsControllerProvider.notifier);
     final versionStr = source.version ?? source.versionLast;
 
-    String? engineStr;
-    if (source.isInbuilt) {
-      engineStr = 'INBUILT';
-    } else if (source.bridgeSource != null) {
-      final typeStr = source.bridgeSource.runtimeType.toString().toLowerCase();
-      if (typeStr.contains('aniyomi') || typeStr.contains('anymex')) {
-        engineStr = 'ANIYOMI';
-      } else if (typeStr.contains('tachiyomi')) {
-        engineStr = 'TACHIYOMI';
-      } else if (typeStr.contains('cloudstream')) {
-        engineStr = 'CLOUDSTREAM';
-      } else if (typeStr.contains('kotatsu')) {
-        engineStr = 'KOTATSU';
-      }
-    }
+    final engineStr = source.isInbuilt
+        ? 'INBUILT'
+        : (source.bridgeSource != null
+              ? ExtensionAdapter.engineDisplayName(
+                  source.bridgeSource!.engineId,
+                ).toUpperCase()
+              : null);
 
     final subtitleParts = <String>[];
     if (source.effectiveNsfw) subtitleParts.add('18+');
@@ -1171,11 +990,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           if (widget.isInstalled && source.sourceInfo != null) ...[
             Builder(
               builder: (context) {
-                final availableList = widget.type == MediaType.ANIME
-                    ? ref.watch(availableAnimeSourcesProvider).value
-                    : (widget.type == MediaType.MANGA
-                          ? ref.watch(availableMangaSourcesProvider).value
-                          : ref.watch(availableNovelSourcesProvider).value);
+                final availableList = switch (widget.type) {
+                  fw.MediaType.anime =>
+                    ref.watch(availableAnimeSourcesProvider).value,
+                  fw.MediaType.manga =>
+                    ref.watch(availableMangaSourcesProvider).value,
+                  fw.MediaType.novel =>
+                    ref.watch(availableNovelSourcesProvider).value,
+                  fw.MediaType.video =>
+                    ref.watch(availableVideoSourcesProvider).value,
+                };
                 final isDefault = controller.isDefaultSource(
                   source,
                   widget.type,
@@ -1206,8 +1030,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           ),
                         ),
                       ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    AppIconButton(
                       icon: Icon(
                         isDefault
                             ? Icons.push_pin_rounded
@@ -1221,6 +1044,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       tooltip: isDefault
                           ? 'Pinned as Default Source'
                           : 'Pin as Default Source',
+                      size: 36,
                       onPressed: () =>
                           controller.setDefaultSource(source, widget.type),
                     ),
@@ -1228,7 +1052,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 );
               },
             ),
-            _buildSettingsButton(context, source.sourceInfo!),
+            _SourceSettingsButton(
+              sourceInfo: source.sourceInfo!,
+              type: widget.type,
+            ),
             if (source.isInbuilt)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1245,75 +1072,33 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 child: SizedBox(
                   width: 20,
                   height: 20,
-                  child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                  child: AppProgressIndicator(
+                    type: AppProgressType.circular,
+                    strokeWidth: 2,
+                  ),
                 ),
               )
             else ...[
               if (source.hasUpdate)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    onTap: () =>
+                  child: AppButton(
+                    label: 'Update',
+                    icon: Icons.arrow_upward_rounded,
+                    variant: AppButtonVariant.tonal,
+                    size: AppButtonSize.small,
+                    onPressed: () =>
                         controller.updateSource(context, source, widget.type),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 13,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'UPDATE',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).colorScheme.primary,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               if (!isSubItem)
-                isProcessing
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: AppProgressIndicator(
-                            type: AppProgressType.circular,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      )
-                    : IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () =>
-                            controller.uninstallSource(context, source, widget.type),
-                      ),
+                AppIconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Uninstall ${source.name}',
+                  size: 38,
+                  onPressed: () =>
+                      controller.uninstallSource(context, source, widget.type),
+                ),
             ],
           ] else if (!widget.isInstalled) ...[
             isProcessing
@@ -1322,10 +1107,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     ),
                   )
-                : FilledButton.tonalIcon(
+                : AppButton(
+                    label: 'Install',
+                    icon: Icons.download_rounded,
+                    variant: AppButtonVariant.tonal,
+                    size: AppButtonSize.small,
                     onPressed: () {
                       if (Platform.isAndroid &&
                           (source.bridgeSource?.engineId == 'aniyomi' ||
@@ -1335,56 +1127,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         controller.installSource(context, source);
                       }
                     },
-                    icon: const Icon(Icons.download_rounded, size: 16),
-                    label: const Text(
-                      'Install',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 0,
-                      ),
-                      minimumSize: const Size(0, 32),
-                    ),
                   ),
           ],
         ],
       ),
-    );
-  }
-
-  Widget _buildSettingsButton(BuildContext context, SourceInfo sourceInfo) {
-    final sourceImpl = widget.type == MediaType.ANIME
-        ? ref.read(animeSourceProvider(sourceInfo)) as MediaSource
-        : ref.read(mangaSourceProvider(sourceInfo)) as MediaSource;
-
-    return FutureBuilder<List<SourceSetting>>(
-      future: sourceImpl.getSettingsSchema(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return IconButton(
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => SourceSettingsSheet(
-                source: sourceInfo,
-                schema: snapshot.data!,
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

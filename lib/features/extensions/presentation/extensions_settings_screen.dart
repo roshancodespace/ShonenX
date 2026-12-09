@@ -1,30 +1,28 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:shonenx/app_init.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_dropdown.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 import 'widgets/extension_guide_sheet.dart';
 import 'widgets/manage_repos_sheet.dart';
 import 'widgets/runtime_setup_sheet.dart';
 import 'widgets/sources_tab.dart';
-import 'package:shonenx/shared/widgets/app_search_bar.dart';
 
 class ExtensionsSettingsScreen extends ConsumerStatefulWidget {
   final String? autoAddUrl;
@@ -50,7 +48,8 @@ class _ExtensionsSettingsScreenState
   final TextEditingController _searchController = TextEditingController();
   String _selectedLangFilter = 'All';
   String _selectedEngineFilter = 'All';
-  MediaType _selectedMediaType = MediaType.ANIME;
+  String _selectedRepoFilter = 'All';
+  fw.MediaType _selectedMediaType = fw.MediaType.anime;
   Timer? _debounceTimer;
 
   void _onSearchTextChanged() {
@@ -78,12 +77,6 @@ class _ExtensionsSettingsScreenState
           autoAddType: widget.autoAddType,
           autoAddManager: widget.autoAddManager,
         );
-      } else {
-        ref.read(activeExtReposProvider.future).then((repos) {
-          if (mounted && repos.isEmpty) {
-            ExtensionGuideSheet.show(context);
-          }
-        });
       }
     });
   }
@@ -96,10 +89,69 @@ class _ExtensionsSettingsScreenState
     super.dispose();
   }
 
+  List<fw.ExtensionEngine> _enginesForCurrentMode() {
+    final engines = ref.read(extensionAdapterProvider).supportedEngines;
+    return engines
+        .where((e) => e.supportedMediaTypes.contains(_selectedMediaType))
+        .toList();
+  }
+
+  List<ExtRepo> _reposForCurrentFilters(
+    List<ExtRepo> allRepos,
+    String engineFilter,
+  ) {
+    return allRepos.where((repo) {
+      if (engineFilter != 'All' && repo.managerId != engineFilter) {
+        return false;
+      }
+      if (repo.mediaTypes.isNotEmpty &&
+          !repo.mediaTypes.contains(_selectedMediaType)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  void _selectMediaType(fw.MediaType next) {
+    setState(() {
+      _selectedMediaType = next;
+      if (_selectedEngineFilter != 'All' &&
+          _selectedEngineFilter != 'Inbuilt') {
+        final supported = _enginesForCurrentMode();
+        if (!supported.any((e) => e.id == _selectedEngineFilter)) {
+          _selectedEngineFilter = 'All';
+        }
+      }
+      if (_selectedRepoFilter != 'All') {
+        final allRepos =
+            ref.read(activeExtReposProvider).asData?.value ?? const [];
+        final validRepos = _reposForCurrentFilters(
+          allRepos,
+          _selectedEngineFilter,
+        );
+        if (!validRepos.any(
+          (r) =>
+              ExtensionAdapter.repoKey(r.url) ==
+              ExtensionAdapter.repoKey(_selectedRepoFilter),
+        )) {
+          _selectedRepoFilter = 'All';
+        }
+      }
+    });
+  }
+
+  void _resetAllFilters() {
+    setState(() {
+      _selectedEngineFilter = 'All';
+      _selectedRepoFilter = 'All';
+      _selectedLangFilter = 'All';
+      _searchQuery = '';
+      _searchController.clear();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     final l10n = context.l10n;
 
     return DefaultTabController(
@@ -116,27 +168,33 @@ class _ExtensionsSettingsScreenState
               SourcesTab(
                 key: ValueKey('${_selectedMediaType.name}_installed'),
                 engineFilter: _selectedEngineFilter,
+                repoFilter: _selectedRepoFilter,
                 type: _selectedMediaType,
                 searchQuery: _searchQuery,
                 langFilter: _selectedLangFilter,
                 isInstalled: true,
                 onBrowseAvailable: () =>
                     DefaultTabController.of(context).animateTo(1),
+                onOpenRepos: () => _showManageReposSheet(context),
+                onResetFilters: _resetAllFilters,
               ),
               SourcesTab(
                 key: ValueKey('${_selectedMediaType.name}_available'),
                 engineFilter: _selectedEngineFilter,
+                repoFilter: _selectedRepoFilter,
                 type: _selectedMediaType,
                 searchQuery: _searchQuery,
                 langFilter: _selectedLangFilter,
                 isInstalled: false,
                 onBrowseAvailable: () {},
+                onOpenRepos: () => _showManageReposSheet(context),
+                onResetFilters: _resetAllFilters,
               ),
             ],
           ),
         ),
         floatingActionButton: Builder(
-          builder: (context) => _buildFab(context, theme),
+          builder: (context) => _buildFab(context),
         ),
       ),
     );
@@ -146,48 +204,47 @@ class _ExtensionsSettingsScreenState
     final animeSources = ref.watch(availableAnimeSourcesProvider).value ?? [];
     final mangaSources = ref.watch(availableMangaSourcesProvider).value ?? [];
     final novelSources = ref.watch(availableNovelSourcesProvider).value ?? [];
+    final videoSources = ref.watch(availableVideoSourcesProvider).value ?? [];
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
 
-    int countFor(MediaType type, bool isInstalled) =>
-        ExtensionsService.getSourcesTabCount(
-          type: type,
-          isInstalled: isInstalled,
-          engineFilter: _selectedEngineFilter,
-          searchQuery: _searchQuery,
-          langFilter: _selectedLangFilter,
-          animeSources: animeSources,
-          mangaSources: mangaSources,
-          novelSources: novelSources,
-          enabledManagers: enabledManagers.toList(),
-        );
-
-    final countInstalledAnime = countFor(MediaType.ANIME, true);
-    final countInstalledManga = countFor(MediaType.MANGA, true);
-    final countInstalledNovel = countFor(MediaType.NOVEL, true);
-    final countAvailableAnime = countFor(MediaType.ANIME, false);
-    final countAvailableManga = countFor(MediaType.MANGA, false);
-    final countAvailableNovel = countFor(MediaType.NOVEL, false);
-
-    final totalInstalled =
-        countInstalledAnime + countInstalledManga + countInstalledNovel;
-    final totalAvailable =
-        countAvailableAnime + countAvailableManga + countAvailableNovel;
+    final installedCount = ExtensionsService.getSourcesTabCount(
+      type: _selectedMediaType,
+      isInstalled: true,
+      engineFilter: _selectedEngineFilter,
+      repoFilter: _selectedRepoFilter,
+      searchQuery: _searchQuery,
+      langFilter: _selectedLangFilter,
+      animeSources: animeSources,
+      mangaSources: mangaSources,
+      novelSources: novelSources,
+      videoSources: videoSources,
+      enabledManagers: enabledManagers.toList(),
+    );
+    final availableCount = ExtensionsService.getSourcesTabCount(
+      type: _selectedMediaType,
+      isInstalled: false,
+      engineFilter: _selectedEngineFilter,
+      repoFilter: _selectedRepoFilter,
+      searchQuery: _searchQuery,
+      langFilter: _selectedLangFilter,
+      animeSources: animeSources,
+      mangaSources: mangaSources,
+      novelSources: novelSources,
+      videoSources: videoSources,
+      enabledManagers: enabledManagers.toList(),
+    );
 
     return PreferredSize(
-      preferredSize: const Size.fromHeight(138),
+      preferredSize: const Size.fromHeight(134),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildModeSelector(totalInstalled, totalAvailable),
+          _buildModeSelector(),
           _buildFilterBar(),
           _buildTabBarContent(
-            countInstalledAnime: countInstalledAnime,
-            countInstalledManga: countInstalledManga,
-            countAvailableAnime: countAvailableAnime,
-            countAvailableManga: countAvailableManga,
-            countAvailableNovel: countAvailableNovel,
-            countInstalledNovel: countInstalledNovel,
+            installedCount: installedCount,
+            availableCount: availableCount,
           ),
         ],
       ),
@@ -195,25 +252,86 @@ class _ExtensionsSettingsScreenState
   }
 
   Widget _buildFilterBar() {
+    final jvmReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
+    final allRepos = ref.watch(activeExtReposProvider).asData?.value ?? const [];
+    final activeRepo = _selectedRepoFilter == 'All'
+        ? null
+        : allRepos
+              .where(
+                (r) =>
+                    ExtensionAdapter.repoKey(r.url) ==
+                    ExtensionAdapter.repoKey(_selectedRepoFilter),
+              )
+              .firstOrNull;
+    final activeFilterCount =
+        (_selectedEngineFilter != 'All' ? 1 : 0) +
+        (_selectedRepoFilter != 'All' ? 1 : 0) +
+        (_selectedLangFilter != 'All' ? 1 : 0);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _buildEngineDropdown(),
-            const SizedBox(width: 8),
-            _buildLanguageDropdown(),
-            if (_selectedEngineFilter != 'All' ||
-                _selectedLangFilter != 'All') ...[
-              const SizedBox(width: 8),
+            AppChip(
+              icon: Icons.tune_rounded,
+              label: activeFilterCount > 0
+                  ? 'Filters ($activeFilterCount)'
+                  : 'Filters',
+              selected: activeFilterCount > 0,
+              showCheckmark: false,
+              showBorder: false,
+              onTap: () => _showFilterSheet(context),
+            ),
+            if (_selectedEngineFilter != 'All') ...[
+              const SizedBox(width: 6),
               AppChip(
-                icon: Icons.close_rounded,
-                label: context.l10n.commonReset,
-                onTap: () => setState(() {
+                icon: ExtensionAdapter.engineIcon(_selectedEngineFilter),
+                label: ExtensionAdapter.engineDisplayName(
+                  _selectedEngineFilter,
+                ),
+                selected: true,
+                showCheckmark: false,
+                showBorder: false,
+                onDeleted: () => setState(() {
                   _selectedEngineFilter = 'All';
-                  _selectedLangFilter = 'All';
                 }),
+              ),
+            ],
+            if (_selectedRepoFilter != 'All') ...[
+              const SizedBox(width: 6),
+              AppChip(
+                icon: Icons.folder_outlined,
+                label: activeRepo != null
+                    ? activeRepo.name
+                    : ExtensionAdapter.extractRepoDisplayName(
+                        _selectedRepoFilter,
+                      ),
+                selected: true,
+                showCheckmark: false,
+                showBorder: false,
+                onDeleted: () => setState(() => _selectedRepoFilter = 'All'),
+              ),
+            ],
+            if (_selectedLangFilter != 'All') ...[
+              const SizedBox(width: 6),
+              AppChip(
+                icon: Icons.language_rounded,
+                label: _selectedLangFilter.toUpperCase(),
+                selected: true,
+                showCheckmark: false,
+                showBorder: false,
+                onDeleted: () => setState(() => _selectedLangFilter = 'All'),
+              ),
+            ],
+            if (!jvmReady) ...[
+              const SizedBox(width: 6),
+              AppChip(
+                icon: Icons.memory_rounded,
+                label: 'Setup Runtime',
+                showBorder: false,
+                onTap: () => showRuntimeSetupSheet(context, ref),
               ),
             ],
           ],
@@ -222,134 +340,203 @@ class _ExtensionsSettingsScreenState
     );
   }
 
-  Widget _buildEngineDropdown() {
-    const engines = [
-      'All',
-      'Mangayomi',
-      'Tachiyomi',
-      'CloudStream',
-      'Kotatsu',
-      'Sora',
-    ];
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return Consumer(
+              builder: (sheetContext, ref, _) {
+                final supportedEngines = _enginesForCurrentMode();
+                final allRepos =
+                    ref.watch(activeExtReposProvider).asData?.value ?? const [];
+                final repos = _reposForCurrentFilters(
+                  allRepos,
+                  _selectedEngineFilter,
+                );
+                final langs = ExtensionsService.getAvailableLanguages();
 
-    return AppDropdown<String>(
-      value: _selectedEngineFilter,
-      isExpanded: false,
-      compact: true,
-      hint: context.l10n.extensionsAllEngines,
-      onChanged: (val) {
-        if (val != null) {
-          setState(() => _selectedEngineFilter = val);
-        }
-      },
-      items: engines.map((e) {
-        return DropdownMenuItem<String>(
-          value: e,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.extension_rounded, size: 16),
-              const SizedBox(width: 6),
-              Text(e == 'All' ? context.l10n.extensionsAllEngines : e),
-            ],
-          ),
+                void updateFilters(VoidCallback fn) {
+                  setState(fn);
+                  setSheetState(() {});
+                }
+
+                return AppBottomSheet(
+                  title: 'Filter Extensions',
+                  titleIcon: Icons.tune_rounded,
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppChipGroup(
+                          title: 'ENGINE',
+                          children: [
+                            AppChip(
+                              label: context.l10n.extensionsAllEngines,
+                              icon: Icons.extension_rounded,
+                              selected: _selectedEngineFilter == 'All',
+                              showCheckmark: false,
+                              showBorder: false,
+                              onSelected: (_) => updateFilters(
+                                () => _selectedEngineFilter = 'All',
+                              ),
+                            ),
+                            ...supportedEngines.map((engine) {
+                              return AppChip(
+                                label: engine.displayName,
+                                icon: ExtensionAdapter.engineIcon(engine.id),
+                                selected: _selectedEngineFilter == engine.id,
+                                showCheckmark: false,
+                                showBorder: false,
+                                onSelected: (_) => updateFilters(() {
+                                  _selectedEngineFilter = engine.id;
+                                  final validRepos = _reposForCurrentFilters(
+                                    allRepos,
+                                    engine.id,
+                                  );
+                                  if (_selectedRepoFilter != 'All' &&
+                                      !validRepos.any(
+                                        (r) =>
+                                            ExtensionAdapter.repoKey(r.url) ==
+                                            ExtensionAdapter.repoKey(
+                                              _selectedRepoFilter,
+                                            ),
+                                      )) {
+                                    _selectedRepoFilter = 'All';
+                                  }
+                                }),
+                              );
+                            }),
+                          ],
+                        ),
+                        if (repos.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          AppChipGroup(
+                            title: 'REPOSITORY',
+                            children: [
+                              AppChip(
+                                label: 'All Repositories',
+                                icon: Icons.folder_copy_outlined,
+                                selected: _selectedRepoFilter == 'All',
+                                showCheckmark: false,
+                                showBorder: false,
+                                onSelected: (_) => updateFilters(
+                                  () => _selectedRepoFilter = 'All',
+                                ),
+                              ),
+                              ...repos.map((repo) {
+                                final isSelected =
+                                    _selectedRepoFilter != 'All' &&
+                                    ExtensionAdapter.repoKey(
+                                          _selectedRepoFilter,
+                                        ) ==
+                                        ExtensionAdapter.repoKey(repo.url);
+                                return AppChip(
+                                  label: repo.name,
+                                  selected: isSelected,
+                                  showCheckmark: false,
+                                  showBorder: false,
+                                  onSelected: (_) => updateFilters(
+                                    () => _selectedRepoFilter = repo.url,
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        AppChipGroup(
+                          title: 'LANGUAGE',
+                          children: langs.map((lang) {
+                            return AppChip(
+                              label: lang == 'All'
+                                  ? context.l10n.extensionsAllLanguages
+                                  : lang.toUpperCase(),
+                              selected: _selectedLangFilter == lang,
+                              showCheckmark: false,
+                              showBorder: false,
+                              onSelected: (_) => updateFilters(
+                                () => _selectedLangFilter = lang,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppButton(
+                                label: context.l10n.commonReset,
+                                icon: Icons.close_rounded,
+                                variant: AppButtonVariant.tonal,
+                                isExpanded: true,
+                                onPressed: () => updateFilters(() {
+                                  _selectedEngineFilter = 'All';
+                                  _selectedRepoFilter = 'All';
+                                  _selectedLangFilter = 'All';
+                                  _searchQuery = '';
+                                  _searchController.clear();
+                                }),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: AppButton(
+                                label: 'Done',
+                                icon: Icons.check_rounded,
+                                variant: AppButtonVariant.primary,
+                                isExpanded: true,
+                                onPressed: () => Navigator.pop(sheetContext),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
         );
-      }).toList(),
+      },
     );
   }
 
-  Widget _buildLanguageDropdown() {
-    final sortedLangs = ExtensionsService.getAvailableLanguages();
-    final safeValue = sortedLangs.contains(_selectedLangFilter)
-        ? _selectedLangFilter
-        : 'All';
-
-    return AppDropdown<String>(
-      value: safeValue,
-      isExpanded: false,
-      compact: true,
-      hint: context.l10n.extensionsAllLanguages,
-      onChanged: (val) {
-        if (val != null) {
-          setState(() => _selectedLangFilter = val);
-        }
-      },
-      items: sortedLangs.map((l) {
-        return DropdownMenuItem<String>(
-          value: l,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.language_rounded, size: 16),
-              const SizedBox(width: 6),
-              Text(
-                l == 'All'
-                    ? context.l10n.extensionsAllLanguages
-                    : l.toUpperCase(),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildModeSelector(int totalInstalled, int totalAvailable) {
-    final segments = [
-      ButtonSegment<MediaType>(
-        value: MediaType.ANIME,
-        icon: const Icon(Icons.movie_outlined, size: 18),
+  Widget _buildModeSelector() {
+    final segments = fw.MediaType.values.map((type) {
+      return ButtonSegment<fw.MediaType>(
+        value: type,
+        icon: Icon(ExtensionAdapter.mediaTypeIcon(type), size: 17),
         label: Text(
-          context.l10n.libraryAnimeTab,
+          type.label,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
-      ),
-      ButtonSegment<MediaType>(
-        value: MediaType.MANGA,
-        icon: const Icon(Icons.menu_book_outlined, size: 18),
-        label: Text(
-          context.l10n.libraryMangaTab,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-        ),
-      ),
-      const ButtonSegment<MediaType>(
-        value: MediaType.NOVEL,
-        icon: Icon(Icons.auto_stories_outlined, size: 18),
-        label: Text(
-          'Novel',
-          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-        ),
-      ),
-    ];
+      );
+    }).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: AppButtonGroup<MediaType>(
+      child: AppButtonGroup<fw.MediaType>(
         segments: segments,
         selected: {_selectedMediaType},
         expandSegments: true,
-        onSelectionChanged: (newSelection) {
-          setState(() => _selectedMediaType = newSelection.first);
-        },
+        onSelectionChanged: (newSelection) =>
+            _selectMediaType(newSelection.first),
       ),
     );
   }
 
   Widget _buildTabBarContent({
-    required int countInstalledAnime,
-    required int countInstalledManga,
-    required int countAvailableAnime,
-    required int countAvailableManga,
-    required int countAvailableNovel,
-    required int countInstalledNovel,
+    required int installedCount,
+    required int availableCount,
   }) {
-    final (installedCount, availableCount) = switch (_selectedMediaType) {
-      MediaType.ANIME => (countInstalledAnime, countAvailableAnime),
-      MediaType.MANGA => (countInstalledManga, countAvailableManga),
-      MediaType.NOVEL => (countInstalledNovel, countAvailableNovel),
-      _ => (0, 0),
-    };
-
     return TabBar(
       isScrollable: false,
       indicatorSize: TabBarIndicatorSize.tab,
@@ -357,7 +544,7 @@ class _ExtensionsSettingsScreenState
       dividerColor: Colors.transparent,
       tabs: [
         _buildTab('Installed', installedCount),
-        _buildTab('Get Extensions', availableCount),
+        _buildTab('Browse', availableCount),
       ],
     );
   }
@@ -423,7 +610,7 @@ class _ExtensionsSettingsScreenState
     ];
   }
 
-  Widget _buildFab(BuildContext context, ThemeData theme) {
+  Widget _buildFab(BuildContext context) {
     final l10n = context.l10n;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -484,50 +671,10 @@ class _ExtensionsSettingsScreenState
             final notifier = ref.read(
               enabledExtensionManagersProvider.notifier,
             );
-
-            final jvmReady = ShonenXExtensionService
-                    .instance
-                    ?.framework
-                    .runtimes
-                    .find('jvm')
-                    ?.status
-                    .isReady ??
-                AppInit.isBridgeInitialized;
+            final jvmReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
+            final engines = ref.read(extensionAdapterProvider).supportedEngines;
             final cs = Theme.of(context).colorScheme;
             final l10n = context.l10n;
-
-            final engines = [
-              (
-                'aniyomi',
-                'Aniyomi Engine',
-                l10n.extensionsEngineAniyomiDesc,
-                Icons.video_library_rounded,
-              ),
-              (
-                'mihon',
-                'Mihon / Tachiyomi Engine',
-                l10n.extensionsEngineAniyomiDesc,
-                Icons.menu_book_rounded,
-              ),
-              (
-                'cloudstream',
-                'CloudStream Engine',
-                l10n.extensionsEngineCloudStreamDesc,
-                Icons.cloud_queue_rounded,
-              ),
-              (
-                'kotatsu',
-                'Kotatsu Engine',
-                l10n.extensionsEngineKotatsuDesc,
-                Icons.auto_stories_outlined,
-              ),
-              (
-                'sora',
-                'Sora Engine',
-                l10n.extensionsEngineSoraDesc,
-                Icons.auto_stories_rounded,
-              ),
-            ];
 
             return AppBottomSheet(
               title: l10n.extensionsManageEnginesTitle,
@@ -536,39 +683,64 @@ class _ExtensionsSettingsScreenState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                    if (!jvmReady) ...[
+                      AppCardGroup(
+                        padding: EdgeInsets.zero,
+                        children: [
+                          AppCardSurface(
+                            color: cs.errorContainer.withValues(alpha: 0.45),
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.memory_rounded,
+                                  color: cs.onErrorContainer,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'JVM runtime is not set up. Only Sora works until configured.',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: cs.onErrorContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                AppButton(
+                                  label: 'Setup',
+                                  size: AppButtonSize.small,
+                                  variant: AppButtonVariant.primary,
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    showRuntimeSetupSheet(context, ref);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        l10n.extensionsManageEnginesDesc,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 12),
+                    ],
                     SettingsGroup(
                       padding: EdgeInsets.zero,
-                      children: engines.map((e) {
-                        final id = e.$1;
-                        final title = e.$2;
-                        final desc = e.$3;
-                        final isJvmEngine = const {
-                          'aniyomi',
-                          'mihon',
-                          'cloudstream',
-                          'kotatsu',
-                        }.contains(id);
-
-                        final isEnabled = enabled.contains(id);
+                      children: engines.map((engine) {
+                        final isJvmEngine = engine.requiredRuntimeId == 'jvm';
+                        final isEnabled = enabled.contains(engine.id);
+                        final typesText = engine.supportedMediaTypes
+                            .map((m) => m.label)
+                            .join(', ');
+                        final runtimeText = isJvmEngine
+                            ? (jvmReady ? 'JVM Ready' : 'Requires JVM Runtime')
+                            : 'Built-in JS';
 
                         return SettingsSwitchTile(
-                          icon: e.$4,
-                          title: title,
-                          subtitle: desc,
+                          icon: ExtensionAdapter.engineIcon(engine.id),
+                          title: engine.displayName,
+                          subtitle: '$typesText • $runtimeText',
                           value: isEnabled,
                           onChanged: (val) {
                             if (val && isJvmEngine && !jvmReady) {
@@ -576,14 +748,14 @@ class _ExtensionsSettingsScreenState
                                 context,
                                 ref,
                                 onComplete: () {
-                                  AppInit.isBridgeInitialized = true;
-                                  notifier.toggleManager(id, true);
+                                  ref.invalidate(jvmRuntimeReadyProvider);
+                                  notifier.toggleManager(engine.id, true);
                                   ref.invalidateAllSources();
                                 },
                               );
                               return;
                             }
-                            notifier.toggleManager(id, val);
+                            notifier.toggleManager(engine.id, val);
                             ref.invalidateAllSources();
                           },
                         );
@@ -606,14 +778,19 @@ class _ExtensionsSettingsScreenState
     String? autoAddType,
     String? autoAddManager,
   }) {
+    final supportedForMode = _enginesForCurrentMode();
+    final initialManager = _selectedEngineFilter != 'All'
+        ? _selectedEngineFilter
+        : (supportedForMode.firstOrNull?.id ?? 'aniyomi');
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => ManageReposSheet(
-        managerId: 'aniyomi',
+        managerId: initialManager,
         autoAddUrl: autoAddUrl,
-        autoAddType: autoAddType,
+        autoAddType: autoAddType ?? _selectedMediaType.name,
         autoAddManager: autoAddManager,
       ),
     );

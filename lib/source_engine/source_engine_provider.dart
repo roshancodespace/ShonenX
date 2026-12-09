@@ -58,10 +58,15 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
   }
 
   final ext = service.findInstalledSource(
-    id: info.id,
-    name: info.name,
-    mediaType: fw.MediaType.anime,
-  );
+        id: info.id,
+        name: info.name,
+        mediaType: fw.MediaType.anime,
+      ) ??
+      service.findInstalledSource(
+        id: info.id,
+        name: info.name,
+        mediaType: fw.MediaType.video,
+      );
   if (ext == null) {
     throw StateError('Extension "${info.name}" not found');
   }

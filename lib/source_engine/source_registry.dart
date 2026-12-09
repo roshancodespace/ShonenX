@@ -214,11 +214,39 @@ final availableNovelSourcesProvider = FutureProvider<List<SourceInfo>>(
       ref,
       inbuilt: const [],
       frameworkType: fw.MediaType.novel,
-      appType: MediaType.MANGA,
+      appType: MediaType.NOVEL,
       orderPrefKey: 'source_order_NOVEL',
     );
   },
   name: 'availableNovelSourcesProvider',
+);
+
+final availableVideoSourcesProvider = FutureProvider<List<SourceInfo>>(
+  retry: (retryCount, error) => null,
+  (ref) async {
+    return _buildSourcesList(
+      ref,
+      inbuilt: const [],
+      frameworkType: fw.MediaType.video,
+      appType: MediaType.MOVIE,
+      orderPrefKey: 'source_order_VIDEO',
+    );
+  },
+  name: 'availableVideoSourcesProvider',
+);
+
+final availableVideoAndAnimeSourcesProvider = FutureProvider<List<SourceInfo>>(
+  retry: (retryCount, error) => null,
+  (ref) async {
+    final videoSources = await ref.watch(availableVideoSourcesProvider.future);
+    final animeSources = await ref.watch(availableAnimeSourcesProvider.future);
+    final seen = <String>{};
+    return [
+      for (final s in [...videoSources, ...animeSources])
+        if (seen.add(s.id)) s,
+    ];
+  },
+  name: 'availableVideoAndAnimeSourcesProvider',
 );
 
 final allAvailableSourcesProvider = FutureProvider<List<SourceInfo>>((
@@ -227,5 +255,6 @@ final allAvailableSourcesProvider = FutureProvider<List<SourceInfo>>((
   final animeSources = await ref.watch(availableAnimeSourcesProvider.future);
   final mangaSources = await ref.watch(availableMangaSourcesProvider.future);
   final novelSources = await ref.watch(availableNovelSourcesProvider.future);
-  return [...animeSources, ...mangaSources, ...novelSources];
+  final videoSources = await ref.watch(availableVideoSourcesProvider.future);
+  return [...animeSources, ...mangaSources, ...novelSources, ...videoSources];
 }, name: 'allAvailableSourcesProvider');

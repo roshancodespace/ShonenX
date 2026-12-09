@@ -33,7 +33,7 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
   }
 
   UnifiedEpisode _mapToUnifiedEpisode(fw.MediaEpisode e) {
-    int? season;
+    int? season = e.season;
     double? episodeNumber = e.number;
     String? cleanTitle;
 

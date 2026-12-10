@@ -154,7 +154,9 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
                 title: 'Audio channel',
                 value: prefs.audioChannel,
                 items: MediaKitAudioChannel.values
-                    .map((e) => DropdownMenuItem(value: e, child: Text(e.value)))
+                    .map(
+                      (e) => DropdownMenuItem(value: e, child: Text(e.value)),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) {
@@ -174,7 +176,9 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
                 title: 'Volume Stabilization',
                 value: prefs.audioNormalizePreset,
                 items: MediaKitAudioNormalizePreset.values
-                    .map((p) => DropdownMenuItem(value: p, child: Text(p.label)))
+                    .map(
+                      (p) => DropdownMenuItem(value: p, child: Text(p.label)),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) {
@@ -212,8 +216,9 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
                   title: 'MPV Raw Configuration',
                   initialValue: prefs.rawConfiguration,
                   hintText: 'e.g.\ndemuxer-max-bytes=100M\ncache=yes',
-                  onSave: (val) =>
-                      notifier.updatePrefs(prefs.copyWith(rawConfiguration: val)),
+                  onSave: (val) => notifier.updatePrefs(
+                    prefs.copyWith(rawConfiguration: val),
+                  ),
                 );
               },
             ),

@@ -10,7 +10,8 @@ const double _kScreenMargin = 12.0;
 const double _kMenuGap = 6.0;
 
 const double _kMenuMinWidth = 160.0;
-const double _kMenuMaxHeight = 280.0;
+const double _kMenuMinHeight = 120.0;
+const double _kMenuMaxHeightFraction = 0.6;
 
 const double _kEstimatedItemHeight = 48.0;
 
@@ -44,7 +45,7 @@ class AppDropdown<T> extends ConsumerStatefulWidget {
     this.onChanged,
     this.selectedItemBuilder,
     this.hint = 'Choose an option',
-    this.isExpanded = true,
+    this.isExpanded = false,
     this.compact = false,
     this.customTrigger,
     this.openOnTap = true,
@@ -203,9 +204,10 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
         _kScreenMargin -
         (origin.dy + size.height);
     final spaceAbove = origin.dy - (safe.top + _kScreenMargin);
+    final maxAllowed = screen.height * _kMenuMaxHeightFraction;
     final estimatedHeight = math.min(
       widget.items.length * _kEstimatedItemHeight + 16.0,
-      _kMenuMaxHeight,
+      maxAllowed,
     );
     final openAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
     final availableH = openAbove ? spaceAbove : spaceBelow;
@@ -216,8 +218,8 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
       minWidth: math.min(math.max(size.width, _kMenuMinWidth), maxWidth),
       maxWidth: maxWidth,
       maxHeight: math.min(
-        _kMenuMaxHeight,
-        math.max(120.0, availableH - _kMenuGap),
+        maxAllowed,
+        math.max(_kMenuMinHeight, availableH - _kMenuGap),
       ),
       dx: dx,
     );
@@ -269,46 +271,51 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
     return AnimatedOpacity(
       opacity: _enabled ? 1.0 : 0.55,
       duration: _kFastDuration,
-      child: Material(
-        color: cs.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: _isOpen ? openSide : restingSide,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _enabled ? _toggleMenu : null,
-          borderRadius: radius,
-          child: Padding(
-            padding: widget.compact
-                ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
-                : const EdgeInsets.fromLTRB(16, 11, 12, 11),
-            child: Row(
-              mainAxisSize: widget.isExpanded
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: [
-                if (widget.isExpanded)
-                  Expanded(child: label)
-                else
-                  Flexible(child: label),
-                SizedBox(width: widget.compact ? 4 : 8),
-                AnimatedBuilder(
-                  animation: _expandAnim,
-                  builder: (_, _) => Transform.rotate(
-                    angle: _expandAnim.value * math.pi,
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: iconSize,
-                      color: Color.lerp(
-                        cs.onSurfaceVariant,
-                        cs.primary,
-                        _expandAnim.value,
+      child: AnimatedSize(
+        duration: _reduceMotion ? Duration.zero : _kFastDuration,
+        curve: Curves.easeOutCubic,
+        alignment: AlignmentDirectional.centerStart,
+        child: Material(
+          color: cs.surfaceContainerHighest,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: _isOpen ? openSide : restingSide,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _enabled ? _toggleMenu : null,
+            borderRadius: radius,
+            child: Padding(
+              padding: widget.compact
+                  ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
+                  : const EdgeInsets.fromLTRB(16, 11, 12, 11),
+              child: Row(
+                mainAxisSize: widget.isExpanded
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
+                children: [
+                  if (widget.isExpanded)
+                    Expanded(child: label)
+                  else
+                    Flexible(child: label),
+                  SizedBox(width: widget.compact ? 4 : 8),
+                  AnimatedBuilder(
+                    animation: _expandAnim,
+                    builder: (_, _) => Transform.rotate(
+                      angle: _expandAnim.value * math.pi,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: iconSize,
+                        color: Color.lerp(
+                          cs.onSurfaceVariant,
+                          cs.primary,
+                          _expandAnim.value,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -525,7 +532,7 @@ class _MenuPlacement {
     this.alignRight = false,
     this.minWidth = _kMenuMinWidth,
     this.maxWidth = 320.0,
-    this.maxHeight = _kMenuMaxHeight,
+    this.maxHeight = 280.0,
     this.dx = 0.0,
   });
 

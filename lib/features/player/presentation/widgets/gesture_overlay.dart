@@ -233,16 +233,18 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
     _seekAccumulationTimer?.cancel();
     _singleTapTimer?.cancel();
     _fitHudTimer?.cancel();
-    final prefs = ref.read(playerPrefsProvider).gesturePrefs;
-    try {
-      if (prefs.restoreBrightnessOnExit &&
-          (Platform.isAndroid || Platform.isIOS)) {
-        ScreenBrightness.instance.resetApplicationScreenBrightness();
-      }
-      if (prefs.restoreSystemVolumeOnExit) {
-        VolumeController.instance.setVolume(_initialVolume);
-      }
-    } catch (_) {}
+    if (ref.context.mounted) {
+      final prefs = ref.read(playerPrefsProvider).gesturePrefs;
+      try {
+        if (prefs.restoreBrightnessOnExit &&
+            (Platform.isAndroid || Platform.isIOS)) {
+          ScreenBrightness.instance.resetApplicationScreenBrightness();
+        }
+        if (prefs.restoreSystemVolumeOnExit) {
+          VolumeController.instance.setVolume(_initialVolume);
+        }
+      } catch (_) {}
+    }
     super.dispose();
   }
 

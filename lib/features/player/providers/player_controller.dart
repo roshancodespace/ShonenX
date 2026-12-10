@@ -165,6 +165,7 @@ class PlayerController extends Notifier<PlayerState> {
   bool _isDisposed = false;
 
   String? _currentHlsStreamId;
+  PlayerMode? _activeMode;
 
   @override
   PlayerState build() {
@@ -351,6 +352,10 @@ class PlayerController extends Notifier<PlayerState> {
   }) async {
     _screenshotController = screenshotController;
     _progressTracker.setScreenshotController(screenshotController);
+    if (_activeMode == mode && state.activeStream != null) {
+      return;
+    }
+    _activeMode = mode;
 
     if (mode is PlayerModeOnline) {
       _source = ref.read(animeSourceProvider(mode.sourceInfo));

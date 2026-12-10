@@ -415,6 +415,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.0.1"
+  floating:
+    dependency: "direct main"
+    description:
+      name: floating
+      sha256: e51ce1dbcab3ea83da0ad1b07f2091b99c0e8680184c780a000567f41234d454
+      url: "https://pub.dev"
+    source: hosted
+    version: "6.0.0"
   flutter:
     dependency: "direct main"
     description: flutter
@@ -585,6 +593,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
+  flutter_pip_view:
+    dependency: "direct main"
+    description:
+      name: flutter_pip_view
+      sha256: e5ce14503ce7052843f18bd765912a554b13bde2076d7e9c5964c3fdafc7cb7e
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.2"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:

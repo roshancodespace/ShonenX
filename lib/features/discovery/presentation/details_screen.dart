@@ -1,9 +1,13 @@
+import 'package:collection/collection.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/core/utils/media_share_helper.dart';
+import 'package:shonenx/features/history/domain/models/history_entry.dart';
+import 'package:shonenx/features/history/providers/continue_history_resolver.dart';
+import 'package:shonenx/features/history/providers/history_provider.dart';
 
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -32,7 +36,10 @@ import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_details_screen.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/app_split_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -62,6 +69,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
   late final FocusNode _keyboardFocusNode;
   late final DiscordRpcNotifier _rpcNotifier;
   late final ProviderContainer _container;
+  bool _isResolvingContinue = false;
 
   @override
   void initState() {
@@ -129,6 +137,15 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     final displayMedia =
         detailsState.value?.merge(widget.media) ?? widget.media;
 
+    final historyList = ref
+        .watch(historyForMediaProvider(displayMedia.id))
+        .asData
+        ?.value;
+    final HistoryEntry? continueEntry = historyList?.firstOrNull;
+    final isManga =
+        displayMedia.type == MediaType.MANGA ||
+        displayMedia.type == MediaType.NOVEL;
+
     return AppScaffold(
       body: Stack(
         children: [
@@ -144,24 +161,37 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                 ),
                 actions: [
                   const _DownloadAppBarButton(),
-                  AppIconButton(
-                    tooltip: 'Share',
-                    backgroundColor: theme.colorScheme.secondaryContainer,
-                    foregroundColor: theme.colorScheme.onSecondaryContainer,
-                    radius: uiRoundness,
-                    icon: const Icon(Icons.share, size: 18),
-                    onPressed: () =>
-                        shareMedia(displayMedia, mediaType: widget.mediaType),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: AppActionButtonGroup(
+                      height: 36,
+                      backgroundColor: theme.colorScheme.secondaryContainer
+                          .withValues(alpha: 0.9),
+                      foregroundColor: theme.colorScheme.onSecondaryContainer,
+                      items: [
+                        AppActionItem(
+                          icon: Icons.share_rounded,
+                          tooltip: 'Share',
+                          onTap: () => shareMedia(
+                            displayMedia,
+                            mediaType: widget.mediaType,
+                          ),
+                        ),
+                        AppActionItem(
+                          icon: Icons.comment_outlined,
+                          tooltip: 'Comments',
+                          onTap: () =>
+                              _showCommentsSheet(context, displayMedia),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 5),
-                  _CommentsAppBarButton(
-                    media: displayMedia,
-                    uiRoundness: uiRoundness,
-                  ),
-                  const SizedBox(width: 5),
-                  _TrackerAppBarButton(
-                    media: displayMedia,
-                    uiRoundness: uiRoundness,
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: _TrackerAppBarButton(
+                      media: displayMedia,
+                      uiRoundness: uiRoundness,
+                    ),
                   ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
@@ -385,6 +415,63 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
               ],
             ),
           ),
+          if (continueEntry != null)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: _ContinueSplitButton(
+                entry: continueEntry,
+                isManga: isManga,
+                isLoading: _isResolvingContinue,
+                onContinue: () async {
+                  setState(() => _isResolvingContinue = true);
+                  try {
+                    final mode = await ref
+                        .read(continueHistoryResolverProvider)
+                        .resolve(continueEntry);
+                    if (!context.mounted) return;
+                    if (mode is PlayerMode) {
+                      context.pushPlayer(mode);
+                    } else if (mode is ReaderMode) {
+                      context.pushReader(mode);
+                    }
+                  } finally {
+                    if (mounted) {
+                      setState(() => _isResolvingContinue = false);
+                    }
+                  }
+                },
+                onStartFromBeginning: () async {
+                  setState(() => _isResolvingContinue = true);
+                  try {
+                    final mode = await ref
+                        .read(continueHistoryResolverProvider)
+                        .resolve(continueEntry);
+                    if (!context.mounted) return;
+                    if (mode is PlayerModeOnline) {
+                      context.pushPlayer(
+                        PlayerModeOnline(
+                          media: mode.media,
+                          sourceInfo: mode.sourceInfo,
+                          episode: mode.episode,
+                          localFilePath: mode.localFilePath,
+                          startPosition: Duration.zero,
+                        ),
+                      );
+                    } else if (mode is PlayerMode) {
+                      context.pushPlayer(mode);
+                    } else if (mode is ReaderMode) {
+                      context.pushReader(mode);
+                    }
+                  } finally {
+                    if (mounted) {
+                      setState(() => _isResolvingContinue = false);
+                    }
+                  }
+                },
+                onGoToEpisodes: () => _tabController.animateTo(1),
+              ),
+            ),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -550,28 +637,14 @@ class _TrackerAppBarButton extends ConsumerWidget {
     VoidCallback? onPressed,
     VoidCallback? onLongPress,
   }) {
-    return TextButton.icon(
-      style: TextButton.styleFrom(
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: theme.colorScheme.onPrimary,
-        visualDensity: VisualDensity.comfortable,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(
-            left: Radius.circular(uiRoundness),
-          ),
-        ),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
+    return AppButton(
+      label: label,
+      icon: icon,
+      size: AppButtonSize.small,
+      variant: AppButtonVariant.primary,
+      borderRadius: 20,
       onPressed: isEnabled ? onPressed : null,
       onLongPress: isEnabled ? onLongPress : null,
-      icon: Icon(icon, size: 18, color: theme.colorScheme.onPrimary),
-      label: Text(
-        label,
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.onPrimary,
-        ),
-      ),
     );
   }
 
@@ -652,26 +725,6 @@ class _DownloadAppBarButton extends ConsumerWidget {
   }
 }
 
-class _CommentsAppBarButton extends StatelessWidget {
-  final UnifiedMedia media;
-  final double uiRoundness;
-
-  const _CommentsAppBarButton({required this.media, required this.uiRoundness});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AppIconButton(
-      tooltip: context.l10n.detailsDiscussion,
-      backgroundColor: theme.colorScheme.secondaryContainer,
-      foregroundColor: theme.colorScheme.onSecondaryContainer,
-      radius: uiRoundness,
-      icon: const Icon(Icons.forum_rounded, size: 18),
-      onPressed: () => _showCommentsSheet(context, media),
-    );
-  }
-}
-
 void _showCommentsSheet(BuildContext context, UnifiedMedia media) {
   AppBottomSheet.show(
     context: context,
@@ -713,6 +766,88 @@ class _HeaderMetaItem extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ContinueSplitButton extends StatelessWidget {
+  final HistoryEntry entry;
+  final bool isManga;
+  final bool isLoading;
+  final VoidCallback onContinue;
+  final VoidCallback onStartFromBeginning;
+  final VoidCallback onGoToEpisodes;
+
+  const _ContinueSplitButton({
+    required this.entry,
+    required this.isManga,
+    required this.isLoading,
+    required this.onContinue,
+    required this.onStartFromBeginning,
+    required this.onGoToEpisodes,
+  });
+
+  String _formattedNumber() {
+    final num = entry.itemNumber;
+    return num % 1 == 0 ? num.toInt().toString() : num.toString();
+  }
+
+  String _formatPosition(int ms) {
+    final d = Duration(milliseconds: ms);
+    final h = d.inHours;
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final numStr = _formattedNumber();
+    final label = isManga ? 'Continue Ch $numStr' : 'Continue Ep $numStr';
+    final posMs = entry.progress;
+
+    return AppSplitButton<String>(
+      label: label,
+      icon: isManga ? Icons.menu_book_rounded : Icons.play_arrow_rounded,
+      isLoading: isLoading,
+      size: AppButtonSize.medium,
+      variant: AppButtonVariant.primary,
+      leadingTooltip: (!isManga && posMs > 0)
+          ? 'Resume at ${_formatPosition(posMs)}'
+          : label,
+      onPressed: onContinue,
+      items: [
+        AppSplitButtonItem(
+          value: 'resume',
+          group: 'playback',
+          label: label,
+          trailingText: (!isManga && posMs > 0) ? _formatPosition(posMs) : null,
+          icon: isManga ? Icons.menu_book_rounded : Icons.play_arrow_rounded,
+        ),
+        if (!isManga)
+          AppSplitButtonItem(
+            value: 'restart',
+            group: 'playback',
+            label: 'Watch Ep $numStr from start',
+            icon: Icons.replay_rounded,
+          ),
+        AppSplitButtonItem(
+          value: 'list',
+          group: 'browse',
+          label: isManga ? 'All Chapters' : 'All Episodes',
+          icon: Icons.list_rounded,
+        ),
+      ],
+      onSelected: (value) {
+        switch (value) {
+          case 'resume':
+            onContinue();
+          case 'restart':
+            onStartFromBeginning();
+          case 'list':
+            onGoToEpisodes();
+        }
+      },
     );
   }
 }

@@ -315,6 +315,59 @@ class PlayerSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
+            title: 'Picture-in-Picture',
+            children: [
+              SettingsDropdownTile<PipBehavior>(
+                icon: Icons.picture_in_picture_alt_rounded,
+                title: 'PiP Behavior',
+                value: playerPrefs.pipBehavior,
+                items: const [
+                  DropdownMenuItem(
+                    value: PipBehavior.both,
+                    child: Text('In-App on Exit + System on Leave'),
+                  ),
+                  DropdownMenuItem(
+                    value: PipBehavior.inAppOnExit,
+                    child: Text('In-App Mini Player on Exit'),
+                  ),
+                  DropdownMenuItem(
+                    value: PipBehavior.systemOnLeave,
+                    child: Text('System PiP on Leave (Android)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PipBehavior.disabled,
+                    child: Text('Disabled'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) prefsNotifier.setPipBehavior(val);
+                },
+              ),
+              if (playerPrefs.pipBehavior != PipBehavior.disabled)
+                SettingsDropdownTile<double>(
+                  icon: Icons.subtitles_outlined,
+                  title: 'PiP Subtitle Scale',
+                  value:
+                      const [0.5, 0.65, 0.75, 0.85, 1.0].contains(
+                        playerPrefs.pipSubtitleScale,
+                      )
+                      ? playerPrefs.pipSubtitleScale
+                      : 0.65,
+                  items: const [0.5, 0.65, 0.75, 0.85, 1.0]
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s,
+                          child: Text('${(s * 100).round()}%'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) prefsNotifier.setPipSubtitleScale(val);
+                  },
+                ),
+            ],
+          ),
+          SettingsSection(
             title: l10n.playerSubtitlesGesturesSection,
             children: [
               SettingsActionTile(

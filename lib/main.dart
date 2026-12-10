@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_pip_view/flutter_pip_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -212,7 +213,9 @@ class ShonenXApp extends ConsumerWidget {
 
             return RemoteConfigListener(
               child: GlobalBackground(
-                child: SecurityGateWrapper(child: textScaledChild),
+                child: SecurityGateWrapper(
+                  child: PiPView(child: textScaledChild),
+                ),
               ),
             );
           },

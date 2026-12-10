@@ -19,6 +19,7 @@ class PlayerControlsOverlay extends StatelessWidget {
   final bool isFullScreen;
   final VoidCallback onBack;
   final VoidCallback? onComments;
+  final VoidCallback? onEnterPip;
   final VoidCallback onToggleFullScreen;
   final VoidCallback onShowEpisodePanel;
   final VoidCallback onToggleLockControls;
@@ -34,6 +35,7 @@ class PlayerControlsOverlay extends StatelessWidget {
     required this.isFullScreen,
     required this.onBack,
     this.onComments,
+    this.onEnterPip,
     required this.onToggleFullScreen,
     required this.onShowEpisodePanel,
     required this.onToggleLockControls,
@@ -62,6 +64,7 @@ class PlayerControlsOverlay extends StatelessWidget {
           controller: controller,
           onBack: onBack,
           onComments: onComments,
+          onEnterPip: onEnterPip,
         ),
         CenterControls(
           showControls: showControls,

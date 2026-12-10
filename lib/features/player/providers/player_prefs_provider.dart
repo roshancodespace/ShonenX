@@ -9,6 +9,13 @@ import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 
+enum PipBehavior {
+  disabled,
+  inAppOnExit,
+  systemOnLeave,
+  both,
+}
+
 enum PlayerType {
   mediakit,
   betterPlayer;
@@ -37,6 +44,8 @@ class PlayerPrefsState {
   final int skipDuration;
   final BoxFit fit;
   final bool pauseOnInactive;
+  final PipBehavior pipBehavior;
+  final double pipSubtitleScale;
 
   const PlayerPrefsState({
     this.playerType = PlayerType.mediakit,
@@ -52,6 +61,8 @@ class PlayerPrefsState {
     this.skipDuration = 85,
     this.fit = BoxFit.contain,
     this.pauseOnInactive = false,
+    this.pipBehavior = PipBehavior.both,
+    this.pipSubtitleScale = 0.65,
   });
 
   PlayerPrefsState copyWith({
@@ -69,6 +80,8 @@ class PlayerPrefsState {
     int? skipDuration,
     BoxFit? fit,
     bool? pauseOnInactive,
+    PipBehavior? pipBehavior,
+    double? pipSubtitleScale,
   }) {
     return PlayerPrefsState(
       playerType: playerType ?? this.playerType,
@@ -85,6 +98,8 @@ class PlayerPrefsState {
       skipDuration: skipDuration ?? this.skipDuration,
       fit: fit ?? this.fit,
       pauseOnInactive: pauseOnInactive ?? this.pauseOnInactive,
+      pipBehavior: pipBehavior ?? this.pipBehavior,
+      pipSubtitleScale: pipSubtitleScale ?? this.pipSubtitleScale,
     );
   }
 
@@ -115,6 +130,13 @@ class PlayerPrefsState {
             )
           : BoxFit.contain,
       pauseOnInactive: map['pauseOnInactive'] ?? false,
+      pipBehavior: map['pipBehavior'] != null
+          ? PipBehavior.values.firstWhere(
+              (e) => e.name == map['pipBehavior'],
+              orElse: () => PipBehavior.both,
+            )
+          : PipBehavior.both,
+      pipSubtitleScale: (map['pipSubtitleScale'] ?? 0.65).toDouble(),
     );
   }
 
@@ -133,6 +155,8 @@ class PlayerPrefsState {
       'skipDuration': skipDuration,
       'fit': fit.name,
       'pauseOnInactive': pauseOnInactive,
+      'pipBehavior': pipBehavior.name,
+      'pipSubtitleScale': pipSubtitleScale,
     };
   }
 
@@ -218,6 +242,16 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
 
   void setPauseOnInactive(bool value) {
     state = state.copyWith(pauseOnInactive: value);
+    _saveDb();
+  }
+
+  void setPipBehavior(PipBehavior value) {
+    state = state.copyWith(pipBehavior: value);
+    _saveDb();
+  }
+
+  void setPipSubtitleScale(double value) {
+    state = state.copyWith(pipSubtitleScale: value);
     _saveDb();
   }
 

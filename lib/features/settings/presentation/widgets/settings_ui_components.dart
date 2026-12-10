@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +21,7 @@ const _badgeRadius = 10.0;
 const _groupGap = 2.0;
 const _minTileHeight = 54.0;
 const _morphDuration = Duration(milliseconds: 200);
-const _sectionPadding = EdgeInsets.symmetric(horizontal: 16);
+const _sectionPadding = EdgeInsets.symmetric(horizontal: 12);
 const _headerPadding = EdgeInsets.fromLTRB(20, 14, 20, 6);
 
 extension _Responsive on BuildContext {
@@ -452,12 +454,7 @@ class SettingsGroup extends ConsumerWidget {
     if (children.isEmpty) return const SizedBox.shrink();
     final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
-    final width = MediaQuery.sizeOf(context).width;
-    final cols =
-        crossAxisCount ??
-        (width >= 960 && children.length >= 3
-            ? 3
-            : (width >= 560 && children.length >= 2 ? 2 : 1));
+    final cols = crossAxisCount ?? 1;
 
     if (cols <= 1) {
       return _SettingsStyleScope(
@@ -744,31 +741,53 @@ class SettingsSwitchTile extends StatelessWidget {
     this.onInfoCallback,
   });
 
+  static final WidgetStateProperty<Icon?> _thumbIcon =
+      WidgetStateProperty.resolveWith<Icon?>(
+        (states) => states.contains(WidgetState.selected)
+            ? const Icon(Icons.check_rounded)
+            : const Icon(Icons.close_rounded),
+      );
+
+  void _toggle(bool next) {
+    final callback = onChanged;
+    if (callback == null) return;
+    unawaited(HapticFeedback.selectionClick());
+    callback(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final enabled = onChanged != null;
 
-    return _Tile(
-      stackWhenNarrow: false,
-      leading: _leading(colors, icon, leading),
-      title: _title(colors, title),
-      subtitle: _subtitle(colors, subtitle),
-      control: (_) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (onInfoCallback != null) _InfoButton(onPressed: onInfoCallback!),
-          Switch.adaptive(
-            value: value,
-            onChanged: onChanged,
-            thumbIcon: WidgetStateProperty.resolveWith<Icon?>(
-              (states) => states.contains(WidgetState.selected)
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-            ),
+    return MergeSemantics(
+      child: Semantics(
+        toggled: value,
+        enabled: enabled,
+        child: _Tile(
+          stackWhenNarrow: false,
+          leading: _leading(colors, icon, leading),
+          title: _title(colors, title),
+          subtitle: _subtitle(colors, subtitle),
+          control: (_) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onInfoCallback != null)
+                _InfoButton(
+                  onPressed: onInfoCallback!,
+                  tooltip: context.l10n.settingsInfo,
+                ),
+              Switch.adaptive(
+                value: value,
+                onChanged: enabled ? _toggle : null,
+                thumbIcon: _thumbIcon,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ],
           ),
-        ],
+          onTap: enabled ? () => _toggle(!value) : null,
+        ),
       ),
-      onTap: onChanged == null ? null : () => onChanged!(!value),
     );
   }
 }
@@ -1134,36 +1153,6 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
       title: _title(colors, title),
       subtitle: _subtitle(colors, subtitle),
       control: (narrow) {
-        final dropdown = isClassic
-            ? Material(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<T>(
-                      value: value,
-                      items: items,
-                      onChanged: onChanged,
-                      isDense: true,
-                      isExpanded: true,
-                      focusColor: Colors.transparent,
-                      icon: const Icon(Icons.expand_more_rounded),
-                      dropdownColor: colors.surfaceContainerHigh,
-                      alignment: AlignmentDirectional.centerStart,
-                      borderRadius: BorderRadius.circular(16),
-                      selectedItemBuilder: selectedItemBuilder,
-                    ),
-                  ),
-                ),
-              )
-            : AppDropdown<T>(
-                value: value,
-                items: items,
-                onChanged: onChanged,
-                selectedItemBuilder: selectedItemBuilder,
-              );
         final info = onInfoCallback == null
             ? null
             : _InfoButton(
@@ -1171,23 +1160,69 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
                 tooltip: context.l10n.settingsInfo,
               );
 
+        Widget classicDropdown() => Material(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T>(
+                value: value,
+                items: items,
+                onChanged: onChanged,
+                isDense: true,
+                isExpanded: true,
+                focusColor: Colors.transparent,
+                icon: const Icon(Icons.expand_more_rounded),
+                dropdownColor: colors.surfaceContainerHigh,
+                alignment: AlignmentDirectional.centerStart,
+                borderRadius: BorderRadius.circular(16),
+                selectedItemBuilder: selectedItemBuilder,
+              ),
+            ),
+          ),
+        );
+
+        Widget appDropdown({required bool expanded}) => AppDropdown<T>(
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          selectedItemBuilder: selectedItemBuilder,
+          isExpanded: expanded,
+        );
+
         if (narrow) {
           return Row(
             children: [
-              Expanded(child: dropdown),
+              Expanded(
+                child: isClassic
+                    ? classicDropdown()
+                    : appDropdown(expanded: true),
+              ),
               if (info != null) info,
             ],
           );
         }
 
+        final maxWidth = (context._width * 0.4).clamp(140.0, 280.0);
+
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (info != null) info,
-            SizedBox(
-              width: (context._width * 0.3).clamp(110.0, 200.0),
-              child: dropdown,
-            ),
+            if (isClassic)
+              SizedBox(
+                width: (context._width * 0.3).clamp(110.0, 200.0),
+                child: classicDropdown(),
+              )
+            else
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  child: appDropdown(expanded: false),
+                ),
+              ),
           ],
         );
       },

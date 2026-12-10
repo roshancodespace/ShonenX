@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -100,6 +99,7 @@ class AppBottomSheet extends ConsumerWidget {
     bool isScrollControlled = true,
     bool useRootNavigator = true,
     bool enableDrag = true,
+    bool isDismissible = true,
     bool useSafeArea = true,
     bool isFloating = false,
     bool adaptiveFloating = false,
@@ -134,17 +134,21 @@ class AppBottomSheet extends ConsumerWidget {
     Color? actionGroupForegroundColor,
   }) {
     AnimationStyle effectiveAnimationStyle;
-    try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final isHammer =
-          enableTilt ?? container.read(uiPrefsProvider).sheetPhysics;
-      effectiveAnimationStyle = isHammer
-          ? hammerAnimationStyle
-          : slideUpAnimationStyle;
-    } catch (_) {
-      effectiveAnimationStyle = (enableTilt ?? true)
-          ? hammerAnimationStyle
-          : slideUpAnimationStyle;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      effectiveAnimationStyle = AnimationStyle.noAnimation;
+    } else {
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final isHammer =
+            enableTilt ?? container.read(uiPrefsProvider).sheetPhysics;
+        effectiveAnimationStyle = isHammer
+            ? hammerAnimationStyle
+            : slideUpAnimationStyle;
+      } catch (_) {
+        effectiveAnimationStyle = (enableTilt ?? true)
+            ? hammerAnimationStyle
+            : slideUpAnimationStyle;
+      }
     }
 
     final screenHeight = MediaQuery.sizeOf(context).height;
@@ -154,6 +158,7 @@ class AppBottomSheet extends ConsumerWidget {
       isScrollControlled: isScrollControlled,
       useRootNavigator: useRootNavigator,
       enableDrag: enableDrag,
+      isDismissible: isDismissible,
       useSafeArea: useSafeArea,
       barrierColor: barrierColor,
       backgroundColor: Colors.transparent,
@@ -317,7 +322,7 @@ class AppBottomSheet extends ConsumerWidget {
       onTap: () {
         onChanged(item);
         if (closeOnSelect) {
-          sheetContext.pop(item);
+          Navigator.of(sheetContext).pop(item);
         }
       },
     );
@@ -329,10 +334,12 @@ class AppBottomSheet extends ConsumerWidget {
     final cs = theme.colorScheme;
     final size = MediaQuery.sizeOf(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasTilt =
+        !reduceMotion &&
         (enableTilt ??
-            ref.watch(uiPrefsProvider.select((p) => p.sheetPhysics))) ==
-        true;
+                ref.watch(uiPrefsProvider.select((p) => p.sheetPhysics))) ==
+            true;
     final isExpressive =
         ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
         SettingsStyle.expressive;
@@ -375,18 +382,19 @@ class AppBottomSheet extends ConsumerWidget {
       if (showCloseButton)
         AppActionItem(
           icon: Icons.close_rounded,
-          tooltip: closeTooltip,
+          tooltip:
+              closeTooltip ??
+              MaterialLocalizations.of(context).closeButtonTooltip,
           onTap: onClose ?? () => Navigator.of(context).maybePop(),
         ),
     ];
 
     final resolvedHeaderPadding = effectiveShowDragHandle
         ? headerPadding
-        : (headerPadding is EdgeInsets
-              ? (headerPadding as EdgeInsets).copyWith(
-                  top: (headerPadding as EdgeInsets).top + 14,
-                )
-              : headerPadding);
+        : () {
+            final resolved = headerPadding.resolve(Directionality.of(context));
+            return resolved.copyWith(top: resolved.top + 14);
+          }();
 
     final innerContent = Column(
       mainAxisSize: MainAxisSize.min,
@@ -432,17 +440,20 @@ class AppBottomSheet extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style:
-                          titleStyle ??
-                          theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style:
+                            titleStyle ??
+                            theme.textTheme.titleLarge?.copyWith(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
@@ -566,7 +577,9 @@ class AppBottomSheet extends ConsumerWidget {
 
     return AnimatedPadding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      duration: const Duration(milliseconds: 160),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
       child: SafeArea(
         top: false,

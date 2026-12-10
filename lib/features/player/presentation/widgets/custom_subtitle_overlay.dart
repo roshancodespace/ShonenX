@@ -8,7 +8,13 @@ import 'package:shonenx/features/player/utils/subtitle_parser.dart';
 
 class CustomSubtitleOverlay extends ConsumerWidget {
   final VideoEngine engine;
-  const CustomSubtitleOverlay({super.key, required this.engine});
+  final double scaleFactor;
+
+  const CustomSubtitleOverlay({
+    super.key,
+    required this.engine,
+    this.scaleFactor = 1.0,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +26,12 @@ class CustomSubtitleOverlay extends ConsumerWidget {
     return cuesAsync.when(
       data: (cues) {
         if (cues.isEmpty) return const SizedBox.shrink();
-        return _ThrottledSubtitleView(engine: engine, cues: cues, prefs: prefs);
+        return _ThrottledSubtitleView(
+          engine: engine,
+          cues: cues,
+          prefs: prefs,
+          scaleFactor: scaleFactor,
+        );
       },
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
@@ -32,11 +43,13 @@ class _ThrottledSubtitleView extends StatefulWidget {
   final VideoEngine engine;
   final List<SubtitleCue> cues;
   final SubtitlePrefs prefs;
+  final double scaleFactor;
 
   const _ThrottledSubtitleView({
     required this.engine,
     required this.cues,
     required this.prefs,
+    this.scaleFactor = 1.0,
   });
 
   @override
@@ -143,10 +156,9 @@ class _ThrottledSubtitleViewState extends State<_ThrottledSubtitleView> {
     if (_activeCues.isEmpty) return const SizedBox.shrink();
 
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final responsiveFontSize = getResponsiveSubtitleSize(
-      screenWidth,
-      widget.prefs.fontSize,
-    );
+    final responsiveFontSize =
+        getResponsiveSubtitleSize(screenWidth, widget.prefs.fontSize) *
+        widget.scaleFactor;
 
     final Map<Alignment, List<SubtitleCue>> groupedCues = {};
     for (final cue in _activeCues) {
@@ -165,10 +177,14 @@ class _ThrottledSubtitleViewState extends State<_ThrottledSubtitleView> {
                 alignment: alignment,
                 child: Padding(
                   padding: EdgeInsets.only(
-                    bottom: alignment.y == 1.0 ? widget.prefs.bottomPadding : 0,
-                    top: alignment.y == -1.0 ? widget.prefs.bottomPadding : 0,
-                    left: 24,
-                    right: 24,
+                    bottom: alignment.y == 1.0
+                        ? widget.prefs.bottomPadding * widget.scaleFactor
+                        : 0,
+                    top: alignment.y == -1.0
+                        ? widget.prefs.bottomPadding * widget.scaleFactor
+                        : 0,
+                    left: 24 * widget.scaleFactor,
+                    right: 24 * widget.scaleFactor,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

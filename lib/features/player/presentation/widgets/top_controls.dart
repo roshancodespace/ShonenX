@@ -24,6 +24,7 @@ class TopControls extends ConsumerWidget {
   final PlayerController controller;
   final VoidCallback onBack;
   final VoidCallback? onComments;
+  final VoidCallback? onEnterPip;
 
   const TopControls({
     super.key,
@@ -34,6 +35,7 @@ class TopControls extends ConsumerWidget {
     required this.controller,
     required this.onBack,
     this.onComments,
+    this.onEnterPip,
   });
 
   @override
@@ -188,6 +190,12 @@ class TopControls extends ConsumerWidget {
               },
             ),
           ],
+          if (onEnterPip != null)
+            AppActionItem(
+              icon: Icons.picture_in_picture_alt_rounded,
+              tooltip: 'Picture-in-Picture',
+              onTap: onEnterPip!,
+            ),
           AppActionItem(
             icon: Icons.settings_outlined,
             tooltip: 'Player Settings',

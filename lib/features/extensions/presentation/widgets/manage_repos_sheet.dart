@@ -606,7 +606,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                   icon: Icons.folder_open_rounded,
                   title: 'No repositories added',
                   subtitle:
-                      'Add a repository for Aniyomi, Mihon, Kotatsu, CloudStream, or Sora to browse extensions.',
+                      'Add a repository for Aniyomi, Kotatsu, CloudStream, or Sora to browse extensions.',
                   action: AppButton(
                     label: 'Add Repository',
                     icon: Icons.add_link_rounded,

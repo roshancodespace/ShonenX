@@ -1552,7 +1552,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '• External Runtime Engines: Connect to Aniyomi, Mihon, Kotatsu, CloudStream, and Sora via extension_framework.\n• Inbuilt Sources: ShonenX also comes with custom native sources directly integrated into the app.',
+                        '• External Runtime Engines: Connect to Aniyomi (including Mihon/Tachiyomi), Kotatsu, CloudStream, and Sora via extension_framework.\n• Inbuilt Sources: ShonenX also comes with custom native sources directly integrated into the app.',
                         style: TextStyle(
                           fontSize: 13,
                           color: cs.onSurfaceVariant,

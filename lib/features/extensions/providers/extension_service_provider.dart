@@ -324,7 +324,10 @@ class ExtensionAdapter {
   }
 
   fw.ExtensionEngine? _resolveManager(String engineId) {
-    final clean = engineId.replaceAll('-desktop', '');
+    final clean = switch (engineId.replaceAll('-desktop', '').toLowerCase()) {
+      'mihon' || 'tachiyomi' => 'aniyomi',
+      final other => other,
+    };
     return _framework?.engines.find(clean);
   }
 
@@ -333,8 +336,7 @@ class ExtensionAdapter {
   static String engineDisplayName(String id) {
     final clean = id.replaceAll('-desktop', '').toLowerCase();
     return switch (clean) {
-      'mihon' => 'Mihon',
-      'aniyomi' => 'Aniyomi',
+      'aniyomi' || 'mihon' || 'tachiyomi' => 'Aniyomi',
       'cloudstream' => 'CloudStream',
       'kotatsu' => 'Kotatsu',
       'sora' => 'Sora',
@@ -344,8 +346,7 @@ class ExtensionAdapter {
 
   static IconData engineIcon(String id) {
     return switch (id.replaceAll('-desktop', '').toLowerCase()) {
-      'aniyomi' => Icons.video_library_rounded,
-      'mihon' => Icons.menu_book_rounded,
+      'aniyomi' || 'mihon' || 'tachiyomi' => Icons.video_library_rounded,
       'kotatsu' => Icons.auto_stories_outlined,
       'cloudstream' => Icons.live_tv_rounded,
       'sora' => Icons.javascript_rounded,

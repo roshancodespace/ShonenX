@@ -75,8 +75,8 @@ class ExtensionGuideSheet extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Text(
                               isRuntimeReady
-                                  ? 'Aniyomi, Mihon, Kotatsu, and CloudStream are ready. Sora uses built-in JS.'
-                                  : 'Required for Aniyomi, Mihon, Kotatsu, and CloudStream. Sora works without setup.',
+                                  ? 'Aniyomi, Kotatsu, and CloudStream are ready. Sora uses built-in JS.'
+                                  : 'Required for Aniyomi, Kotatsu, and CloudStream. Sora works without setup.',
                               style: textTheme.bodySmall?.copyWith(
                                 color: isRuntimeReady
                                     ? cs.onSurfaceVariant
@@ -107,7 +107,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
                     icon: Icons.extension_rounded,
                     title: 'Engines & Media Types',
                     description:
-                        'Aniyomi (Anime, Manga) • Mihon (Manga) • Kotatsu (Manga) • CloudStream (Anime, Video) • Sora (Anime, Manga, Novel, Video)',
+                        'Aniyomi (Anime, Manga, Mihon/Tachiyomi) • Kotatsu (Manga) • CloudStream (Anime, Video) • Sora (Anime, Manga, Novel, Video)',
                   ),
                 ),
                 AppCardSurface(

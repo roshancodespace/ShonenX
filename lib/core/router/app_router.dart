@@ -79,6 +79,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (((scheme == 'aniyomi' ||
                   scheme == 'tachiyomi' ||
+                  scheme == 'mihon' ||
                   scheme == 'mangayomi' ||
                   scheme.contains('cloudstream') ||
                   scheme == 'kotatsu' ||
@@ -86,6 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   scheme == 'shonenx') &&
               (host == 'add-repo' ||
                   host == 'add-repository' ||
+                  host == 'extension-store' ||
                   scheme == 'cloudstreamrepo' ||
                   uri.queryParameters.containsKey('url'))) ||
           uri.path.contains('add-repo')) {
@@ -96,7 +98,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (scheme == 'aniyomi') {
           managerId = 'aniyomi';
           type = 'anime';
-        } else if (scheme == 'tachiyomi') {
+        } else if (scheme == 'tachiyomi' || scheme == 'mihon') {
           managerId = 'aniyomi';
           type = 'manga';
         } else if (scheme == 'mangayomi') {

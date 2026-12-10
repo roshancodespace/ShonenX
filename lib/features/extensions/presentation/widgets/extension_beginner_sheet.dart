@@ -74,7 +74,7 @@ class _ExtensionBeginnerSheetState
                         child: Text(
                           jvmReady
                               ? 'JVM Runtime is active. All engines are unlocked.'
-                              : 'Aniyomi, Mihon, Kotatsu, and CloudStream need the JVM Runtime. Sora works without setup.',
+                              : 'Aniyomi, Kotatsu, and CloudStream need the JVM Runtime. Sora works without setup.',
                           style: textTheme.bodySmall?.copyWith(
                             color: jvmReady
                                 ? cs.onSurface

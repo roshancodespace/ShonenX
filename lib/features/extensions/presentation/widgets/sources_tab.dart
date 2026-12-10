@@ -427,8 +427,7 @@ class _GroupHeaderTile extends ConsumerWidget {
                           size: 32,
                           onPressed: () {
                             if (Platform.isAndroid &&
-                                (source.bridgeSource?.engineId == 'aniyomi' ||
-                                    source.bridgeSource?.engineId == 'mihon')) {
+                                source.bridgeSource?.engineId == 'aniyomi') {
                               showInstallMethodSheet(
                                 context,
                                 source,
@@ -682,7 +681,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         icon: Icons.extension_off_outlined,
         title: 'No ${widget.type.label.toLowerCase()} extensions installed',
         subtitle: !jvmReady
-            ? 'Set up the JVM runtime for Aniyomi, Mihon, Kotatsu, or CloudStream, or browse Sora extensions.'
+            ? 'Set up the JVM runtime for Aniyomi, Kotatsu, or CloudStream, or browse Sora extensions.'
             : 'Browse the catalog to install ${widget.type.label.toLowerCase()} extensions.',
         action: Wrap(
           spacing: 8,
@@ -1118,8 +1117,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     size: AppButtonSize.small,
                     onPressed: () {
                       if (Platform.isAndroid &&
-                          (source.bridgeSource?.engineId == 'aniyomi' ||
-                              source.bridgeSource?.engineId == 'mihon')) {
+                          source.bridgeSource?.engineId == 'aniyomi') {
                         showInstallMethodSheet(context, source, controller);
                       } else {
                         controller.installSource(context, source);

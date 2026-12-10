@@ -88,6 +88,7 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
 
     if ((scheme == 'aniyomi' ||
             scheme == 'tachiyomi' ||
+            scheme == 'mihon' ||
             scheme == 'mangayomi' ||
             scheme.contains('cloudstream') ||
             scheme == 'kotatsu' ||
@@ -95,6 +96,7 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
             scheme == 'shonenx') &&
         (host == 'add-repo' ||
             host == 'add-repository' ||
+            host == 'extension-store' ||
             scheme == 'cloudstreamrepo' ||
             uri.queryParameters.containsKey('url'))) {
       String? url = uri.queryParameters['url'];
@@ -104,8 +106,8 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
       if (scheme == 'aniyomi') {
         managerId = 'aniyomi';
         type = 'anime';
-      } else if (scheme == 'tachiyomi') {
-        managerId = 'mihon';
+      } else if (scheme == 'tachiyomi' || scheme == 'mihon') {
+        managerId = 'aniyomi';
         type = 'manga';
       } else if (scheme.contains('cloudstream')) {
         managerId = 'cloudstream';
@@ -144,17 +146,39 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
       );
       final target = targetUri.toString();
 
-      try {
-        final currentUri = GoRouterState.of(context).uri;
-        if (currentUri.path == '/settings/extensions' &&
-            currentUri.queryParameters['autoAddUrl'] == url) {
+      _openExtensionsDeepLink(target, url);
+    }
+  }
+
+  void _openExtensionsDeepLink(String target, String? url) {
+    try {
+      final router = GoRouter.of(context);
+      final currentUri = router.routerDelegate.currentConfiguration.uri;
+      final currentPath = currentUri.path;
+
+      if (currentPath == '/settings/extensions') {
+        if (currentUri.queryParameters['autoAddUrl'] == url) {
           return;
         }
-      } catch (_) {}
+        Navigator.of(context, rootNavigator: true).popUntil(
+          (route) => route is PageRoute,
+        );
+        router.pushReplacement(target);
+        return;
+      }
 
-      context.pushSettings();
-      context.pushPendingLink(target);
-    }
+      if (currentPath.startsWith('/settings')) {
+        if (currentPath != '/settings') {
+          router.pushReplacement(target);
+        } else {
+          router.push(target);
+        }
+        return;
+      }
+    } catch (_) {}
+
+    context.pushSettings();
+    context.pushPendingLink(target);
   }
 
   void checkPendingDeepLink() {
@@ -163,8 +187,11 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
       AppInit.pendingDeepLink = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          context.pushSettings();
-          context.pushPendingLink(pendingLink);
+          final parsed = Uri.tryParse(pendingLink);
+          _openExtensionsDeepLink(
+            pendingLink,
+            parsed?.queryParameters['autoAddUrl'],
+          );
         }
       });
     }

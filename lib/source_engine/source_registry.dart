@@ -31,11 +31,19 @@ class ExtensionManagerNotifier extends Notifier<fw.ExtensionEngine?> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
   static const _key = 'currentManager';
 
+  static String _normalizeEngineId(String id) {
+    final clean = id.replaceAll('-desktop', '').toLowerCase();
+    return switch (clean) {
+      'mihon' || 'tachiyomi' => 'aniyomi',
+      _ => clean,
+    };
+  }
+
   @override
   fw.ExtensionEngine? build() {
     final service = ShonenXExtensionService.instance;
     if (service == null) return null;
-    final saved = (_storage.getString(_key) ?? 'aniyomi').replaceAll('-desktop', '');
+    final saved = _normalizeEngineId(_storage.getString(_key) ?? 'aniyomi');
     return service.framework.engines.find(saved) ??
         service.framework.engines.find('aniyomi') ??
         service.framework.engines.all.firstOrNull;
@@ -44,7 +52,7 @@ class ExtensionManagerNotifier extends Notifier<fw.ExtensionEngine?> {
   void setManager(String id) {
     final service = ShonenXExtensionService.instance;
     if (service == null) return;
-    final normalized = id.replaceAll('-desktop', '');
+    final normalized = _normalizeEngineId(id);
     final engine = service.framework.engines.find(normalized);
     if (engine != null && engine.id != state?.id) {
       state = engine;
@@ -61,18 +69,21 @@ final enabledExtensionManagersProvider =
 class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
   static const _key = 'enabledExtensionManagers';
-  static const _defaultEngines = {'aniyomi', 'mihon', 'kotatsu', 'cloudstream', 'sora'};
+  static const _defaultEngines = {'aniyomi', 'kotatsu', 'cloudstream', 'sora'};
+
+  static String _normalizeEngineId(String id) =>
+      ExtensionManagerNotifier._normalizeEngineId(id);
 
   @override
   Set<String> build() {
     final saved = _storage.getStringList(_key);
     if (saved == null) return _defaultEngines;
-    final normalized = saved.map((e) => e.replaceAll('-desktop', '')).toSet();
+    final normalized = saved.map(_normalizeEngineId).toSet();
     return normalized.isEmpty ? _defaultEngines : normalized;
   }
 
   void toggleManager(String managerId, bool enabled) {
-    final baseId = managerId.replaceAll('-desktop', '');
+    final baseId = _normalizeEngineId(managerId);
     final next = Set<String>.from(state);
     if (enabled) {
       next.add(baseId);
@@ -86,7 +97,7 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   void disableAll(List<String> managers) {
     final next = Set<String>.from(state);
     for (final manager in managers) {
-      next.remove(manager.replaceAll('-desktop', ''));
+      next.remove(_normalizeEngineId(manager));
     }
     state = next;
     _storage.setStringList(_key, next.toList());
@@ -94,7 +105,7 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
 
   void enableAll(List<String> managers) {
     final next = Set<String>.from(state)
-      ..addAll(managers.map((m) => m.replaceAll('-desktop', '')));
+      ..addAll(managers.map(_normalizeEngineId));
     state = next;
     _storage.setStringList(_key, next.toList());
   }

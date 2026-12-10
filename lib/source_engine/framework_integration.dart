@@ -51,7 +51,6 @@ class ShonenXExtensionService {
         onSolveCloudflare: onSolveCloudflare,
         engines: [
           AniyomiEngine(),
-          MihonEngine(),
           KotatsuEngine(),
           CloudStreamEngine(),
           SoraEngine(),
@@ -214,9 +213,13 @@ class ShonenXExtensionService {
     required String repoUrl,
     String? name,
   }) async {
-    final engine = framework.engines.require(engineId);
+    final normalizedId = switch (engineId.toLowerCase()) {
+      'mihon' || 'tachiyomi' => 'aniyomi',
+      _ => engineId,
+    };
+    final engine = framework.engines.require(normalizedId);
     await engine.addRepository(repoUrl, name: name);
-    return framework.fetchAvailable(engineId: engineId, forceRefresh: true);
+    return framework.fetchAvailable(engineId: normalizedId, forceRefresh: true);
   }
 
   /// Executes a search across [source] with cooperative cancellation.

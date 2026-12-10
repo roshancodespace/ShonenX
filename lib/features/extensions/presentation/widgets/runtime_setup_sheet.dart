@@ -211,7 +211,6 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       ref.invalidate(jvmRuntimeReadyProvider);
       ref.read(enabledExtensionManagersProvider.notifier).enableAll([
         'aniyomi',
-        'mihon',
         'kotatsu',
         'cloudstream',
         'sora',

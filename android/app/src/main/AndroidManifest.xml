@@ -77,7 +77,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="aniyomi" android:host="add-repo" />
+                <data android:scheme="aniyomi" android:host="extension-store" />
                 <data android:scheme="tachiyomi" android:host="add-repo" />
+                <data android:scheme="tachiyomi" android:host="extension-store" />
+                <data android:scheme="mihon" android:host="add-repo" />
+                <data android:scheme="mihon" android:host="extension-store" />
                 <data android:scheme="mangayomi" android:host="add-repo" />
                 <data android:scheme="kotatsu" android:host="add-repo" />
                 <data android:scheme="sora" android:host="add-repo" />

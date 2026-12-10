@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:isar_community/isar.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:shonenx/core/caching/cache_manager.dart';
@@ -48,9 +47,6 @@ class AppInit {
       await _initWindowManager();
       log.s('Window manager initialized');
     }
-
-    await _initVideoEngines();
-    log.s('Video engines initialized');
 
     await _initDatabase();
     log.s('Database initialized');
@@ -311,10 +307,4 @@ class AppInit {
     }
   }
 
-  static Future<void> _initVideoEngines() async {
-    final log = AppLogger.scope('AppInit').child('initVideoEngines');
-
-    MediaKit.ensureInitialized();
-    log.i('MediaKit initialized');
-  }
 }

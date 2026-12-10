@@ -181,6 +181,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   }
 
   void _initPlayerAndController() {
+    MediaKit.ensureInitialized();
     _player = Player(
       configuration: PlayerConfiguration(
         libass: prefs.libassEnabled,

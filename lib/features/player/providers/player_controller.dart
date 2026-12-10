@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/source_engine/addon_service.dart';
@@ -163,6 +165,8 @@ class PlayerController extends Notifier<PlayerState> {
   Timer? _endingSkipCooldownTimer;
 
   bool _isDisposed = false;
+  int _lastProgressSecond = -1;
+  ProviderSubscription<AsyncValue<EpisodesListState>>? _episodesSub;
 
   String? _currentHlsStreamId;
   PlayerMode? _activeMode;
@@ -214,6 +218,8 @@ class PlayerController extends Notifier<PlayerState> {
 
     ref.onDispose(() {
       _isDisposed = true;
+      _episodesSub?.close();
+      _episodesSub = null;
       unawaited(WakelockPlus.disable().catchError((_) {}));
       _endingSkipCooldownTimer?.cancel();
       _progressTracker.cancel();
@@ -229,6 +235,11 @@ class PlayerController extends Notifier<PlayerState> {
       if (prev?.useCustomSubtitle != current.useCustomSubtitle) {
         _applyNativeSubtitle(state.activeSubtitle);
       }
+    });
+
+    unawaited(_syncPipBehavior(prefs.pipBehavior));
+    ref.listen(playerPrefsProvider.select((s) => s.pipBehavior), (_, next) {
+      unawaited(_syncPipBehavior(next));
     });
 
     _engine.audioTracksNotifier.addListener(() {
@@ -313,6 +324,8 @@ class PlayerController extends Notifier<PlayerState> {
     if (duration.inSeconds < 30 || position.inSeconds <= 0) return;
 
     final seconds = position.inSeconds;
+    if (seconds == _lastProgressSecond) return;
+    _lastProgressSecond = seconds;
 
     if (_currentSkips.isNotEmpty) {
       final prefs = ref.read(aniskipPrefsProvider);
@@ -333,14 +346,14 @@ class PlayerController extends Notifier<PlayerState> {
 
     final playerPrefs = ref.read(playerPrefsProvider);
     if (playerPrefs.autoNext &&
-        hasNextEpisode &&
         duration.inSeconds >= 60 &&
         position.inSeconds > 30 &&
         !state.isLoading &&
         !_isSkipping &&
         !_endingSkipCooldown) {
       final remaining = duration.inSeconds - position.inSeconds;
-      if (remaining <= 0 || position.inSeconds >= duration.inSeconds) {
+      if ((remaining <= 0 || position.inSeconds >= duration.inSeconds) &&
+          hasNextEpisode) {
         skipEpisode();
       }
     }
@@ -350,6 +363,7 @@ class PlayerController extends Notifier<PlayerState> {
     PlayerMode mode, {
     required ScreenshotController screenshotController,
   }) async {
+    _engine.hideInAppPip();
     _screenshotController = screenshotController;
     _progressTracker.setScreenshotController(screenshotController);
     if (_activeMode == mode && state.activeStream != null) {
@@ -360,6 +374,11 @@ class PlayerController extends Notifier<PlayerState> {
     if (mode is PlayerModeOnline) {
       _source = ref.read(animeSourceProvider(mode.sourceInfo));
       _media = mode.media;
+      _episodesSub?.close();
+      _episodesSub = ref.listen(
+        episodesListProvider(MediaArgs.fromMedia(mode.media)),
+        (_, _) {},
+      );
       _offlineEpisodes = null;
       _offlineFilePaths = const {};
       final immediateMalId =
@@ -1144,8 +1163,64 @@ class PlayerController extends Notifier<PlayerState> {
     );
   }
 
-  void onAppBackgrounded() {
-    if (_isDisposed) return;
+  Future<void> _syncPipBehavior(PipBehavior behavior) {
+    final autoSystemPip =
+        behavior == PipBehavior.systemOnLeave || behavior == PipBehavior.both;
+    return _engine.configurePip(autoSystemPip: autoSystemPip);
+  }
+
+  void _showInAppPip(BuildContext context) {
+    final mode = _activeMode;
+    if (mode == null) return;
+    _engine.enterInAppPip(
+      context,
+      onExpand: () async {
+        ref.read(routerProvider).push('/player', extra: mode);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        _engine.hideInAppPip();
+      },
+      onClose: () async {
+        try {
+          await _engine.pause();
+        } catch (_) {}
+        await saveExitProgress();
+        _engine.hideInAppPip();
+      },
+    );
+  }
+
+  Future<bool> enterPip(BuildContext context) async {
+    final behavior = ref.read(playerPrefsProvider).pipBehavior;
+    if (behavior == PipBehavior.disabled) return false;
+    if (behavior != PipBehavior.inAppOnExit) {
+      if (await _engine.enterSystemPip()) return false;
+    }
+    if (!context.mounted) return false;
+    _showInAppPip(context);
+    return true;
+  }
+
+  Future<void> handleExitWithPip(BuildContext context) async {
+    final behavior = ref.read(playerPrefsProvider).pipBehavior;
+    if (behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) {
+      _showInAppPip(context);
+      return;
+    }
+    try {
+      await _engine.pause();
+    } catch (_) {}
+    await saveExitProgress();
+  }
+
+  void onAppBackgrounded({bool isInactive = false}) {
+    if (_isDisposed ||
+        _engine.isInSystemPip ||
+        _engine.isAutoSystemPipEnabled) {
+      return;
+    }
+    if (isInactive && !ref.read(playerPrefsProvider).pauseOnInactive) {
+      return;
+    }
     if (_engine.statusNotifier.value == PlayerStatus.playing) {
       _engine.pause();
     }

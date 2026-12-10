@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
 
-class BetterPlayerEngine implements VideoEngine {
+class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   static final _log = AppLogger.scope('BetterPlayerEngine');
 
   BetterPlayerController? _controller;
@@ -15,6 +18,7 @@ class BetterPlayerEngine implements VideoEngine {
 
   VideoStream? _currentStream;
   SubtitleTrack? _currentSubtitle;
+  BoxFit? _lastFit;
 
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
@@ -172,6 +176,12 @@ class BetterPlayerEngine implements VideoEngine {
   void _listener(BetterPlayerEvent event) {
     if (_controller == null) return;
 
+    if (event.betterPlayerEventType == BetterPlayerEventType.pipStart) {
+      setSystemPipState(true);
+    } else if (event.betterPlayerEventType == BetterPlayerEventType.pipStop) {
+      setSystemPipState(false);
+    }
+
     final value = _controller!.videoPlayerController?.value;
     if (value == null) return;
 
@@ -225,10 +235,13 @@ class BetterPlayerEngine implements VideoEngine {
       statusNotifier.value = PlayerStatus.paused;
     }
 
-    if (parsedAudioTracks != null) {
+    if (parsedAudioTracks != null &&
+        !listEquals(audioTracksNotifier.value, parsedAudioTracks)) {
       audioTracksNotifier.value = parsedAudioTracks;
     }
-    activeAudioNotifier.value = parsedActiveAudioTrack;
+    if (activeAudioNotifier.value != parsedActiveAudioTrack) {
+      activeAudioNotifier.value = parsedActiveAudioTrack;
+    }
   }
 
   @override
@@ -245,15 +258,21 @@ class BetterPlayerEngine implements VideoEngine {
   }
 
   @override
-  Widget buildVideoView({BoxFit fit = BoxFit.contain}) {
+  Widget buildVideoView({
+    BoxFit fit = BoxFit.contain,
+    FilterQuality filterQuality = FilterQuality.low,
+  }) {
     if (_controller == null ||
         _controller!.videoPlayerController == null ||
         !_controller!.videoPlayerController!.value.initialized) {
       return const ColoredBox(color: Colors.black);
     }
 
-    // Apply fit
-    _controller!.setOverriddenFit(fit);
+    // Apply fit only when it changes to avoid redundant controller notifications.
+    if (_lastFit != fit) {
+      _lastFit = fit;
+      _controller!.setOverriddenFit(fit);
+    }
 
     return ColoredBox(
       color: Colors.black,
@@ -367,8 +386,27 @@ class BetterPlayerEngine implements VideoEngine {
   Future<void> setSpeed(double speed) async => _controller?.setSpeed(speed);
 
   @override
+  Future<bool> enterSystemPip() async {
+    if (Platform.isIOS && _controller != null) {
+      try {
+        final key = _controller!.betterPlayerGlobalKey;
+        final supported = await _controller!.isPictureInPictureSupported();
+        if (supported && key != null) {
+          await _controller!.enablePictureInPicture(key);
+          return true;
+        }
+      } catch (e) {
+        _log.w('BetterPlayer iOS PiP failed: $e');
+      }
+      return false;
+    }
+    return super.enterSystemPip();
+  }
+
+  @override
   Future<void> dispose() async {
     _log.i('Disposing engine');
+    await disposePip();
     _controller?.removeEventsListener(_listener);
     _controller?.dispose();
     _controller = null;

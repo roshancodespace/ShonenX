@@ -335,6 +335,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.3"
+  draggable_panel:
+    dependency: "direct main"
+    description:
+      name: draggable_panel
+      sha256: "41f19466ad5e88db5e9586fc432f56fb7ba13689c959a8d5059362f10ce074ef"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.0"
   dynamic_color:
     dependency: "direct main"
     description:
@@ -593,14 +601,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
-  flutter_pip_view:
-    dependency: "direct main"
-    description:
-      name: flutter_pip_view
-      sha256: e5ce14503ce7052843f18bd765912a554b13bde2076d7e9c5964c3fdafc7cb7e
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.2"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:

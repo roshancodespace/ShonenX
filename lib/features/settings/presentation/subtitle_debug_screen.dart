@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 
 import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_overlay.dart';
 import 'package:shonenx/features/player/providers/custom_subtitle_provider.dart';
@@ -188,7 +189,7 @@ class _SubtitleDebugScreenState extends ConsumerState<SubtitleDebugScreen> {
   }
 }
 
-class _MockVideoEngine implements VideoEngine {
+class _MockVideoEngine with VideoEnginePipMixin implements VideoEngine {
   final ValueNotifier<Duration> posNotifier;
   final ValueNotifier<Duration> durNotifier;
 
@@ -269,7 +270,10 @@ class _MockVideoEngine implements VideoEngine {
   Future<void> setSubtitle(SubtitleTrack? subtitle) async {}
 
   @override
-  Widget buildVideoView({BoxFit fit = BoxFit.contain}) {
+  Widget buildVideoView({
+    BoxFit fit = BoxFit.contain,
+    FilterQuality filterQuality = FilterQuality.low,
+  }) {
     return const SizedBox.shrink();
   }
 }

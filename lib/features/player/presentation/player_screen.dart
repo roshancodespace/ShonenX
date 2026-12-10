@@ -4,8 +4,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:floating/floating.dart';
-import 'package:flutter_pip_view/flutter_pip_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +18,6 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_overlay.dart';
 import 'package:shonenx/features/player/presentation/widgets/gesture_overlay.dart';
 import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
-import 'package:shonenx/features/player/presentation/widgets/mini_player_pip.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_keyboard_listener.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
@@ -54,8 +51,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _isFullScreen = false;
   bool _appImmersive = false;
   bool _isEpisodePanelOpen = false;
-  bool _isInSystemPip = false;
-  StreamSubscription<PiPStatus>? _pipSub;
   Offset? _lastHoverPosition;
 
   static const _controlsAutoHideDuration = Duration(seconds: 3);
@@ -78,9 +73,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _initDesktopWindowState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (PiPController.isVisible) {
-        PiPController.hide();
-      }
       ref
           .read(playerControllerProvider.notifier)
           .initialize(widget.mode, screenshotController: _screenshotController);
@@ -88,28 +80,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (ref.read(playerPrefsProvider).showShortcutsSheetOnStart && mounted) {
         KeyboardShortcutsSheet.show(context);
       }
-      _setupSystemPip();
     });
-  }
-
-  Future<void> _setupSystemPip() async {
-    if (!Platform.isAndroid) return;
-    try {
-      final floating = Floating();
-      if (!await floating.isPipAvailable) return;
-      _pipSub = floating.pipStatusStream.listen((status) {
-        if (!mounted) return;
-        final inPip = status == PiPStatus.enabled;
-        if (inPip != _isInSystemPip) {
-          setState(() => _isInSystemPip = inPip);
-        }
-      });
-      final behavior = ref.read(playerPrefsProvider).pipBehavior;
-      if (behavior == PipBehavior.systemOnLeave ||
-          behavior == PipBehavior.both) {
-        await floating.enable(const OnLeavePiP());
-      }
-    } catch (_) {}
   }
 
   void _initSystemUI() {
@@ -130,10 +101,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   void dispose() {
-    _pipSub?.cancel();
-    if (Platform.isAndroid) {
-      unawaited(Floating().cancelOnLeavePiP().catchError((_) {}));
-    }
     WidgetsBinding.instance.removeObserver(this);
     try {
       WakelockPlus.disable().catchError((_) {});
@@ -158,27 +125,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (_isInSystemPip) return;
-    final pipBehavior = ref.read(playerPrefsProvider).pipBehavior;
-    final autoSystemPip =
-        Platform.isAndroid &&
-        (pipBehavior == PipBehavior.systemOnLeave ||
-            pipBehavior == PipBehavior.both);
+    final controller = ref.read(playerControllerProvider.notifier);
     switch (state) {
       case AppLifecycleState.inactive:
-        if (!autoSystemPip && ref.read(playerPrefsProvider).pauseOnInactive) {
-          ref.read(playerControllerProvider.notifier).onAppBackgrounded();
-        }
-        break;
+        controller.onAppBackgrounded(isInactive: true);
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        if (!autoSystemPip) {
-          ref.read(playerControllerProvider.notifier).onAppBackgrounded();
-        }
-        break;
+        controller.onAppBackgrounded();
       case AppLifecycleState.resumed:
-        ref.read(playerControllerProvider.notifier).onAppForegrounded();
-        break;
+        controller.onAppForegrounded();
       case AppLifecycleState.detached:
         break;
     }
@@ -414,47 +369,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   bool _isExiting = false;
 
-  void _enterInAppPip() {
-    if (_isExiting) return;
-    _isExiting = true;
-    final size = MediaQuery.sizeOf(context);
-    final isWide = size.width > 700;
-    PiPController.show(
-      context,
-      child: MiniPlayerPip(mode: widget.mode),
-      config: PiPConfig(
-        width: isWide ? 320 : 210,
-        height: isWide ? 180 : 120,
-        minWidth: 160,
-        minHeight: 90,
-        maxWidth: 480,
-        maxHeight: 270,
-        borderRadius: 16,
-        showCloseButton: false,
-        showExpandButton: false,
-        showDragHandle: false,
-        tapToFullscreen: false,
-      ),
-    );
-    if (mounted) {
-      context.pop();
-    }
-  }
-
-  Future<void> _triggerManualPip() async {
-    final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (Platform.isAndroid && behavior != PipBehavior.inAppOnExit) {
-      try {
-        final floating = Floating();
-        if (await floating.isPipAvailable) {
-          await floating.enable(const ImmediatePiP());
-          return;
-        }
-      } catch (_) {}
-    }
-    _enterInAppPip();
-  }
-
   Future<void> _handlePop(
     bool didPop,
     VideoEngine engine,
@@ -465,16 +379,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
     if (didPop || _isExiting) return;
-    final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) {
-      _enterInAppPip();
-      return;
-    }
     _isExiting = true;
-    try {
-      engine.pause();
-    } catch (_) {}
-    await controller.saveExitProgress();
+    await controller.handleExitWithPip(context);
     if (mounted) {
       context.pop();
     }
@@ -486,11 +392,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         offstage: playerState.isLoading,
         child: Screenshot(
           controller: _screenshotController,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final fit = ref.watch(playerPrefsProvider.select((s) => s.fit));
-              return engine.buildVideoView(fit: fit);
-            },
+          child: ValueListenableBuilder<bool>(
+            valueListenable: engine.isInSystemPipNotifier,
+            builder: (context, isInSystemPip, _) => Consumer(
+              builder: (context, ref, _) {
+                final fit = ref.watch(playerPrefsProvider.select((s) => s.fit));
+                return engine.buildVideoView(
+                  fit: fit,
+                  filterQuality: isInSystemPip
+                      ? FilterQuality.none
+                      : FilterQuality.low,
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -662,77 +576,98 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               children: [
                 _buildVideoLayer(engine, playerState),
                 if (playerState.activeSubtitle != null)
-                  CustomSubtitleOverlay(
-                    engine: engine,
-                    scaleFactor: _isInSystemPip
-                        ? ref.watch(
-                            playerPrefsProvider.select(
-                              (s) => s.pipSubtitleScale,
-                            ),
-                          )
-                        : 1.0,
+                  ValueListenableBuilder<bool>(
+                    valueListenable: engine.isInSystemPipNotifier,
+                    builder: (context, isInSystemPip, _) =>
+                        CustomSubtitleOverlay(
+                          engine: engine,
+                          scaleFactor: isInSystemPip
+                              ? ref.watch(
+                                  playerPrefsProvider.select(
+                                    (s) => s.pipSubtitleScale,
+                                  ),
+                                )
+                              : 1.0,
+                        ),
                   ),
-                if (!_isInSystemPip) ...[
-                  Positioned.fill(
-                    child: PlayerGestureOverlay(
-                      onToggleControls: _toggleControls,
-                      onHideControls: _hideControls,
-                      onRightClick: _toggleEpisodePanel,
-                      onSeek: engine.seekRelative,
-                      onSeekTo: engine.seekTo,
-                      onSetSpeed: engine.setSpeed,
-                      onTogglePlayPause: () {
-                        if (engine.statusNotifier.value ==
-                            PlayerStatus.playing) {
-                          engine.pause();
-                        } else {
-                          engine.play();
-                        }
-                      },
-                      onTogglePinchFit: () =>
-                          ref.read(playerPrefsProvider.notifier).cycleFit(),
-                      currentFitLabel: switch (ref.watch(
-                        playerPrefsProvider.select((s) => s.fit),
-                      )) {
-                        BoxFit.contain => 'Fit Screen (Contain)',
-                        BoxFit.cover => 'Fill Screen (Cover)',
-                        BoxFit.fill => 'Stretch (Fill)',
-                        _ => 'Fit Changed',
-                      },
-                      getPosition: () => engine.currentPosition,
-                      getDuration: () => engine.durationNotifier.value,
-                      baseSpeed: playerState.playbackSpeed,
-                      isLocked: _lockControls,
-                      onToggleLockedIcon: _toggleLockedIcon,
-                    ),
-                  ),
-                  if (_lockControls)
-                    _buildLockedOverlay()
-                  else
-                    PlayerControlsOverlay(
-                      showControls: _showControls,
-                      engine: engine,
-                      playerState: playerState,
-                      controller: controller,
-                      mode: widget.mode,
-                      mediaTitle: _mediaTitle,
-                      isFullScreen: _isFullScreen,
-                      onBack: () => _handlePop(false, engine, controller),
-                      onComments: _showCommentsSheet,
-                      onEnterPip:
-                          ref.watch(
-                                playerPrefsProvider.select(
-                                  (s) => s.pipBehavior,
-                                ),
-                              ) !=
-                              PipBehavior.disabled
-                          ? _triggerManualPip
-                          : null,
-                      onToggleFullScreen: _toggleFullScreen,
-                      onShowEpisodePanel: _toggleEpisodePanel,
-                      onToggleLockControls: _lockScreen,
-                    ),
-                ],
+                ValueListenableBuilder<bool>(
+                  valueListenable: engine.isInSystemPipNotifier,
+                  builder: (_, isInSystemPip, _) {
+                    if (isInSystemPip) return const SizedBox.shrink();
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: PlayerGestureOverlay(
+                            onToggleControls: _toggleControls,
+                            onHideControls: _hideControls,
+                            onRightClick: _toggleEpisodePanel,
+                            onSeek: engine.seekRelative,
+                            onSeekTo: engine.seekTo,
+                            onSetSpeed: engine.setSpeed,
+                            onTogglePlayPause: () {
+                              if (engine.statusNotifier.value ==
+                                  PlayerStatus.playing) {
+                                engine.pause();
+                              } else {
+                                engine.play();
+                              }
+                            },
+                            onTogglePinchFit: () => ref
+                                .read(playerPrefsProvider.notifier)
+                                .cycleFit(),
+                            currentFitLabel: switch (ref.watch(
+                              playerPrefsProvider.select((s) => s.fit),
+                            )) {
+                              BoxFit.contain => 'Fit Screen (Contain)',
+                              BoxFit.cover => 'Fill Screen (Cover)',
+                              BoxFit.fill => 'Stretch (Fill)',
+                              _ => 'Fit Changed',
+                            },
+                            getPosition: () => engine.currentPosition,
+                            getDuration: () => engine.durationNotifier.value,
+                            baseSpeed: playerState.playbackSpeed,
+                            isLocked: _lockControls,
+                            onToggleLockedIcon: _toggleLockedIcon,
+                          ),
+                        ),
+                        if (_lockControls)
+                          _buildLockedOverlay()
+                        else
+                          PlayerControlsOverlay(
+                            showControls: _showControls,
+                            engine: engine,
+                            playerState: playerState,
+                            controller: controller,
+                            mode: widget.mode,
+                            mediaTitle: _mediaTitle,
+                            isFullScreen: _isFullScreen,
+                            onBack: () => _handlePop(false, engine, controller),
+                            onComments: _showCommentsSheet,
+                            onEnterPip:
+                                ref.watch(
+                                      playerPrefsProvider.select(
+                                        (s) => s.pipBehavior,
+                                      ),
+                                    ) !=
+                                    PipBehavior.disabled
+                                ? () async {
+                                    if (_isExiting) return;
+                                    final enteredInApp = await controller
+                                        .enterPip(context);
+                                    if (enteredInApp && context.mounted) {
+                                      _isExiting = true;
+                                      context.pop();
+                                    }
+                                  }
+                                : null,
+                            onToggleFullScreen: _toggleFullScreen,
+                            onShowEpisodePanel: _toggleEpisodePanel,
+                            onToggleLockControls: _lockScreen,
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),

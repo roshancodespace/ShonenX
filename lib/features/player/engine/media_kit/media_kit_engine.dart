@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -8,12 +9,13 @@ import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/shared/models/video_stream.dart' as shonen_sub;
 import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
-class MediaKitEngine implements VideoEngine {
+class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   static final _log = AppLogger.scope('MediaKitEngine');
 
   late Player _player;
@@ -330,7 +332,25 @@ class MediaKitEngine implements VideoEngine {
   }
 
   @override
-  Widget buildVideoView({BoxFit fit = BoxFit.contain}) {
+  void onPipVisibilityChanged(bool inPip) {
+    if (_disposed) return;
+    // Desktop NativeVideoController supports downscaling the output texture
+    // buffer; Android/iOS/Web throw UnsupportedError for setSize.
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      unawaited(
+        (inPip
+                ? _controller.setSize(width: 480, height: 270)
+                : _controller.setSize())
+            .catchError((_) {}),
+      );
+    }
+  }
+
+  @override
+  Widget buildVideoView({
+    BoxFit fit = BoxFit.contain,
+    FilterQuality filterQuality = FilterQuality.low,
+  }) {
     return Consumer(
       builder: (context, ref, _) {
         final subtitlePrefs = ref.watch(subtitlePrefsProvider);
@@ -359,6 +379,8 @@ class MediaKitEngine implements VideoEngine {
               controller: _controller,
               controls: NoVideoControls,
               fit: fit,
+              filterQuality: filterQuality,
+              wakelock: false,
               pauseUponEnteringBackgroundMode: false,
               resumeUponEnteringForegroundMode: false,
               subtitleViewConfiguration: shouldShowFlutterSubtitle
@@ -371,9 +393,7 @@ class MediaKitEngine implements VideoEngine {
                         responsiveFontSize,
                       ),
                     )
-                  : const SubtitleViewConfiguration(
-                      style: TextStyle(color: Colors.transparent),
-                    ),
+                  : const SubtitleViewConfiguration(visible: false),
             );
           },
         );
@@ -575,6 +595,7 @@ class MediaKitEngine implements VideoEngine {
     if (_disposed) return;
     _log.i('Disposing engine');
     _disposed = true;
+    await disposePip();
     await _positionSubscription?.cancel();
     for (final sub in _subscriptions) {
       await sub.cancel();

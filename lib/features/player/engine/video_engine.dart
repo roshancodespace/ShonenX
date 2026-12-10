@@ -26,7 +26,28 @@ abstract class VideoEngine {
   Future<void> changeQuality(VideoStream newStream);
 
   // --- Video View ---
-  Widget buildVideoView({BoxFit fit = BoxFit.contain});
+  Widget buildVideoView({
+    BoxFit fit = BoxFit.contain,
+    FilterQuality filterQuality = FilterQuality.low,
+  });
+
+  // --- Picture-in-Picture ---
+  ValueListenable<bool> get isInSystemPipNotifier;
+  bool get isInSystemPip;
+  bool get isAutoSystemPipEnabled;
+
+  Future<void> configurePip({required bool autoSystemPip});
+  Future<bool> enterSystemPip();
+  void enterInAppPip(
+    BuildContext context, {
+    required VoidCallback onExpand,
+    required Future<void> Function() onClose,
+  });
+  void hideInAppPip();
+  Widget buildPipView({
+    required VoidCallback onExpand,
+    required Future<void> Function() onClose,
+  });
 
   // --- State Subscriptions ---
   // High-frequency

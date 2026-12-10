@@ -202,10 +202,8 @@ class ShonenXApp extends ConsumerWidget {
             return RemoteConfigListener(
               child: GlobalBackground(
                 child: AppWindowFrame(
-                  child: Expanded(
-                    child: SecurityGateWrapper(
-                      child: InAppPipHost(child: textScaledChild),
-                    ),
+                  child: SecurityGateWrapper(
+                    child: InAppPipHost(child: textScaledChild),
                   ),
                 ),
               ),

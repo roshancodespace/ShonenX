@@ -80,25 +80,31 @@ class AppInit {
     }
   }
 
-  Future<void> _initWindowManager() async {
+  Future<bool> _initWindowManager() async {
     final log = _log.child('_initWindowManager');
 
     try {
       await windowManager.ensureInitialized();
 
-      bool isTilingWm = false;
+      var isTilingWm = false;
 
       if (Platform.isLinux) {
         final env = Platform.environment;
         final desktop = env['XDG_CURRENT_DESKTOP']?.toLowerCase() ?? '';
         final session = env['DESKTOP_SESSION']?.toLowerCase() ?? '';
+        final identifiers = '$desktop $session';
 
         isTilingWm =
-            desktop.contains('hyprland') ||
-            session.contains('hyprland') ||
             env.containsKey('HYPRLAND_INSTANCE_SIGNATURE') ||
-            desktop.contains('niri') ||
-            session.contains('niri');
+            const [
+              'hyprland',
+              'niri',
+              'sway',
+              'i3',
+              'river',
+              'bspwm',
+              'dwm',
+            ].any(identifiers.contains);
       }
 
       final windowOptions = WindowOptions(
@@ -106,8 +112,8 @@ class AppInit {
         backgroundColor: Platform.isWindows
             ? const Color(0xFF000000)
             : Colors.transparent,
-        titleBarStyle: isTilingWm ? TitleBarStyle.hidden : null,
-        windowButtonVisibility: Platform.isLinux && !isTilingWm,
+        titleBarStyle: TitleBarStyle.hidden,
+        windowButtonVisibility: Platform.isMacOS,
       );
 
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -119,6 +125,8 @@ class AppInit {
         await windowManager.show();
         await windowManager.focus();
       });
+
+      return !isTilingWm;
     } catch (e, st) {
       log.e('WINDOWMANAGER INIT FAILED', e, st);
       rethrow;

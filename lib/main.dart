@@ -4,7 +4,6 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shonenx/features/player/presentation/widgets/in_app_pip_host.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_l10n
     show
@@ -30,20 +29,11 @@ import 'package:shonenx/core/theme/app_theme.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/security/presentation/security_gate_wrapper.dart';
+import 'package:shonenx/shared/widgets/app_title_bar.dart';
 import 'package:shonenx/shared/widgets/global_background.dart';
 
 final _log = AppLogger.scope('Main');
 final _riverpodLog = AppLogger.scope('RiverpodObserver');
-Brightness? _lastWindowBrightness;
-
-void _syncDesktopTitleBarTheme(Brightness brightness) {
-  if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) return;
-  if (_lastWindowBrightness == brightness) return;
-  _lastWindowBrightness = brightness;
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    windowManager.setBrightness(brightness).catchError((_) {});
-  });
-}
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -202,8 +192,6 @@ class ShonenXApp extends ConsumerWidget {
             GlobalUI.uiScaleFactor = themePrefs.uiScaleFactor;
             GlobalUI.uiRoundness = themePrefs.uiRoundness;
 
-            _syncDesktopTitleBarTheme(Theme.of(context).brightness);
-
             final textScaledChild = MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(themePrefs.fontScaleFactor),
@@ -213,8 +201,12 @@ class ShonenXApp extends ConsumerWidget {
 
             return RemoteConfigListener(
               child: GlobalBackground(
-                child: SecurityGateWrapper(
-                  child: InAppPipHost(child: textScaledChild),
+                child: AppWindowFrame(
+                  child: Expanded(
+                    child: SecurityGateWrapper(
+                      child: InAppPipHost(child: textScaledChild),
+                    ),
+                  ),
                 ),
               ),
             );

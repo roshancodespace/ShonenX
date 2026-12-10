@@ -58,6 +58,9 @@ The bridge runs as an independent local Dart package that embeds a lightweight J
 2. Invokes the scraper's search or detail extraction functions in an isolated sandbox.
 3. Deserializes the resulting JSON into ShonenX's typed **`UnifiedMedia`** and **`UnifiedChapter`** objects.
 
+### 4. Multi-Source Fan-Out
+Discovery and search query every enabled source, but the app bounds in-flight calls (3 for filter schemas, 4 for search) and isolates per-source failures. Combined with single-flight runtime initialization, this keeps large source lists from exhausting the in-process extension runtime on Android.
+
 ---
 
 ## Maintaining and Updating Sources

@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/utils/concurrency.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
@@ -11,6 +12,8 @@ import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
+
+const _maxConcurrentSourceQueries = 4;
 
 @immutable
 class SearchArgs {
@@ -286,28 +289,31 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
 
     if (arg.query.isEmpty && genres.isEmpty && tags.isEmpty && arg.filters.isEmpty) {
       var anyHasNextPage = false;
-      final futures = targetSources.map((info) async {
-        try {
-          final source = arg.type.usesAnimeSources
-              ? ref.read(animeSourceProvider(info))
-              : ref.read(mangaSourceProvider(info));
-          List<UnifiedMedia> items = [];
+      final results = await mapWithConcurrency(
+        targetSources,
+        _maxConcurrentSourceQueries,
+        (info) async {
           try {
-            items = await source.getTrending(page: page);
-          } catch (_) {}
-          if (items.isEmpty) {
-            items = await source.search('', arg.type, page: page);
+            final source = arg.type.usesAnimeSources
+                ? ref.read(animeSourceProvider(info))
+                : ref.read(mangaSourceProvider(info));
+            List<UnifiedMedia> items = [];
+            try {
+              items = await source.getTrending(page: page);
+            } catch (_) {}
+            if (items.isEmpty) {
+              items = await source.search('', arg.type, page: page);
+            }
+            if (source is BaseSourceAdapter && source.lastHasNextPage) {
+              anyHasNextPage = true;
+            }
+            return _applySourceFilters(items);
+          } catch (_) {
+            return <UnifiedMedia>[];
           }
-          if (source is BaseSourceAdapter && source.lastHasNextPage) {
-            anyHasNextPage = true;
-          }
-          return _applySourceFilters(items);
-        } catch (_) {
-          return <UnifiedMedia>[];
-        }
-      });
+        },
+      );
 
-      final results = await Future.wait(futures);
       var merged = results.expand((list) => list).toList();
       merged = _applySourceFilters(merged);
 
@@ -318,29 +324,32 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
     }
 
     var anyHasNextPage = false;
-    final futures = targetSources.map((info) async {
-      try {
-        final source = arg.type.usesAnimeSources
-            ? ref.read(animeSourceProvider(info))
-            : ref.read(mangaSourceProvider(info));
-        final allFilterValues = arg.filters.values.expand((v) => v).toList();
-        final items = await source.search(
-          arg.query,
-          arg.type,
-          page: page,
-          genres: [...genres, ...allFilterValues],
-          tags: tags,
-        );
-        if (source is BaseSourceAdapter && source.lastHasNextPage) {
-          anyHasNextPage = true;
+    final results = await mapWithConcurrency(
+      targetSources,
+      _maxConcurrentSourceQueries,
+      (info) async {
+        try {
+          final source = arg.type.usesAnimeSources
+              ? ref.read(animeSourceProvider(info))
+              : ref.read(mangaSourceProvider(info));
+          final allFilterValues = arg.filters.values.expand((v) => v).toList();
+          final items = await source.search(
+            arg.query,
+            arg.type,
+            page: page,
+            genres: [...genres, ...allFilterValues],
+            tags: tags,
+          );
+          if (source is BaseSourceAdapter && source.lastHasNextPage) {
+            anyHasNextPage = true;
+          }
+          return items;
+        } catch (_) {
+          return <UnifiedMedia>[];
         }
-        return items;
-      } catch (_) {
-        return <UnifiedMedia>[];
-      }
-    });
+      },
+    );
 
-    final results = await Future.wait(futures);
     var merged = results.expand((list) => list).toList();
     merged = _applySourceFilters(merged);
 

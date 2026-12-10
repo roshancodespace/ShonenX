@@ -98,8 +98,8 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     await setPropSafe('cache', 'yes');
     await setPropSafe('cache-secs', prefs.maxBuffer.inSeconds.toString());
     await setPropSafe('cache-on-disk', 'no');
-    await setPropSafe('demuxer-max-bytes', '134217728'); // 128MB
-    await setPropSafe('demuxer-max-back-bytes', '33554432'); // 32MB
+    await setPropSafe('demuxer-max-bytes', '67108864'); // 64MB
+    await setPropSafe('demuxer-max-back-bytes', '16777216'); // 16MB
 
     await setPropSafe('autosync', '30');
     await setPropSafe('framedrop', 'no');
@@ -154,6 +154,9 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     }
     _subscriptions.clear();
 
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+
     await _player.dispose();
 
     _initPlayerAndController();
@@ -185,7 +188,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     _player = Player(
       configuration: PlayerConfiguration(
         libass: prefs.libassEnabled,
-        bufferSize: 64 * 1024 * 1024, // 64MB
+        bufferSize: 32 * 1024 * 1024,
       ),
     );
     _controller = VideoController(
@@ -377,6 +380,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
           valueListenable: _playerVersion,
           builder: (context, version, _) {
             return Video(
+              key: ValueKey('media-kit-video-$version'),
               controller: _controller,
               controls: NoVideoControls,
               fit: fit,
@@ -603,6 +607,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     }
     await _player.dispose();
 
+    _playerVersion.dispose();
     positionNotifier.dispose();
     durationNotifier.dispose();
     bufferNotifier.dispose();

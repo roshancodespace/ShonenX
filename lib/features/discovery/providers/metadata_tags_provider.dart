@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/utils/concurrency.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -28,21 +29,25 @@ class MetadataTagsState {
 
 typedef DiscoveryFilterArgs = ({MediaType type, String? sourceId});
 
+const _maxConcurrentFilterLoads = 3;
+
 final discoveryFiltersProvider = FutureProvider.autoDispose
     .family<MetadataTagsState, DiscoveryFilterArgs>(
       retry: (retryCount, error) => null,
       (ref, args) async {
-        ref.keepAlive();
-        final prefs = ref.watch(discoveryPrefsProvider);
+        final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
+        final activeSourceIds = ref.watch(
+          discoveryPrefsProvider.select((p) => p.activeSources),
+        );
 
-        if (args.sourceId != null || prefs.mode == MetadataMode.source) {
+        if (args.sourceId != null || mode == MetadataMode.source) {
           final allSources = await ref.watch(
             args.type.availableSourcesProvider.future,
           );
 
           final targetSourceIds = args.sourceId != null
               ? [args.sourceId!]
-              : prefs.activeSources;
+              : activeSourceIds;
 
           final activeSources = allSources
               .where((s) => targetSourceIds.contains(s.id))
@@ -50,36 +55,45 @@ final discoveryFiltersProvider = FutureProvider.autoDispose
 
           final merged = <String, FilterGroup>{};
 
-          for (final info in activeSources) {
-            try {
-              final source = args.type.usesAnimeSources
-                  ? ref.read(animeSourceProvider(info))
-                  : ref.read(mangaSourceProvider(info));
+          await mapWithConcurrency(
+            activeSources,
+            _maxConcurrentFilterLoads,
+            (info) async {
+              if (!ref.mounted) return;
+              try {
+                final source = args.type.usesAnimeSources
+                    ? ref.read(animeSourceProvider(info))
+                    : ref.read(mangaSourceProvider(info));
 
-              final schema = await source.getFilterSchema();
-              for (final group in schema) {
-                if (!group.isSupported) continue;
-                final existing = merged[group.id];
-                if (existing == null) {
-                  merged[group.id] = group;
-                } else {
-                  final seen = existing.options.map((o) => o.id).toSet();
-                  final combined = [
-                    ...existing.options,
-                    ...group.options.where((o) => seen.add(o.id)),
-                  ];
-                  merged[group.id] = FilterGroup(
-                    id: existing.id,
-                    label: existing.label,
-                    type: existing.type,
-                    options: combined,
-                    defaultValue: existing.defaultValue,
-                    showInQuickBrowse: existing.showInQuickBrowse,
-                  );
+                final schema = await source.getFilterSchema();
+                if (!ref.mounted) return;
+
+                for (final group in schema) {
+                  if (!group.isSupported) continue;
+                  final existing = merged[group.id];
+                  if (existing == null) {
+                    merged[group.id] = group;
+                  } else {
+                    final seen = existing.options.map((o) => o.id).toSet();
+                    final combined = [
+                      ...existing.options,
+                      ...group.options.where((o) => seen.add(o.id)),
+                    ];
+                    merged[group.id] = FilterGroup(
+                      id: existing.id,
+                      label: existing.label,
+                      type: existing.type,
+                      options: combined,
+                      defaultValue: existing.defaultValue,
+                      showInQuickBrowse: existing.showInQuickBrowse,
+                    );
+                  }
                 }
+              } catch (_) {
+                // A single broken source must not fail the whole tab.
               }
-            } catch (_) {}
-          }
+            },
+          );
 
           return MetadataTagsState(groups: merged.values.toList());
         } else {
@@ -89,3 +103,4 @@ final discoveryFiltersProvider = FutureProvider.autoDispose
         }
       },
     );
+

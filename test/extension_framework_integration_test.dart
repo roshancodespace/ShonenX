@@ -66,7 +66,7 @@ class _StubRuntime extends RuntimeProvider {
   }) async {}
 
   @override
-  Future<RuntimeTransport> initialize() async => _transport;
+  Future<RuntimeTransport> initializeRuntime() async => _transport;
 
   @override
   RuntimeTransport? get transport => _transport;

@@ -89,7 +89,44 @@ class ReaderSettingsContent extends ConsumerWidget {
                 }
               },
             ),
-            if (readerPrefs.direction != ReaderDirection.webtoon)
+            if (readerPrefs.direction != ReaderDirection.webtoon) ...[
+              SettingsDropdownTile<ReaderPageLayout>(
+                icon: Icons.view_week_outlined,
+                title: 'Page Layout',
+                value: readerPrefs.pageLayout,
+                items: ReaderPageLayout.values
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s.displayName),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    prefsNotifier.updatePageLayout(value);
+                  }
+                },
+              ),
+              if (readerPrefs.pageLayout != ReaderPageLayout.single) ...[
+                SettingsSwitchTile(
+                  icon: Icons.first_page_rounded,
+                  title: 'Offset Cover Page',
+                  subtitle: 'Keep page 1 as a single cover before spreads',
+                  value: readerPrefs.doublePageShift,
+                  onChanged: prefsNotifier.updateDoublePageShift,
+                ),
+                SettingsSliderTile(
+                  icon: Icons.space_bar_rounded,
+                  title: 'Spread Gap',
+                  value: readerPrefs.doublePageGap,
+                  min: 0,
+                  max: 16,
+                  divisions: 8,
+                  label: '${readerPrefs.doublePageGap.toInt()} px',
+                  onChanged: prefsNotifier.updateDoublePageGap,
+                ),
+              ],
               SettingsDropdownTile<ReaderTransition>(
                 icon: Icons.animation_outlined,
                 title: l10n.readerPageTransition,
@@ -108,11 +145,81 @@ class ReaderSettingsContent extends ConsumerWidget {
                   }
                 },
               ),
+            ] else ...[
+              SettingsSliderTile(
+                icon: Icons.width_normal_outlined,
+                title: 'Webtoon Page Width',
+                subtitle: 'Max width on tablet and desktop (1400 = wide)',
+                value: readerPrefs.webtoonMaxWidth.clamp(500.0, 1400.0),
+                min: 500,
+                max: 1400,
+                divisions: 18,
+                label: '${readerPrefs.webtoonMaxWidth.toInt()} px',
+                onChanged: prefsNotifier.updateWebtoonMaxWidth,
+              ),
+              SettingsSliderTile(
+                icon: Icons.view_day_outlined,
+                title: 'Page Spacing',
+                value: readerPrefs.webtoonPageGap,
+                min: 0,
+                max: 24,
+                divisions: 12,
+                label: '${readerPrefs.webtoonPageGap.toInt()} px',
+                onChanged: prefsNotifier.updateWebtoonPageGap,
+              ),
+            ],
+          ],
+        ),
+        SettingsSection(
+          title: 'Image Loading',
+          children: [
+            SettingsDropdownTile<ReaderImageQuality>(
+              icon: Icons.high_quality_outlined,
+              title: 'Image Quality',
+              value: readerPrefs.imageQuality,
+              items: ReaderImageQuality.values
+                  .map(
+                    (q) =>
+                        DropdownMenuItem(value: q, child: Text(q.displayName)),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  prefsNotifier.updateImageQuality(value);
+                }
+              },
+            ),
+            SettingsSliderTile(
+              icon: Icons.downloading_rounded,
+              title: 'Preload Pages',
+              subtitle: 'Prefetch upcoming pages in the background',
+              value: readerPrefs.preloadPagesCount.toDouble(),
+              min: 1,
+              max: 8,
+              divisions: 7,
+              label: '${readerPrefs.preloadPagesCount} pages',
+              onChanged: (v) => prefsNotifier.updatePreloadPagesCount(v.toInt()),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.donut_large_rounded,
+              title: 'Show Loading Progress',
+              subtitle: 'Display circular progress while pages download',
+              value: readerPrefs.showPageLoadingProgress,
+              onChanged: prefsNotifier.updateShowPageLoadingProgress,
+            ),
           ],
         ),
         SettingsSection(
           title: l10n.readerControlsBehavior,
           children: [
+            SettingsSwitchTile(
+              icon: Icons.swipe_vertical_rounded,
+              title: 'Seamless Chapter Transition',
+              subtitle:
+                  'Show transition card at chapter ends and continue scrolling',
+              value: readerPrefs.seamlessChapterTransition,
+              onChanged: prefsNotifier.updateSeamlessChapterTransition,
+            ),
             SettingsSwitchTile(
               icon: Icons.info_outline_rounded,
               title: l10n.readerMiniStatusPill,

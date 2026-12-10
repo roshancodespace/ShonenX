@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shonenx/core/utils/immersive_mode.dart';
@@ -25,7 +27,11 @@ import 'widgets/reader_bottom_overlay.dart';
 import 'widgets/reader_page_view.dart';
 import 'widgets/reader_theme_info.dart';
 import 'widgets/reader_webtoon_view.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   final ReaderMode mode;
@@ -39,10 +45,12 @@ class ReaderScreen extends ConsumerStatefulWidget {
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   late final FocusNode _focusNode;
   MediaArgs? _matchArgs;
-  late PageController _pageController;
   GlobalKey<ReaderWebtoonViewState> _webtoonKey = GlobalKey();
+  GlobalKey<ReaderPageViewState> _pageViewKey = GlobalKey();
 
-  Offset? _pointerDownPos;
+  bool _autoScrollEnabled = false;
+  bool _autoScrollPaused = false;
+  Timer? _pagedAutoScrollTimer;
 
   ReaderModeOnline? get _onlineMode =>
       widget.mode is ReaderModeOnline ? widget.mode as ReaderModeOnline : null;
@@ -55,10 +63,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     _focusNode = FocusNode()..requestFocus();
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
-
-    final startPos = _onlineMode?.startPosition ?? 1;
-    final startPage = startPos == -1 ? 0 : (startPos > 0 ? startPos - 1 : 0);
-    _pageController = PageController(initialPage: startPage);
 
     if (_onlineMode != null) {
       _matchArgs = MediaArgs.fromMedia(_onlineMode!.media);
@@ -78,18 +82,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     };
     if (oldKey != newKey) {
       _webtoonKey = GlobalKey<ReaderWebtoonViewState>();
-      final startPos = _onlineMode?.startPosition ?? 1;
-      final startPage = startPos == -1 ? 0 : (startPos > 0 ? startPos - 1 : 0);
-      _pageController.dispose();
-      _pageController = PageController(initialPage: startPage);
+      _pageViewKey = GlobalKey<ReaderPageViewState>();
     }
   }
 
   @override
   void dispose() {
+    _pagedAutoScrollTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _focusNode.dispose();
-    _pageController.dispose();
     _disableImmersiveMode();
     if (_onlineMode != null) {
       try {
@@ -107,12 +108,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   void _updateDiscordRpc(ReaderState state) {
     final online = _onlineMode;
     if (online == null) return;
+    final ep = state.activeEpisode ?? online.episode;
     ref
         .read(discordRpcProvider.notifier)
         .updateMangaPresence(
           manga: online.media,
-          chapterNumber: online.episode.number.toInt(),
-          chapterTitle: online.episode.title,
+          chapterNumber: ep.number.toInt(),
+          chapterTitle: ep.title,
           currentPage: state.currentPage + 1,
           totalPages: state.totalPages > 0 ? state.totalPages : null,
         );
@@ -138,6 +140,45 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     } catch (_) {}
   }
 
+  void _toggleAutoScroll() {
+    setState(() {
+      _autoScrollEnabled = !_autoScrollEnabled;
+      _autoScrollPaused = false;
+    });
+    _syncPagedAutoScrollTimer();
+  }
+
+  void _toggleAutoScrollPause() {
+    setState(() => _autoScrollPaused = !_autoScrollPaused);
+    _syncPagedAutoScrollTimer();
+  }
+
+  void _stopAutoScroll() {
+    setState(() {
+      _autoScrollEnabled = false;
+      _autoScrollPaused = false;
+    });
+    _pagedAutoScrollTimer?.cancel();
+    _pagedAutoScrollTimer = null;
+  }
+
+  void _syncPagedAutoScrollTimer() {
+    _pagedAutoScrollTimer?.cancel();
+    _pagedAutoScrollTimer = null;
+    if (!_autoScrollEnabled || _autoScrollPaused) return;
+    final prefs = ref.read(readerPrefsProvider);
+    if (prefs.direction == ReaderDirection.webtoon) return;
+
+    final intervalMs = (4000 / prefs.autoScrollSpeed).round().clamp(800, 16000);
+    _pagedAutoScrollTimer = Timer.periodic(
+      Duration(milliseconds: intervalMs),
+      (_) {
+        if (!mounted || !_autoScrollEnabled || _autoScrollPaused) return;
+        _pageViewKey.currentState?.nextSpread();
+      },
+    );
+  }
+
   void _toggleOverlay() {
     final controller = ref.read(readerProvider(widget.mode).notifier);
     final currentShow = ref.read(readerProvider(widget.mode)).showOverlay;
@@ -150,33 +191,77 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     if (page < 0 || page >= state.totalPages) return;
 
     if (direction == ReaderDirection.webtoon) {
-      _webtoonKey.currentState?.jumpToPage(page);
+      _webtoonKey.currentState?.jumpToPage(
+        page,
+        chapterIndex: state.activeChapterIndex,
+      );
     } else {
-      if (_pageController.hasClients) {
-        _pageController.jumpToPage(page);
-      }
+      _pageViewKey.currentState?.jumpToPage(
+        page,
+        chapterIndex: state.activeChapterIndex,
+      );
     }
     ref.read(readerProvider(widget.mode).notifier).setPage(page);
   }
 
   bool _onKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent) return false;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
     final prefs = ref.read(readerPrefsProvider);
     final state = ref.read(readerProvider(widget.mode));
     final key = event.logicalKey;
 
+    if (prefs.direction == ReaderDirection.webtoon) {
+      final vh = MediaQuery.sizeOf(context).height;
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.keyS) {
+        _webtoonKey.currentState?.scrollBy(vh * 0.35);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.keyW) {
+        _webtoonKey.currentState?.scrollBy(-vh * 0.35);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.pageDown ||
+          key == LogicalKeyboardKey.space) {
+        _webtoonKey.currentState?.scrollBy(vh * 0.85);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.pageUp) {
+        _webtoonKey.currentState?.scrollBy(-vh * 0.85);
+        return true;
+      }
+    }
+
+    final isRtl = prefs.direction == ReaderDirection.rtl;
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
-      _goToPage(state.currentPage - 1, prefs.direction);
+      if (prefs.direction == ReaderDirection.webtoon) {
+        _goToPage(state.currentPage - 1, prefs.direction);
+      } else if (isRtl) {
+        _pageViewKey.currentState?.nextSpread();
+      } else {
+        _pageViewKey.currentState?.prevSpread();
+      }
       return true;
     }
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.keyD ||
         key == LogicalKeyboardKey.space) {
-      if (state.currentPage < state.totalPages - 1) {
-        _goToPage(state.currentPage + 1, prefs.direction);
+      if (prefs.direction == ReaderDirection.webtoon) {
+        if (state.currentPage < state.totalPages - 1) {
+          _goToPage(state.currentPage + 1, prefs.direction);
+        } else {
+          _skipToChapter(next: true);
+        }
+      } else if (isRtl) {
+        _pageViewKey.currentState?.prevSpread();
       } else {
-        _skipToChapter(next: true);
+        _pageViewKey.currentState?.nextSpread();
       }
+      return true;
+    }
+    if (key == LogicalKeyboardKey.escape && state.showOverlay) {
+      _toggleOverlay();
       return true;
     }
     if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
@@ -194,6 +279,51 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     return false;
   }
 
+  UnifiedEpisode? _findAdjacentEpisode({
+    required bool next,
+    UnifiedEpisode? fromEpisode,
+  }) {
+    final online = _onlineMode;
+    final matchArgs = _matchArgs;
+    if (online == null || matchArgs == null) return null;
+    final episodesState = ref.read(episodesListProvider(matchArgs)).value;
+    if (episodesState == null) return null;
+
+    final refEp =
+        fromEpisode ??
+        ref.read(readerProvider(widget.mode)).activeEpisode ??
+        online.episode;
+    final currentNum = refEp.number;
+    final adjacentEps = episodesState.episodes
+        .where((e) => next ? e.number > currentNum : e.number < currentNum)
+        .toList();
+
+    if (adjacentEps.isEmpty) return null;
+
+    final targetNum = next ? adjacentEps.first.number : adjacentEps.last.number;
+    final candidates = adjacentEps.where((e) => e.number == targetNum).toList();
+
+    final prefScanlator = ref.read(preferredScanlatorProvider(online.media.id));
+    return candidates.firstWhere(
+      (e) => e.scanlator == prefScanlator,
+      orElse: () => candidates.first,
+    );
+  }
+
+  Future<void> _requestAdjacentChapter({required bool next}) async {
+    final state = ref.read(readerProvider(widget.mode));
+    if (state.chapters.isEmpty) return;
+    final boundaryEp = next
+        ? state.chapters.last.episode
+        : state.chapters.first.episode;
+    final target = _findAdjacentEpisode(next: next, fromEpisode: boundaryEp);
+    if (target == null) return;
+
+    await ref
+        .read(readerProvider(widget.mode).notifier)
+        .loadAdjacentChapter(next: next, targetEpisode: target);
+  }
+
   void _skipToChapter({required bool next}) {
     final online = _onlineMode;
     final matchArgs = _matchArgs;
@@ -201,35 +331,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final episodesState = ref.read(episodesListProvider(matchArgs)).value;
     if (episodesState == null) return;
 
-    final currentNum = online.episode.number;
-    final adjacentEps = episodesState.episodes
-        .where((e) => next ? e.number > currentNum : e.number < currentNum)
-        .toList();
-
-    if (adjacentEps.isEmpty) return;
-
-    final targetNum = next ? adjacentEps.first.number : adjacentEps.last.number;
-    final candidates = adjacentEps.where((e) => e.number == targetNum).toList();
-
-    final prefScanlator = ref.read(preferredScanlatorProvider(online.media.id));
-    final target = candidates.firstWhere(
-      (e) => e.scanlator == prefScanlator,
-      orElse: () => candidates.first,
-    );
+    final target = _findAdjacentEpisode(next: next);
+    if (target == null) return;
 
     _navigateToEpisode(target, episodesState.source);
   }
 
   bool _hasChapter({required bool next}) {
-    final online = _onlineMode;
-    final matchArgs = _matchArgs;
-    if (online == null || matchArgs == null) return false;
-    final episodesState = ref.read(episodesListProvider(matchArgs)).value;
-    if (episodesState == null) return false;
-    final currentNum = online.episode.number;
-    return episodesState.episodes.any(
-      (e) => next ? e.number > currentNum : e.number < currentNum,
-    );
+    return _findAdjacentEpisode(next: next) != null;
   }
 
   void _navigateToEpisode(UnifiedEpisode ep, SourceInfo sourceInfo) {
@@ -251,13 +360,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     if (online == null || matchArgs == null) return;
     final episodesState = ref.read(episodesListProvider(matchArgs)).value;
     if (episodesState == null) return;
+    final currentEp =
+        ref.read(readerProvider(widget.mode)).activeEpisode ?? online.episode;
 
     AppBottomSheet.show(
       context: context,
       title: 'Chapters',
+      adaptiveFloating: true,
       child: ChaptersBottomSheet(
         matchArgs: matchArgs,
-        currentEpisode: online.episode,
+        currentEpisode: currentEp,
         mediaId: online.media.id,
         sourceInfo: episodesState.source,
         onEpisodeSelected: (ep) => _navigateToEpisode(ep, episodesState.source),
@@ -269,8 +381,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 chapter: ep,
                 sourceInfo: episodesState.source,
               );
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Queued Chapter ${ep.number} for download')),
+          AppSnackbar.info(
+            context,
+            'Queued Chapter ${ep.number} for download',
           );
         },
       ),
@@ -328,9 +441,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             removeRight: true,
             child: KeyboardListener(
               focusNode: _focusNode,
-              child: Listener(
-                onPointerDown: (e) => _pointerDownPos = e.position,
-                onPointerUp: (e) => _handleTap(e, prefs, state),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTapUp: (details) =>
+                    _handleTap(details.globalPosition, prefs, state),
                 child: state.pages.when(
                   data: (pages) =>
                       _buildReaderView(pages, prefs, themeInfo, state),
@@ -360,30 +474,30 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       media.title.getPreferedTitle,
                     ReaderModeOffline(:final title) => title ?? 'Offline Manga',
                   },
-                  episodeNumber: _onlineMode?.episode.number,
+                  episodeNumber: state.activeEpisode?.number ?? _onlineMode?.episode.number,
                   chapterLabel: switch (widget.mode) {
                     ReaderModeOnline() => null,
                     ReaderModeOffline(:final chapterTitle) => chapterTitle,
                   },
                   themeInfo: themeInfo,
                   uiRoundness: GlobalUI.uiRoundness,
+                  autoScrollActive: _autoScrollEnabled,
+                  onAutoScrollToggle: _toggleAutoScroll,
                   onDownloadTap: _onlineMode == null
                       ? null
                       : () {
                           final online = _onlineMode!;
+                          final ep = state.activeEpisode ?? online.episode;
                           ref
                               .read(downloadManagerProvider.notifier)
                               .enqueueMangaChapter(
                                 media: online.media,
-                                chapter: online.episode,
+                                chapter: ep,
                                 sourceInfo: online.sourceInfo,
                               );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Queued Chapter ${online.episode.number} for download',
-                              ),
-                            ),
+                          AppSnackbar.info(
+                            context,
+                            'Queued Chapter ${ep.number} for download',
                           );
                         },
                 ),
@@ -420,6 +534,33 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               ),
             ),
 
+          // ── Auto Scroll Pill ──
+          if (_autoScrollEnabled && !state.showOverlay)
+            Positioned(
+              bottom: 16,
+              left: 16,
+              child: _AutoScrollPill(
+                isPaused: _autoScrollPaused,
+                speed: prefs.autoScrollSpeed,
+                bgColor: themeInfo.appBarBg.withValues(alpha: 0.9),
+                textColor: themeInfo.textColor,
+                onTogglePause: _toggleAutoScrollPause,
+                onDecrease: () {
+                  ref
+                      .read(readerPrefsProvider.notifier)
+                      .updateAutoScrollSpeed(prefs.autoScrollSpeed - 0.25);
+                  _syncPagedAutoScrollTimer();
+                },
+                onIncrease: () {
+                  ref
+                      .read(readerPrefsProvider.notifier)
+                      .updateAutoScrollSpeed(prefs.autoScrollSpeed + 0.25);
+                  _syncPagedAutoScrollTimer();
+                },
+                onClose: _stopAutoScroll,
+              ),
+            ),
+
           // ── Mini Status Pill ──
           if (!state.showOverlay &&
               prefs.showMiniStatus &&
@@ -434,19 +575,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: themeInfo.appBarBg.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    color: themeInfo.appBarBg.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    _onlineMode != null
-                        ? 'Ch. ${_onlineMode!.episode.number} • ${state.currentPage + 1}/${state.totalPages}'
+                    state.activeEpisode != null
+                        ? 'Ch. ${state.activeEpisode!.number.toString().endsWith('.0') ? state.activeEpisode!.number.toInt() : state.activeEpisode!.number} • ${state.currentPage + 1}/${state.totalPages}'
                         : '${state.currentPage + 1}/${state.totalPages}',
                     style: TextStyle(
                       fontSize: 11,
@@ -468,84 +602,157 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     ReaderThemeInfo themeInfo,
     ReaderState state,
   ) {
+    final prevEp = state.chapters.isNotEmpty
+        ? _findAdjacentEpisode(
+            next: false,
+            fromEpisode: state.chapters.first.episode,
+          )
+        : null;
+    final nextEp = state.chapters.isNotEmpty
+        ? _findAdjacentEpisode(
+            next: true,
+            fromEpisode: state.chapters.last.episode,
+          )
+        : null;
+
+    final prevLabel = prevEp != null
+        ? ReaderNotifier.formatChapterLabel(prevEp)
+        : null;
+    final nextLabel = nextEp != null
+        ? ReaderNotifier.formatChapterLabel(nextEp)
+        : null;
+    final isLoadingPrev =
+        state.chapters.isNotEmpty && state.chapters.first.isLoading;
+    final isLoadingNext =
+        state.chapters.isNotEmpty && state.chapters.last.isLoading;
+
     if (prefs.direction == ReaderDirection.webtoon) {
       return ReaderWebtoonView(
         key: _webtoonKey,
-        pages: pages,
+        chapters: state.chapters,
+        activeChapterIndex: state.activeChapterIndex,
         initialPage: state.currentPage,
         scaleType: prefs.scaleType,
+        imageQuality: prefs.imageQuality,
+        showLoadingProgress: prefs.showPageLoadingProgress,
+        preloadPagesCount: prefs.preloadPagesCount,
+        pageGap: prefs.webtoonPageGap,
+        maxWidth: prefs.webtoonMaxWidth,
+        seamlessTransition:
+            prefs.seamlessChapterTransition && _onlineMode != null,
+        autoScrollActive: _autoScrollEnabled && !_autoScrollPaused,
+        autoScrollSpeed: prefs.autoScrollSpeed,
         textColor: themeInfo.textColor,
-        onPageChanged: (page) =>
-            ref.read(readerProvider(widget.mode).notifier).setPage(page),
+        surfaceColor: themeInfo.appBarBg,
+        prevChapterLabel: prevLabel,
+        prevChapterTitle: prevEp?.title,
+        nextChapterLabel: nextLabel,
+        nextChapterTitle: nextEp?.title,
+        isLoadingPrev: isLoadingPrev,
+        isLoadingNext: isLoadingNext,
+        onRequestPrevChapter: prevEp != null
+            ? () => _requestAdjacentChapter(next: false)
+            : null,
+        onRequestNextChapter: nextEp != null
+            ? () => _requestAdjacentChapter(next: true)
+            : null,
+        onChapterPageChanged: (cIdx, pIdx) => ref
+            .read(readerProvider(widget.mode).notifier)
+            .setChapterAndPage(cIdx, pIdx),
       );
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_pageController.hasClients &&
-          _pageController.page?.round() != state.currentPage) {
-        _pageController.jumpToPage(state.currentPage);
-      }
-    });
-
-    final modeKey = switch (widget.mode) {
-      ReaderModeOnline(:final episode) => episode.id,
-      ReaderModeOffline(:final filePath) => filePath,
-    };
     return ReaderPageView(
-      key: ValueKey('${modeKey}_${prefs.direction.name}'),
-      pages: pages,
-      controller: _pageController,
+      key: _pageViewKey,
+      chapters: state.chapters,
+      activeChapterIndex: state.activeChapterIndex,
+      currentPage: state.currentPage,
       direction: prefs.direction,
       scaleType: prefs.scaleType,
+      pageLayout: prefs.pageLayout,
+      doublePageShift: prefs.doublePageShift,
+      doublePageGap: prefs.doublePageGap,
+      imageQuality: prefs.imageQuality,
+      showLoadingProgress: prefs.showPageLoadingProgress,
+      preloadPagesCount: prefs.preloadPagesCount,
+      seamlessTransition: prefs.seamlessChapterTransition && _onlineMode != null,
       textColor: themeInfo.textColor,
-      onPageChanged: (page) =>
-          ref.read(readerProvider(widget.mode).notifier).setPage(page),
+      surfaceColor: themeInfo.appBarBg,
+      prevChapterLabel: prevLabel,
+      prevChapterTitle: prevEp?.title,
+      nextChapterLabel: nextLabel,
+      nextChapterTitle: nextEp?.title,
+      isLoadingPrev: isLoadingPrev,
+      isLoadingNext: isLoadingNext,
+      onRequestPrevChapter: prevEp != null
+          ? () => _requestAdjacentChapter(next: false)
+          : null,
+      onRequestNextChapter: nextEp != null
+          ? () => _requestAdjacentChapter(next: true)
+          : null,
+      onChapterPageChanged: (cIdx, pIdx) => ref
+          .read(readerProvider(widget.mode).notifier)
+          .setChapterAndPage(cIdx, pIdx),
     );
   }
 
   Widget _buildError(String error, ReaderThemeInfo themeInfo) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 48),
-          const SizedBox(height: 16),
-          Text(
-            'Failed to load pages:\n$error',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: themeInfo.textColor),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () =>
-                ref.read(readerProvider(widget.mode).notifier).retry(),
-            child: const Text('Retry'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Failed to load pages',
+              subtitle: error,
+            ),
+            const SizedBox(height: 16),
+            AppButton(
+              label: 'Retry',
+              icon: Icons.refresh_rounded,
+              variant: AppButtonVariant.tonal,
+              onPressed: () =>
+                  ref.read(readerProvider(widget.mode).notifier).retry(),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   void _handleTap(
-    PointerUpEvent event,
+    Offset position,
     ReaderPrefState prefs,
     ReaderState state,
   ) {
-    if (_pointerDownPos == null) return;
-
-    final distance = (event.position - _pointerDownPos!).distance;
-    if (distance >= 10) return;
-
     final width = MediaQuery.of(context).size.width;
 
     if (prefs.tapToTurnPage && !state.showOverlay) {
-      if (event.position.dx < width * 0.3) {
+      if (position.dx < width * 0.3) {
+        if (prefs.direction != ReaderDirection.webtoon) {
+          if (prefs.direction == ReaderDirection.rtl) {
+            _pageViewKey.currentState?.nextSpread();
+          } else {
+            _pageViewKey.currentState?.prevSpread();
+          }
+          return;
+        }
         if (state.currentPage > 0) {
           _goToPage(state.currentPage - 1, prefs.direction);
         } else {
           _skipToChapter(next: false);
         }
-      } else if (event.position.dx > width * 0.7) {
+      } else if (position.dx > width * 0.7) {
+        if (prefs.direction != ReaderDirection.webtoon) {
+          if (prefs.direction == ReaderDirection.rtl) {
+            _pageViewKey.currentState?.prevSpread();
+          } else {
+            _pageViewKey.currentState?.nextSpread();
+          }
+          return;
+        }
         if (state.currentPage < state.totalPages - 1) {
           _goToPage(state.currentPage + 1, prefs.direction);
         } else {
@@ -557,5 +764,94 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     } else {
       _toggleOverlay();
     }
+  }
+}
+
+class _AutoScrollPill extends StatelessWidget {
+  final bool isPaused;
+  final double speed;
+  final Color bgColor;
+  final Color textColor;
+  final VoidCallback onTogglePause;
+  final VoidCallback onDecrease;
+  final VoidCallback onIncrease;
+  final VoidCallback onClose;
+
+  const _AutoScrollPill({
+    required this.isPaused,
+    required this.speed,
+    required this.bgColor,
+    required this.textColor,
+    required this.onTogglePause,
+    required this.onDecrease,
+    required this.onIncrease,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final speedLabel = speed == speed.roundToDouble()
+        ? '${speed.toStringAsFixed(1)}x'
+        : '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '')}x';
+
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIconButton(
+            size: 28,
+            radius: 14,
+            foregroundColor: textColor,
+            tooltip: isPaused ? 'Resume' : 'Pause',
+            icon: Icon(
+              isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              size: 16,
+            ),
+            onPressed: onTogglePause,
+          ),
+          AppIconButton(
+            size: 28,
+            radius: 14,
+            foregroundColor: textColor,
+            tooltip: 'Slower',
+            icon: const Icon(Icons.remove_rounded, size: 15),
+            onPressed: speed > 0.25 ? onDecrease : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              speedLabel,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+          ),
+          AppIconButton(
+            size: 28,
+            radius: 14,
+            foregroundColor: textColor,
+            tooltip: 'Faster',
+            icon: const Icon(Icons.add_rounded, size: 15),
+            onPressed: speed < 4.0 ? onIncrease : null,
+          ),
+          AppIconButton(
+            size: 28,
+            radius: 14,
+            foregroundColor: textColor.withValues(alpha: 0.7),
+            tooltip: 'Stop Auto Scroll',
+            icon: const Icon(Icons.close_rounded, size: 15),
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    );
   }
 }

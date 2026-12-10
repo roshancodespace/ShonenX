@@ -5,6 +5,7 @@ import 'package:shonenx/features/settings/presentation/reader_settings_screen.da
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 
 import 'reader_theme_info.dart';
 
@@ -15,6 +16,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final ReaderThemeInfo themeInfo;
   final double uiRoundness;
   final VoidCallback? onDownloadTap;
+  final bool autoScrollActive;
+  final VoidCallback? onAutoScrollToggle;
 
   const ReaderAppBar({
     super.key,
@@ -24,6 +27,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.themeInfo,
     required this.uiRoundness,
     this.onDownloadTap,
+    this.autoScrollActive = false,
+    this.onAutoScrollToggle,
   });
 
   @override
@@ -33,7 +38,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final String chipLabel;
     if (episodeNumber != null) {
-      final displayChapter = episodeNumber.toString().contains('.0')
+      final displayChapter = episodeNumber.toString().endsWith('.0')
           ? episodeNumber!.toInt().toString()
           : episodeNumber.toString();
       chipLabel = 'Ch. $displayChapter';
@@ -45,48 +50,37 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
             Flexible(
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.only(left: 4, right: 6),
+                padding: const EdgeInsets.only(left: 5, right: 8),
                 decoration: BoxDecoration(
                   color: themeInfo.appBarBg,
-                  borderRadius: BorderRadius.circular(uiRoundness),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        backgroundColor: themeInfo.textColor.withValues(
-                          alpha: 0.08,
-                        ),
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(34, 34),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            (uiRoundness - 4).clamp(4.0, uiRoundness),
-                          ),
-                        ),
-                      ),
+                    AppIconButton(
                       onPressed: context.pop,
-                      icon: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: themeInfo.textColor,
-                        size: 17,
+                      size: 34,
+                      radius: 17,
+                      backgroundColor: themeInfo.textColor.withValues(
+                        alpha: 0.08,
                       ),
+                      foregroundColor: themeInfo.textColor,
                       tooltip: context.l10n.commonBack,
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 16,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -101,11 +95,12 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     AppChip(
                       label: chipLabel,
                       selected: true,
                       showCheckmark: false,
+                      showBorder: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
@@ -118,10 +113,20 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: 12),
             AppActionButtonGroup(
               outlined: false,
+              variant: AppActionGroupVariant.surface,
               height: 44,
               backgroundColor: themeInfo.appBarBg,
               foregroundColor: themeInfo.textColor,
               items: [
+                if (onAutoScrollToggle != null)
+                  AppActionItem(
+                    icon: autoScrollActive
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    tooltip: 'Auto Scroll',
+                    isSelected: autoScrollActive,
+                    onTap: onAutoScrollToggle!,
+                  ),
                 if (onDownloadTap != null)
                   AppActionItem(
                     icon: Icons.download_rounded,
@@ -134,12 +139,15 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                   onTap: () => AppBottomSheet.show(
                     context: context,
                     title: context.l10n.readerSettings,
+                    adaptiveFloating: true,
                     child: const ReaderSettingsContent(),
                   ),
                 ),
               ],
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

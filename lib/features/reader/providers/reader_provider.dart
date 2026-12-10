@@ -8,15 +8,57 @@ import 'package:path/path.dart' as p;
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
+import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
+class ChapterSegment {
+  final UnifiedEpisode? episode;
+  final String label;
+  final List<ChapterPage> pages;
+  final bool isLoading;
+  final String? error;
+  final bool isInitial;
+
+  const ChapterSegment({
+    this.episode,
+    required this.label,
+    this.pages = const [],
+    this.isLoading = false,
+    this.error,
+    this.isInitial = false,
+  });
+
+  String get keyId => episode?.id ?? label;
+
+  ChapterSegment copyWith({
+    UnifiedEpisode? episode,
+    String? label,
+    List<ChapterPage>? pages,
+    bool? isLoading,
+    String? error,
+    bool clearError = false,
+    bool? isInitial,
+  }) {
+    return ChapterSegment(
+      episode: episode ?? this.episode,
+      label: label ?? this.label,
+      pages: pages ?? this.pages,
+      isLoading: isLoading ?? this.isLoading,
+      error: clearError ? null : (error ?? this.error),
+      isInitial: isInitial ?? this.isInitial,
+    );
+  }
+}
+
 class ReaderState {
   final ReaderMode mode;
   final AsyncValue<List<ChapterPage>> pages;
+  final List<ChapterSegment> chapters;
+  final int activeChapterIndex;
   final int currentPage;
   final int totalPages;
   final bool showOverlay;
@@ -24,14 +66,27 @@ class ReaderState {
   const ReaderState({
     required this.mode,
     this.pages = const AsyncValue.loading(),
+    this.chapters = const [],
+    this.activeChapterIndex = 0,
     this.currentPage = 0,
     this.totalPages = 0,
     this.showOverlay = false,
   });
 
+  ChapterSegment? get activeChapter =>
+      activeChapterIndex >= 0 && activeChapterIndex < chapters.length
+          ? chapters[activeChapterIndex]
+          : null;
+
+  UnifiedEpisode? get activeEpisode =>
+      activeChapter?.episode ??
+      (mode is ReaderModeOnline ? (mode as ReaderModeOnline).episode : null);
+
   ReaderState copyWith({
     ReaderMode? mode,
     AsyncValue<List<ChapterPage>>? pages,
+    List<ChapterSegment>? chapters,
+    int? activeChapterIndex,
     int? currentPage,
     int? totalPages,
     bool? showOverlay,
@@ -39,6 +94,8 @@ class ReaderState {
     return ReaderState(
       mode: mode ?? this.mode,
       pages: pages ?? this.pages,
+      chapters: chapters ?? this.chapters,
+      activeChapterIndex: activeChapterIndex ?? this.activeChapterIndex,
       currentPage: currentPage ?? this.currentPage,
       totalPages: totalPages ?? this.totalPages,
       showOverlay: showOverlay ?? this.showOverlay,
@@ -69,6 +126,13 @@ class ReaderNotifier extends Notifier<ReaderState> {
     );
   }
 
+  static String formatChapterLabel(UnifiedEpisode ep) {
+    final numStr = ep.number.toString().endsWith('.0')
+        ? ep.number.toInt().toString()
+        : ep.number.toString();
+    return 'Ch. $numStr';
+  }
+
   Future<void> _fetchPages(ReaderMode mode) async {
     state = state.copyWith(pages: const AsyncValue.loading());
     try {
@@ -83,8 +147,15 @@ class ReaderNotifier extends Notifier<ReaderState> {
           );
           return;
         }
+        final seg = ChapterSegment(
+          label: mode.chapterTitle ?? 'Offline',
+          pages: pageList,
+          isInitial: true,
+        );
         state = state.copyWith(
           pages: AsyncValue.data(pageList),
+          chapters: [seg],
+          activeChapterIndex: 0,
           totalPages: pageList.length,
           currentPage: 0,
         );
@@ -112,15 +183,110 @@ class ReaderNotifier extends Notifier<ReaderState> {
               pageList.length - 1,
             );
 
+      final seg = ChapterSegment(
+        episode: online.episode,
+        label: formatChapterLabel(online.episode),
+        pages: pageList,
+        isInitial: true,
+      );
+
       state = state.copyWith(
         pages: AsyncValue.data(pageList),
+        chapters: [seg],
+        activeChapterIndex: 0,
         totalPages: pageList.length,
         currentPage: startPage,
       );
 
-      _saveHistory(startPage, pageList.length);
+      _saveHistory(startPage, pageList.length, episode: online.episode);
     } catch (e, st) {
       state = state.copyWith(pages: AsyncValue.error(e, st));
+    }
+  }
+
+  final Set<String> _loadingChapterIds = {};
+
+  Future<bool> loadAdjacentChapter({
+    required bool next,
+    required UnifiedEpisode targetEpisode,
+  }) async {
+    final online = arg;
+    if (online is! ReaderModeOnline) return false;
+    if (_loadingChapterIds.contains(targetEpisode.id)) return false;
+    if (state.chapters.any((c) => c.episode?.id == targetEpisode.id)) {
+      return true;
+    }
+
+    _loadingChapterIds.add(targetEpisode.id);
+    final placeholder = ChapterSegment(
+      episode: targetEpisode,
+      label: formatChapterLabel(targetEpisode),
+      isLoading: true,
+    );
+
+    final updatedList = [...state.chapters];
+    var newActiveIndex = state.activeChapterIndex;
+    if (next) {
+      updatedList.add(placeholder);
+    } else {
+      updatedList.insert(0, placeholder);
+      newActiveIndex += 1;
+    }
+
+    state = state.copyWith(
+      chapters: updatedList,
+      activeChapterIndex: newActiveIndex,
+    );
+
+    try {
+      final source = ref.read(mangaSourceProvider(online.sourceInfo));
+      final pageList = await source.getPages(targetEpisode.id);
+
+      final currentChapters = [...state.chapters];
+      final idx = currentChapters.indexWhere(
+        (c) => c.episode?.id == targetEpisode.id,
+      );
+      if (idx == -1) return false;
+
+      if (pageList.isEmpty) {
+        currentChapters[idx] = currentChapters[idx].copyWith(
+          isLoading: false,
+          error: 'No pages found for this chapter.',
+        );
+        state = state.copyWith(chapters: currentChapters);
+        return false;
+      }
+
+      currentChapters[idx] = currentChapters[idx].copyWith(
+        pages: pageList,
+        isLoading: false,
+        clearError: true,
+      );
+
+      final activeTotal = idx == state.activeChapterIndex
+          ? pageList.length
+          : state.totalPages;
+
+      state = state.copyWith(
+        chapters: currentChapters,
+        totalPages: activeTotal,
+      );
+      return true;
+    } catch (e) {
+      final currentChapters = [...state.chapters];
+      final idx = currentChapters.indexWhere(
+        (c) => c.episode?.id == targetEpisode.id,
+      );
+      if (idx != -1) {
+        currentChapters[idx] = currentChapters[idx].copyWith(
+          isLoading: false,
+          error: e.toString(),
+        );
+        state = state.copyWith(chapters: currentChapters);
+      }
+      return false;
+    } finally {
+      _loadingChapterIds.remove(targetEpisode.id);
     }
   }
 
@@ -171,7 +337,29 @@ class ReaderNotifier extends Notifier<ReaderState> {
     if (state.currentPage == page) return;
 
     state = state.copyWith(currentPage: page);
-    _saveHistory(page, state.totalPages);
+    _saveHistory(page, state.totalPages, episode: state.activeEpisode);
+  }
+
+  void setChapterAndPage(int chapterIndex, int page) {
+    if (chapterIndex < 0 || chapterIndex >= state.chapters.length) return;
+    final chapter = state.chapters[chapterIndex];
+    final total = chapter.pages.length;
+    final clampedPage = total > 0 ? page.clamp(0, total - 1) : 0;
+
+    if (state.activeChapterIndex == chapterIndex &&
+        state.currentPage == clampedPage) {
+      return;
+    }
+
+    state = state.copyWith(
+      activeChapterIndex: chapterIndex,
+      currentPage: clampedPage,
+      totalPages: total,
+      pages: chapter.pages.isNotEmpty
+          ? AsyncValue.data(chapter.pages)
+          : state.pages,
+    );
+    _saveHistory(clampedPage, total, episode: chapter.episode);
   }
 
   void toggleOverlay() {
@@ -186,16 +374,17 @@ class ReaderNotifier extends Notifier<ReaderState> {
     _fetchPages(arg);
   }
 
-  void _saveHistory(int pageIndex, int total) {
+  void _saveHistory(int pageIndex, int total, {UnifiedEpisode? episode}) {
     final mode = arg;
     if (mode is! ReaderModeOnline) return;
+    final ep = episode ?? mode.episode;
     if (total == 0) return;
     if (ref.read(securityPrefsProvider).incognitoMode) return;
     final savedPageNumber = pageIndex + 1;
 
     final entry = HistoryEntry()
       ..mediaType = MediaType.MANGA.id
-      ..itemNumber = mode.episode.number
+      ..itemNumber = ep.number
       ..mediaId = mode.media.id
       ..mediaIdMal = mode.media.idMal
       ..externalIds = mode.media.externalIds
@@ -209,9 +398,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
       ..providerId = mode.media.providerId != mode.media.id
           ? mode.media.providerId
           : null
-      ..season = mode.episode.season
-      ..scanlator = mode.episode.scanlator
-      ..itemId = mode.episode.id
+      ..season = ep.season
+      ..scanlator = ep.scanlator
+      ..itemId = ep.id
       ..lastUpdated = DateTime.now();
 
     ref.read(historyRepositoryProvider).saveProgress(entry);
@@ -219,7 +408,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
         .read(syncEngineProvider)
         .processReading(
           media: mode.media,
-          chapterNumber: mode.episode.number,
+          chapterNumber: ep.number,
           positionPage: savedPageNumber,
           totalPages: total,
         );

@@ -1,8 +1,7 @@
 name: shonenx
 description: "Minimal yet feature-rich Anime/Manga Client"
 publish_to: "none"
-version: 2.1.6+4
-
+version: 2.1.7+4
 environment:
   sdk: ^3.9.2
 dependencies:

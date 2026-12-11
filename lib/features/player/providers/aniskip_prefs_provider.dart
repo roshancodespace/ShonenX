@@ -6,7 +6,7 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 
 final aniskipPrefsProvider =
-    NotifierProvider<AniskipPrefsNotifier, AniSkipPrefs>(
+    NotifierProvider.autoDispose<AniskipPrefsNotifier, AniSkipPrefs>(
       AniskipPrefsNotifier.new,
     );
 

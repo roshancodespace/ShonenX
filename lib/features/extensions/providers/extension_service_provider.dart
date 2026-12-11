@@ -20,17 +20,20 @@ class ExtRepo {
   });
 }
 
-final extensionAdapterProvider = Provider<ExtensionAdapter>(
+final extensionAdapterProvider = Provider.autoDispose<ExtensionAdapter>(
   (ref) => ExtensionAdapter(),
 );
 
-final activeExtReposProvider = FutureProvider<List<ExtRepo>>((ref) async {
+final activeExtReposProvider = FutureProvider.autoDispose<List<ExtRepo>>((
+  ref,
+) async {
   final adapter = ref.watch(extensionAdapterProvider);
   return adapter.getAllRepos();
 });
 
-final jvmRuntimeReadyProvider = FutureProvider<bool>((ref) async {
-  final service = ShonenXExtensionService.instance ??
+final jvmRuntimeReadyProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final service =
+      ShonenXExtensionService.instance ??
       await ShonenXExtensionService.ensureInitialized();
   final jvm = service.framework.runtimes.find('jvm');
   if (jvm == null) return false;

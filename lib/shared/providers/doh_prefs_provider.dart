@@ -56,6 +56,6 @@ class DohPrefsNotifier extends Notifier<DohPrefs> {
   }
 }
 
-final dohPrefsProvider = NotifierProvider<DohPrefsNotifier, DohPrefs>(
+final dohPrefsProvider = NotifierProvider.autoDispose<DohPrefsNotifier, DohPrefs>(
   () => DohPrefsNotifier(),
 );

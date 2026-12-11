@@ -69,6 +69,6 @@ class BetterPlayerPrefsNotifier extends Notifier<BetterPlayerPrefsState> {
 }
 
 final betterPlayerPrefsProvider =
-    NotifierProvider<BetterPlayerPrefsNotifier, BetterPlayerPrefsState>(
+    NotifierProvider.autoDispose<BetterPlayerPrefsNotifier, BetterPlayerPrefsState>(
       BetterPlayerPrefsNotifier.new,
     );

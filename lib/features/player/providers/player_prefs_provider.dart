@@ -4,17 +4,13 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 
-enum PipBehavior {
-  disabled,
-  inAppOnExit,
-  systemOnLeave,
-  both,
-}
+enum PipBehavior { disabled, inAppOnExit, systemOnLeave, both }
 
 enum PlayerType {
   mediakit,
@@ -169,14 +165,27 @@ class PlayerPrefsState {
 
 class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
   static const _key = 'player_prefs';
+  static const _saveDelay = Duration(milliseconds: 300);
+
   Timer? _debounce;
+  PlayerPrefsState? _pending;
 
   @override
   PlayerPrefsState build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final json = prefs.getString(_key);
+    final store = ref.read(sharedPreferencesProvider);
+
+    ref.onDispose(() {
+      _debounce?.cancel();
+      _write(store);
+    });
+
+    final json = store.getString(_key);
     if (json != null) {
-      return PlayerPrefsState.fromJson(jsonDecode(json));
+      try {
+        return PlayerPrefsState.fromJson(
+          jsonDecode(json) as Map<String, dynamic>,
+        );
+      } catch (_) {}
     }
     return PlayerPrefsState(
       playerType: Platform.isAndroid
@@ -191,8 +200,14 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
   }
 
   void updateGesturePrefs(GesturePrefs gesturePrefs) {
+    if (identical(gesturePrefs, state.gesturePrefs)) return;
     state = state.copyWith(gesturePrefs: gesturePrefs);
     _saveDb();
+  }
+
+  void resetGesturePrefs() {
+    state = state.copyWith(gesturePrefs: const GesturePrefs());
+    _saveDb(immediate: true);
   }
 
   void toggleShowShortcutsSheetOnStart(bool value) {
@@ -265,21 +280,32 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
     _saveDb();
   }
 
-  void _saveDb() {
+  void _saveDb({bool immediate = false}) {
+    _pending = state;
     _debounce?.cancel();
 
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      final prefs = ref.read(sharedPreferencesProvider);
-      final newValue = jsonEncode(state.toJson());
+    if (immediate) {
+      _write(ref.read(sharedPreferencesProvider));
+      return;
+    }
 
-      if (prefs.getString(_key) != newValue) {
-        prefs.setString(_key, newValue);
-      }
-    });
+    _debounce = Timer(
+      _saveDelay,
+      () => _write(ref.read(sharedPreferencesProvider)),
+    );
+  }
+
+  void _write(SharedPreferences store) {
+    final pending = _pending;
+    if (pending == null) return;
+    _pending = null;
+
+    final encoded = jsonEncode(pending.toJson());
+    if (store.getString(_key) != encoded) store.setString(_key, encoded);
   }
 }
 
 final playerPrefsProvider =
-    NotifierProvider<PlayerPrefsNotifier, PlayerPrefsState>(
+    NotifierProvider.autoDispose<PlayerPrefsNotifier, PlayerPrefsState>(
       PlayerPrefsNotifier.new,
     );

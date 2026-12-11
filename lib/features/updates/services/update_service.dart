@@ -81,7 +81,7 @@ class UpdatePrefsNotifier extends Notifier<UpdatePreferences> {
 }
 
 final updatePrefsProvider =
-    NotifierProvider<UpdatePrefsNotifier, UpdatePreferences>(
+    NotifierProvider.autoDispose<UpdatePrefsNotifier, UpdatePreferences>(
       UpdatePrefsNotifier.new,
     );
 
@@ -268,7 +268,7 @@ class UpdateService {
   }
 }
 
-final updateServiceProvider = Provider<UpdateService>((ref) {
+final updateServiceProvider = Provider.autoDispose<UpdateService>((ref) {
   return UpdateService(ref);
 });
 

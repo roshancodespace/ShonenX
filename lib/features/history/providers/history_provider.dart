@@ -3,7 +3,9 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/features/history/data/history_repository.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 
-final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
+final historyRepositoryProvider = Provider.autoDispose<HistoryRepository>((
+  ref,
+) {
   final isar = ref.watch(databaseProvider);
   return HistoryRepository(isar);
 }, name: 'historyRepositoryProvider');

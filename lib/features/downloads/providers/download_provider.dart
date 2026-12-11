@@ -26,18 +26,23 @@ import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
 
 import 'package:byte_me/byte_me.dart' as bm;
 
-final downloadRepositoryProvider = Provider<DownloadRepository>((ref) {
+final downloadRepositoryProvider = Provider.autoDispose<DownloadRepository>((
+  ref,
+) {
   return DownloadRepository(ref.watch(databaseProvider));
 });
 
-final downloadTasksProvider = StreamProvider<List<DownloadTask>>((ref) {
+final downloadTasksProvider = StreamProvider.autoDispose<List<DownloadTask>>((
+  ref,
+) {
   return ref.watch(downloadRepositoryProvider).watchAllTasks();
 });
 
 final downloadManagerProvider =
-    AsyncNotifierProvider<DownloadManagerNotifier, DownloadManagerNotifier>(
-      DownloadManagerNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      DownloadManagerNotifier,
+      DownloadManagerNotifier
+    >(DownloadManagerNotifier.new);
 
 class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
   late bm.ByteMe _manager;

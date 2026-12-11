@@ -326,6 +326,6 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
   }
 }
 
-final uiPrefsProvider = NotifierProvider<UiPrefsNotifier, UiPrefState>(
+final uiPrefsProvider = NotifierProvider.autoDispose<UiPrefsNotifier, UiPrefState>(
   UiPrefsNotifier.new,
 );

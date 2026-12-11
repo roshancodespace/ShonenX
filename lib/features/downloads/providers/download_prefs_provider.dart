@@ -446,6 +446,6 @@ class DownloadPrefsNotifier extends AsyncNotifier<DownloadPrefs> {
 }
 
 final downloadPrefsProvider =
-    AsyncNotifierProvider<DownloadPrefsNotifier, DownloadPrefs>(
+    AsyncNotifierProvider.autoDispose<DownloadPrefsNotifier, DownloadPrefs>(
       DownloadPrefsNotifier.new,
     );

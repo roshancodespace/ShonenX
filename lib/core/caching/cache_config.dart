@@ -108,6 +108,6 @@ class CacheConfigNotifier extends Notifier<CacheConfig> {
   }
 }
 
-final cacheConfigProvider = NotifierProvider<CacheConfigNotifier, CacheConfig>(
+final cacheConfigProvider = NotifierProvider.autoDispose<CacheConfigNotifier, CacheConfig>(
   CacheConfigNotifier.new,
 );

@@ -230,7 +230,7 @@ class CacheManager {
   }
 }
 
-final cacheManagerProvider = Provider<CacheManager>((ref) {
+final cacheManagerProvider = Provider.autoDispose<CacheManager>((ref) {
   final isar = ref.watch(databaseProvider);
   final cacheConfig = ref.watch(cacheConfigProvider);
 

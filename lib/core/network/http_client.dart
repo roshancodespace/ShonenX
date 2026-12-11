@@ -536,7 +536,7 @@ class HTTP {
   }
 }
 
-final httpClientProvider = Provider<HTTP>((ref) {
+final httpClientProvider = Provider.autoDispose<HTTP>((ref) {
   final cacheManager = ref.watch(cacheManagerProvider);
   return HTTP(cacheManager: cacheManager);
 });

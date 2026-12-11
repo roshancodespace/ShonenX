@@ -119,6 +119,6 @@ class AppLockNotifier extends Notifier<AppLockState> {
   }
 }
 
-final appLockProvider = NotifierProvider<AppLockNotifier, AppLockState>(
+final appLockProvider = NotifierProvider.autoDispose<AppLockNotifier, AppLockState>(
   () => AppLockNotifier(),
 );

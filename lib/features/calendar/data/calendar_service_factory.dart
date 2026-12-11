@@ -7,10 +7,11 @@ import 'package:shonenx/features/calendar/data/services/simkl_calendar_service.d
 import 'package:shonenx/features/calendar/domain/models/calendar_source.dart';
 import 'package:shonenx/features/calendar/domain/services/calendar_service.dart';
 
-final calendarServiceFactoryProvider = Provider<CalendarServiceFactory>((ref) {
-  final http = ref.watch(httpClientProvider);
-  return CalendarServiceFactory(http);
-});
+final calendarServiceFactoryProvider =
+    Provider.autoDispose<CalendarServiceFactory>((ref) {
+      final http = ref.watch(httpClientProvider);
+      return CalendarServiceFactory(http);
+    });
 
 class CalendarServiceFactory {
   final HTTP _http;

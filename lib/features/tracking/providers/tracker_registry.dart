@@ -33,11 +33,11 @@ class TrackerRegistry {
   }
 }
 
-final availableTrackersProvider = Provider<List<TrackingService>>(
+final availableTrackersProvider = Provider.autoDispose<List<TrackingService>>(
   (ref) => TrackerRegistry.getAllTrackers(ref),
 );
 
-final primaryTrackerProvider = Provider<TrackingService>((ref) {
+final primaryTrackerProvider = Provider.autoDispose<TrackingService>((ref) {
   final preferredType = ref.watch(
     trackingPrefsProvider.select((s) => s.primaryTracker),
   );

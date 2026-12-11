@@ -3,7 +3,7 @@ import 'package:shonenx/features/player/data/aniskip_service.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
 
-final aniSkipServiceProvider = Provider<AniSkipService>((ref) {
+final aniSkipServiceProvider = Provider.autoDispose<AniSkipService>((ref) {
   return AniSkipService();
 });
 

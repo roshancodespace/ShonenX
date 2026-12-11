@@ -58,7 +58,9 @@ class AddonService {
   }
 }
 
-final addonServiceProvider = Provider<AddonService>((ref) => AddonService());
+final addonServiceProvider = Provider.autoDispose<AddonService>(
+  (ref) => AddonService(),
+);
 
 class AddonListNotifier extends Notifier<List<AddonInfo>> {
   final List<StreamSubscription<fw.AddonState>> _subscriptions = [];
@@ -147,4 +149,6 @@ class AddonListNotifier extends Notifier<List<AddonInfo>> {
 }
 
 final addonListProvider =
-    NotifierProvider<AddonListNotifier, List<AddonInfo>>(AddonListNotifier.new);
+    NotifierProvider.autoDispose<AddonListNotifier, List<AddonInfo>>(
+      AddonListNotifier.new,
+    );

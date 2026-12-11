@@ -6,10 +6,10 @@ import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 
 final trackerProfileProvider =
-    NotifierProvider<TrackerProfileProvider, Map<TrackerType, TrackerProfile>>(
-      retry: (retryCount, error) => null,
-      TrackerProfileProvider.new,
-    );
+    NotifierProvider.autoDispose<
+      TrackerProfileProvider,
+      Map<TrackerType, TrackerProfile>
+    >(retry: (retryCount, error) => null, TrackerProfileProvider.new);
 
 class TrackerProfileProvider
     extends Notifier<Map<TrackerType, TrackerProfile>> {

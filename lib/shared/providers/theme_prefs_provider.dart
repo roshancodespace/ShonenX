@@ -709,6 +709,6 @@ class ThemePrefsNotifier extends Notifier<ThemePrefsState> {
 }
 
 final themePrefsProvider =
-    NotifierProvider<ThemePrefsNotifier, ThemePrefsState>(
+    NotifierProvider.autoDispose<ThemePrefsNotifier, ThemePrefsState>(
       ThemePrefsNotifier.new,
     );

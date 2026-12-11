@@ -12,7 +12,7 @@ const String kShonenXRepoUrl = 'https://github.com/roshancodespace/shonenx';
 const String kShonenXDiscordUrl = 'https://discord.gg/Fp6HRPCsqe';
 
 final githubStarBannerDismissedProvider =
-    NotifierProvider<GithubStarBannerDismissedNotifier, bool>(
+    NotifierProvider.autoDispose<GithubStarBannerDismissedNotifier, bool>(
       GithubStarBannerDismissedNotifier.new,
     );
 

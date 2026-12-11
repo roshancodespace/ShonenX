@@ -28,7 +28,7 @@ bool _detectTilingWm() {
   );
 }
 
-final showCustomTitleBarProvider = Provider<bool>(
+final showCustomTitleBarProvider = Provider.autoDispose<bool>(
   (ref) =>
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
       !_detectTilingWm(),

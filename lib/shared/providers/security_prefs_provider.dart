@@ -154,6 +154,6 @@ class SecurityPrefsNotifier extends Notifier<SecurityPrefs> {
 }
 
 final securityPrefsProvider =
-    NotifierProvider<SecurityPrefsNotifier, SecurityPrefs>(
+    NotifierProvider.autoDispose<SecurityPrefsNotifier, SecurityPrefs>(
       () => SecurityPrefsNotifier(),
     );

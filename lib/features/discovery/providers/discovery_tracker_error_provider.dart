@@ -64,7 +64,7 @@ class DiscoveryTrackerErrorNotifier
 }
 
 final discoveryTrackerErrorProvider =
-    NotifierProvider<DiscoveryTrackerErrorNotifier, DiscoveryTrackerErrorInfo?>(
+    NotifierProvider.autoDispose<DiscoveryTrackerErrorNotifier, DiscoveryTrackerErrorInfo?>(
       DiscoveryTrackerErrorNotifier.new,
       name: 'discoveryTrackerErrorProvider',
     );

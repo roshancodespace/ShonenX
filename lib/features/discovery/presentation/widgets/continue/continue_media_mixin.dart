@@ -16,7 +16,8 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     required Future<void> Function() resolveAndPlay,
     required MediaType mediaType,
     required String mediaTitle,
-    required FutureProvider<List<SourceInfo>> availableSourcesProvider,
+    required FutureProvider<List<SourceInfo>>
+    availableSourcesProvider,
   }) async {
     if (isLoading) return;
 
@@ -42,7 +43,8 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     required Object error,
     required MediaType mediaType,
     required String mediaTitle,
-    required FutureProvider<List<SourceInfo>> availableSourcesProvider,
+    required FutureProvider<List<SourceInfo>>
+    availableSourcesProvider,
     required Future<void> Function() onResumeRetry,
   }) async {
     final result = await showModalBottomSheet<bool>(

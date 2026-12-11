@@ -225,6 +225,6 @@ class TrackingPrefsNotifier extends Notifier<TrackingPrefsState> {
 }
 
 final trackingPrefsProvider =
-    NotifierProvider<TrackingPrefsNotifier, TrackingPrefsState>(
+    NotifierProvider.autoDispose<TrackingPrefsNotifier, TrackingPrefsState>(
       TrackingPrefsNotifier.new,
     );

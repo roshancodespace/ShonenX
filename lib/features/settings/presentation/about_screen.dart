@@ -35,25 +35,26 @@ class GithubContributor {
   }
 }
 
-final githubContributorsProvider = FutureProvider<List<GithubContributor>>((
+final githubContributorsProvider =
+    FutureProvider.autoDispose<List<GithubContributor>>((ref) async {
+      final response = await HTTP().get(
+        'https://api.github.com/repos/roshancodespace/shonenx/contributors',
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load contributors');
+      }
+
+      final List<dynamic> data = jsonDecode(response.body);
+      return data
+          .whereType<Map<String, dynamic>>()
+          .map(GithubContributor.fromJson)
+          .toList();
+    });
+
+final _packageInfoProvider = FutureProvider.autoDispose<PackageInfo>((
   ref,
 ) async {
-  final response = await HTTP().get(
-    'https://api.github.com/repos/roshancodespace/shonenx/contributors',
-  );
-
-  if (response.statusCode != 200) {
-    throw Exception('Failed to load contributors');
-  }
-
-  final List<dynamic> data = jsonDecode(response.body);
-  return data
-      .whereType<Map<String, dynamic>>()
-      .map(GithubContributor.fromJson)
-      .toList();
-});
-
-final _packageInfoProvider = FutureProvider<PackageInfo>((ref) async {
   return PackageInfo.fromPlatform();
 });
 
@@ -195,7 +196,10 @@ class AboutScreen extends ConsumerWidget {
                 leading: const SizedBox(
                   width: 24,
                   height: 24,
-                  child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                  child: AppProgressIndicator(
+                    type: AppProgressType.circular,
+                    strokeWidth: 2,
+                  ),
                 ),
                 title: context.l10n.aboutLoadingContributors,
                 onTap: () {},

@@ -11,9 +11,9 @@ export 'addon_service.dart';
 export 'models/addon_info.dart';
 
 final extensionCatalogVersionProvider =
-    NotifierProvider<ExtensionCatalogVersionNotifier, int>(
-  ExtensionCatalogVersionNotifier.new,
-);
+    NotifierProvider.autoDispose<ExtensionCatalogVersionNotifier, int>(
+      ExtensionCatalogVersionNotifier.new,
+    );
 
 class ExtensionCatalogVersionNotifier extends Notifier<int> {
   @override
@@ -23,9 +23,9 @@ class ExtensionCatalogVersionNotifier extends Notifier<int> {
 }
 
 final extensionManagerProvider =
-    NotifierProvider<ExtensionManagerNotifier, fw.ExtensionEngine?>(
-  ExtensionManagerNotifier.new,
-);
+    NotifierProvider.autoDispose<ExtensionManagerNotifier, fw.ExtensionEngine?>(
+      ExtensionManagerNotifier.new,
+    );
 
 class ExtensionManagerNotifier extends Notifier<fw.ExtensionEngine?> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
@@ -62,9 +62,9 @@ class ExtensionManagerNotifier extends Notifier<fw.ExtensionEngine?> {
 }
 
 final enabledExtensionManagersProvider =
-    NotifierProvider<EnabledExtensionManagersNotifier, Set<String>>(
-  EnabledExtensionManagersNotifier.new,
-);
+    NotifierProvider.autoDispose<EnabledExtensionManagersNotifier, Set<String>>(
+      EnabledExtensionManagersNotifier.new,
+    );
 
 class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
@@ -165,107 +165,128 @@ Future<List<SourceInfo>> _buildSourcesList(
   }
 }
 
-final availableAnimeSourcesProvider = FutureProvider<List<SourceInfo>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    final inbuilt = ref
-        .read(inbuiltAnimeSourcesProvider)
-        .map(
-          (s) => SourceInfo(
-            id: s.sourceInfo.id,
-            name: s.sourceInfo.name,
-            type: SourceType.inbuilt,
-            mediaType: MediaType.ANIME,
-            iconUrl: s.sourceInfo.iconUrl,
-            baseUrl: s.sourceInfo.baseUrl,
-          ),
-        )
-        .toList();
-    return _buildSourcesList(
-      ref,
-      inbuilt: inbuilt,
-      frameworkType: fw.MediaType.anime,
-      appType: MediaType.ANIME,
-      orderPrefKey: 'source_order_ANIME',
+final availableAnimeSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final inbuilt = ref
+            .read(inbuiltAnimeSourcesProvider)
+            .map(
+              (s) => SourceInfo(
+                id: s.sourceInfo.id,
+                name: s.sourceInfo.name,
+                type: SourceType.inbuilt,
+                mediaType: MediaType.ANIME,
+                iconUrl: s.sourceInfo.iconUrl,
+                baseUrl: s.sourceInfo.baseUrl,
+              ),
+            )
+            .toList();
+        return _buildSourcesList(
+          ref,
+          inbuilt: inbuilt,
+          frameworkType: fw.MediaType.anime,
+          appType: MediaType.ANIME,
+          orderPrefKey: 'source_order_ANIME',
+        );
+      },
+      name: 'availableAnimeSourcesProvider',
     );
-  },
-  name: 'availableAnimeSourcesProvider',
-);
 
-final availableMangaSourcesProvider = FutureProvider<List<SourceInfo>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    final inbuilt = ref
-        .read(inbuiltMangaSourcesProvider)
-        .map(
-          (s) => SourceInfo(
-            id: s.sourceInfo.id,
-            name: s.sourceInfo.name,
-            type: SourceType.inbuilt,
-            baseUrl: s.sourceInfo.baseUrl,
-            mediaType: MediaType.MANGA,
-          ),
-        )
-        .toList();
-    return _buildSourcesList(
-      ref,
-      inbuilt: inbuilt,
-      frameworkType: fw.MediaType.manga,
-      appType: MediaType.MANGA,
-      orderPrefKey: 'source_order_MANGA',
+final availableMangaSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final inbuilt = ref
+            .read(inbuiltMangaSourcesProvider)
+            .map(
+              (s) => SourceInfo(
+                id: s.sourceInfo.id,
+                name: s.sourceInfo.name,
+                type: SourceType.inbuilt,
+                baseUrl: s.sourceInfo.baseUrl,
+                mediaType: MediaType.MANGA,
+              ),
+            )
+            .toList();
+        return _buildSourcesList(
+          ref,
+          inbuilt: inbuilt,
+          frameworkType: fw.MediaType.manga,
+          appType: MediaType.MANGA,
+          orderPrefKey: 'source_order_MANGA',
+        );
+      },
+      name: 'availableMangaSourcesProvider',
     );
-  },
-  name: 'availableMangaSourcesProvider',
-);
 
-final availableNovelSourcesProvider = FutureProvider<List<SourceInfo>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    return _buildSourcesList(
-      ref,
-      inbuilt: const [],
-      frameworkType: fw.MediaType.novel,
-      appType: MediaType.NOVEL,
-      orderPrefKey: 'source_order_NOVEL',
+final availableNovelSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        return _buildSourcesList(
+          ref,
+          inbuilt: const [],
+          frameworkType: fw.MediaType.novel,
+          appType: MediaType.NOVEL,
+          orderPrefKey: 'source_order_NOVEL',
+        );
+      },
+      name: 'availableNovelSourcesProvider',
     );
-  },
-  name: 'availableNovelSourcesProvider',
-);
 
-final availableVideoSourcesProvider = FutureProvider<List<SourceInfo>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    return _buildSourcesList(
-      ref,
-      inbuilt: const [],
-      frameworkType: fw.MediaType.video,
-      appType: MediaType.MOVIE,
-      orderPrefKey: 'source_order_VIDEO',
+final availableVideoSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        return _buildSourcesList(
+          ref,
+          inbuilt: const [],
+          frameworkType: fw.MediaType.video,
+          appType: MediaType.MOVIE,
+          orderPrefKey: 'source_order_VIDEO',
+        );
+      },
+      name: 'availableVideoSourcesProvider',
     );
-  },
-  name: 'availableVideoSourcesProvider',
-);
 
-final availableVideoAndAnimeSourcesProvider = FutureProvider<List<SourceInfo>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    final videoSources = await ref.watch(availableVideoSourcesProvider.future);
-    final animeSources = await ref.watch(availableAnimeSourcesProvider.future);
-    final seen = <String>{};
-    return [
-      for (final s in [...videoSources, ...animeSources])
-        if (seen.add(s.id)) s,
-    ];
-  },
-  name: 'availableVideoAndAnimeSourcesProvider',
-);
+final availableVideoAndAnimeSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final videoSources = await ref.watch(
+          availableVideoSourcesProvider.future,
+        );
+        final animeSources = await ref.watch(
+          availableAnimeSourcesProvider.future,
+        );
+        final seen = <String>{};
+        return [
+          for (final s in [...videoSources, ...animeSources])
+            if (seen.add(s.id)) s,
+        ];
+      },
+      name: 'availableVideoAndAnimeSourcesProvider',
+    );
 
-final allAvailableSourcesProvider = FutureProvider<List<SourceInfo>>((
-  ref,
-) async {
-  final animeSources = await ref.watch(availableAnimeSourcesProvider.future);
-  final mangaSources = await ref.watch(availableMangaSourcesProvider.future);
-  final novelSources = await ref.watch(availableNovelSourcesProvider.future);
-  final videoSources = await ref.watch(availableVideoSourcesProvider.future);
-  return [...animeSources, ...mangaSources, ...novelSources, ...videoSources];
-}, name: 'allAvailableSourcesProvider');
+final allAvailableSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>((ref) async {
+      final animeSources = await ref.watch(
+        availableAnimeSourcesProvider.future,
+      );
+      final mangaSources = await ref.watch(
+        availableMangaSourcesProvider.future,
+      );
+      final novelSources = await ref.watch(
+        availableNovelSourcesProvider.future,
+      );
+      final videoSources = await ref.watch(
+        availableVideoSourcesProvider.future,
+      );
+      return [
+        ...animeSources,
+        ...mangaSources,
+        ...novelSources,
+        ...videoSources,
+      ];
+    }, name: 'allAvailableSourcesProvider');

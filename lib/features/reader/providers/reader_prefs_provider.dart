@@ -387,6 +387,6 @@ class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
 }
 
 final readerPrefsProvider =
-    NotifierProvider<ReaderPrefsNotifier, ReaderPrefState>(
+    NotifierProvider.autoDispose<ReaderPrefsNotifier, ReaderPrefState>(
       ReaderPrefsNotifier.new,
     );

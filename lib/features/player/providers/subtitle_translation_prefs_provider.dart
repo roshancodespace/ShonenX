@@ -118,7 +118,7 @@ class SubtitleTranslationPrefsNotifier
   }
 }
 
-final subtitleTranslationPrefsProvider = NotifierProvider<
+final subtitleTranslationPrefsProvider = NotifierProvider.autoDispose<
   SubtitleTranslationPrefsNotifier,
   SubtitleTranslationConfig
 >(SubtitleTranslationPrefsNotifier.new);

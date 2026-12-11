@@ -372,6 +372,6 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   }
 }
 
-final shellPrefsProvider = NotifierProvider<ShellPrefsNotifier, ShellPrefs>(
+final shellPrefsProvider = NotifierProvider.autoDispose<ShellPrefsNotifier, ShellPrefs>(
   ShellPrefsNotifier.new,
 );

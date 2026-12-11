@@ -15,7 +15,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 final notificationSubscriptionsProvider =
-    NotifierProvider<
+    NotifierProvider.autoDispose<
       NotificationSubscriptionsNotifier,
       Map<String, NotificationSubscription>
     >(NotificationSubscriptionsNotifier.new);

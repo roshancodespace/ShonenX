@@ -19,18 +19,22 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
-final _debugSubtitleContentProvider = StateProvider<String>(
+final _debugSubtitleContentProvider = StateProvider.autoDispose<String>(
   (ref) => _testBasicSrt,
 );
-final _debugPlaybackPositionProvider = StateProvider<Duration>(
+final _debugPlaybackPositionProvider = StateProvider.autoDispose<Duration>(
   (ref) => Duration.zero,
 );
-final _debugIsPlayingProvider = StateProvider<bool>((ref) => false);
-final _debugActiveCueProvider = StateProvider<SubtitleCue?>((ref) => null);
-final _debugIsLoadingProvider = StateProvider<bool>((ref) => false);
-final _debugSplitRatioProvider = StateProvider<double>((ref) => 0.5);
+final _debugIsPlayingProvider = StateProvider.autoDispose<bool>((ref) => false);
+final _debugActiveCueProvider = StateProvider.autoDispose<SubtitleCue?>(
+  (ref) => null,
+);
+final _debugIsLoadingProvider = StateProvider.autoDispose<bool>((ref) => false);
+final _debugSplitRatioProvider = StateProvider.autoDispose<double>(
+  (ref) => 0.5,
+);
 
-final _debugMaxDurationProvider = Provider<Duration>((ref) {
+final _debugMaxDurationProvider = Provider.autoDispose<Duration>((ref) {
   final cuesAsync = ref.watch(customSubtitleProvider);
   if (cuesAsync.hasValue &&
       cuesAsync.value != null &&
@@ -488,7 +492,10 @@ class _SubtitleDebugView extends ConsumerWidget {
                                   child: SizedBox(
                                     width: 24,
                                     height: 24,
-                                    child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                                    child: AppProgressIndicator(
+                                      type: AppProgressType.circular,
+                                      strokeWidth: 2,
+                                    ),
                                   ),
                                 )
                               : IconButton(
@@ -756,8 +763,11 @@ class _SubtitleDebugView extends ConsumerWidget {
                         },
                       );
                     },
-                    loading: () =>
-                        const Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+                    loading: () => const Center(
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
+                    ),
                   ),
             ),
           ),

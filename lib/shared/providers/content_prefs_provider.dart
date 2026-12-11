@@ -120,6 +120,6 @@ class ContentPrefsNotifier extends Notifier<ContentPrefs> {
 }
 
 final contentPrefsProvider =
-    NotifierProvider<ContentPrefsNotifier, ContentPrefs>(
+    NotifierProvider.autoDispose<ContentPrefsNotifier, ContentPrefs>(
       () => ContentPrefsNotifier(),
     );

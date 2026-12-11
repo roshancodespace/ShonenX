@@ -7,11 +7,12 @@ import 'package:shonenx/features/notifications/domain/models/app_notification_it
 import 'package:shonenx/shared/providers/database_provider.dart';
 
 final notificationCenterProvider =
-    NotifierProvider<NotificationCenterNotifier, List<AppNotificationItem>>(
-      NotificationCenterNotifier.new,
-    );
+    NotifierProvider.autoDispose<
+      NotificationCenterNotifier,
+      List<AppNotificationItem>
+    >(NotificationCenterNotifier.new);
 
-final unreadNotificationsCountProvider = Provider<int>((ref) {
+final unreadNotificationsCountProvider = Provider.autoDispose<int>((ref) {
   final items = ref.watch(notificationCenterProvider);
   return items.where((item) => item.isUnread).length;
 });

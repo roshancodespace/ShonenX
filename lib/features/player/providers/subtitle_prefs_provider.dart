@@ -41,6 +41,6 @@ class SubtitlePrefsNotifier extends Notifier<SubtitlePrefs> {
 }
 
 final subtitlePrefsProvider =
-    NotifierProvider<SubtitlePrefsNotifier, SubtitlePrefs>(
+    NotifierProvider.autoDispose<SubtitlePrefsNotifier, SubtitlePrefs>(
       SubtitlePrefsNotifier.new,
     );

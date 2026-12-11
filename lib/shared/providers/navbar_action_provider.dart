@@ -90,6 +90,6 @@ class NavBarNotifier extends Notifier<NavBarState> {
   }
 }
 
-final navBarProvider = NotifierProvider<NavBarNotifier, NavBarState>(
+final navBarProvider = NotifierProvider.autoDispose<NavBarNotifier, NavBarState>(
   NavBarNotifier.new,
 );

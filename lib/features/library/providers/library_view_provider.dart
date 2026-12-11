@@ -65,7 +65,7 @@ class LibraryViewNotifier extends Notifier<LibraryViewState> {
 }
 
 final libraryViewStateProvider =
-    NotifierProvider<LibraryViewNotifier, LibraryViewState>(
+    NotifierProvider.autoDispose<LibraryViewNotifier, LibraryViewState>(
       LibraryViewNotifier.new,
     );
 

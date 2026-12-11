@@ -11,7 +11,9 @@ import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
 
-final syncEngineProvider = Provider<SyncEngine>((ref) => SyncEngine(ref));
+final syncEngineProvider = Provider.autoDispose<SyncEngine>(
+  (ref) => SyncEngine(ref),
+);
 
 class SyncEngine {
   final Ref ref;

@@ -98,6 +98,6 @@ class CalendarPrefsNotifier extends Notifier<CalendarPrefsState> {
 }
 
 final calendarPrefsProvider =
-    NotifierProvider<CalendarPrefsNotifier, CalendarPrefsState>(
+    NotifierProvider.autoDispose<CalendarPrefsNotifier, CalendarPrefsState>(
       CalendarPrefsNotifier.new,
     );

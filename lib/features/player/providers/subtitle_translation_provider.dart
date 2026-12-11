@@ -8,7 +8,7 @@ import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/player/utils/subtitle_parser.dart';
 
-final translationChainServiceProvider = Provider<TranslationChainService>((
+final translationChainServiceProvider = Provider.autoDispose<TranslationChainService>((
   ref,
 ) {
   final http = ref.watch(httpClientProvider);
@@ -174,7 +174,7 @@ class RuntimeSubtitleTranslationNotifier
 }
 
 final runtimeSubtitleTranslationProvider =
-    NotifierProvider<
+    NotifierProvider.autoDispose<
       RuntimeSubtitleTranslationNotifier,
       RuntimeTranslationState
     >(RuntimeSubtitleTranslationNotifier.new);

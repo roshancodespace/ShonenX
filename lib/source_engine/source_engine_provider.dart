@@ -13,7 +13,7 @@ import 'package:shonenx/source_engine/providers/anime_source.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/source_engine/providers/manga_source.dart';
 
-final metadataSourceProvider = Provider<RemoteTracker>((ref) {
+final metadataSourceProvider = Provider.autoDispose<RemoteTracker>((ref) {
   final prefs = ref.watch(discoveryPrefsProvider);
   final targetTrackerId = prefs.metadataTrackerId;
 
@@ -57,7 +57,8 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
     throw StateError('ExtensionFramework is not initialized');
   }
 
-  final ext = service.findInstalledSource(
+  final ext =
+      service.findInstalledSource(
         id: info.id,
         name: info.name,
         mediaType: fw.MediaType.anime,
@@ -102,7 +103,8 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
     throw StateError('ExtensionFramework is not initialized');
   }
 
-  final ext = service.findInstalledSource(
+  final ext =
+      service.findInstalledSource(
         id: info.id,
         name: info.name,
         mediaType: fw.MediaType.manga,

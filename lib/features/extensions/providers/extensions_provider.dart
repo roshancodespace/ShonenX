@@ -14,7 +14,7 @@ import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 
 final extensionsControllerProvider =
-    NotifierProvider<ExtensionsController, Set<String>>(
+    NotifierProvider.autoDispose<ExtensionsController, Set<String>>(
       ExtensionsController.new,
     );
 
@@ -160,7 +160,8 @@ class ExtensionsController extends Notifier<Set<String>> {
       isDestructive: true,
       onConfirm: () async {
         final service = ShonenXExtensionService.instance;
-        final ext = source.bridgeSource ??
+        final ext =
+            source.bridgeSource ??
             service?.findInstalledSource(id: source.id, name: source.name);
         if (service == null || ext == null) {
           if (context.mounted) {
@@ -198,7 +199,8 @@ class ExtensionsController extends Notifier<Set<String>> {
     fw.MediaType type,
   ) async {
     final service = ShonenXExtensionService.instance;
-    final ext = source.bridgeSource ??
+    final ext =
+        source.bridgeSource ??
         service?.findInstalledSource(id: source.id, name: source.name);
     if (service == null || ext == null) return;
     state = {...state, source.id};
@@ -261,11 +263,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       await service.refreshInstalledSources();
       ref.invalidateAllSources();
       if (context.mounted) {
-        _notify(
-          context,
-          'Checked for extension updates',
-          AppSnackbarType.info,
-        );
+        _notify(context, 'Checked for extension updates', AppSnackbarType.info);
       }
     } catch (e) {
       if (context.mounted) {
@@ -325,7 +323,10 @@ class ExtensionsService {
     final langs = <String>{'All'};
     final service = ShonenXExtensionService.instance;
     if (service != null) {
-      for (final e in [...service.availableSources, ...service.installedSources]) {
+      for (final e in [
+        ...service.availableSources,
+        ...service.installedSources,
+      ]) {
         langs.add(e.lang);
       }
     }
@@ -348,15 +349,17 @@ class ExtensionsService {
     final service = ShonenXExtensionService.instance;
     bool matches(fw.MediaType candidate) =>
         ExtensionsController.isWatchType(type)
-            ? ExtensionsController.isWatchType(candidate)
-            : candidate == type;
+        ? ExtensionsController.isWatchType(candidate)
+        : candidate == type;
 
-    final installedList = (service?.installedSources ?? const <fw.ExtensionSource>[])
-        .where((e) => matches(e.mediaType))
-        .toList();
-    final availableList = (service?.availableSources ?? const <fw.ExtensionSource>[])
-        .where((e) => matches(e.mediaType))
-        .toList();
+    final installedList =
+        (service?.installedSources ?? const <fw.ExtensionSource>[])
+            .where((e) => matches(e.mediaType))
+            .toList();
+    final availableList =
+        (service?.availableSources ?? const <fw.ExtensionSource>[])
+            .where((e) => matches(e.mediaType))
+            .toList();
 
     List<UnifiedSource> unified = [];
     if (isInstalled) {
@@ -374,7 +377,8 @@ class ExtensionsService {
       final installedMap = {for (final e in installedList) e.id: e};
       final validSources = sources
           .where(
-            (s) => s.type == SourceType.inbuilt || installedMap.containsKey(s.id),
+            (s) =>
+                s.type == SourceType.inbuilt || installedMap.containsKey(s.id),
           )
           .toList();
       unified = validSources
@@ -384,7 +388,12 @@ class ExtensionsService {
       final installedKeys = <String>{
         for (final e in installedList) ...[
           e.id.toLowerCase(),
-          for (final key in const ['pkgName', 'internalName', 'sourceId', 'jarName'])
+          for (final key in const [
+            'pkgName',
+            'internalName',
+            'sourceId',
+            'jarName',
+          ])
             if (e.metadata[key] != null &&
                 e.metadata[key].toString().isNotEmpty)
               e.metadata[key].toString().toLowerCase(),
@@ -393,7 +402,12 @@ class ExtensionsService {
       final uninstalledAvailable = availableList.where((s) {
         final keys = [
           s.id.toLowerCase(),
-          for (final key in const ['pkgName', 'internalName', 'sourceId', 'jarName'])
+          for (final key in const [
+            'pkgName',
+            'internalName',
+            'sourceId',
+            'jarName',
+          ])
             if (s.metadata[key] != null &&
                 s.metadata[key].toString().isNotEmpty)
               s.metadata[key].toString().toLowerCase(),
@@ -550,7 +564,9 @@ class ExtensionsService {
       } else {
         sortedNames.sort();
       }
-      sortedResult[lang] = {for (final name in sortedNames) name: nameGroups[name]!};
+      sortedResult[lang] = {
+        for (final name in sortedNames) name: nameGroups[name]!,
+      };
     }
 
     return sortedResult;

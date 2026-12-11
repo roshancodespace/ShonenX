@@ -3,13 +3,15 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/core/remote_config/models/remote_config.dart';
 import 'package:shonenx/core/remote_config/services/remote_config_service.dart';
 
-final remoteConfigServiceProvider = Provider<RemoteConfigService>((ref) {
+final remoteConfigServiceProvider = Provider.autoDispose<RemoteConfigService>((
+  ref,
+) {
   final prefs = ref.watch(sharedPreferencesProvider);
   return RemoteConfigService(prefs);
 });
 
 // Provides the current RemoteConfig (or null if not loaded yet)
-final remoteConfigProvider = Provider<RemoteConfig?>((ref) {
+final remoteConfigProvider = Provider.autoDispose<RemoteConfig?>((ref) {
   return ref.watch(remoteConfigServiceProvider).config;
 });
 
@@ -23,6 +25,6 @@ class RemoteConfigNotifier extends AsyncNotifier<RemoteConfig?> {
 }
 
 final remoteConfigStateProvider =
-    AsyncNotifierProvider<RemoteConfigNotifier, RemoteConfig?>(
+    AsyncNotifierProvider.autoDispose<RemoteConfigNotifier, RemoteConfig?>(
       RemoteConfigNotifier.new,
     );

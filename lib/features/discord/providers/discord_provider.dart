@@ -40,7 +40,7 @@ class DiscordState {
   }
 }
 
-final discordProvider = NotifierProvider<DiscordNotifier, DiscordState>(
+final discordProvider = NotifierProvider.autoDispose<DiscordNotifier, DiscordState>(
   DiscordNotifier.new,
 );
 

@@ -87,7 +87,7 @@ class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
 }
 
 final discoveryPrefsProvider =
-    NotifierProvider<DiscoveryPrefsNotifier, DiscoveryPrefs>(
+    NotifierProvider.autoDispose<DiscoveryPrefsNotifier, DiscoveryPrefs>(
       DiscoveryPrefsNotifier.new,
       name: 'discoveryPrefsProvider',
     );

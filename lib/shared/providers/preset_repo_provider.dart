@@ -225,6 +225,6 @@ class PresetRepoNotifier extends Notifier<PresetRepoState> {
 }
 
 final presetRepoProvider =
-    NotifierProvider<PresetRepoNotifier, PresetRepoState>(
+    NotifierProvider.autoDispose<PresetRepoNotifier, PresetRepoState>(
       PresetRepoNotifier.new,
     );

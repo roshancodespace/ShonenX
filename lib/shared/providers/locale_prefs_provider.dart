@@ -126,5 +126,5 @@ class AppLocaleNotifier extends Notifier<Locale?> {
 }
 
 final appLocaleProvider =
-    NotifierProvider<AppLocaleNotifier, Locale?>(AppLocaleNotifier.new);
+    NotifierProvider.autoDispose<AppLocaleNotifier, Locale?>(AppLocaleNotifier.new);
 

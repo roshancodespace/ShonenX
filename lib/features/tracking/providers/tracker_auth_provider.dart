@@ -22,14 +22,15 @@ class AuthLoadingTrackerNotifier extends Notifier<TrackerType?> {
 }
 
 final authLoadingTrackerProvider =
-    NotifierProvider<AuthLoadingTrackerNotifier, TrackerType?>(
+    NotifierProvider.autoDispose<AuthLoadingTrackerNotifier, TrackerType?>(
       AuthLoadingTrackerNotifier.new,
     );
 
 final authTokensProvider =
-    AsyncNotifierProvider<AuthTokensNotifier, Map<TrackerType, String>>(
-      AuthTokensNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      AuthTokensNotifier,
+      Map<TrackerType, String>
+    >(AuthTokensNotifier.new);
 
 class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
   static const _tokenPrefix = 'auth_token_';

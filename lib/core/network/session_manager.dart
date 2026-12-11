@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
-final sessionManagerProvider = Provider<SessionManager>(
+final sessionManagerProvider = Provider.autoDispose<SessionManager>(
   (ref) => SessionManager(),
 );
 

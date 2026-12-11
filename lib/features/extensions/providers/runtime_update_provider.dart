@@ -75,17 +75,16 @@ Future<String?> fetchLatestRuntimeHostTag() async {
     final tag = (data['tag_name'] as String?)?.trim();
     if (tag == null || tag.isEmpty) return null;
     final assets = data['assets'] as List<dynamic>? ?? const [];
-    final hasAsset = assets.any(
-      (a) => a is Map && a['name'] == expectedAsset,
-    );
+    final hasAsset = assets.any((a) => a is Map && a['name'] == expectedAsset);
     return hasAsset ? tag : null;
   } catch (_) {
     return null;
   }
 }
 
-final runtimeUpdateProvider = FutureProvider<String?>((ref) async {
-  final service = ShonenXExtensionService.instance ??
+final runtimeUpdateProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final service =
+      ShonenXExtensionService.instance ??
       await ShonenXExtensionService.ensureInitialized();
   final jvm = service.framework.runtimes.find('jvm');
   if (jvm == null || !await jvm.isAvailable()) return null;

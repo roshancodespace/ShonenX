@@ -326,6 +326,6 @@ class PresetNotifier extends Notifier<PresetState> {
   }
 }
 
-final presetProvider = NotifierProvider<PresetNotifier, PresetState>(
+final presetProvider = NotifierProvider.autoDispose<PresetNotifier, PresetState>(
   PresetNotifier.new,
 );

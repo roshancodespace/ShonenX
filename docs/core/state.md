@@ -46,7 +46,7 @@ class DownloadNotifier extends AsyncNotifier<List<DownloadTask>> {
   }
 }
 
-final downloadProvider = AsyncNotifierProvider<DownloadNotifier, List<DownloadTask>>(
+final downloadProvider = AsyncNotifierProvider.autoDispose<DownloadNotifier, List<DownloadTask>>(
   DownloadNotifier.new,
 );
 ```
@@ -76,12 +76,12 @@ Riverpod is also our dependency injector. Instead of global singletons, services
 
 ```dart
 // The base database instance (overridden in main.dart)
-final databaseProvider = Provider<Isar>((ref) {
+final databaseProvider = Provider.autoDispose<Isar>((ref) {
   throw UnimplementedError('Must be overridden in main.dart');
 });
 
 // A service that depends on the database and HTTP client
-final historyEngineProvider = Provider<HistoryEngine>((ref) {
+final historyEngineProvider = Provider.autoDispose<HistoryEngine>((ref) {
   final db = ref.watch(databaseProvider);
   final http = ref.watch(httpClientProvider);
   return HistoryEngine(db: db, http: http);

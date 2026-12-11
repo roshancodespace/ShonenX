@@ -24,9 +24,10 @@ class OnboardingNotifier extends Notifier<bool> {
   }
 }
 
-final onboardingProvider = NotifierProvider<OnboardingNotifier, bool>(() {
-  return OnboardingNotifier();
-});
+final onboardingProvider =
+    NotifierProvider.autoDispose<OnboardingNotifier, bool>(() {
+      return OnboardingNotifier();
+    });
 
 class PrivacyPolicyNotifier extends Notifier<bool> {
   static const _key = 'privacy_policy_accepted';
@@ -110,6 +111,6 @@ class PrivacyPolicyNotifier extends Notifier<bool> {
 }
 
 final privacyPolicyAcceptedProvider =
-    NotifierProvider<PrivacyPolicyNotifier, bool>(() {
+    NotifierProvider.autoDispose<PrivacyPolicyNotifier, bool>(() {
       return PrivacyPolicyNotifier();
     });

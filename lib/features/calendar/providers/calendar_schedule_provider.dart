@@ -34,7 +34,7 @@ class SelectedWeekStartNotifier extends Notifier<DateTime> {
 }
 
 final selectedWeekStartProvider =
-    NotifierProvider<SelectedWeekStartNotifier, DateTime>(
+    NotifierProvider.autoDispose<SelectedWeekStartNotifier, DateTime>(
       SelectedWeekStartNotifier.new,
     );
 
@@ -46,7 +46,7 @@ class CalendarSearchQueryNotifier extends Notifier<String> {
 }
 
 final calendarSearchQueryProvider =
-    NotifierProvider<CalendarSearchQueryNotifier, String>(
+    NotifierProvider.autoDispose<CalendarSearchQueryNotifier, String>(
       CalendarSearchQueryNotifier.new,
     );
 
@@ -108,7 +108,7 @@ final calendarLibraryIdsProvider = StreamProvider.autoDispose<Set<String>>((
 });
 
 final filteredWeekScheduleProvider =
-    Provider<AsyncValue<Map<DateTime, List<CalendarEntry>>>>((ref) {
+    Provider.autoDispose<AsyncValue<Map<DateTime, List<CalendarEntry>>>>((ref) {
       final weekStart = ref.watch(selectedWeekStartProvider);
       final prefs = ref.watch(calendarPrefsProvider);
       final query = ref.watch(calendarSearchQueryProvider).toLowerCase().trim();

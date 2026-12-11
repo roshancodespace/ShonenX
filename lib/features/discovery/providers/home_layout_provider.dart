@@ -189,7 +189,7 @@ class UserHomeLayoutNotifier extends Notifier<List<HomeSection>> {
 }
 
 final userHomeLayoutProvider =
-    NotifierProvider<UserHomeLayoutNotifier, List<HomeSection>>(
+    NotifierProvider.autoDispose<UserHomeLayoutNotifier, List<HomeSection>>(
       UserHomeLayoutNotifier.new,
       name: 'userHomeLayoutProvider',
     );

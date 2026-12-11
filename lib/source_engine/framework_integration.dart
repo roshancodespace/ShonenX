@@ -253,8 +253,7 @@ class ShonenXExtensionService {
 }
 
 /// Riverpod provider exposing [ShonenXExtensionService] once initialized.
-final shonenXExtensionServiceProvider = FutureProvider<ShonenXExtensionService>(
-  (ref) async {
-    return ShonenXExtensionService.ensureInitialized();
-  },
-);
+final shonenXExtensionServiceProvider =
+    FutureProvider.autoDispose<ShonenXExtensionService>((ref) async {
+      return ShonenXExtensionService.ensureInitialized();
+    });

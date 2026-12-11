@@ -30,6 +30,7 @@ import 'package:shonenx/features/settings/presentation/download_settings_screen.
 import 'package:shonenx/features/settings/presentation/home_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/permissions_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/player_settings_screen.dart';
+import 'package:shonenx/features/settings/presentation/gesture_customization_screen.dart';
 import 'package:shonenx/features/settings/presentation/settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/reader_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/theme_settings_screen.dart';
@@ -59,9 +60,9 @@ final _downloadsNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'downloads',
 );
 
-final startupUriProvider = Provider<Uri?>((ref) => null);
+final startupUriProvider = Provider.autoDispose<Uri?>((ref) => null);
 
-final routerProvider = Provider<GoRouter>((ref) {
+final routerProvider = Provider.autoDispose<GoRouter>((ref) {
   final startupUri = ref.watch(startupUriProvider);
 
   return GoRouter(
@@ -315,6 +316,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'player',
             builder: (context, state) => const PlayerSettingsScreen(),
+            routes: [
+              GoRoute(
+                path: 'gestures',
+                builder: (context, state) => const GestureCustomizationScreen(),
+              ),
+            ],
           ),
           GoRoute(
             path: 'reader',

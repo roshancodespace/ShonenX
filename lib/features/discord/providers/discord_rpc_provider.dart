@@ -35,7 +35,7 @@ class DiscordRpcState {
 }
 
 final discordRpcProvider =
-    NotifierProvider<DiscordRpcNotifier, DiscordRpcState>(
+    NotifierProvider.autoDispose<DiscordRpcNotifier, DiscordRpcState>(
       DiscordRpcNotifier.new,
     );
 

@@ -192,7 +192,7 @@ class SecurityService {
   }
 }
 
-final securityServiceProvider = Provider<SecurityService>((ref) {
+final securityServiceProvider = Provider.autoDispose<SecurityService>((ref) {
   final secureStorage = ref.watch(secureStorageProvider);
   return SecurityService(
     localAuth: LocalAuthentication(),
@@ -200,9 +200,8 @@ final securityServiceProvider = Provider<SecurityService>((ref) {
   );
 });
 
-final biometricCapabilityProvider = FutureProvider<BiometricCapability>((
-  ref,
-) async {
-  final securityService = ref.watch(securityServiceProvider);
-  return securityService.getBiometricCapability();
-});
+final biometricCapabilityProvider =
+    FutureProvider.autoDispose<BiometricCapability>((ref) async {
+      final securityService = ref.watch(securityServiceProvider);
+      return securityService.getBiometricCapability();
+    });

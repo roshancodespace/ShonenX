@@ -48,6 +48,6 @@ class MediaKitPrefsNotifier extends Notifier<MediaKitPrefs> {
 }
 
 final mediaKitPrefsProvider =
-    NotifierProvider<MediaKitPrefsNotifier, MediaKitPrefs>(
+    NotifierProvider.autoDispose<MediaKitPrefsNotifier, MediaKitPrefs>(
       MediaKitPrefsNotifier.new,
     );

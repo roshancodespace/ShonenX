@@ -102,7 +102,7 @@ class StreamServer {
   }
 }
 
-final streamServerProvider = Provider<StreamServer>((ref) {
+final streamServerProvider = Provider.autoDispose<StreamServer>((ref) {
   final httpClient = ref.watch(httpClientProvider);
   final server = StreamServer(httpClient);
   ref.onDispose(() {

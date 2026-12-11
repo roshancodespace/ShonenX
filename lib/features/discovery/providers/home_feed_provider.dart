@@ -141,7 +141,9 @@ final singleSourceFeedProvider =
       },
     );
 
-final homeFeedSectionsProvider = Provider<List<HomeFeedSection>>((ref) {
+final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
+  ref,
+) {
   final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
 
   if (mode == MetadataMode.source) {
@@ -285,12 +287,13 @@ final homeSectionFeedProvider =
       }
     });
 
-final homeSpotlightItemsProvider = FutureProvider<List<UnifiedMedia>>(
-  retry: (retryCount, error) => null,
-  (ref) async {
-    final sections = ref.watch(homeFeedSectionsProvider);
-    final firstDiscovery = sections.where((s) => s.isDiscovery).firstOrNull;
-    if (firstDiscovery == null) return const [];
-    return ref.watch(homeSectionFeedProvider(firstDiscovery).future);
-  },
-);
+final homeSpotlightItemsProvider =
+    FutureProvider.autoDispose<List<UnifiedMedia>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sections = ref.watch(homeFeedSectionsProvider);
+        final firstDiscovery = sections.where((s) => s.isDiscovery).firstOrNull;
+        if (firstDiscovery == null) return const [];
+        return ref.watch(homeSectionFeedProvider(firstDiscovery).future);
+      },
+    );

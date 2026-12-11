@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -10,24 +8,7 @@ import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
-
-final _isMobile = Platform.isAndroid || Platform.isIOS;
-
-const _previewBackdrop = Color(0xFF0F1116);
-const _previewSafe = Color(0xFF1B1F28);
-const _previewDead = Color(0xFFFF3B30);
-const _previewVolume = Color(0xFF2DD4BF);
-const _previewBrightness = Color(0xFFFBBF24);
-
-Rect _safeRect(GesturePrefs p, Size s) => Rect.fromLTRB(
-  p.leftMargin * s.width,
-  p.topMargin * s.height,
-  s.width - p.rightMargin * s.width,
-  s.height - p.bottomMargin * s.height,
-);
-
-String _formatSpeed(double v) =>
-    v == v.roundToDouble() ? '${v.toInt()}x' : '${v}x';
+import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 class GestureCustomizationScreen extends ConsumerStatefulWidget {
   const GestureCustomizationScreen({super.key});
@@ -39,160 +20,67 @@ class GestureCustomizationScreen extends ConsumerStatefulWidget {
 
 class _GestureCustomizationScreenState
     extends ConsumerState<GestureCustomizationScreen> {
-  static const _panelWidth = 360.0;
-  static const _slide = Duration(milliseconds: 220);
-
-  bool _panelOpen = true;
+  bool _portrait = false;
   bool _advanced = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_isMobile) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_isMobile) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
-    super.dispose();
-  }
-
-  Widget _settings(
-    GesturePrefs prefs,
-    PlayerPrefsNotifier notifier, {
-    bool sheet = false,
-    ScrollController? controller,
-  }) {
-    return _GestureSettingsList(
-      prefs: prefs,
-      advanced: _advanced,
-      sheet: sheet,
-      controller: controller,
-      onChanged: notifier.updateGesturePrefs,
-      onReset: notifier.resetGesturePrefs,
-      onToggleAdvanced: () => setState(() => _advanced = !_advanced),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(playerPrefsProvider.select((p) => p.gesturePrefs));
     final notifier = ref.read(playerPrefsProvider.notifier);
-    final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      backgroundColor: _previewBackdrop,
+    return AppScaffold(
+      title: 'Gesture Controls',
+      subtitle: 'Adjust and preview player gestures',
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 720;
-          final preview = _GesturePreview(
-            prefs: prefs,
-            fill: true,
-            onChanged: notifier.updateGesturePrefs,
-          );
+          final previewHeight = math.min(constraints.maxHeight * 0.4, 300.0);
 
-          return Stack(
+          return Column(
             children: [
-              Positioned.fill(child: preview),
-              if (wide)
-                Positioned(
-                  top: 12,
-                  bottom: 12,
-                  right: 12,
-                  child: IgnorePointer(
-                    ignoring: !_panelOpen,
-                    child: AnimatedSlide(
-                      duration: _slide,
-                      curve: Curves.easeOutCubic,
-                      offset: _panelOpen ? Offset.zero : const Offset(1.1, 0),
-                      child: AnimatedOpacity(
-                        duration: _slide,
-                        opacity: _panelOpen ? 1 : 0,
-                        child: SizedBox(
-                          width: _panelWidth,
-                          child: Material(
-                            color: scheme.surface,
-                            elevation: 12,
-                            borderRadius: BorderRadius.circular(24),
-                            clipBehavior: Clip.antiAlias,
-                            child: SafeArea(
-                              left: false,
-                              top: false,
-                              child: _settings(prefs, notifier),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        prefs.enableGestures
+                            ? 'Drag the edges to resize zones'
+                            : 'Gestures are off',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
-                          ),
-                        ),
                       ),
                     ),
-                  ),
-                ),
-              if (!wide && _panelOpen)
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    child: DraggableScrollableSheet(
-                      initialChildSize: 0.42,
-                      minChildSize: 0.14,
-                      maxChildSize: 0.94,
-                      builder: (context, controller) => DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(24),
-                          ),
-                          boxShadow: const [
-                            BoxShadow(blurRadius: 28, color: Color(0x99000000)),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(24),
-                          ),
-                          child: _settings(
-                            prefs,
-                            notifier,
-                            sheet: true,
-                            controller: controller,
-                          ),
-                        ),
-                      ),
+                    _OrientationToggle(
+                      portrait: _portrait,
+                      onChanged: (value) => setState(() => _portrait = value),
                     ),
-                  ),
+                  ],
                 ),
-              Positioned(
-                top: 0,
-                left: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _RoundButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
-                      tooltip: 'Back',
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
+              ),
+              SizedBox(
+                height: previewHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  child: _GesturePreview(
+                    prefs: prefs,
+                    portrait: _portrait,
+                    onChanged: notifier.updateGesturePrefs,
                   ),
                 ),
               ),
-              AnimatedPositioned(
-                duration: _slide,
-                curve: Curves.easeOutCubic,
-                top: 0,
-                right: wide && _panelOpen ? _panelWidth + 28 : 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _RoundButton(
-                      icon: _panelOpen
-                          ? Icons.close_rounded
-                          : Icons.tune_rounded,
-                      tooltip: _panelOpen ? 'Hide settings' : 'Show settings',
-                      onTap: () => setState(() => _panelOpen = !_panelOpen),
-                    ),
-                  ),
+              const Divider(height: 1),
+              Expanded(
+                child: _GestureSettingsList(
+                  prefs: prefs,
+                  advanced: _advanced,
+                  onChanged: notifier.updateGesturePrefs,
+                  onReset: notifier.resetGesturePrefs,
+                  onToggleAdvanced: () =>
+                      setState(() => _advanced = !_advanced),
                 ),
               ),
             ],
@@ -203,53 +91,51 @@ class _GestureCustomizationScreenState
   }
 }
 
-class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
+class _OrientationToggle extends StatelessWidget {
+  final bool portrait;
+  final ValueChanged<bool> onChanged;
+
+  const _OrientationToggle({required this.portrait, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 4),
-      child: Container(
-        width: 40,
-        height: 4,
-        decoration: BoxDecoration(
-          color: Theme.of(
-            context,
-          ).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-  }
-}
+    final scheme = Theme.of(context).colorScheme;
 
-class _RoundButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _RoundButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.55),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(icon, size: 20, color: Colors.white),
+    Widget segment(bool selected, IconData icon, String tooltip, bool value) {
+      return Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+            ),
           ),
         ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          segment(!portrait, Icons.crop_landscape_rounded, 'Landscape', false),
+          segment(portrait, Icons.crop_portrait_rounded, 'Portrait', true),
+        ],
       ),
     );
   }
@@ -259,12 +145,12 @@ enum _Edge { leftBand, rightBand, top, bottom, left, right }
 
 class _GesturePreview extends StatefulWidget {
   final GesturePrefs prefs;
-  final bool fill;
+  final bool portrait;
   final ValueChanged<GesturePrefs> onChanged;
 
   const _GesturePreview({
     required this.prefs,
-    required this.fill,
+    required this.portrait,
     required this.onChanged,
   });
 
@@ -347,81 +233,63 @@ class _GesturePreviewState extends State<_GesturePreview> {
 
   @override
   Widget build(BuildContext context) {
-    final fill = widget.fill;
+    final aspect = widget.portrait ? 9 / 16 : 16 / 9;
 
-    return Padding(
-      padding: fill
-          ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(24, 72, 24, 24),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          var width = constraints.maxWidth;
-          var height = constraints.maxHeight;
-          if (!width.isFinite ||
-              !height.isFinite ||
-              width <= 0 ||
-              height <= 0) {
-            return const SizedBox.shrink();
-          }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final maxHeight = constraints.maxHeight;
+        if (!maxWidth.isFinite || maxWidth <= 0) return const SizedBox.shrink();
 
-          if (!fill) {
-            const aspect = 16 / 9;
-            if (width / height > aspect) {
-              width = height * aspect;
-            } else {
-              height = width / aspect;
-            }
-          }
+        var width = maxWidth;
+        var height = width / aspect;
+        if (maxHeight.isFinite && height > maxHeight) {
+          height = maxHeight;
+          width = height * aspect;
+        }
+        if (width <= 0 || height <= 0) return const SizedBox.shrink();
 
-          return Center(
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(fill ? 0 : 16),
-                child: _surface(Size(width, height)),
-              ),
+        return Center(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: _surface(context, Size(width, height)),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _surface(Size size) {
+  Widget _surface(BuildContext context, Size size) {
+    final scheme = Theme.of(context).colorScheme;
     final p = _prefs;
+    final width = size.width;
+    final height = size.height;
 
     if (!p.enableGestures) {
       return ColoredBox(
-        color: _previewBackdrop,
+        color: const Color(0xFF101014),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.touch_app_rounded,
-                color: Colors.white.withValues(alpha: 0.18),
-                size: 40,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Gestures are off',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.4),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          child: Icon(
+            Icons.touch_app_rounded,
+            color: Colors.white.withValues(alpha: 0.15),
+            size: 40,
           ),
         ),
       );
     }
 
-    final width = size.width;
-    final height = size.height;
-    final safe = _safeRect(p, size);
-    final leftBand = p.leftWidth * safe.width;
-    final rightBand = p.rightWidth * safe.width;
+    final left = p.leftMargin * width;
+    final right = p.rightMargin * width;
+    final top = p.topMargin * height;
+    final bottom = p.bottomMargin * height;
+    final safeWidth = math.max(1.0, width - left - right);
+    final safeHeight = math.max(1.0, height - top - bottom);
+    final leftBand = p.leftWidth * safeWidth;
+    final rightBand = p.rightWidth * safeWidth;
     final leftIsVolume = p.swapVolumeAndBrightness;
     final leftEnabled = leftIsVolume
         ? p.enableVolumeSwipe
@@ -444,76 +312,86 @@ class _GesturePreviewState extends State<_GesturePreview> {
     }
 
     return ColoredBox(
-      color: _previewBackdrop,
+      color: const Color(0xFF101014),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned.fromRect(
-            rect: safe,
-            child: const ColoredBox(color: _previewSafe),
+          Positioned(
+            left: left,
+            top: top,
+            width: safeWidth,
+            height: safeHeight,
+            child: ColoredBox(color: Colors.white.withValues(alpha: 0.03)),
           ),
           Positioned(
-            left: safe.left,
-            top: safe.top,
+            left: left,
+            top: top,
             width: leftBand,
-            height: safe.height,
+            height: safeHeight,
             child: _ZoneBand(
-              color: leftIsVolume ? _previewVolume : _previewBrightness,
+              color: leftIsVolume ? scheme.primary : scheme.tertiary,
+              icon: leftIsVolume
+                  ? Icons.volume_up_rounded
+                  : Icons.light_mode_rounded,
               enabled: leftEnabled,
               highlighted: _active == _Edge.leftBand,
-              edge: Alignment.centerRight,
             ),
           ),
           Positioned(
-            right: width - safe.right,
-            top: safe.top,
+            right: right,
+            top: top,
             width: rightBand,
-            height: safe.height,
+            height: safeHeight,
             child: _ZoneBand(
-              color: leftIsVolume ? _previewBrightness : _previewVolume,
+              color: leftIsVolume ? scheme.tertiary : scheme.primary,
+              icon: leftIsVolume
+                  ? Icons.light_mode_rounded
+                  : Icons.volume_up_rounded,
               enabled: rightEnabled,
               highlighted: _active == _Edge.rightBand,
-              edge: Alignment.centerLeft,
             ),
           ),
-          Positioned.fill(
-            child: _DemoLayer(prefs: p, size: size),
-          ),
+          if (p.enableDoubleTapSeek) ...[
+            Positioned(
+              left: left + 8,
+              bottom: bottom + 8,
+              child: _SeekHint('-${p.seekBackwardSeconds}s'),
+            ),
+            Positioned(
+              right: right + 8,
+              bottom: bottom + 8,
+              child: _SeekHint('+${p.seekForwardSeconds}s'),
+            ),
+          ],
           IgnorePointer(
             child: CustomPaint(
               size: size,
               painter: _SafeAreaPainter(
-                safe,
-                _previewDead,
-                Colors.white.withValues(alpha: _active == null ? 0.35 : 0.7),
+                Rect.fromLTWH(left, top, safeWidth, safeHeight),
+                _active == null ? 0.18 : 0.35,
               ),
             ),
           ),
           handle(
             _Edge.leftBand,
-            Rect.fromLTWH(safe.left + leftBand - 14, safe.top, 28, safe.height),
+            Rect.fromLTWH(left + leftBand - 14, top, 28, safeHeight),
             Axis.horizontal,
           ),
           handle(
             _Edge.rightBand,
-            Rect.fromLTWH(
-              safe.right - rightBand - 14,
-              safe.top,
-              28,
-              safe.height,
-            ),
+            Rect.fromLTWH(width - right - rightBand - 14, top, 28, safeHeight),
             Axis.horizontal,
           ),
           handle(
             _Edge.top,
-            Rect.fromLTWH(width / 2 - 24, math.max(0, safe.top - 14), 48, 28),
+            Rect.fromLTWH(width / 2 - 24, math.max(0, top - 14), 48, 28),
             Axis.vertical,
           ),
           handle(
             _Edge.bottom,
             Rect.fromLTWH(
               width / 2 - 24,
-              math.min(height - 28, safe.bottom - 14),
+              math.min(height - 28, height - bottom - 14),
               48,
               28,
             ),
@@ -521,13 +399,13 @@ class _GesturePreviewState extends State<_GesturePreview> {
           ),
           handle(
             _Edge.left,
-            Rect.fromLTWH(math.max(0, safe.left - 14), height / 2 - 24, 28, 48),
+            Rect.fromLTWH(math.max(0, left - 14), height / 2 - 24, 28, 48),
             Axis.horizontal,
           ),
           handle(
             _Edge.right,
             Rect.fromLTWH(
-              math.min(width - 28, safe.right - 14),
+              math.min(width - 28, width - right - 14),
               height / 2 - 24,
               28,
               48,
@@ -535,7 +413,7 @@ class _GesturePreviewState extends State<_GesturePreview> {
             Axis.horizontal,
           ),
           Positioned(
-            top: 12,
+            top: 8,
             left: 0,
             right: 0,
             child: IgnorePointer(
@@ -543,277 +421,25 @@ class _GesturePreviewState extends State<_GesturePreview> {
                 duration: const Duration(milliseconds: 120),
                 opacity: _active == null ? 0 : 1,
                 child: Center(
-                  child: _Pill(text: _active == null ? '' : _readout(_active!)),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _Mode { idle, seek, left, right, ignore }
-
-class _DemoLayer extends StatefulWidget {
-  final GesturePrefs prefs;
-  final Size size;
-
-  const _DemoLayer({required this.prefs, required this.size});
-
-  @override
-  State<_DemoLayer> createState() => _DemoLayerState();
-}
-
-class _DemoLayerState extends State<_DemoLayer> {
-  double _volume = 0.5;
-  double _brightness = 0.5;
-  _Mode _mode = _Mode.idle;
-  Offset _start = Offset.zero;
-  Offset _travel = Offset.zero;
-  Offset _tapPos = Offset.zero;
-  double _seekSeconds = 0;
-  double? _holdSpeed;
-  String? _flash;
-  Alignment _flashAlign = Alignment.center;
-  bool _touched = false;
-  Timer? _flashTimer;
-
-  GesturePrefs get _p => widget.prefs;
-  Rect get _safe => _safeRect(_p, widget.size);
-  bool get _leftIsVolume => _p.swapVolumeAndBrightness;
-
-  @override
-  void dispose() {
-    _flashTimer?.cancel();
-    super.dispose();
-  }
-
-  bool _barEnabled(bool left) =>
-      left == _leftIsVolume ? _p.enableVolumeSwipe : _p.enableBrightnessSwipe;
-
-  void _tick() {
-    if (_p.enableHaptics) HapticFeedback.selectionClick();
-  }
-
-  void _show(String text, Alignment align) {
-    _flashTimer?.cancel();
-    setState(() {
-      _touched = true;
-      _flash = text;
-      _flashAlign = align;
-    });
-    _flashTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _flash = null);
-    });
-  }
-
-  _Mode _decide() {
-    if (_travel.dx.abs() > _travel.dy.abs()) {
-      return _p.enableHorizontalSeek ? _Mode.seek : _Mode.ignore;
-    }
-    final rel = (_start.dx - _safe.left) / _safe.width;
-    if (rel <= _p.leftWidth && _barEnabled(true)) return _Mode.left;
-    if (rel >= 1 - _p.rightWidth && _barEnabled(false)) return _Mode.right;
-    return _Mode.ignore;
-  }
-
-  void _panStart(DragStartDetails d) {
-    _start = d.localPosition;
-    _travel = Offset.zero;
-    _mode = _safe.contains(_start) ? _Mode.idle : _Mode.ignore;
-  }
-
-  void _panUpdate(DragUpdateDetails d) {
-    if (_mode == _Mode.ignore) return;
-    if (_mode == _Mode.idle) {
-      _travel += d.delta;
-      if (_travel.distance < 6) return;
-      _mode = _decide();
-      if (_mode == _Mode.ignore) return;
-    }
-
-    final safe = _safe;
-    setState(() {
-      _touched = true;
-      if (_mode == _Mode.seek) {
-        _seekSeconds += d.delta.dx / safe.width * _p.horizontalSeekSensitivity;
-        return;
-      }
-      final volume = (_mode == _Mode.left) == _leftIsVolume;
-      final sensitivity = volume
-          ? _p.volumeSensitivity
-          : _p.brightnessSensitivity;
-      final delta = -d.delta.dy / safe.height * sensitivity;
-      if (volume) {
-        _volume = (_volume + delta).clamp(0.0, 1.0).toDouble();
-      } else {
-        _brightness = (_brightness + delta).clamp(0.0, 1.0).toDouble();
-      }
-    });
-  }
-
-  void _panEnd() {
-    if (_mode == _Mode.seek) _tick();
-    setState(() {
-      _mode = _Mode.idle;
-      _seekSeconds = 0;
-    });
-  }
-
-  void _doubleTap() {
-    final safe = _safe;
-    if (!safe.contains(_tapPos)) return;
-    final rel = (_tapPos.dx - safe.left) / safe.width;
-
-    if (_p.enableDoubleTapSeek && rel <= _p.doubleTapWidth) {
-      _tick();
-      _show('-${_p.seekBackwardSeconds}s', const Alignment(-0.6, 0));
-      return;
-    }
-    if (_p.enableDoubleTapSeek && rel >= 1 - _p.doubleTapWidth) {
-      _tick();
-      _show('+${_p.seekForwardSeconds}s', const Alignment(0.6, 0));
-      return;
-    }
-    switch (_p.centerDoubleTapAction) {
-      case CenterDoubleTapAction.togglePlayPause:
-        _show('Play / Pause', Alignment.center);
-      case CenterDoubleTapAction.toggleControls:
-        _show('Controls', Alignment.center);
-      case CenterDoubleTapAction.none:
-        break;
-    }
-  }
-
-  void _holdStart(LongPressStartDetails d) {
-    if (!_p.enableHoldSpeed) return;
-    final safe = _safe;
-    if (!safe.contains(d.localPosition)) return;
-    final rel = (d.localPosition.dx - safe.left) / safe.width;
-    final allowed = switch (_p.holdSpeedZone) {
-      HoldSpeedZone.rightOnly => rel >= 2 / 3,
-      HoldSpeedZone.leftAndRight => rel <= 1 / 3 || rel >= 2 / 3,
-      _ => true,
-    };
-    if (!allowed) return;
-    if (_p.enableHaptics) HapticFeedback.mediumImpact();
-    setState(() {
-      _touched = true;
-      _holdSpeed = _p.defaultHoldSpeed;
-    });
-  }
-
-  void _holdMove(LongPressMoveUpdateDetails d) {
-    if (_holdSpeed == null || !_p.enableHoldSpeedDragAdjust) return;
-    final steps = (-d.localOffsetFromOrigin.dy / 28).round();
-    final speed = (_p.defaultHoldSpeed + steps * _p.holdSpeedStep)
-        .clamp(0.25, 4.0)
-        .toDouble();
-    if (speed == _holdSpeed) return;
-    _tick();
-    setState(() => _holdSpeed = speed);
-  }
-
-  void _holdEnd() {
-    if (_holdSpeed != null) setState(() => _holdSpeed = null);
-  }
-
-  String get _seekText {
-    final s = _seekSeconds.round();
-    return '${s >= 0 ? '+' : '-'}${s.abs()}s';
-  }
-
-  Widget _bar(bool left, Rect safe) {
-    final volume = left == _leftIsVolume;
-    final level = volume ? _volume : _brightness;
-    final active = _mode == (left ? _Mode.left : _Mode.right);
-    final trackHeight = math.min(safe.height * 0.55, 150.0);
-    final icon = !volume
-        ? Icons.light_mode_rounded
-        : level == 0
-        ? Icons.volume_off_rounded
-        : level < 0.5
-        ? Icons.volume_down_rounded
-        : Icons.volume_up_rounded;
-
-    return Positioned(
-      left: left ? safe.left + 12 : null,
-      right: left ? null : widget.size.width - safe.right + 12,
-      top: safe.center.dy - (trackHeight + 44) / 2,
-      child: IgnorePointer(
-        child: _LevelBar(
-          level: level,
-          color: volume ? _previewVolume : _previewBrightness,
-          icon: icon,
-          active: active,
-          trackHeight: trackHeight,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final safe = _safe;
-    final showBars = safe.height >= 100 && safe.width >= 180;
-    final seeking = _mode == _Mode.seek;
-    final flash = seeking ? _seekText : _flash;
-    final flashAlign = seeking ? Alignment.center : _flashAlign;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanStart: _panStart,
-      onPanUpdate: _panUpdate,
-      onPanEnd: (_) => _panEnd(),
-      onPanCancel: _panEnd,
-      onDoubleTapDown: (d) => _tapPos = d.localPosition,
-      onDoubleTap: _doubleTap,
-      onLongPressStart: _holdStart,
-      onLongPressMoveUpdate: _holdMove,
-      onLongPressEnd: (_) => _holdEnd(),
-      onLongPressCancel: _holdEnd,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showBars)
-            for (final left in const [true, false])
-              if (_barEnabled(left)) _bar(left, safe),
-          Positioned.fromRect(
-            rect: safe,
-            child: IgnorePointer(
-              child: Align(
-                alignment: flashAlign,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 120),
-                  child: flash == null
-                      ? const SizedBox.shrink()
-                      : _Pill(key: ValueKey(flash), text: flash, large: true),
-                ),
-              ),
-            ),
-          ),
-          if (_holdSpeed != null)
-            Positioned(
-              top: safe.top + 12,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(child: _Pill(text: _formatSpeed(_holdSpeed!))),
-              ),
-            ),
-          Positioned.fromRect(
-            rect: safe,
-            child: IgnorePointer(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: _touched ? 0 : 1,
-                    child: const _Pill(text: 'Swipe, double-tap or hold here'),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        _active == null ? '' : _readout(_active!),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -825,161 +451,80 @@ class _DemoLayerState extends State<_DemoLayer> {
   }
 }
 
-class _LevelBar extends StatelessWidget {
-  final double level;
-  final Color color;
-  final IconData icon;
-  final bool active;
-  final double trackHeight;
-
-  const _LevelBar({
-    required this.level,
-    required this.color,
-    required this.icon,
-    required this.active,
-    required this.trackHeight,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 140),
-      opacity: active ? 1 : 0.45,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(height: 6),
-          Container(
-            width: active ? 8 : 6,
-            height: trackHeight,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            alignment: Alignment.bottomCenter,
-            child: FractionallySizedBox(
-              heightFactor: level.clamp(0.02, 1.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 12,
-            child: Text(
-              active ? '${(level * 100).round()}' : '',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String text;
-  final bool large;
-
-  const _Pill({super.key, required this.text, this.large = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: large ? 16 : 10,
-          vertical: large ? 8 : 4,
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: large ? 15 : 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SafeAreaPainter extends CustomPainter {
   final Rect safe;
-  final Color margin;
-  final Color border;
+  final double alpha;
 
-  const _SafeAreaPainter(this.safe, this.margin, this.border);
+  const _SafeAreaPainter(this.safe, this.alpha);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final shade = Paint()..color = const Color(0x55000000);
     final path = Path()
       ..addRect(Offset.zero & size)
       ..addRect(safe)
       ..fillType = PathFillType.evenOdd;
-    canvas.drawPath(path, Paint()..color = margin);
+    canvas.drawPath(path, shade);
 
-    canvas.drawRect(
-      safe,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
+    final border = Paint()
+      ..color = Colors.white.withValues(alpha: alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawRect(safe, border);
   }
 
   @override
   bool shouldRepaint(_SafeAreaPainter old) =>
-      old.safe != safe || old.margin != margin || old.border != border;
+      old.safe != safe || old.alpha != alpha;
 }
 
 class _ZoneBand extends StatelessWidget {
   final Color color;
+  final IconData icon;
   final bool enabled;
   final bool highlighted;
-  final Alignment edge;
 
   const _ZoneBand({
     required this.color,
+    required this.icon,
     required this.enabled,
     required this.highlighted,
-    required this.edge,
   });
 
   @override
   Widget build(BuildContext context) {
-    final base = enabled ? 0.2 : 0.05;
+    final base = enabled ? 0.14 : 0.05;
     return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            color: color.withValues(alpha: highlighted ? base + 0.16 : base),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        color: color.withValues(alpha: highlighted ? base + 0.12 : base),
+        child: Center(
+          child: Icon(
+            icon,
+            size: 18,
+            color: Colors.white.withValues(alpha: enabled ? 0.5 : 0.18),
           ),
-          Align(
-            alignment: edge,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: 3,
-              height: double.infinity,
-              color: color.withValues(alpha: enabled ? 0.9 : 0.25),
-            ),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SeekHint extends StatelessWidget {
+  final String label;
+
+  const _SeekHint(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.4),
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -1026,17 +571,8 @@ class _Handle extends StatelessWidget {
 }
 
 class _GestureSettingsList extends StatelessWidget {
-  static const _seekSteps = [5, 10, 15, 20, 30];
-  static const _seekRanges = [45.0, 60.0, 90.0, 120.0, 180.0];
-  static const _sensitivities = [1.0, 1.5, 2.0, 2.5];
-  static const _holdSpeeds = [1.5, 1.75, 2.0, 2.5, 3.0];
-  static const _speedSteps = [0.1, 0.25];
-  static const _tapWindows = [180, 240, 300, 400];
-
   final GesturePrefs prefs;
   final bool advanced;
-  final bool sheet;
-  final ScrollController? controller;
   final ValueChanged<GesturePrefs> onChanged;
   final VoidCallback onReset;
   final VoidCallback onToggleAdvanced;
@@ -1044,153 +580,173 @@ class _GestureSettingsList extends StatelessWidget {
   const _GestureSettingsList({
     required this.prefs,
     required this.advanced,
-    required this.sheet,
-    required this.controller,
     required this.onChanged,
     required this.onReset,
     required this.onToggleAdvanced,
   });
 
-  List<DropdownMenuItem<T>> _menu<T>(
-    List<T> values,
-    String Function(T value) label,
-  ) {
-    return values
-        .map(
-          (value) => DropdownMenuItem(value: value, child: Text(label(value))),
-        )
-        .toList();
+  static const _seekSteps = [5, 10, 15, 20, 30];
+  static const _tapWindows = [180, 240, 300, 400];
+  static const _seekRanges = [45.0, 60.0, 90.0, 120.0, 180.0];
+  static const _sensitivities = [1.0, 1.5, 2.0, 2.5];
+  static const _holdSpeeds = [1.5, 1.75, 2.0, 2.5, 3.0];
+  static const _speedSteps = [0.1, 0.25];
+
+  static T _snap<T>(List<T> options, T value, T fallback) =>
+      options.contains(value) ? value : fallback;
+
+  static String _x(double v) =>
+      v == v.roundToDouble() ? '${v.toInt()}x' : '${v}x';
+
+  Widget _dropdown<T>({
+    required IconData icon,
+    required String title,
+    required T value,
+    required List<T> options,
+    required T fallback,
+    required String Function(T) label,
+    required GesturePrefs Function(T) apply,
+  }) {
+    return SettingsDropdownTile<T>(
+      icon: icon,
+      title: title,
+      value: _snap(options, value, fallback),
+      items: [
+        for (final o in options)
+          DropdownMenuItem(value: o, child: Text(label(o))),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(apply(v));
+      },
+    );
   }
 
-  T _select<T>(List<T> values, T current, T fallback) =>
-      values.contains(current) ? current : fallback;
-
-  String _percent(double value) => '${(value * 100).round()}%';
+  Widget _switch(
+    IconData icon,
+    String title,
+    String subtitle,
+    bool value,
+    GesturePrefs Function(bool) apply,
+  ) {
+    return SettingsSwitchTile(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: (v) => onChanged(apply(v)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final enabled = prefs.enableGestures;
+    final l10n = context.l10n;
+    final p = prefs;
 
     return ListView(
-      controller: controller,
-      padding: const EdgeInsets.only(top: 8, bottom: 32),
+      padding: const EdgeInsets.only(bottom: 40),
       children: [
-        if (sheet) const _SheetHandle(),
         SettingsSection(
           title: 'Gestures',
           children: [
             SettingsSwitchTile(
               icon: Icons.touch_app_rounded,
-              title: 'Enable Gestures',
-              subtitle: 'Swipe on the player to control playback',
-              value: prefs.enableGestures,
-              onChanged: (value) =>
-                  onChanged(prefs.copyWith(enableGestures: value)),
+              title: l10n.playerEnableGestures,
+              subtitle: l10n.playerEnableGesturesSubtitle,
+              value: p.enableGestures,
+              onChanged: (v) => onChanged(p.copyWith(enableGestures: v)),
             ),
-            if (enabled) ...[
-              SettingsSwitchTile(
-                icon: Icons.vibration_rounded,
-                title: 'Haptic Feedback',
-                subtitle: 'Subtle vibration on gesture changes',
-                value: prefs.enableHaptics,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableHaptics: value)),
+            if (p.enableGestures) ...[
+              _switch(
+                Icons.vibration_rounded,
+                'Haptic Feedback',
+                'Vibrate on seek, speed change, and pinch',
+                p.enableHaptics,
+                (v) => p.copyWith(enableHaptics: v),
               ),
-              SettingsSwitchTile(
-                icon: Icons.pinch_rounded,
-                title: 'Pinch to Toggle Fit',
-                subtitle: 'Pinch in or out to cycle screen fit',
-                value: prefs.enablePinchZoom,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enablePinchZoom: value)),
-              ),
-              SettingsSwitchTile(
-                icon: Icons.tune_rounded,
-                title: 'More Options',
-                subtitle: 'Show sensitivity and zone fine tuning',
-                value: advanced,
-                onChanged: (_) => onToggleAdvanced(),
+              _switch(
+                Icons.pinch_rounded,
+                'Pinch to Toggle Fit',
+                'Pinch in or out to cycle screen fit',
+                p.enablePinchZoom,
+                (v) => p.copyWith(enablePinchZoom: v),
               ),
             ],
           ],
         ),
-        if (enabled) ...[
+        if (p.enableGestures) ...[
           SettingsSection(
-            title: 'Double Tap',
+            title: 'Tap & Seek',
             children: [
-              SettingsSwitchTile(
-                icon: Icons.touch_app_outlined,
-                title: 'Double-Tap Seek',
-                subtitle: 'Double-tap the sides to skip around',
-                value: prefs.enableDoubleTapSeek,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableDoubleTapSeek: value)),
+              _switch(
+                Icons.touch_app_outlined,
+                'Double-Tap Seek',
+                'Double-tap left or right side to skip',
+                p.enableDoubleTapSeek,
+                (v) => p.copyWith(enableDoubleTapSeek: v),
               ),
-              if (prefs.enableDoubleTapSeek) ...[
-                SettingsDropdownTile<int>(
+              if (p.enableDoubleTapSeek) ...[
+                _dropdown<int>(
                   icon: Icons.replay_10_rounded,
                   title: 'Seek Backward',
-                  value: _select(_seekSteps, prefs.seekBackwardSeconds, 10),
-                  items: _menu(_seekSteps, (value) => '${value}s'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(seekBackwardSeconds: value));
-                    }
-                  },
+                  value: p.seekBackwardSeconds,
+                  options: _seekSteps,
+                  fallback: 10,
+                  label: (s) => '${s}s',
+                  apply: (v) => p.copyWith(seekBackwardSeconds: v),
                 ),
-                SettingsDropdownTile<int>(
+                _dropdown<int>(
                   icon: Icons.forward_10_rounded,
                   title: 'Seek Forward',
-                  value: _select(_seekSteps, prefs.seekForwardSeconds, 10),
-                  items: _menu(_seekSteps, (value) => '${value}s'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(seekForwardSeconds: value));
-                    }
-                  },
+                  value: p.seekForwardSeconds,
+                  options: _seekSteps,
+                  fallback: 10,
+                  label: (s) => '${s}s',
+                  apply: (v) => p.copyWith(seekForwardSeconds: v),
                 ),
               ],
               SettingsDropdownTile<CenterDoubleTapAction>(
                 icon: Icons.play_circle_outline_rounded,
                 title: 'Center Double-Tap',
-                value: prefs.centerDoubleTapAction,
-                items: _menu(
-                  CenterDoubleTapAction.values,
-                  (value) => switch (value) {
-                    CenterDoubleTapAction.togglePlayPause => 'Play / Pause',
-                    CenterDoubleTapAction.toggleControls => 'Toggle Controls',
-                    CenterDoubleTapAction.none => 'Disabled',
-                  },
-                ),
-                onChanged: (value) {
-                  if (value != null) {
-                    onChanged(prefs.copyWith(centerDoubleTapAction: value));
-                  }
+                value: p.centerDoubleTapAction,
+                items: const [
+                  DropdownMenuItem(
+                    value: CenterDoubleTapAction.togglePlayPause,
+                    child: Text('Play / Pause'),
+                  ),
+                  DropdownMenuItem(
+                    value: CenterDoubleTapAction.toggleControls,
+                    child: Text('Toggle Controls'),
+                  ),
+                  DropdownMenuItem(
+                    value: CenterDoubleTapAction.none,
+                    child: Text('Disabled'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null)
+                    onChanged(p.copyWith(centerDoubleTapAction: v));
                 },
               ),
               if (advanced) ...[
-                SettingsSliderTile(
-                  icon: Icons.horizontal_split_rounded,
-                  title: 'Double-Tap Zone Width',
-                  subtitle: 'How far from each edge a double-tap seeks',
-                  value: prefs.doubleTapWidth,
-                  min: 0.15,
-                  max: 0.5,
-                  divisions: 14,
-                  label: _percent(prefs.doubleTapWidth),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(doubleTapWidth: value)),
-                ),
-                SettingsDropdownTile<int>(
+                if (p.enableDoubleTapSeek)
+                  SettingsSliderTile(
+                    icon: Icons.horizontal_split_rounded,
+                    title: 'Double-Tap Zone Width',
+                    value: p.doubleTapWidth,
+                    min: 0.15,
+                    max: 0.5,
+                    divisions: 14,
+                    label: '${(p.doubleTapWidth * 100).round()}%',
+                    onChanged: (v) => onChanged(p.copyWith(doubleTapWidth: v)),
+                  ),
+                _dropdown<int>(
                   icon: Icons.timer_outlined,
                   title: 'Double-Tap Window',
-                  value: _select(_tapWindows, prefs.doubleTapTimeoutMs, 240),
-                  items: _menu(_tapWindows, (value) => '${value}ms'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(doubleTapTimeoutMs: value));
-                    }
-                  },
+                  value: p.doubleTapTimeoutMs,
+                  options: _tapWindows,
+                  fallback: 240,
+                  label: (ms) => '${ms}ms',
+                  apply: (v) => p.copyWith(doubleTapTimeoutMs: v),
                 ),
               ],
             ],
@@ -1198,260 +754,165 @@ class _GestureSettingsList extends StatelessWidget {
           SettingsSection(
             title: 'Swipe',
             children: [
-              SettingsSwitchTile(
-                icon: Icons.swipe_rounded,
-                title: 'Horizontal Swipe Seek',
-                subtitle: 'Drag horizontally to scrub the timeline',
-                value: prefs.enableHorizontalSeek,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableHorizontalSeek: value)),
+              _switch(
+                Icons.swipe_rounded,
+                'Horizontal Swipe Seek',
+                'Drag horizontally to scrub the timeline',
+                p.enableHorizontalSeek,
+                (v) => p.copyWith(enableHorizontalSeek: v),
               ),
-              if (advanced && prefs.enableHorizontalSeek)
-                SettingsDropdownTile<double>(
-                  icon: Icons.tune_rounded,
-                  title: 'Swipe Seek Range',
-                  value: _select(
-                    _seekRanges,
-                    prefs.horizontalSeekSensitivity,
-                    90.0,
-                  ),
-                  items: _menu(
-                    _seekRanges,
-                    (value) => '${value.toInt()}s / screen',
-                  ),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(
-                        prefs.copyWith(horizontalSeekSensitivity: value),
-                      );
-                    }
-                  },
+              _switch(
+                Icons.light_mode_rounded,
+                'Brightness Swipe',
+                'Swipe vertically to adjust brightness',
+                p.enableBrightnessSwipe,
+                (v) => p.copyWith(enableBrightnessSwipe: v),
+              ),
+              _switch(
+                Icons.volume_up_rounded,
+                'Volume Swipe',
+                'Swipe vertically to adjust volume',
+                p.enableVolumeSwipe,
+                (v) => p.copyWith(enableVolumeSwipe: v),
+              ),
+              if (p.enableBrightnessSwipe || p.enableVolumeSwipe)
+                SettingsSwitchTile(
+                  icon: Icons.swap_horiz_rounded,
+                  title: l10n.playerSwapVolumeBrightness,
+                  subtitle: l10n.playerSwapVolumeBrightnessSubtitle,
+                  value: p.swapVolumeAndBrightness,
+                  onChanged: (v) =>
+                      onChanged(p.copyWith(swapVolumeAndBrightness: v)),
                 ),
-              SettingsSwitchTile(
-                icon: Icons.volume_up_rounded,
-                title: 'Volume Swipe',
-                subtitle: 'Swipe vertically to adjust system volume',
-                value: prefs.enableVolumeSwipe,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableVolumeSwipe: value)),
-              ),
-              if (advanced && prefs.enableVolumeSwipe)
-                SettingsDropdownTile<double>(
-                  icon: Icons.volume_down_rounded,
-                  title: 'Volume Sensitivity',
-                  value: _select(_sensitivities, prefs.volumeSensitivity, 1.5),
-                  items: _menu(_sensitivities, (value) => '${value}x'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(volumeSensitivity: value));
-                    }
-                  },
-                ),
-              SettingsSwitchTile(
-                icon: Icons.light_mode_rounded,
-                title: 'Brightness Swipe',
-                subtitle: 'Swipe vertically to adjust screen brightness',
-                value: prefs.enableBrightnessSwipe,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableBrightnessSwipe: value)),
-              ),
-              if (advanced && prefs.enableBrightnessSwipe)
-                SettingsDropdownTile<double>(
-                  icon: Icons.brightness_medium_rounded,
-                  title: 'Brightness Sensitivity',
-                  value: _select(
-                    _sensitivities,
-                    prefs.brightnessSensitivity,
-                    1.5,
-                  ),
-                  items: _menu(_sensitivities, (value) => '${value}x'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(brightnessSensitivity: value));
-                    }
-                  },
-                ),
-              SettingsSwitchTile(
-                icon: Icons.swap_horiz_rounded,
-                title: 'Swap Volume & Brightness',
-                subtitle: 'Flip which side controls which level',
-                value: prefs.swapVolumeAndBrightness,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(swapVolumeAndBrightness: value)),
-              ),
               if (advanced) ...[
-                SettingsSwitchTile(
-                  icon: Icons.brightness_auto_rounded,
-                  title: 'Restore Brightness on Exit',
-                  subtitle: 'Reset brightness when leaving the player',
-                  value: prefs.restoreBrightnessOnExit,
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(restoreBrightnessOnExit: value)),
-                ),
-                SettingsSwitchTile(
-                  icon: Icons.volume_off_outlined,
-                  title: 'Restore Volume on Exit',
-                  subtitle: 'Reset system volume when leaving the player',
-                  value: prefs.restoreSystemVolumeOnExit,
-                  onChanged: (value) => onChanged(
-                    prefs.copyWith(restoreSystemVolumeOnExit: value),
+                if (p.enableHorizontalSeek)
+                  _dropdown<double>(
+                    icon: Icons.tune_rounded,
+                    title: 'Swipe Seek Range',
+                    value: p.horizontalSeekSensitivity,
+                    options: _seekRanges,
+                    fallback: 90.0,
+                    label: (s) => '${s.toInt()}s / screen',
+                    apply: (v) => p.copyWith(horizontalSeekSensitivity: v),
                   ),
-                ),
+                if (p.enableBrightnessSwipe)
+                  _dropdown<double>(
+                    icon: Icons.brightness_medium_rounded,
+                    title: 'Brightness Sensitivity',
+                    value: p.brightnessSensitivity,
+                    options: _sensitivities,
+                    fallback: 1.5,
+                    label: _x,
+                    apply: (v) => p.copyWith(brightnessSensitivity: v),
+                  ),
+                if (p.enableVolumeSwipe)
+                  _dropdown<double>(
+                    icon: Icons.volume_down_rounded,
+                    title: 'Volume Sensitivity',
+                    value: p.volumeSensitivity,
+                    options: _sensitivities,
+                    fallback: 1.5,
+                    label: _x,
+                    apply: (v) => p.copyWith(volumeSensitivity: v),
+                  ),
+                if (p.enableBrightnessSwipe)
+                  _switch(
+                    Icons.brightness_auto_rounded,
+                    'Restore Brightness on Exit',
+                    'Reset brightness when leaving the player',
+                    p.restoreBrightnessOnExit,
+                    (v) => p.copyWith(restoreBrightnessOnExit: v),
+                  ),
+                if (p.enableVolumeSwipe)
+                  _switch(
+                    Icons.volume_off_outlined,
+                    'Restore Volume on Exit',
+                    'Reset system volume when leaving the player',
+                    p.restoreSystemVolumeOnExit,
+                    (v) => p.copyWith(restoreSystemVolumeOnExit: v),
+                  ),
               ],
             ],
           ),
           SettingsSection(
             title: 'Hold to Speed',
             children: [
-              SettingsSwitchTile(
-                icon: Icons.fast_forward_outlined,
-                title: 'Hold-to-Speed',
-                subtitle: 'Long-press to temporarily boost playback speed',
-                value: prefs.enableHoldSpeed,
-                onChanged: (value) =>
-                    onChanged(prefs.copyWith(enableHoldSpeed: value)),
+              _switch(
+                Icons.fast_forward_outlined,
+                'Hold-to-Speed',
+                'Long-press to temporarily boost playback speed',
+                p.enableHoldSpeed,
+                (v) => p.copyWith(enableHoldSpeed: v),
               ),
-              if (prefs.enableHoldSpeed) ...[
+              if (p.enableHoldSpeed) ...[
                 SettingsDropdownTile<HoldSpeedZone>(
                   icon: Icons.crop_free_rounded,
                   title: 'Trigger Zone',
-                  value: prefs.holdSpeedZone,
-                  items: _menu(
-                    HoldSpeedZone.values,
-                    (value) => switch (value) {
-                      HoldSpeedZone.rightOnly => 'Right Side',
-                      HoldSpeedZone.leftAndRight => 'Left & Right',
-                      HoldSpeedZone.anywhere => 'Anywhere',
-                    },
-                  ),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(holdSpeedZone: value));
-                    }
+                  value: p.holdSpeedZone,
+                  items: const [
+                    DropdownMenuItem(
+                      value: HoldSpeedZone.rightOnly,
+                      child: Text('Right Side'),
+                    ),
+                    DropdownMenuItem(
+                      value: HoldSpeedZone.leftAndRight,
+                      child: Text('Left & Right'),
+                    ),
+                    DropdownMenuItem(
+                      value: HoldSpeedZone.anywhere,
+                      child: Text('Anywhere'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) onChanged(p.copyWith(holdSpeedZone: v));
                   },
                 ),
-                SettingsDropdownTile<double>(
+                _dropdown<double>(
                   icon: Icons.shutter_speed_rounded,
                   title: 'Default Hold Speed',
-                  value: _select(_holdSpeeds, prefs.defaultHoldSpeed, 2.0),
-                  items: _menu(_holdSpeeds, (value) => '${value}x'),
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(prefs.copyWith(defaultHoldSpeed: value));
-                    }
-                  },
+                  value: p.defaultHoldSpeed,
+                  options: _holdSpeeds,
+                  fallback: 2.0,
+                  label: _x,
+                  apply: (v) => p.copyWith(defaultHoldSpeed: v),
                 ),
-                SettingsSwitchTile(
-                  icon: Icons.unfold_more_rounded,
-                  title: 'Drag to Adjust Speed',
-                  subtitle: 'Slide up or down while holding to scrub speed',
-                  value: prefs.enableHoldSpeedDragAdjust,
-                  onChanged: (value) => onChanged(
-                    prefs.copyWith(enableHoldSpeedDragAdjust: value),
+                if (advanced) ...[
+                  _switch(
+                    Icons.unfold_more_rounded,
+                    'Drag to Adjust Speed',
+                    'Slide up or down while holding to change speed',
+                    p.enableHoldSpeedDragAdjust,
+                    (v) => p.copyWith(enableHoldSpeedDragAdjust: v),
                   ),
-                ),
-                if (prefs.enableHoldSpeedDragAdjust)
-                  SettingsDropdownTile<double>(
-                    icon: Icons.linear_scale_rounded,
-                    title: 'Speed Step',
-                    value: _select(_speedSteps, prefs.holdSpeedStep, 0.25),
-                    items: _menu(_speedSteps, (value) => '${value}x'),
-                    onChanged: (value) {
-                      if (value != null) {
-                        onChanged(prefs.copyWith(holdSpeedStep: value));
-                      }
-                    },
-                  ),
-                if (advanced && prefs.enableHoldSpeedDragAdjust)
-                  SettingsSliderTile(
-                    icon: Icons.speed_rounded,
-                    title: 'Speed Drag Sensitivity',
-                    subtitle: 'Less distance per step feels faster',
-                    value: prefs.holdSpeedSensitivity,
-                    min: 60,
-                    max: 200,
-                    divisions: 14,
-                    label: '${prefs.holdSpeedSensitivity.round()}px',
-                    onChanged: (value) =>
-                        onChanged(prefs.copyWith(holdSpeedSensitivity: value)),
-                  ),
+                  if (p.enableHoldSpeedDragAdjust)
+                    _dropdown<double>(
+                      icon: Icons.linear_scale_rounded,
+                      title: 'Speed Step',
+                      value: p.holdSpeedStep,
+                      options: _speedSteps,
+                      fallback: 0.25,
+                      label: _x,
+                      apply: (v) => p.copyWith(holdSpeedStep: v),
+                    ),
+                ],
               ],
             ],
           ),
-          if (advanced)
-            SettingsSection(
-              title: 'Zone Layout',
-              children: [
-                SettingsSliderTile(
-                  icon: Icons.vertical_align_top_rounded,
-                  title: 'Top Margin',
-                  subtitle: 'Keep gestures away from the top edge',
-                  value: prefs.topMargin,
-                  max: 0.25,
-                  divisions: 25,
-                  label: _percent(prefs.topMargin),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(topMargin: value)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onToggleAdvanced,
+                icon: Icon(
+                  advanced
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
                 ),
-                SettingsSliderTile(
-                  icon: Icons.vertical_align_bottom_rounded,
-                  title: 'Bottom Margin',
-                  subtitle: 'Keep gestures away from the bottom edge',
-                  value: prefs.bottomMargin,
-                  max: 0.25,
-                  divisions: 25,
-                  label: _percent(prefs.bottomMargin),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(bottomMargin: value)),
-                ),
-                SettingsSliderTile(
-                  icon: Icons.format_align_left_rounded,
-                  title: 'Left Margin',
-                  subtitle: 'Keep gestures away from the left edge',
-                  value: prefs.leftMargin,
-                  max: 0.25,
-                  divisions: 25,
-                  label: _percent(prefs.leftMargin),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(leftMargin: value)),
-                ),
-                SettingsSliderTile(
-                  icon: Icons.format_align_right_rounded,
-                  title: 'Right Margin',
-                  subtitle: 'Keep gestures away from the right edge',
-                  value: prefs.rightMargin,
-                  max: 0.25,
-                  divisions: 25,
-                  label: _percent(prefs.rightMargin),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(rightMargin: value)),
-                ),
-                SettingsSliderTile(
-                  icon: Icons.border_left_rounded,
-                  title: 'Left Zone Width',
-                  subtitle: 'How far the left swipe zone reaches',
-                  value: prefs.leftWidth,
-                  min: 0.1,
-                  max: 0.45,
-                  divisions: 14,
-                  label: _percent(prefs.leftWidth),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(leftWidth: value)),
-                ),
-                SettingsSliderTile(
-                  icon: Icons.border_right_rounded,
-                  title: 'Right Zone Width',
-                  subtitle: 'How far the right swipe zone reaches',
-                  value: prefs.rightWidth,
-                  min: 0.1,
-                  max: 0.45,
-                  divisions: 14,
-                  label: _percent(prefs.rightWidth),
-                  onChanged: (value) =>
-                      onChanged(prefs.copyWith(rightWidth: value)),
-                ),
-              ],
+                label: Text(advanced ? 'Hide fine tuning' : 'Show fine tuning'),
+              ),
             ),
+          ),
         ],
         SettingsSection(
           title: 'Reset',

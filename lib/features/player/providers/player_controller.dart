@@ -193,6 +193,8 @@ class PlayerController extends Notifier<PlayerState> {
         activeServer: state.activeServer,
         sourceInfo: _source?.sourceInfo,
         engine: _engine,
+        canCapture:
+            !state.isLoading && !_engine.isInSystemPip && !_engine.isInAppPip,
       ),
     );
 

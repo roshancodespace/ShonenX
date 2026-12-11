@@ -8,6 +8,7 @@
             "name": "shonenx",
             "request": "launch",
             "type": "dart",
+            "program": "lib/main.dart",
             "toolArgs": [
                 "--dart-define-from-file=keys.json"
             ]

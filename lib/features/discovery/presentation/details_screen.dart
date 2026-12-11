@@ -810,7 +810,7 @@ class _ContinueSplitButton extends StatelessWidget {
       label: label,
       icon: isManga ? Icons.menu_book_rounded : Icons.play_arrow_rounded,
       isLoading: isLoading,
-      size: AppButtonSize.medium,
+      size: AppButtonSize.small,
       variant: AppButtonVariant.primary,
       leadingTooltip: (!isManga && posMs > 0)
           ? 'Resume at ${_formatPosition(posMs)}'

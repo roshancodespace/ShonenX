@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
@@ -21,6 +23,7 @@ class ProgressContext {
   final VideoServer? activeServer;
   final SourceInfo? sourceInfo;
   final VideoEngine engine;
+  final bool canCapture;
 
   const ProgressContext({
     this.media,
@@ -28,6 +31,7 @@ class ProgressContext {
     this.activeServer,
     this.sourceInfo,
     required this.engine,
+    this.canCapture = true,
   });
 }
 
@@ -44,7 +48,7 @@ class ProgressTracker {
   // Cache thumbnail and refresh every 2 mins to avoid heavy screenshot captures
   String? _cachedThumbnail;
   DateTime? _lastThumbnailTime;
-  bool _initialCaptureDone = false;
+  int _thumbnailGeneration = 0;
   static const _thumbnailRefreshInterval = Duration(minutes: 2);
 
   ProgressTracker(this._ref);
@@ -84,9 +88,9 @@ class ProgressTracker {
   }
 
   void resetThumbnail() {
+    _thumbnailGeneration++;
     _cachedThumbnail = null;
     _lastThumbnailTime = null;
-    _initialCaptureDone = false;
   }
 
   // Quickly updates history and syncs tracking before player closes without thumbnail capture delay.
@@ -117,7 +121,9 @@ class ProgressTracker {
     required SourceInfo? sourceInfo,
     required VideoEngine engine,
   }) async {
-    await _captureThumbnail();
+    if (!engine.isInSystemPip && !engine.isInAppPip) {
+      await _captureThumbnail();
+    }
     await _saveCurrentProgress(
       skipCapture: true,
       ctx: ProgressContext(
@@ -158,10 +164,8 @@ class ProgressTracker {
     // Don't save if the player hasn't started playing yet
     if (position == Duration.zero || duration == Duration.zero) return;
 
-    // Capture thumbnail only when enough time has elapsed
-    if (!skipCapture && _shouldCaptureThumbnail) {
+    if (!skipCapture && context.canCapture && _shouldCaptureThumbnail) {
       await _captureThumbnail();
-      _initialCaptureDone = true;
     }
 
     final thumbnail = _cachedThumbnail ?? '';
@@ -205,21 +209,73 @@ class ProgressTracker {
   }
 
   bool get _shouldCaptureThumbnail {
-    if (!_initialCaptureDone) return true;
-    if (_lastThumbnailTime == null) return true;
-    return DateTime.now().difference(_lastThumbnailTime!) >=
-        _thumbnailRefreshInterval;
+    // Retry on every tick until we get one good frame.
+    if (_cachedThumbnail == null) return true;
+    final last = _lastThumbnailTime;
+    return last == null ||
+        DateTime.now().difference(last) >= _thumbnailRefreshInterval;
   }
 
-  Future<String?> _captureThumbnail() async {
-    if (_screenshotController == null) return _cachedThumbnail;
+  Future<bool> _captureThumbnail() async {
+    final controller = _screenshotController;
+    if (controller == null) return false;
+
+    final generation = _thumbnailGeneration;
     try {
-      final image = await _screenshotController!.capture(pixelRatio: 0.25);
-      if (image != null) {
-        _cachedThumbnail = base64Encode(image);
+      final image = await controller.capture(pixelRatio: 0.25);
+      // A blank/transparent frame (offstage, backgrounded or PiP) is worse
+      // than no thumbnail, so validate before caching it.
+      if (image == null || !(await _isUsableThumbnail(image))) {
         _lastThumbnailTime = DateTime.now();
+        return false;
       }
-    } catch (_) {}
-    return _cachedThumbnail;
+      if (generation != _thumbnailGeneration) return false; // episode changed
+      _cachedThumbnail = base64Encode(image);
+      _lastThumbnailTime = DateTime.now();
+      return true;
+    } catch (_) {
+      _lastThumbnailTime = DateTime.now();
+      return false;
+    }
+  }
+
+  /// Rejects captures that are blank, transparent or near-uniform (typical
+  /// when the video texture wasn't painted into the snapshot).
+  Future<bool> _isUsableThumbnail(Uint8List pngBytes) async {
+    if (pngBytes.lengthInBytes < 1024) return false;
+    try {
+      final codec = await ui.instantiateImageCodec(pngBytes, targetWidth: 64);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      codec.dispose();
+      if (data == null) return false;
+
+      final bytes = data.buffer.asUint8List();
+      final pixelCount = bytes.length ~/ 4;
+      if (pixelCount == 0) return false;
+      final step = (pixelCount / 2000).ceil().clamp(1, pixelCount).toInt();
+
+      var samples = 0;
+      var opaque = 0;
+      var minLuma = 255;
+      var maxLuma = 0;
+      for (var i = 0; i < pixelCount; i += step) {
+        samples++;
+        final o = i * 4;
+        if (bytes[o + 3] < 8) continue; // transparent
+        opaque++;
+        final luma =
+            (bytes[o] * 299 + bytes[o + 1] * 587 + bytes[o + 2] * 114) ~/ 1000;
+        if (luma < minLuma) minLuma = luma;
+        if (luma > maxLuma) maxLuma = luma;
+      }
+
+      if (samples == 0 || opaque * 20 < samples) return false; // < 5% opaque
+      return maxLuma - minLuma >= 6; // near-uniform = blank frame
+    } catch (_) {
+      return false;
+    }
   }
 }

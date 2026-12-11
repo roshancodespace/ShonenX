@@ -34,6 +34,7 @@ abstract class VideoEngine {
   // --- Picture-in-Picture ---
   ValueListenable<bool> get isInSystemPipNotifier;
   bool get isInSystemPip;
+  bool get isInAppPip;
   bool get isAutoSystemPipEnabled;
 
   Future<void> configurePip({required bool autoSystemPip});

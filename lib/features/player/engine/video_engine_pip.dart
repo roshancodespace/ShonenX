@@ -28,6 +28,9 @@ mixin VideoEnginePipMixin implements VideoEngine {
   bool get isInSystemPip => _isInSystemPipNotifier.value;
 
   @override
+  bool get isInAppPip => _inAppPipActive;
+
+  @override
   bool get isAutoSystemPipEnabled => _autoSystemPip;
 
   @protected

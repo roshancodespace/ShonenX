@@ -12,6 +12,7 @@ Future<void> runNavStartupTasks(
   WidgetRef ref, {
   required bool Function() isMounted,
 }) async {
+  if (!isMounted()) return;
   try {
     final config = await ref.read(remoteConfigStateProvider.future);
     if (config != null && !config.applicationEnabled) return;
@@ -27,16 +28,22 @@ Future<void> runNavStartupTasks(
     if (updatePrefs.autoCheckOnStartup) {
       final updateService = ref.read(updateServiceProvider);
       final release = await updateService.checkForUpdate();
-      if (release != null && navContext.mounted) {
+      if (release != null && isMounted() && navContext.mounted) {
         await UpdateUI.showReleaseUpdateSheet(
           navContext,
           release: release,
-          onDismiss: () => ref
-              .read(updatePrefsProvider.notifier)
-              .setLastDismissedReleaseId(release.id),
-          onDownload: () => ref
-              .read(updatePrefsProvider.notifier)
-              .setLastSeenReleaseId(release.id),
+          onDismiss: () {
+            if (!isMounted()) return;
+            ref
+                .read(updatePrefsProvider.notifier)
+                .setLastDismissedReleaseId(release.id);
+          },
+          onDownload: () {
+            if (!isMounted()) return;
+            ref
+                .read(updatePrefsProvider.notifier)
+                .setLastSeenReleaseId(release.id);
+          },
         );
       }
     }

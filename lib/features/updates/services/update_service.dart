@@ -60,28 +60,36 @@ class UpdatePrefsNotifier extends Notifier<UpdatePreferences> {
   }
 
   Future<void> setIncludePrerelease(bool value) async {
+    final requestRef = ref;
     await _prefs.setBool(_keyIncludePrerelease, value);
+    if (!requestRef.mounted) return;
     state = state.copyWith(includePrerelease: value, clearDismissed: true);
   }
 
   Future<void> setAutoCheckOnStartup(bool value) async {
+    final requestRef = ref;
     await _prefs.setBool(_keyAutoCheck, value);
+    if (!requestRef.mounted) return;
     state = state.copyWith(autoCheckOnStartup: value);
   }
 
   Future<void> setLastSeenReleaseId(int id) async {
+    final requestRef = ref;
     await _prefs.setInt(_keyLastSeenId, id);
+    if (!requestRef.mounted) return;
     state = state.copyWith(lastSeenReleaseId: id);
   }
 
   Future<void> setLastDismissedReleaseId(int id) async {
+    final requestRef = ref;
     await _prefs.setInt(_keyLastDismissedId, id);
+    if (!requestRef.mounted) return;
     state = state.copyWith(lastDismissedReleaseId: id);
   }
 }
 
 final updatePrefsProvider =
-    NotifierProvider.autoDispose<UpdatePrefsNotifier, UpdatePreferences>(
+    NotifierProvider<UpdatePrefsNotifier, UpdatePreferences>(
       UpdatePrefsNotifier.new,
     );
 
@@ -130,6 +138,7 @@ class UpdateService {
   }
 
   Future<GitHubRelease?> checkForUpdate({bool force = false}) async {
+    if (!_ref.mounted) return null;
     final repo = resolveRepo();
     if (repo.isEmpty) {
       _log.w('Release repo is not configured and no cached repo found.');
@@ -151,6 +160,7 @@ class UpdateService {
           'User-Agent': 'ShonenX-App',
         },
       );
+      if (!_ref.mounted) return null;
 
       if (response.statusCode != 200) {
         _log.w('Failed to fetch releases. Status code: ${response.statusCode}');
@@ -183,6 +193,7 @@ class UpdateService {
       final latestRelease = releases.first;
 
       final packageInfo = await PackageInfo.fromPlatform();
+      if (!_ref.mounted) return null;
       final currentVersionStr =
           '${packageInfo.version}+${packageInfo.buildNumber}';
       final currentVersion = AppVersion.parse(currentVersionStr);
@@ -268,7 +279,7 @@ class UpdateService {
   }
 }
 
-final updateServiceProvider = Provider.autoDispose<UpdateService>((ref) {
+final updateServiceProvider = Provider<UpdateService>((ref) {
   return UpdateService(ref);
 });
 

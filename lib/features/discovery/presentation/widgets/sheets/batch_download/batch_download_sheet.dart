@@ -455,6 +455,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       queuedTaskIds.clear();
     }
 
+    if (!mounted) return;
     setState(() {
       currentStep = BatchStep.queueing;
     });
@@ -462,7 +463,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
     final sorted = sortedSelected;
     final total = sorted.length;
     final prefs = await ref.read(downloadPrefsProvider.future);
+    if (!mounted || isQueueingCancelled) return;
     final sourceImpl = ref.read(animeSourceProvider(widget.source));
+    final httpClient = ref.read(httpClientProvider);
 
     final prefServerName = selectedServer?.name;
     final prefServerType = selectedServer?.type;
@@ -523,7 +526,6 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
         }
 
         final splitStreamsList = <VideoStream>[];
-        final httpClient = ref.read(httpClientProvider);
         for (final stream in streams) {
           splitStreamsList.add(stream);
           try {
@@ -617,6 +619,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           prefServerName: prefServerName,
         );
 
+        if (!mounted || isQueueingCancelled) return;
         if (use1DM) {
           oneDmUrls.add(extractedUrl);
           oneDmFileNames.add(fileName);
@@ -696,7 +699,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       }
     }
 
-    if (isQueueingCancelled) return;
+    if (!mounted || isQueueingCancelled) return;
 
     if (use1DM && oneDmUrls.isNotEmpty) {
       await OneDMService.instance.downloadBatch(

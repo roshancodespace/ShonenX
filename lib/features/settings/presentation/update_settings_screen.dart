@@ -35,12 +35,18 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
         await UpdateUI.showReleaseUpdateSheet(
           context,
           release: release,
-          onDismiss: () => ref
-              .read(updatePrefsProvider.notifier)
-              .setLastDismissedReleaseId(release.id),
-          onDownload: () => ref
-              .read(updatePrefsProvider.notifier)
-              .setLastSeenReleaseId(release.id),
+          onDismiss: () {
+            if (!mounted) return;
+            ref
+                .read(updatePrefsProvider.notifier)
+                .setLastDismissedReleaseId(release.id);
+          },
+          onDownload: () {
+            if (!mounted) return;
+            ref
+                .read(updatePrefsProvider.notifier)
+                .setLastSeenReleaseId(release.id);
+          },
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

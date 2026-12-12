@@ -54,7 +54,7 @@ Future<void> runNavStartupTasks(
   // 1.5 Check Runtime Update
   try {
     final updateVersion = await ref.read(runtimeUpdateProvider.future);
-    if (updateVersion != null && navContext.mounted) {
+    if (updateVersion != null && isMounted() && navContext.mounted) {
       await showRuntimeSetupSheet(
         navContext,
         ref,

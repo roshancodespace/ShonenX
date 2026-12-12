@@ -83,6 +83,7 @@ Future<String?> fetchLatestRuntimeHostTag() async {
 }
 
 final runtimeUpdateProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final prefs = ref.read(sharedPreferencesProvider);
   final service =
       ShonenXExtensionService.instance ??
       await ShonenXExtensionService.ensureInitialized();
@@ -92,7 +93,6 @@ final runtimeUpdateProvider = FutureProvider.autoDispose<String?>((ref) async {
   final latestTag = await fetchLatestRuntimeHostTag();
   if (latestTag == null) return null;
 
-  final prefs = ref.read(sharedPreferencesProvider);
   final installedTag = prefs.getString(kRuntimeHostVersionKey);
   if (installedTag == latestTag) return null;
   return latestTag;

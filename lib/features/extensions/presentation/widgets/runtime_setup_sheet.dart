@@ -9,6 +9,7 @@ import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
+import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
@@ -51,6 +52,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
   String? _latestVersion;
   String? _selectedVersion;
   List<RuntimeHostRelease> _releases = const [];
+  bool _isAvailable = false;
 
   @override
   void initState() {
@@ -91,6 +93,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     final avail = await jvm.isAvailable();
     if (mounted) {
       setState(() {
+        _isAvailable = avail;
         _checkingUpdate = true;
         _status = avail
             ? (_hasUpdate
@@ -220,6 +223,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       setState(() {
         _busy = false;
         _progress = null;
+        _isAvailable = true;
         if (installedTag != null) {
           _installedVersion = installedTag;
           _selectedVersion = installedTag;
@@ -234,6 +238,96 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
         _progress = null;
         _error = e.toString();
         _status = 'Setup failed';
+      });
+    }
+  }
+
+  Future<void> _removeRuntime() async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
+
+    final dependents = service.framework.enginesRequiringRuntime('jvm');
+    final engineNames = dependents.isEmpty
+        ? 'no engines'
+        : dependents.map((e) => e.displayName).join(', ');
+    final dependentIds = dependents.map((e) => e.id).toSet();
+    final installedCount = service.installedSources
+        .where((s) => dependentIds.contains(s.engineId))
+        .length;
+
+    final theme = Theme.of(context);
+    final confirmed = await AppDialog.show<bool>(
+      context: context,
+      title: 'Remove JVM Runtime?',
+      icon: Icon(
+        Icons.delete_forever_rounded,
+        color: theme.colorScheme.error,
+      ),
+      child: Text(
+        'This deletes the provisioned Java runtime and all extensions that '
+        'depend on it ($engineNames). '
+        '${installedCount > 0 ? '$installedCount installed extension(s) will be removed. ' : ''}'
+        'Repositories are kept, but extensions must be reinstalled after '
+        'setting the runtime up again.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Remove'),
+        ),
+      ],
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _error = null;
+      _status = 'Removing runtime and dependent extensions...';
+      _progress = null;
+    });
+
+    try {
+      final report = await service.removeRuntime('jvm');
+      await ref.read(sharedPreferencesProvider).remove(kRuntimeHostVersionKey);
+      ref
+          .read(enabledExtensionManagersProvider.notifier)
+          .disableAll(report.dependentEngineIds);
+      ref.invalidate(runtimeUpdateProvider);
+      ref.invalidate(jvmRuntimeReadyProvider);
+      ref.invalidateAllSources();
+
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _isAvailable = false;
+        _installedVersion = null;
+        _progress = null;
+        _status = report.runtimeRemoved
+            ? 'Runtime removed'
+            : 'Runtime partially removed';
+        if (report.hasWarnings) {
+          _error = report.warnings.join('\n');
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _progress = null;
+        _error = e.toString();
+        _status = 'Removal failed';
       });
     }
   }
@@ -468,6 +562,18 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
                   ? null
                   : () => _provisionAndInit(forceJre: false),
             ),
+          if (isSupported && _isAvailable) ...[
+            const SizedBox(height: 6),
+            Center(
+              child: AppButton(
+                label: 'Remove runtime & extensions',
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+                foregroundColor: cs.error,
+                onPressed: _busy ? null : _removeRuntime,
+              ),
+            ),
+          ],
         ],
       ),
     );

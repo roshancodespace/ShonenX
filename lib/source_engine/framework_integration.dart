@@ -207,6 +207,26 @@ class ShonenXExtensionService {
     await jvm.provision(force: force, onProgress: onProgress);
   }
 
+  /// Removes [runtimeId] and (by default) all extensions owned by engines that
+  /// depend on it. Keeps the framework service usable for a later re-setup.
+  Future<RuntimeRemovalReport> removeRuntime(
+    String runtimeId, {
+    bool removeDependentExtensions = true,
+  }) async {
+    final report = await framework.removeRuntime(
+      runtimeId,
+      removeDependentExtensions: removeDependentExtensions,
+    );
+    if (removeDependentExtensions) {
+      final removedEngines = report.dependentEngineIds.toSet();
+      _installedCache = _installedCache
+          .where((source) => !removedEngines.contains(source.engineId))
+          .toList();
+      _hasLoadedInstalled = true;
+    }
+    return report;
+  }
+
   /// Registers a repository URL for [engineId] and refreshes available extensions.
   Future<List<ExtensionSource>> addRepositoryAndRefresh({
     required String engineId,

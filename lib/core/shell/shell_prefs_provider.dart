@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
@@ -17,17 +18,53 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
   static const _primaryKey = 'shell_primary_bar';
   static const _secondaryKey = 'shell_secondary_bar';
 
+  static const _allKeys = <String>[
+    _layoutKey,
+    _styleKey,
+    _navLabelModeKey,
+    _indicatorStyleKey,
+    _hugCurveKey,
+    _branchesKey,
+    _hiddenNavKey,
+    _navOrderKey,
+    _primaryKey,
+    _secondaryKey,
+  ];
+
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
+
+  /// Preset that new users start from. Native desktop platforms use the
+  /// desktop preset; other platforms pick by viewport width (>= 900 uses the
+  /// desktop layout).
+  static ShellPreset get _defaultPreset {
+    final view = PlatformDispatcher.instance.implicitView;
+    final width = view == null || view.devicePixelRatio <= 0
+        ? 0.0
+        : view.physicalSize.width / view.devicePixelRatio;
+
+    final isDesktopPlatform =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+
+    return ShellPreset.defaultPreset(
+      isDesktop: isDesktopPlatform || width >= 900,
+    );
+  }
 
   @override
   ShellPrefs build() {
+    final defaults = _defaultPreset;
+    final needsSeed = _allKeys.any((key) => !_storage.containsKey(key));
+
     final layoutMode = ShellLayoutMode.values.firstWhere(
       (e) => e.name == _storage.getString(_layoutKey),
-      orElse: () => ShellLayoutMode.floating,
+      orElse: () => defaults.layoutMode,
     );
     final style = ShellStyle.values.firstWhere(
       (e) => e.name == _storage.getString(_styleKey),
-      orElse: () => ShellStyle.materialPill,
+      orElse: () => defaults.style,
     );
     final navLabelMode = ShellNavLabelMode.values.firstWhere(
       (e) => e.name == _storage.getString(_navLabelModeKey),
@@ -43,7 +80,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
     );
     final rawBranches = _storage.getStringList(_branchesKey);
     final branches = rawBranches == null
-        ? const {0, 1, 2}
+        ? defaults.secondaryBranches
         : rawBranches.map(int.tryParse).whereType<int>().toSet();
 
     final rawHiddenNav = _storage.getStringList(_hiddenNavKey);
@@ -66,10 +103,10 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
 
     final primary =
         ShellBarConfig.decode(_storage.getString(_primaryKey)) ??
-        ShellPrefs.defaultPrimaryBar;
+        defaults.primaryBar;
     var secondary =
         ShellBarConfig.decode(_storage.getString(_secondaryKey)) ??
-        ShellPrefs.defaultSecondaryBar;
+        defaults.secondaryBar;
 
     if (primary.enabled &&
         secondary.enabled &&
@@ -82,7 +119,7 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       );
     }
 
-    return ShellPrefs(
+    final resolved = ShellPrefs(
       layoutMode: layoutMode,
       style: style,
       navLabelMode: navLabelMode,
@@ -94,29 +131,36 @@ class ShellPrefsNotifier extends Notifier<ShellPrefs> {
       primaryBar: primary,
       secondaryBar: secondary,
     );
+
+    if (needsSeed) _persist(resolved);
+    return resolved;
   }
 
   void restore(ShellPrefs prev) {
-    _storage.setString(_layoutKey, prev.layoutMode.name);
-    _storage.setString(_styleKey, prev.style.name);
-    _storage.setString(_navLabelModeKey, prev.navLabelMode.name);
-    _storage.setString(_indicatorStyleKey, prev.indicatorStyle.name);
-    _storage.setDouble(_hugCurveKey, prev.hugCurveRadius);
+    _persist(prev);
+    state = prev;
+  }
+
+  void _persist(ShellPrefs prefs) {
+    _storage.setString(_layoutKey, prefs.layoutMode.name);
+    _storage.setString(_styleKey, prefs.style.name);
+    _storage.setString(_navLabelModeKey, prefs.navLabelMode.name);
+    _storage.setString(_indicatorStyleKey, prefs.indicatorStyle.name);
+    _storage.setDouble(_hugCurveKey, prefs.hugCurveRadius);
     _storage.setStringList(
       _branchesKey,
-      prev.secondaryBranches.map((e) => e.toString()).toList(),
+      prefs.secondaryBranches.map((e) => e.toString()).toList(),
     );
     _storage.setStringList(
       _hiddenNavKey,
-      prev.hiddenNavBranches.map((e) => e.toString()).toList(),
+      prefs.hiddenNavBranches.map((e) => e.toString()).toList(),
     );
     _storage.setStringList(
       _navOrderKey,
-      prev.navOrder.map((e) => e.toString()).toList(),
+      prefs.navOrder.map((e) => e.toString()).toList(),
     );
-    _storage.setString(_primaryKey, prev.primaryBar.encode());
-    _storage.setString(_secondaryKey, prev.secondaryBar.encode());
-    state = prev;
+    _storage.setString(_primaryKey, prefs.primaryBar.encode());
+    _storage.setString(_secondaryKey, prefs.secondaryBar.encode());
   }
 
   String exportJson() => const JsonEncoder.withIndent('  ').convert(state.toJson());

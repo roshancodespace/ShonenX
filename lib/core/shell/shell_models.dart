@@ -534,6 +534,9 @@ class ShellPreset {
   static List<ShellPreset> forWidth(double width) =>
       width >= 900 ? desktopPresets : mobilePresets;
 
+  static ShellPreset defaultPreset({required bool isDesktop}) =>
+      isDesktop ? desktopPresets.first : mobilePresets.first;
+
   static const List<ShellPreset> mobilePresets = [
     ShellPreset(
       id: 'mobile_default',

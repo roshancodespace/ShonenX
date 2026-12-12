@@ -1,25 +1,14 @@
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
-
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode/discovery_sources_tab.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode/discovery_tracker_tab.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
-import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/shared/models/ui_style_enums.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/selection_card_group.dart';
-import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
-class DiscoveryModeSheet extends ConsumerStatefulWidget {
+class DiscoveryModeSheet extends ConsumerWidget {
   const DiscoveryModeSheet({super.key});
 
   static Future<T?> show<T>(BuildContext context) {
@@ -34,29 +23,41 @@ class DiscoveryModeSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<DiscoveryModeSheet> createState() => _DiscoveryModeSheetState();
-}
-
-class _DiscoveryModeSheetState extends ConsumerState<DiscoveryModeSheet> {
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(
+      discoveryPrefsProvider.select((prefs) => prefs.mode),
+    );
+    final showSources = mode == MetadataMode.source;
 
     return AppBottomSheet(
       title: 'Discovery Mode',
+      footer: Row(
+        children: [
+          if (showSources) ...[
+            Expanded(
+              child: AppButton(
+                label: 'Manage',
+                icon: Icons.extension_rounded,
+                variant: AppButtonVariant.tonal,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  context.pushSettingsExtensions();
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: AppButton(
+              label: 'Done',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,474 +77,18 @@ class _DiscoveryModeSheetState extends ConsumerState<DiscoveryModeSheet> {
                   icon: Icon(Icons.extension_rounded),
                 ),
               ],
-              selected: {prefs.mode},
+              selected: {mode},
               onSelectionChanged: (value) {
                 ref.read(discoveryPrefsProvider.notifier).setMode(value.first);
               },
             ),
             const SizedBox(height: 16),
-
-            if (prefs.mode == MetadataMode.source)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16.0),
-                child: AppSearchBar(
-                  controller: _searchController,
-                  autofocus: false,
-                  hintText: 'Search sources...',
-                  leading: Icon(Icons.search_rounded, color: cs.primary),
-                  onBackPressed: () => Navigator.of(context).pop(),
-                  onClearPressed: () => setState(() {
-                    _searchQuery = '';
-                    _searchController.clear();
-                  }),
-                  onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                ),
-              ),
-
-            AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutQuart,
-              alignment: Alignment.topCenter,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: prefs.mode == MetadataMode.tracker
-                    ? const _TrackerConfig(key: ValueKey('tracker'))
-                    : _SourceConfig(
-                        key: const ValueKey('source'),
-                        activeSources: prefs.activeSources,
-                        searchQuery: _searchQuery,
-                      ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (prefs.mode == MetadataMode.source)
-              AppButtonGroup<String>(
-                expandSegments: true,
-                segments: const [
-                  ButtonSegment(
-                    value: 'manage',
-                    icon: Icon(Icons.extension_rounded, size: 18),
-                    label: Text('Manage'),
-                  ),
-                  ButtonSegment(
-                    value: 'done',
-                    icon: Icon(Icons.check_rounded, size: 18),
-                    label: Text('Done'),
-                  ),
-                ],
-                selected: const {'done'},
-                onSelectionChanged: (set) {
-                  final action = set.first;
-                  context.pop();
-                  if (action == 'manage') {
-                    context.pushSettingsExtensions();
-                  }
-                },
-              )
+            if (showSources)
+              const DiscoverySourcesTab()
             else
-              AppButton(
-                label: 'Done',
-                isExpanded: true,
-                onPressed: context.pop,
-              ),
+              const DiscoveryTrackerTab(),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TrackerConfig extends ConsumerWidget {
-  const _TrackerConfig({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cs = Theme.of(context).colorScheme;
-
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final targetId = prefs.metadataTrackerId;
-
-    final primaryTracker = ref.watch(primaryTrackerProvider);
-    final isLocalPrimary = primaryTracker.type == TrackerType.local;
-    final autoTrackerType = isLocalPrimary
-        ? TrackerType.anilist
-        : primaryTracker.type;
-    final trackers = ref
-        .watch(availableTrackersProvider)
-        .whereType<RemoteTracker>()
-        .toList();
-
-    return SelectionCardGroup(
-      title: 'METADATA TRACKER',
-      subtitle:
-          'Select the source for trending feeds, search results, and metadata.',
-      children: [
-        SelectionCardTile(
-          isSelected: targetId == null,
-          title: 'Auto (${autoTrackerType.displayName})',
-          subtitle: isLocalPrimary
-              ? 'Local tracker defaults to ${autoTrackerType.displayName} for metadata'
-              : 'Matches your primary tracker',
-          leading: Icon(
-            Icons.sync_rounded,
-            size: 24,
-            color: targetId == null ? cs.primary : cs.onSurfaceVariant,
-          ),
-          showDivider: trackers.isNotEmpty,
-          onTap: () => ref
-              .read(discoveryPrefsProvider.notifier)
-              .setMetadataTrackerId(null),
-        ),
-        ...trackers.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final tracker = entry.value;
-          final isLast = idx == trackers.length - 1;
-          final isSelected = tracker.type.id == targetId;
-
-          return SelectionCardTile(
-            isSelected: isSelected,
-            title: tracker.type.displayName,
-            subtitle: 'Use specific tracker metadata',
-            leading: tracker.type.getIconWidget(
-              size: 24,
-              color: isSelected
-                  ? cs.primary
-                  : cs.onSurfaceVariant.withValues(alpha: 0.7),
-            ),
-            showDivider: !isLast,
-            onTap: () => ref
-                .read(discoveryPrefsProvider.notifier)
-                .setMetadataTrackerId(tracker.type.id),
-          );
-        }),
-      ],
-    );
-  }
-}
-
-class _SourceConfig extends ConsumerWidget {
-  const _SourceConfig({
-    super.key,
-    required this.activeSources,
-    this.searchQuery = '',
-  });
-
-  final List<String> activeSources;
-  final String searchQuery;
-
-  Widget _buildSourceGroup({
-    required BuildContext context,
-    required List<SourceInfo> sources,
-    required WidgetRef ref,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return SelectionCardGroup(
-      children: sources.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final source = entry.value;
-        final isLast = idx == sources.length - 1;
-        final isActive = activeSources.contains(source.id);
-
-        return SelectionCardTile(
-          isSelected: isActive,
-          title: source.name,
-          subtitle: source.type == SourceType.inbuilt
-              ? 'Built-in source'
-              : 'Extension',
-          leading: source.iconUrl != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                    GlobalUI.uiRoundness * 0.5,
-                  ),
-                  child: SmartImage(
-                    imageUrl: source.iconUrl!,
-                    width: 28,
-                    height: 28,
-                    fit: BoxFit.cover,
-                  ),
-                )
-              : Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? cs.primaryContainer
-                        : cs.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(
-                      GlobalUI.uiRoundness * 0.5,
-                    ),
-                  ),
-                  child: Icon(
-                    source.type == SourceType.inbuilt
-                        ? Icons.home_rounded
-                        : Icons.code_rounded,
-                    size: 16,
-                    color: isActive ? cs.primary : cs.onSurfaceVariant,
-                  ),
-                ),
-          showDivider: !isLast,
-          onTap: () {
-            ref.read(discoveryPrefsProvider.notifier).toggleSource(source.id);
-          },
-        );
-      }).toList(),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ref
-            .watch(allAvailableSourcesProvider)
-            .when(
-              data: (sources) {
-                if (sources.isEmpty) {
-                  return const _EmptySourcesState();
-                }
-
-                final filteredSources = sources
-                    .where(
-                      (s) =>
-                          searchQuery.isEmpty ||
-                          s.name.toLowerCase().contains(
-                            searchQuery.toLowerCase(),
-                          ),
-                    )
-                    .toList();
-
-                final animeSources = filteredSources
-                    .where((s) => s.mediaType == MediaType.ANIME)
-                    .toList();
-                final mangaSources = filteredSources
-                    .where((s) => s.mediaType == MediaType.MANGA)
-                    .toList();
-
-                if (animeSources.isEmpty &&
-                    mangaSources.isEmpty &&
-                    searchQuery.isNotEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32.0),
-                    child: Center(
-                      child: Text(
-                        'No sources matching "$searchQuery"',
-                        style: TextStyle(color: cs.onSurfaceVariant),
-                      ),
-                    ),
-                  );
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (animeSources.isNotEmpty) ...[
-                      _CollapsibleSourceGroup(
-                        title: 'ANIME SOURCES',
-                        forceExpand: searchQuery.isNotEmpty,
-                        activeCount: animeSources
-                            .where((s) => activeSources.contains(s.id))
-                            .length,
-                        totalCount: animeSources.length,
-                        child: _buildSourceGroup(
-                          context: context,
-                          sources: animeSources,
-                          ref: ref,
-                        ),
-                      ),
-                    ],
-                    if (mangaSources.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _CollapsibleSourceGroup(
-                        title: 'MANGA SOURCES',
-                        forceExpand: searchQuery.isNotEmpty,
-                        activeCount: mangaSources
-                            .where((s) => activeSources.contains(s.id))
-                            .length,
-                        totalCount: mangaSources.length,
-                        child: _buildSourceGroup(
-                          context: context,
-                          sources: mangaSources,
-                          ref: ref,
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              },
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: AppProgressIndicator(type: AppProgressType.circular),
-                ),
-              ),
-              error: (e, _) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text(
-                    'Failed to load sources\n$e',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cs.error),
-                  ),
-                ),
-              ),
-            ),
-      ],
-    );
-  }
-}
-
-class _CollapsibleSourceGroup extends StatefulWidget {
-  final String title;
-  final Widget child;
-  final bool forceExpand;
-  final int activeCount;
-  final int totalCount;
-
-  const _CollapsibleSourceGroup({
-    required this.title,
-    required this.child,
-    this.forceExpand = false,
-    required this.activeCount,
-    required this.totalCount,
-  });
-
-  @override
-  State<_CollapsibleSourceGroup> createState() =>
-      _CollapsibleSourceGroupState();
-}
-
-class _CollapsibleSourceGroupState extends State<_CollapsibleSourceGroup> {
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final expanded = widget.forceExpand || _isExpanded;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () {
-            setState(() {
-              _isExpanded = !_isExpanded;
-            });
-          },
-          borderRadius: BorderRadius.circular(GlobalUI.uiRoundness * 0.7),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Row(
-              children: [
-                Text(
-                  widget.title,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: cs.primary,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer,
-                    borderRadius: BorderRadius.circular(
-                      GlobalUI.uiRoundness * 0.5,
-                    ),
-                  ),
-                  child: Text(
-                    '${widget.activeCount}/${widget.totalCount}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: cs.onPrimaryContainer,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Icon(
-                  expanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
-                  color: cs.primary,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutQuart,
-          child: expanded
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
-                  child: widget.child,
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmptySourcesState extends StatelessWidget {
-  const _EmptySourcesState();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.5),
-          style: BorderStyle.solid,
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.extension_off_rounded, size: 48, color: cs.outline),
-          const SizedBox(height: 16),
-          Text(
-            'No sources available',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'You haven\'t installed any extensions yet. Head over to the extensions page to add some!',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          AppButton(
-            label: 'Manage Extensions',
-            icon: Icons.extension_rounded,
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.push('/settings/extensions');
-            },
-          ),
-        ],
       ),
     );
   }

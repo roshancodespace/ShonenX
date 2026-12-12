@@ -259,6 +259,9 @@ class MediaExternalIds {
 class UnifiedMedia {
   final String id;
   final MediaType type;
+
+  /// The source supplies a playback category but no specific media type.
+  final bool needsTypeSelection;
   final String? sourceId;
   final String? sourceName;
   final String? providerId;
@@ -300,6 +303,7 @@ class UnifiedMedia {
   UnifiedMedia({
     required this.id,
     required this.type,
+    this.needsTypeSelection = false,
     this.sourceId,
     this.sourceName,
     this.url,
@@ -388,12 +392,15 @@ class MediaTag {
 }
 
 extension UnifiedMediaX on UnifiedMedia {
-  UnifiedMedia merge(UnifiedMedia? other) {
+  UnifiedMedia withType(MediaType type) => merge(this, type: type);
+
+  UnifiedMedia merge(UnifiedMedia? other, {MediaType? type}) {
     if (other == null) return this;
 
     return UnifiedMedia(
       id: other.id.isNotEmpty ? other.id : id,
-      type: other.type,
+      type: type ?? other.type,
+      needsTypeSelection: type == null && other.needsTypeSelection,
 
       sourceId: other.sourceId ?? sourceId,
       sourceName: other.sourceName ?? sourceName,

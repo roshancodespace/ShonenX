@@ -8,6 +8,7 @@ import 'package:shonenx/core/shell/app_shell.dart';
 import 'package:shonenx/core/shell/shell_customizer_screen.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/presentation/details_screen.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_media_type_gate.dart';
 import 'package:shonenx/features/onboarding/onboarding_screen.dart';
 import 'package:shonenx/features/discovery/presentation/home_screen.dart';
 import 'package:shonenx/features/settings/presentation/discord_settings_screen.dart';
@@ -218,13 +219,27 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
             media = state.extra as UnifiedMedia;
           }
 
-          return DetailsScreen(
-            media: media,
-            mediaType: mediaType,
+          Widget details(
+            UnifiedMedia resolvedMedia, [
+            VoidCallback? onChangeMediaType,
+          ]) => DetailsScreen(
+            media: resolvedMedia,
+            mediaType: media.needsTypeSelection
+                ? resolvedMedia.type
+                : mediaType,
             tag: tag ?? 'details',
             initialTabIndex: initialTabIndex,
             autoPlayMode: autoPlayMode,
+            onChangeMediaType: onChangeMediaType,
           );
+          if (media.needsTypeSelection) {
+            return SourceMediaTypeGate(
+              key: ValueKey((media.sourceId, media.providerId ?? media.id)),
+              media: media,
+              builder: details,
+            );
+          }
+          return details(media);
         },
       ),
       GoRoute(

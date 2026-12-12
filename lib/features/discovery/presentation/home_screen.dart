@@ -164,12 +164,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (hasSourceSections) {
                     return const SliverToBoxAdapter(child: SizedBox.shrink());
                   }
-                  final availableSources =
-                      ref.watch(allAvailableSourcesProvider).value ?? [];
-                  final hasValidActiveSource = availableSources.any(
-                    (s) => discPrefs.activeSources.contains(s.id),
-                  );
-                  if (hasValidActiveSource) {
+                  final isLoadingSources =
+                      ref.watch(allAvailableSourcesProvider).isLoading;
+                  if (discPrefs.activeSources.isNotEmpty && isLoadingSources) {
                     return const SliverFillRemaining(
                       hasScrollBody: false,
                       child: Center(

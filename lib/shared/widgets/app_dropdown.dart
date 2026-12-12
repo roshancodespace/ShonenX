@@ -13,6 +13,8 @@ class AppDropdown<T> extends ConsumerStatefulWidget {
   final String hint;
   final bool isExpanded;
   final bool compact;
+  final IconData? leadingIcon;
+  final bool highlighted;
   final Widget? customTrigger;
   final bool openOnTap;
   final ValueChanged<bool>? onMenuStateChanged;
@@ -26,6 +28,8 @@ class AppDropdown<T> extends ConsumerStatefulWidget {
     this.hint = 'Choose an option',
     this.isExpanded = false,
     this.compact = false,
+    this.leadingIcon,
+    this.highlighted = false,
     this.customTrigger,
     this.openOnTap = true,
     this.onMenuStateChanged,
@@ -35,6 +39,54 @@ class AppDropdown<T> extends ConsumerStatefulWidget {
   AppDropdownState<T> createState() => AppDropdownState<T>();
 }
 
+class _Look {
+  const _Look(this.expressive);
+
+  final bool expressive;
+
+  double get menuRadius => expressive ? 22 : 12;
+  double get menuPadding => expressive ? 6 : 4;
+  double get triggerRadius => expressive ? 24 : 12;
+  double get itemGap => expressive ? 3 : 0;
+  double get itemInset => expressive ? 12 : 8;
+}
+
+class _MenuEntrance extends StatelessWidget {
+  const _MenuEntrance({
+    required this.index,
+    required this.enabled,
+    required this.child,
+  });
+
+  final int index;
+  final bool enabled;
+  final Widget child;
+
+  static const _baseMs = 170;
+  static const _staggerMs = 22;
+  static const _maxStaggered = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    final delay = math.min(index, _maxStaggered) * _staggerMs;
+    final total = _baseMs + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 8),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
   final _controller = MenuController();
   final _selectedItemKey = GlobalKey();
@@ -42,9 +94,9 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
 
   bool get isOpen => _controller.isOpen;
   bool get _enabled => widget.onChanged != null && widget.items.isNotEmpty;
-  Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : const Duration(milliseconds: 180);
+  bool get _animate => !MediaQuery.disableAnimationsOf(context);
+  Duration get _motionDuration =>
+      _animate ? const Duration(milliseconds: 180) : Duration.zero;
 
   @override
   void didUpdateWidget(AppDropdown<T> oldWidget) {
@@ -57,47 +109,56 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
   }
 
   void openMenu() {
-    if (_enabled && !isOpen) _controller.open();
+    if (!_enabled || isOpen) return;
+    final width = context.size?.width ?? 0;
+    if (width != _triggerWidth) setState(() => _triggerWidth = width);
+    _controller.open();
   }
 
   Future<void> closeMenu() async => _controller.close();
 
-  void _toggleMenu() {
-    if (isOpen) {
-      _controller.close();
-    } else {
-      openMenu();
-    }
-  }
+  void _toggleMenu() => isOpen ? _controller.close() : openMenu();
 
   void _onOpen() {
-    setState(() => _triggerWidth = context.size?.width ?? 0);
+    setState(() {});
     widget.onMenuStateChanged?.call(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !isOpen) return;
       final item = _selectedItemKey.currentContext;
-      if (mounted && isOpen && item != null) {
-        Scrollable.ensureVisible(item, alignment: 0.5);
+      if (item == null) return;
+      final menuScroll = Scrollable.maybeOf(item);
+      final itemRenderObject = item.findRenderObject();
+      if (menuScroll != null && itemRenderObject != null) {
+        // Keep the reveal inside the menu, even when the trigger is in a tab.
+        menuScroll.position.ensureVisible(itemRenderObject, alignment: 0.5);
       }
     });
   }
 
   void _onClose() {
-    setState(() {});
+    if (mounted) setState(() {});
     widget.onMenuStateChanged?.call(false);
+  }
+
+  void _select(DropdownMenuItem<T> item) {
+    item.onTap?.call();
+    widget.onChanged?.call(item.value);
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isExpressive =
-        ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
-        SettingsStyle.expressive;
+    final look = _Look(
+      ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
+          SettingsStyle.expressive,
+    );
     final selectedIndex = widget.items.indexWhere(
       (i) => i.value == widget.value,
     );
     final screen = MediaQuery.sizeOf(context);
     final maxWidth = math.max(0.0, screen.width - 24);
     final minWidth = math.min(maxWidth, math.max(160.0, _triggerWidth));
+    final animate = _animate;
 
     return PopScope(
       canPop: !isOpen,
@@ -118,68 +179,67 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
           maximumSize: WidgetStatePropertyAll(
             Size(maxWidth, screen.height * 0.6),
           ),
-          padding: WidgetStatePropertyAll(EdgeInsets.all(isExpressive ? 6 : 4)),
+          padding: WidgetStatePropertyAll(EdgeInsets.all(look.menuPadding)),
           backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+          elevation: const WidgetStatePropertyAll(3),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(isExpressive ? 22 : 12),
+              borderRadius: BorderRadius.circular(look.menuRadius),
               side: BorderSide(
                 color: cs.outlineVariant.withValues(alpha: 0.25),
               ),
             ),
           ),
         ),
-        menuChildren: [
-          for (var i = 0; i < widget.items.length; i++) ...[
-            if (i > 0 && isExpressive) const SizedBox(height: 3),
-            _buildItem(cs, i, selectedIndex, isExpressive, minWidth),
-          ],
-        ],
-        child: _buildTrigger(cs, isExpressive, selectedIndex),
+        menuChildren: List.generate(widget.items.length * 2 - 1, (n) {
+          if (n.isOdd) return SizedBox(height: look.itemGap);
+          final i = n ~/ 2;
+          return _MenuEntrance(
+            index: i,
+            enabled: animate,
+            child: _buildItem(cs, look, i, selectedIndex, minWidth),
+          );
+        }),
+        child: _buildTrigger(cs, look, selectedIndex),
       ),
     );
   }
 
   Widget _buildItem(
     ColorScheme cs,
+    _Look look,
     int index,
     int selectedIndex,
-    bool isExpressive,
     double minWidth,
   ) {
     final item = widget.items[index];
     final isSelected = index == selectedIndex;
-    final radius = isExpressive
+    final radius = look.expressive
         ? AppCardPosition.at(
             index,
             widget.items.length,
           ).radiusFor(outer: 16, inner: 6)
         : BorderRadius.circular(8);
+
+    final Color background = isSelected
+        ? cs.primaryContainer.withValues(alpha: look.expressive ? 1 : 0.65)
+        : look.expressive
+        ? cs.surfaceContainer
+        : Colors.transparent;
+
     return Semantics(
       key: isSelected ? _selectedItemKey : null,
       selected: isSelected,
       child: MenuItemButton(
-        onPressed: item.enabled
-            ? () {
-                item.onTap?.call();
-                widget.onChanged?.call(item.value);
-              }
-            : null,
+        onPressed: item.enabled ? () => _select(item) : null,
         trailingIcon: isSelected
             ? const Icon(Icons.check_rounded, size: 17)
             : null,
         style: MenuItemButton.styleFrom(
           shape: RoundedRectangleBorder(borderRadius: radius),
-          minimumSize: Size(
-            math.max(0, minWidth - (isExpressive ? 12 : 8)),
-            44,
-          ),
+          minimumSize: Size(math.max(0, minWidth - look.itemInset), 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          backgroundColor: isSelected
-              ? cs.primaryContainer.withValues(alpha: isExpressive ? 1 : 0.65)
-              : isExpressive
-              ? cs.surfaceContainer
-              : Colors.transparent,
+          backgroundColor: background,
           foregroundColor: isSelected ? cs.onPrimaryContainer : cs.onSurface,
           textStyle: TextStyle(
             fontSize: 14,
@@ -195,70 +255,100 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
     );
   }
 
-  Widget _buildTrigger(ColorScheme cs, bool isExpressive, int selectedIndex) {
+  Widget _buildTrigger(ColorScheme cs, _Look look, int selectedIndex) {
     final custom = widget.customTrigger;
     if (custom != null) {
       if (!widget.openOnTap) return custom;
-      return InkWell(
-        onTap: _enabled ? _toggleMenu : null,
-        borderRadius: BorderRadius.circular(999),
-        child: custom,
+      return Semantics(
+        button: true,
+        enabled: _enabled,
+        expanded: isOpen,
+        child: InkWell(
+          onTap: _enabled ? _toggleMenu : null,
+          borderRadius: BorderRadius.circular(999),
+          child: custom,
+        ),
       );
     }
 
-    final radius = BorderRadius.circular(isExpressive ? 24.0 : 12.0);
-    final restingSide = isExpressive
+    final radius = BorderRadius.circular(look.triggerRadius);
+    final side = isOpen
+        ? BorderSide(color: cs.primary.withValues(alpha: 0.7), width: 1.5)
+        : look.expressive
         ? BorderSide.none
         : BorderSide(color: cs.outlineVariant.withValues(alpha: 0.3));
-    final openSide = BorderSide(
-      color: cs.primary.withValues(alpha: 0.7),
-      width: 1.5,
-    );
-
-    final iconSize = widget.compact ? 16.0 : 20.0;
     final label = _buildSelectedDisplay(cs, selectedIndex);
+    final icon = widget.leadingIcon;
+    final iconSize = widget.compact ? 16.0 : 20.0;
 
-    return AnimatedOpacity(
-      opacity: _enabled ? 1.0 : 0.55,
-      duration: _motionDuration,
-      child: AnimatedSize(
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      expanded: isOpen,
+      child: AnimatedOpacity(
+        opacity: _enabled ? 1.0 : 0.55,
         duration: _motionDuration,
-        curve: Curves.easeOutCubic,
-        alignment: AlignmentDirectional.centerStart,
-        child: Material(
-          color: cs.surfaceContainerHighest,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: isOpen ? openSide : restingSide,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: _enabled ? _toggleMenu : null,
-            borderRadius: radius,
-            child: Padding(
-              padding: widget.compact
-                  ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
-                  : const EdgeInsets.fromLTRB(16, 11, 12, 11),
-              child: Row(
-                mainAxisSize: widget.isExpanded
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
-                children: [
-                  if (widget.isExpanded)
-                    Expanded(child: label)
-                  else
-                    Flexible(child: label),
-                  SizedBox(width: widget.compact ? 4 : 8),
-                  AnimatedRotation(
-                    turns: isOpen ? 0.5 : 0,
-                    duration: _motionDuration,
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: iconSize,
-                      color: isOpen ? cs.primary : cs.onSurfaceVariant,
-                    ),
+        child: AnimatedSize(
+          duration: _motionDuration,
+          curve: Curves.easeOutCubic,
+          alignment: AlignmentDirectional.centerStart,
+          child: AnimatedContainer(
+            duration: _motionDuration,
+            curve: Curves.easeOutCubic,
+            decoration: ShapeDecoration(
+              color: widget.highlighted
+                  ? cs.secondaryContainer
+                  : cs.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(borderRadius: radius, side: side),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(borderRadius: radius),
+              child: InkWell(
+                onTap: _enabled ? _toggleMenu : null,
+                borderRadius: radius,
+                child: Padding(
+                  padding: widget.compact
+                      ? const EdgeInsets.fromLTRB(11, 6, 8, 6)
+                      : const EdgeInsets.fromLTRB(16, 11, 12, 11),
+                  child: Row(
+                    mainAxisSize: widget.isExpanded
+                        ? MainAxisSize.max
+                        : MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(
+                          icon,
+                          size: iconSize,
+                          color: widget.highlighted
+                              ? cs.onSecondaryContainer
+                              : cs.primary,
+                        ),
+                        SizedBox(width: widget.compact ? 6 : 8),
+                      ],
+                      if (widget.isExpanded)
+                        Expanded(child: label)
+                      else
+                        Flexible(child: label),
+                      SizedBox(width: widget.compact ? 4 : 8),
+                      AnimatedRotation(
+                        turns: isOpen ? 0.5 : 0,
+                        duration: _motionDuration,
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: iconSize,
+                          color: isOpen
+                              ? cs.primary
+                              : widget.highlighted
+                              ? cs.onSecondaryContainer
+                              : cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -284,7 +374,9 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: cs.onSurface,
+                  color: widget.highlighted
+                      ? cs.onSecondaryContainer
+                      : cs.onSurface,
                   fontSize: fontSize,
                   fontWeight: FontWeight.w600,
                 ),

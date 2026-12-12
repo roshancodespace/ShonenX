@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -5,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -14,6 +17,8 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
+import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -26,43 +31,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
-enum OfflineMediaType { anime, manga }
-
-enum _OfflineFilter { all, anime, manga }
-
-sealed class OfflineItem {
-  final String name;
-  final OfflineMediaType mediaType;
-  const OfflineItem(this.name, this.mediaType);
-}
-
-class OfflineFile extends OfflineItem {
-  final FileSystemEntity entity;
-  final int sizeBytes;
-  final String? parentTitle;
-  const OfflineFile(
-    super.name,
-    super.mediaType,
-    this.entity,
-    this.sizeBytes, {
-    this.parentTitle,
-  });
-
-  File? get file => entity is File ? entity as File : null;
-}
-
-class OfflineFolder extends OfflineItem {
-  final Directory directory;
-  final List<OfflineFile> files;
-  final int totalSizeBytes;
-  const OfflineFolder(
-    super.name,
-    super.mediaType,
-    this.directory,
-    this.files,
-    this.totalSizeBytes,
-  );
-}
+enum _OfflineFilter { all, video, manga }
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -76,51 +45,24 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tasksAsync = ref.watch(downloadTasksProvider);
-    final managerAsync = ref.watch(downloadManagerProvider);
-
-    final tasks = tasksAsync.value ?? const <DownloadTask>[];
-    final hasActive = tasks.any(
-      (t) =>
-          t.status == DownloadStatus.downloading ||
-          t.status == DownloadStatus.pending,
+    final isOffline = _selectedTab == 1;
+    final managerReady = ref.watch(
+      downloadManagerProvider.select((state) => state.hasValue),
     );
-    final hasUnfinished = tasks.any(
-      (t) => t.status != DownloadStatus.completed,
-    );
-    final hasCompleted = tasks.any((t) => t.status == DownloadStatus.completed);
-    final notifier = ref.read(downloadManagerProvider.notifier);
-    final queueActions = [
-      if (hasActive)
-        AppActionItem(
-          icon: Icons.pause_rounded,
-          tooltip: 'Pause All',
-          onTap: notifier.pauseAllDownloads,
-        ),
-      if (hasUnfinished)
-        AppActionItem(
-          icon: Icons.delete_sweep_outlined,
-          label: 'Clear Unfinished',
-          tooltip: 'Clear unfinished downloads',
-          onTap: notifier.clearUnfinishedDownloads,
-        ),
-      if (hasCompleted)
-        AppActionItem(
-          icon: Icons.done_all_rounded,
-          tooltip: 'Clear Completed',
-          onTap: notifier.clearCompletedDownloads,
-        ),
-    ];
+    final showDebugButton = kDebugMode && managerReady;
 
     return AppScaffold(
       showBackButton: false,
       title: context.l10n.downloadsTitle,
       actions: [
-        if (queueActions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: AppActionButtonGroup(items: queueActions),
-          ),
+        if (isOffline)
+          IconButton(
+            tooltip: context.l10n.commonRefresh,
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => ref.invalidate(offlineDownloadsProvider),
+          )
+        else
+          const _QueueActions(),
       ],
       barBottom: PreferredSize(
         preferredSize: const Size.fromHeight(44),
@@ -144,37 +86,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       body: IndexedStack(
         index: _selectedTab,
         children: [
-          tasksAsync.when(
-            loading: () => const Center(
-              child: AppProgressIndicator(
-                type: AppProgressType.circular,
-                strokeWidth: 2,
-              ),
-            ),
-            error: (err, _) => Center(child: Text('Error: $err')),
-            data: (tasks) {
-              if (tasks.isEmpty) {
-                return AppEmptyState(
-                  icon: Icons.download_for_offline_outlined,
-                  title: context.l10n.downloadsQueueEmpty,
-                  subtitle: context.l10n.downloadsQueueEmptySubtitle,
-                );
-              }
-              return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.only(top: 10, bottom: 80),
-                child: AppCardGroup(
-                  children: [
-                    for (final task in tasks) _DownloadTile(task: task),
-                  ],
-                ),
-              );
-            },
-          ),
-          const _DownloadedFilesTab(),
+          if (isOffline) const SizedBox.shrink() else const _DownloadQueue(),
+          _DownloadedFilesTab(isVisible: isOffline),
         ],
       ),
-      floatingActionButton: managerAsync.isLoading || !kDebugMode
+      floatingActionButton: !showDebugButton
           ? null
           : Padding(
               padding: const EdgeInsets.only(bottom: 72),
@@ -390,6 +306,151 @@ class _DebugDownloadComboButtonState extends State<_DebugDownloadComboButton> {
   }
 }
 
+class _QueueActions extends ConsumerWidget {
+  const _QueueActions();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (hasActive, hasUnfinished, hasCompleted) = ref.watch(
+      downloadTasksProvider.select((state) {
+        final tasks = state.value ?? const <DownloadTask>[];
+        return (
+          tasks.any(
+            (task) =>
+                task.status == DownloadStatus.downloading ||
+                task.status == DownloadStatus.pending,
+          ),
+          tasks.any((task) => task.status != DownloadStatus.completed),
+          tasks.any((task) => task.status == DownloadStatus.completed),
+        );
+      }),
+    );
+
+    final notifier = ref.read(downloadManagerProvider.notifier);
+    final items = [
+      if (hasActive)
+        AppActionItem(
+          icon: Icons.pause_rounded,
+          tooltip: context.l10n.downloadsPauseAll,
+          onTap: notifier.pauseAllDownloads,
+        ),
+      if (hasUnfinished)
+        AppActionItem(
+          icon: Icons.delete_sweep_outlined,
+          label: 'Clear Unfinished',
+          tooltip: 'Clear unfinished downloads',
+          onTap: notifier.clearUnfinishedDownloads,
+        ),
+      if (hasCompleted)
+        AppActionItem(
+          icon: Icons.done_all_rounded,
+          tooltip: 'Clear Completed',
+          onTap: notifier.clearCompletedDownloads,
+        ),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: AppActionButtonGroup(items: items),
+    );
+  }
+}
+
+class _DownloadQueue extends ConsumerWidget {
+  const _DownloadQueue();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(downloadTasksProvider)
+        .when(
+          loading: () => const Center(
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2,
+            ),
+          ),
+          error: (error, _) => Center(child: Text('Error: $error')),
+          data: (tasks) {
+            if (tasks.isEmpty) {
+              return AppEmptyState(
+                icon: Icons.download_for_offline_outlined,
+                title: context.l10n.downloadsQueueEmpty,
+                subtitle: context.l10n.downloadsQueueEmptySubtitle,
+              );
+            }
+
+            return CustomScrollView(
+              key: const PageStorageKey('download-queue'),
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                _DownloadCardSliver(
+                  topPadding: 10,
+                  itemCount: tasks.length,
+                  itemKey: (index) => ValueKey(tasks[index].id),
+                  itemBuilder: (context, index) =>
+                      _DownloadTile(task: tasks[index]),
+                ),
+              ],
+            );
+          },
+        );
+  }
+}
+
+class _DownloadCardSliver extends ConsumerWidget {
+  const _DownloadCardSliver({
+    required this.topPadding,
+    required this.itemCount,
+    required this.itemKey,
+    required this.itemBuilder,
+  });
+
+  final double topPadding;
+  final int itemCount;
+  final Key Function(int index) itemKey;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(
+      uiPrefsProvider.select((prefs) => prefs.settingsStyle),
+    );
+    final isClassic = style == SettingsStyle.classic;
+    final horizontal = isClassic ? 10.0 : 12.0;
+    final dividerColor = Theme.of(
+      context,
+    ).colorScheme.outlineVariant.withValues(alpha: 0.35);
+    final indices = {
+      for (var index = 0; index < itemCount; index++) itemKey(index): index,
+    };
+
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(horizontal, topPadding, horizontal, 80),
+      sliver: SliverList.builder(
+        itemCount: itemCount,
+        findChildIndexCallback: (key) => indices[key],
+        itemBuilder: (context, index) => AppCardScope(
+          key: itemKey(index),
+          style: style,
+          position: AppCardPosition.at(index, itemCount),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (index > 0)
+                isClassic
+                    ? Divider(height: 1, indent: 64, color: dividerColor)
+                    : const SizedBox(height: 2),
+              itemBuilder(context, index),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Download Queue Tile ──────────────────────────────────────────────────────
 
 class _DownloadTile extends ConsumerStatefulWidget {
@@ -408,21 +469,19 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
   @override
   void didUpdateWidget(covariant _DownloadTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.task.status != DownloadStatus.downloading) {
+    if (widget.task.status != DownloadStatus.downloading ||
+        oldWidget.task.status != DownloadStatus.downloading ||
+        widget.task.downloadedBytes < _lastBytes) {
+      _lastBytes = widget.task.downloadedBytes;
+      _lastTime = DateTime.now();
       _speedBps = 0.0;
       return;
     }
     final now = DateTime.now();
     final diff = now.difference(_lastTime);
-    if (diff.inSeconds >= 1) {
+    if (diff.inMilliseconds >= 1000) {
       final bytesDiff = widget.task.downloadedBytes - _lastBytes;
-      if (bytesDiff >= 0) {
-        _speedBps = bytesDiff / diff.inSeconds;
-      }
-      _lastBytes = widget.task.downloadedBytes;
-      _lastTime = now;
-    } else if (widget.task.downloadedBytes < _lastBytes) {
-      // Reset if task restarted
+      _speedBps = bytesDiff * 1000 / diff.inMilliseconds;
       _lastBytes = widget.task.downloadedBytes;
       _lastTime = now;
     }
@@ -445,6 +504,13 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
     final isCanceled = status == DownloadStatus.canceled;
     final isFailed = status == DownloadStatus.failed;
     final statusColor = _statusColor(status, colors);
+    final secondaryMeta = _secondaryMetaText();
+    final progress =
+        task.totalBytes > 0 ||
+            task.totalSegments > 0 ||
+            (task.isManga && task.pageUrls.isNotEmpty)
+        ? task.progress
+        : null;
 
     return AppCardSurface(
       onTap: isFailed ? () => _showErrorDetailsSheet(context, ref, task) : null,
@@ -461,11 +527,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
                 if (status == DownloadStatus.downloading)
                   AppProgressIndicator(
                     type: AppProgressType.circular,
-                    value:
-                        (task.totalBytes > 0 ||
-                            (task.isManga && task.pageUrls.isNotEmpty))
-                        ? task.progress
-                        : null,
+                    value: progress,
                     strokeWidth: 2.5,
                     color: colors.primary,
                     trackColor: colors.primary.withValues(alpha: 0.14),
@@ -504,10 +566,10 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
                         ),
                       ),
                     ),
-                    if (_secondaryMetaText() != null) ...[
+                    if (secondaryMeta != null) ...[
                       const SizedBox(width: 8),
                       Text(
-                        _secondaryMetaText()!,
+                        secondaryMeta,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: status == DownloadStatus.downloading
                               ? colors.primary
@@ -524,11 +586,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
                   const SizedBox(height: 10),
                   AppProgressIndicator(
                     type: AppProgressType.linear,
-                    value:
-                        (task.totalBytes > 0 ||
-                            (task.isManga && task.pageUrls.isNotEmpty))
-                        ? task.progress
-                        : null,
+                    value: progress,
                     height: 3.5,
                     style: (status == DownloadStatus.downloading)
                         ? AppProgressStyle.wavy
@@ -914,7 +972,9 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
 // ─── Offline Files Tab ────────────────────────────────────────────────────────
 
 class _DownloadedFilesTab extends ConsumerStatefulWidget {
-  const _DownloadedFilesTab();
+  const _DownloadedFilesTab({required this.isVisible});
+
+  final bool isVisible;
 
   @override
   ConsumerState<_DownloadedFilesTab> createState() =>
@@ -922,294 +982,120 @@ class _DownloadedFilesTab extends ConsumerStatefulWidget {
 }
 
 class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
-  late Future<List<OfflineItem>> _itemsFuture;
-  _OfflineFilter _filter = _OfflineFilter.anime;
-  bool _checkedLegacyMigration = false;
+  _OfflineFilter _filter = _OfflineFilter.all;
+  final _promptedPaths = <String>{};
 
-  static const _mediaTypeFolders = {'anime', 'manga', 'movie', 'tv', 'novel'};
-
-  @override
-  void initState() {
-    super.initState();
-    _itemsFuture = _getItems();
-  }
-
-  static bool _isVideoFile(String path) {
-    final lower = path.toLowerCase();
-    return lower.endsWith('.mp4') || lower.endsWith('.mkv');
-  }
-
-  static bool _isCbzFile(String path) => path.toLowerCase().endsWith('.cbz');
-
-  static bool _isImageFile(String path) {
-    final lower = path.toLowerCase();
-    return lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.webp') ||
-        lower.endsWith('.gif');
-  }
-
-  Future<int> _dirSize(Directory dir) async {
-    int total = 0;
-    await for (final entity in dir.list(recursive: false)) {
-      if (entity is File) total += await entity.length();
+  Future<void> _refresh() async {
+    try {
+      ref.invalidate(offlineDownloadsProvider);
+      await ref.read(offlineDownloadsProvider.future);
+    } catch (_) {
+      // The provider's error state is displayed in the tab.
     }
-    return total;
   }
 
-  Future<void> _checkLegacyRootItems(Directory rootDir) async {
-    final entities = await rootDir.list().toList();
-    final legacyItems = entities.where((e) {
-      final name = e.path.split('/').last;
-      if (name.startsWith('.')) return false;
-      return !(e is Directory &&
-          _mediaTypeFolders.contains(name.toLowerCase()));
-    }).toList();
+  Future<void> _offerLegacyMigration(OfflineDownloads downloads) async {
+    if (!mounted ||
+        !widget.isVisible ||
+        ref.read(downloadPrefsProvider).value?.downloadPath !=
+            downloads.rootPath ||
+        !TickerMode.of(context) ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        !_promptedPaths.add(downloads.rootPath)) {
+      return;
+    }
 
-    if (legacyItems.isEmpty || !mounted) return;
-
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    await AppBottomSheet.show(
+    final move = await AppBottomSheet.show<bool>(
       context: context,
       title: 'Organize Existing Downloads',
       titleIcon: Icons.drive_file_move_outlined,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Move existing downloads into the Anime and Manga folders?',
+              style: Theme.of(sheetContext).textTheme.bodyMedium,
             ),
-            child: Text(
-              'Downloads are now organized into media-type folders (Anime/, Manga/, etc.). '
-              'Found ${legacyItems.length} item${legacyItems.length == 1 ? '' : 's'} directly in your root download folder.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Later',
+                    variant: AppButtonVariant.outlined,
+                    isExpanded: true,
+                    onPressed: () => Navigator.of(sheetContext).pop(false),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppButton(
+                    label: 'Move Files',
+                    icon: Icons.drive_file_move_rounded,
+                    isExpanded: true,
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Later',
-                  variant: AppButtonVariant.outlined,
-                  isExpanded: true,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppButton(
-                  label: 'Move to Anime/',
-                  icon: Icons.drive_file_move_rounded,
-                  isExpanded: true,
-                  onPressed: () async {
-                    Navigator.of(context).pop();
-                    final animeDir = Directory('${rootDir.path}/Anime');
-                    if (!await animeDir.exists()) {
-                      await animeDir.create(recursive: true);
-                    }
-                    for (final entity in legacyItems) {
-                      final name = entity.path.split('/').last;
-                      final targetPath = '${animeDir.path}/$name';
-                      try {
-                        await entity.rename(targetPath);
-                      } catch (_) {}
-                    }
-                    if (mounted) {
-                      setState(() {
-                        _itemsFuture = _getItems();
-                      });
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-        ],
+          ],
+        ),
       ),
     );
-  }
+    if (!mounted || move != true) return;
 
-  Future<bool> _isImageChapterDir(Directory dir) async {
-    await for (final entity in dir.list(recursive: false)) {
-      if (entity is File && _isImageFile(entity.path)) return true;
-    }
-    return false;
-  }
+    try {
+      final unfinished = await ref
+          .read(downloadRepositoryProvider)
+          .getUnfinishedTasks();
+      if (!mounted ||
+          ref.read(downloadPrefsProvider).value?.downloadPath !=
+              downloads.rootPath) {
+        return;
+      }
 
-  Future<List<OfflineItem>> _getItems() async {
-    final prefs = await ref.read(downloadPrefsProvider.future);
-    final rootDir = Directory(prefs.downloadPath);
-    if (!await rootDir.exists()) return [];
+      final activePaths = unfinished
+          .map((task) => p.normalize(p.absolute(task.savePath)))
+          .toList();
+      var skipped = 0;
+      for (final (:entity, :mediaType) in downloads.legacyItems) {
+        final source = p.normalize(p.absolute(entity.path));
+        final destination = Directory(
+          DownloadFolders.typePath(downloads.rootPath, mediaType.defaultType),
+        );
+        final target = p.join(destination.path, p.basename(source));
 
-    if (!_checkedLegacyMigration) {
-      _checkedLegacyMigration = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _checkLegacyRootItems(rootDir);
-      });
-    }
-
-    final items = <OfflineItem>[];
-    final dirsToScan = <(Directory, OfflineMediaType?)>[
-      (rootDir, null),
-      if (await Directory('${rootDir.path}/Anime').exists())
-        (Directory('${rootDir.path}/Anime'), OfflineMediaType.anime),
-      if (await Directory('${rootDir.path}/Manga').exists())
-        (Directory('${rootDir.path}/Manga'), OfflineMediaType.manga),
-    ];
-
-    for (final (scanDir, forcedType) in dirsToScan) {
-      final entities = await scanDir.list().toList();
-      for (final entity in entities) {
-        final baseName = entity.path.split('/').last;
-        if (forcedType == null &&
-            entity is Directory &&
-            (baseName == 'Anime' || baseName == 'Manga')) {
-          continue;
-        }
-
-        if (entity is File) {
-          if (_isVideoFile(entity.path)) {
-            final name = baseName.replaceAll(
-              RegExp(r'\.(mp4|mkv)$', caseSensitive: false),
-              '',
-            );
-            items.add(
-              OfflineFile(
-                name,
-                forcedType ?? OfflineMediaType.anime,
-                entity,
-                await entity.length(),
-              ),
-            );
-          } else if (_isCbzFile(entity.path)) {
-            final name = baseName.replaceAll(
-              RegExp(r'\.cbz$', caseSensitive: false),
-              '',
-            );
-            items.add(
-              OfflineFile(
-                name,
-                forcedType ?? OfflineMediaType.manga,
-                entity,
-                await entity.length(),
-              ),
-            );
-          }
-        } else if (entity is Directory) {
-          if (await _isImageChapterDir(entity)) {
-            final size = await _dirSize(entity);
-            items.add(
-              OfflineFile(
-                baseName,
-                forcedType ?? OfflineMediaType.manga,
-                entity,
-                size,
-              ),
-            );
+        try {
+          if (activePaths.any(
+                (path) => path == source || p.isWithin(source, path),
+              ) ||
+              await FileSystemEntity.type(target, followLinks: false) !=
+                  FileSystemEntityType.notFound) {
+            skipped++;
             continue;
           }
-
-          final subEntities = await entity.list(recursive: false).toList();
-          final animeFiles = <OfflineFile>[];
-          final mangaFiles = <OfflineFile>[];
-          int animeSize = 0;
-          int mangaSize = 0;
-
-          for (final sub in subEntities) {
-            final subName = sub.path.split('/').last;
-            if (sub is File && _isVideoFile(sub.path)) {
-              final name = subName.replaceAll(
-                RegExp(r'\.(mp4|mkv)$', caseSensitive: false),
-                '',
-              );
-              final size = await sub.length();
-              animeFiles.add(
-                OfflineFile(
-                  name,
-                  OfflineMediaType.anime,
-                  sub,
-                  size,
-                  parentTitle: baseName,
-                ),
-              );
-              animeSize += size;
-            } else if (sub is File && _isCbzFile(sub.path)) {
-              final name = subName.replaceAll(
-                RegExp(r'\.cbz$', caseSensitive: false),
-                '',
-              );
-              final size = await sub.length();
-              mangaFiles.add(
-                OfflineFile(
-                  name,
-                  OfflineMediaType.manga,
-                  sub,
-                  size,
-                  parentTitle: baseName,
-                ),
-              );
-              mangaSize += size;
-            } else if (sub is Directory && await _isImageChapterDir(sub)) {
-              final size = await _dirSize(sub);
-              mangaFiles.add(
-                OfflineFile(
-                  subName,
-                  OfflineMediaType.manga,
-                  sub,
-                  size,
-                  parentTitle: baseName,
-                ),
-              );
-              mangaSize += size;
-            }
-          }
-
-          if (animeFiles.isNotEmpty) {
-            animeFiles.sort((a, b) => a.name.compareTo(b.name));
-            items.add(
-              OfflineFolder(
-                baseName,
-                OfflineMediaType.anime,
-                entity,
-                animeFiles,
-                animeSize,
-              ),
-            );
-          }
-          if (mangaFiles.isNotEmpty) {
-            mangaFiles.sort((a, b) => a.name.compareTo(b.name));
-            items.add(
-              OfflineFolder(
-                baseName,
-                OfflineMediaType.manga,
-                entity,
-                mangaFiles,
-                mangaSize,
-              ),
-            );
-          }
+          await destination.create(recursive: true);
+          await entity.rename(target);
+        } on FileSystemException {
+          skipped++;
         }
       }
+
+      if (mounted && skipped > 0) {
+        AppSnackbar.info(
+          context,
+          '$skipped items stayed in the original folder.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        AppSnackbar.info(context, 'Could not move downloads: $error');
+      }
+    } finally {
+      if (mounted) unawaited(_refresh());
     }
-
-    items.sort((a, b) {
-      if (a is OfflineFolder && b is OfflineFile) return -1;
-      if (a is OfflineFile && b is OfflineFolder) return 1;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-
-    return items;
   }
 
   double _parseEpisodeNumber(String name, int fallback) {
@@ -1217,7 +1103,10 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     return double.tryParse(match?.group(1) ?? '') ?? fallback.toDouble();
   }
 
-  void _openItem(OfflineFile item, {List<OfflineFile>? siblings}) {
+  Future<void> _openItem(
+    OfflineFile item, {
+    List<OfflineFile>? siblings,
+  }) async {
     if (item.mediaType == OfflineMediaType.manga) {
       context.pushReader(
         ReaderModeOffline(
@@ -1229,8 +1118,10 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       return;
     }
 
-    final tasks =
-        ref.read(downloadTasksProvider).value ?? const <DownloadTask>[];
+    final tasks = await ref
+        .read(downloadRepositoryProvider)
+        .getCompletedTasks();
+    if (!mounted) return;
     final taskByPath = {for (final t in tasks) t.savePath: t};
     final matchedTask = taskByPath[item.entity.path];
 
@@ -1256,7 +1147,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     final title = matchedTask?.mediaTitle ?? item.parentTitle ?? item.name;
     final media = UnifiedMedia(
       id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
-      type: MediaType.ANIME,
+      type: item.folderType ?? item.mediaType.defaultType,
       title: MediaTitle(english: title),
     );
 
@@ -1281,277 +1172,251 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     }
   }
 
-  void _showDeleteSheet({
-    required BuildContext context,
+  Future<void> _confirmDelete(
+    OfflineItem item, {
     required String title,
     required String message,
-    required Future<void> Function() onDelete,
-  }) {
-    AppBottomSheet.show(
+  }) async {
+    final delete = await AppBottomSheet.show<bool>(
       context: context,
       title: title,
-      useRootNavigator: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(message, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Cancel',
-                  variant: AppButtonVariant.tonal,
-                  isExpanded: true,
-                  onPressed: () =>
-                      Navigator.of(context, rootNavigator: true).pop(),
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message, style: Theme.of(sheetContext).textTheme.bodyMedium),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.tonal,
+                    isExpanded: true,
+                    onPressed: () => Navigator.of(sheetContext).pop(false),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppButton(
-                  label: 'Delete',
-                  variant: AppButtonVariant.destructive,
-                  isExpanded: true,
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final nav = Navigator.of(context, rootNavigator: true);
-                    try {
-                      await onDelete();
-                      nav.pop();
-                    } catch (e) {
-                      if (mounted) {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text('Failed to delete: $e')),
-                        );
-                      }
-                    }
-                  },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppButton(
+                    label: 'Delete',
+                    variant: AppButtonVariant.destructive,
+                    isExpanded: true,
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
-  }
+    if (!mounted || delete != true) return;
 
-  void _confirmDeleteFile(BuildContext context, OfflineFile item) {
-    _showDeleteSheet(
-      context: context,
-      title: 'Delete Episode?',
-      message: 'This will permanently remove ${item.name}.',
-      onDelete: () async {
-        await item.entity.delete(recursive: true);
-        setState(() {
-          _itemsFuture = _getItems();
-        });
-      },
-    );
-  }
-
-  void _confirmDeleteFolder(BuildContext context, OfflineFolder item) {
-    _showDeleteSheet(
-      context: context,
-      title: 'Delete Folder?',
-      message:
-          'This will permanently remove all ${item.files.length} episodes in ${item.name}.',
-      onDelete: () async {
-        await item.directory.delete(recursive: true);
-        setState(() {
-          _itemsFuture = _getItems();
-        });
-      },
-    );
+    try {
+      await item.entity.delete(recursive: true);
+      if (mounted) await _refresh();
+    } catch (error) {
+      if (mounted) AppSnackbar.info(context, 'Failed to delete: $error');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final state = ref.watch(offlineDownloadsProvider);
+    final data = state.value;
+    final allItems = data?.items ?? const <OfflineItem>[];
+    final items = switch (_filter) {
+      _OfflineFilter.all => allItems,
+      _OfflineFilter.video =>
+        allItems
+            .where((item) => item.mediaType == OfflineMediaType.anime)
+            .toList(),
+      _OfflineFilter.manga =>
+        allItems
+            .where((item) => item.mediaType == OfflineMediaType.manga)
+            .toList(),
+    };
 
-    ref.listen<AsyncValue<List<DownloadTask>>>(downloadTasksProvider, (
-      prev,
-      next,
-    ) {
-      final prevCompleted =
-          prev?.value
-              ?.where((t) => t.status == DownloadStatus.completed)
-              .length ??
-          0;
-      final nextCompleted =
-          next.value
-              ?.where((t) => t.status == DownloadStatus.completed)
-              .length ??
-          0;
-      if (nextCompleted != prevCompleted && mounted) {
-        setState(() => _itemsFuture = _getItems());
-      }
-    });
+    if (widget.isVisible &&
+        !state.isLoading &&
+        !state.hasError &&
+        data != null &&
+        data.legacyItems.isNotEmpty &&
+        !_promptedPaths.contains(data.rootPath)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_offerLegacyMigration(data));
+      });
+    }
 
-    ref.listen<AsyncValue<DownloadPrefs>>(downloadPrefsProvider, (prev, next) {
-      if (prev?.value?.downloadPath != next.value?.downloadPath && mounted) {
-        setState(() => _itemsFuture = _getItems());
-      }
-    });
-
-    return FutureBuilder<List<OfflineItem>>(
-      future: _itemsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: AppProgressIndicator(
-              type: AppProgressType.circular,
-              strokeWidth: 2,
-            ),
-          );
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
-
-        final allItems = snapshot.data ?? [];
-        final items = switch (_filter) {
-          _OfflineFilter.all => allItems,
-          _OfflineFilter.anime =>
-            allItems
-                .where((i) => i.mediaType == OfflineMediaType.anime)
-                .toList(),
-          _OfflineFilter.manga =>
-            allItems
-                .where((i) => i.mediaType == OfflineMediaType.manga)
-                .toList(),
-        };
-
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AppButtonGroup<_OfflineFilter>(
-                  height: 32,
-                  segments: const [
-                    ButtonSegment(
-                      value: _OfflineFilter.all,
-                      label: Text('All'),
-                    ),
-                    ButtonSegment(
-                      value: _OfflineFilter.anime,
-                      label: Text('Anime'),
-                    ),
-                    ButtonSegment(
-                      value: _OfflineFilter.manga,
-                      label: Text('Manga'),
-                    ),
-                  ],
-                  selected: {_filter},
-                  onSelectionChanged: (set) =>
-                      setState(() => _filter = set.first),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AppButtonGroup<_OfflineFilter>(
+              height: 32,
+              segments: const [
+                ButtonSegment(value: _OfflineFilter.all, label: Text('All')),
+                ButtonSegment(
+                  value: _OfflineFilter.video,
+                  label: Text('Video'),
                 ),
+                ButtonSegment(
+                  value: _OfflineFilter.manga,
+                  label: Text('Manga'),
+                ),
+              ],
+              selected: {_filter},
+              onSelectionChanged: (selection) =>
+                  setState(() => _filter = selection.first),
+            ),
+          ),
+        ),
+        if (state.hasError && items.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text('Could not refresh downloads: ${state.error}'),
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              key: const PageStorageKey('offline-downloads'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (items.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildEmptyState(state),
+                  )
+                else
+                  _DownloadCardSliver(
+                    topPadding: 6,
+                    itemCount: items.length,
+                    itemKey: (index) => _itemKey(items[index]),
+                    itemBuilder: (context, index) {
+                      final theme = Theme.of(context);
+                      return switch (items[index]) {
+                        final OfflineFolder folder => _buildFolderTile(
+                          context,
+                          folder,
+                          theme,
+                        ),
+                        final OfflineFile file => _buildFileTile(
+                          context,
+                          file,
+                          theme,
+                          theme.colorScheme,
+                        ),
+                      };
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState(AsyncValue<OfflineDownloads> state) {
+    if (state.hasError) {
+      return AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Could not load downloaded files',
+        subtitle: state.error.toString(),
+      );
+    }
+    if (state.isLoading && !state.hasValue) {
+      return const Center(
+        child: AppProgressIndicator(
+          type: AppProgressType.circular,
+          strokeWidth: 2,
+        ),
+      );
+    }
+    return const AppEmptyState(
+      icon: Icons.video_library_outlined,
+      title: 'No downloaded files',
+      subtitle: 'Downloaded episodes and chapters will appear here.',
+    );
+  }
+
+  PageStorageKey<(String, OfflineMediaType)> _itemKey(OfflineItem item) =>
+      PageStorageKey((item.entity.path, item.mediaType));
+
+  Widget _buildFolderTile(
+    BuildContext context,
+    OfflineFolder item,
+    ThemeData theme,
+  ) {
+    final colors = theme.colorScheme;
+    final size = (item.totalSizeBytes / (1024 * 1024)).toStringAsFixed(1);
+    final unit = item.mediaType == OfflineMediaType.manga
+        ? 'chapters'
+        : 'episodes';
+
+    return AppCardSurface(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Theme(
+          data: theme.copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: _itemKey(item),
+            leading: Icon(
+              item.mediaType == OfflineMediaType.manga
+                  ? Icons.menu_book_rounded
+                  : Icons.folder_open_rounded,
+              color: colors.primary,
+              size: 26,
+            ),
+            title: Text(
+              item.name,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
-            Expanded(
-              child: items.isEmpty
-                  ? const AppEmptyState(
-                      icon: Icons.video_library_outlined,
-                      title: 'No downloaded files',
-                      subtitle:
-                          'Downloaded episodes and chapters will appear here.',
-                    )
-                  : SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 80, top: 6),
-                      child: AppCardGroup(
-                        children: items.map((item) {
-                          if (item is OfflineFolder) {
-                            final sizeStr =
-                                (item.totalSizeBytes / (1024 * 1024))
-                                    .toStringAsFixed(1);
-                            final unit =
-                                item.mediaType == OfflineMediaType.manga
-                                ? 'chapters'
-                                : 'episodes';
-                            return AppCardSurface(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Theme(
-                                  data: theme.copyWith(
-                                    dividerColor: Colors.transparent,
-                                  ),
-                                  child: ExpansionTile(
-                                    leading: Icon(
-                                      item.mediaType == OfflineMediaType.manga
-                                          ? Icons.menu_book_rounded
-                                          : Icons.folder_open_rounded,
-                                      color: colors.primary,
-                                      size: 26,
-                                    ),
-                                    title: Text(
-                                      item.name,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                    subtitle: Text(
-                                      '${item.files.length} $unit · $sizeStr MB',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                    ),
-                                    childrenPadding: const EdgeInsets.only(
-                                      left: 12,
-                                    ),
-                                    children: [
-                                      for (final fileItem in item.files)
-                                        _buildFileTile(
-                                          context,
-                                          fileItem,
-                                          theme,
-                                          colors,
-                                          siblings: item.files,
-                                        ),
-                                      const SizedBox(height: 8),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 12,
-                                          bottom: 12,
-                                        ),
-                                        child: Align(
-                                          alignment: Alignment.centerRight,
-                                          child: AppButton(
-                                            label: 'Delete Folder',
-                                            icon: Icons.delete_outline_rounded,
-                                            variant:
-                                                AppButtonVariant.destructive,
-                                            size: AppButtonSize.small,
-                                            onPressed: () =>
-                                                _confirmDeleteFolder(
-                                                  context,
-                                                  item,
-                                                ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          } else if (item is OfflineFile) {
-                            return _buildFileTile(context, item, theme, colors);
-                          }
-                          return const SizedBox.shrink();
-                        }).toList(),
-                      ),
-                    ),
+            subtitle: Text(
+              '${item.files.length} $unit · $size MB',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ],
-        );
-      },
+            childrenPadding: const EdgeInsets.only(left: 12),
+            children: [
+              for (final file in item.files)
+                _buildFileTile(
+                  context,
+                  file,
+                  theme,
+                  colors,
+                  siblings: item.files,
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 12, 12),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AppButton(
+                    label: 'Delete Folder',
+                    icon: Icons.delete_outline_rounded,
+                    variant: AppButtonVariant.destructive,
+                    size: AppButtonSize.small,
+                    onPressed: () => _confirmDelete(
+                      item,
+                      title: 'Delete Folder?',
+                      message:
+                          'This will permanently remove the folder ${item.name} and all of its files.',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1611,7 +1476,15 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
               if (val == 'external' && item.file != null) {
                 _openExternal(item.file!);
               }
-              if (val == 'delete') _confirmDeleteFile(context, item);
+              if (val == 'delete') {
+                _confirmDelete(
+                  item,
+                  title: item.mediaType == OfflineMediaType.manga
+                      ? 'Delete Chapter?'
+                      : 'Delete Episode?',
+                  message: 'This will permanently remove ${item.name}.',
+                );
+              }
             },
             itemBuilder: (_) => [
               PopupMenuItem(

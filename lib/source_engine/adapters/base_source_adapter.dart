@@ -25,6 +25,8 @@ abstract class BaseSourceAdapter implements MediaSource {
 
   MediaType get mediaType => sourceInfo.mediaType;
 
+  bool get _needsTypeSelection => source.mediaType == fw.MediaType.video;
+
   final Map<String, fw.SourcePreference> _preferencesCache = {};
 
   @override
@@ -229,6 +231,7 @@ abstract class BaseSourceAdapter implements MediaSource {
     return UnifiedMedia(
       id: '${e.url}|${e.title}',
       type: mediaType,
+      needsTypeSelection: _needsTypeSelection,
       sourceId: sourceInfo.id,
       sourceName: sourceInfo.name,
       providerId: e.url,
@@ -403,6 +406,7 @@ abstract class BaseSourceAdapter implements MediaSource {
       return UnifiedMedia(
         id: providerId,
         type: mediaType,
+        needsTypeSelection: _needsTypeSelection,
         idMal: extraInfo?.malId?.toString(),
         sourceId: sourceInfo.id,
         sourceName: sourceInfo.name,

@@ -38,6 +38,7 @@ import 'package:shonenx/features/tv_mode/presentation/screens/tv_details_screen.
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_split_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -49,6 +50,7 @@ class DetailsScreen extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final int initialTabIndex;
   final Object? autoPlayMode;
+  final VoidCallback? onChangeMediaType;
 
   const DetailsScreen({
     super.key,
@@ -57,6 +59,7 @@ class DetailsScreen extends ConsumerStatefulWidget {
     required this.media,
     this.initialTabIndex = 0,
     this.autoPlayMode,
+    this.onChangeMediaType,
   });
 
   @override
@@ -106,9 +109,22 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final onChangeMediaType = widget.onChangeMediaType;
+    final mediaTypeAction = onChangeMediaType == null
+        ? null
+        : AppChip(
+            label: widget.mediaType.displayName,
+            icon: Icons.edit_outlined,
+            tooltip: 'Change media type',
+            onTap: onChangeMediaType,
+          );
     final useNewUi = ref.watch(uiPrefsProvider.select((p) => p.useNewUi));
     if (useNewUi) {
-      return TvDetailsScreen(media: widget.media, tag: widget.tag);
+      return TvDetailsScreen(
+        media: widget.media,
+        tag: widget.tag,
+        mediaTypeAction: mediaTypeAction,
+      );
     }
 
     final theme = Theme.of(context);
@@ -363,6 +379,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
+                                        if (mediaTypeAction != null)
+                                          mediaTypeAction,
                                         if (displayMedia.score != null &&
                                             displayMedia.score! > 0)
                                           _HeaderMetaItem(

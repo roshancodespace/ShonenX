@@ -11,6 +11,7 @@ import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/core/utils/device_info.dart';
 import 'package:shonenx/core/utils/http_x.dart';
 import 'package:shonenx/core/utils/subtitle_extractor.dart';
+import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -477,11 +478,10 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         '${prefs.formatFileName(title: widget.media.title.getPreferedTitle, number: 'Episode $epNum')}.mp4';
     fileName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
-    final animeFolderName = widget.media.title.getPreferedTitle.replaceAll(
-      RegExp(r'[\\/:*?"<>|]'),
-      '_',
+    final targetDir = DownloadFolders.mediaPath(
+      prefs.downloadPath,
+      widget.media,
     );
-    final targetDir = '${prefs.mediaRootPath(isManga: false)}/$animeFolderName';
 
     final dir = Directory(targetDir);
     if (!await dir.exists()) {

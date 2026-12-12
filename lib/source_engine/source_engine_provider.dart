@@ -125,7 +125,9 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
       type: SourceType.extension,
       lang: ext.lang,
       isNsfw: ext.isNsfw,
-      mediaType: MediaType.MANGA,
+      mediaType: ext.mediaType == fw.MediaType.novel
+          ? MediaType.NOVEL
+          : MediaType.MANGA,
       iconUrl: ext.iconUrl,
       baseUrl: ext.baseUrl,
     ),

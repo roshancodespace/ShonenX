@@ -47,8 +47,14 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 class TvDetailsScreen extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final String tag;
+  final Widget? mediaTypeAction;
 
-  const TvDetailsScreen({super.key, required this.media, required this.tag});
+  const TvDetailsScreen({
+    super.key,
+    required this.media,
+    required this.tag,
+    this.mediaTypeAction,
+  });
 
   @override
   ConsumerState<TvDetailsScreen> createState() => _TvDetailsScreenState();
@@ -332,6 +338,10 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
           },
         ),
         const Spacer(),
+        if (widget.mediaTypeAction case final action?) ...[
+          action,
+          const SizedBox(width: 8),
+        ],
         AppFocusHover(
           onTap: () => _shareMedia(media),
           builder: (context, isFocused, isHovered) {

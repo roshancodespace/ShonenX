@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
@@ -10,8 +11,6 @@ import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -401,35 +400,5 @@ class SourceFilterBar extends ConsumerWidget {
         );
       },
     );
-  }
-}
-
-class SourceAvatarIcon extends StatelessWidget {
-  final SourceInfo source;
-  final double size;
-
-  const SourceAvatarIcon({super.key, required this.source, this.size = 16});
-
-  @override
-  Widget build(BuildContext context) {
-    final fallbackIcon = source.type == SourceType.inbuilt
-        ? Icons.home_rounded
-        : Icons.extension_rounded;
-    final color = Theme.of(context).colorScheme.primary;
-
-    if (source.iconUrl != null && source.iconUrl!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: SmartImage(
-          imageUrl: source.iconUrl!,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorWidget: (_, __, ___) =>
-              Icon(fallbackIcon, size: size, color: color),
-        ),
-      );
-    }
-    return Icon(fallbackIcon, size: size, color: color);
   }
 }

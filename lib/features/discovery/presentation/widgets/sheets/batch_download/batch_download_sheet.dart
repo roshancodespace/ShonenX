@@ -9,6 +9,7 @@ import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/core/utils/device_info.dart';
 import 'package:shonenx/core/utils/http_x.dart';
 import 'package:shonenx/core/utils/subtitle_extractor.dart';
+import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -27,6 +28,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 import 'steps/choose_preference_step.dart';
 import 'steps/failed_recovery_step.dart';
@@ -182,7 +184,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
   void goToChoosePreference() {
     if (selectedEpisodes.isEmpty) return;
-    if (widget.media.type == MediaType.MANGA) {
+    if (!widget.media.type.usesAnimeSources) {
       _startMangaBatchQueueing();
       return;
     }
@@ -566,12 +568,10 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             '${prefs.formatFileName(title: widget.media.title.getPreferedTitle, number: 'Episode $epNumStr')}.mp4';
         fileName = fileName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
-        final animeFolderName = widget.media.title.getPreferedTitle.replaceAll(
-          RegExp(r'[\\/:*?"<>|]'),
-          '_',
+        final targetDir = DownloadFolders.mediaPath(
+          prefs.downloadPath,
+          widget.media,
         );
-        final targetDir =
-            '${prefs.mediaRootPath(isManga: false)}/$animeFolderName';
 
         final dir = Directory(targetDir);
         if (!await dir.exists()) {

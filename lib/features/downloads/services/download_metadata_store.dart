@@ -2,9 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 final downloadedDiskEpisodesProvider =
     FutureProvider.family<Set<double>, UnifiedMedia>((ref, media) async {
@@ -17,15 +20,6 @@ final downloadedDiskEpisodesProvider =
 
 class DownloadMetadataStore {
   static const _fileName = '.metadata.json';
-  static final _sanitize = RegExp(r'[\\/:*?"<>|]');
-
-  static String sanitizeName(String name) => name.replaceAll(_sanitize, '_');
-
-  static String mediaFolderPath(String rootPath, UnifiedMedia media) {
-    final typeFolder = media.type.displayName;
-    final titleFolder = sanitizeName(media.title.getPreferedTitle);
-    return '$rootPath/$typeFolder/$titleFolder';
-  }
 
   static Future<void> writeEpisodeMetadata({
     required String mediaDirPath,
@@ -82,13 +76,10 @@ class DownloadMetadataStore {
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
   }
 
-  static Future<Directory?> _findMediaDirectory(
+  static Stream<Directory> _findMediaDirectories(
     String rootPath,
     UnifiedMedia media,
-  ) async {
-    final typeDir = Directory('$rootPath/${media.type.displayName}');
-    if (!await typeDir.exists()) return null;
-
+  ) async* {
     final candidates =
         {
               media.title.getPreferedTitle,
@@ -96,26 +87,68 @@ class DownloadMetadataStore {
               if (media.title.romaji != null) media.title.romaji!,
               if (media.title.native != null) media.title.native!,
             }
-            .map((t) => sanitizeName(t).toLowerCase())
             .where((t) => t.isNotEmpty)
+            .map((t) => DownloadFolders.sanitizeName(t).toLowerCase())
             .toSet();
 
-    await for (final entity in typeDir.list(followLinks: false)) {
-      if (entity is Directory &&
-          candidates.contains(entity.path.split('/').last.toLowerCase())) {
-        return entity;
+    // Older downloads used Anime for all video and Manga for all chapters.
+    final legacyType = media.type.usesAnimeSources
+        ? MediaType.ANIME
+        : MediaType.MANGA;
+    final standardTypes = {media.type, legacyType};
+    final hasSourceIdentity = media.sourceId != null && media.providerId != null;
+    final types = {
+      ...standardTypes,
+      if (hasSourceIdentity)
+        ...MediaType.values.where(
+          (type) => type.contentCategory == media.type.contentCategory,
+        ),
+    };
+    for (final type in types) {
+      final typeDir = Directory(DownloadFolders.typePath(rootPath, type));
+      if (!await typeDir.exists()) continue;
+      await for (final entity in typeDir.list(followLinks: false)) {
+        if (entity is Directory &&
+            candidates.contains(p.basename(entity.path).toLowerCase()) &&
+            (standardTypes.contains(type) ||
+                await _matchesSourceTitle(entity, media))) {
+          yield entity;
+          break;
+        }
       }
     }
-    return null;
+  }
+
+  static Future<bool> _matchesSourceTitle(
+    Directory dir,
+    UnifiedMedia media,
+  ) async {
+    final metadata = File(p.join(dir.path, _fileName));
+    try {
+      if (!await metadata.exists()) return false;
+      final data = jsonDecode(await metadata.readAsString());
+      if (data is! Map) return false;
+      final ids = data['ids'];
+      return ids is Map && ids[media.providerId] == media.id;
+    } on FileSystemException {
+      return false;
+    } on FormatException {
+      return false;
+    }
   }
 
   static Future<Set<double>> readDownloadedEpisodeNumbers({
     required String rootPath,
     required UnifiedMedia media,
   }) async {
-    final dir = await _findMediaDirectory(rootPath, media);
-    if (dir == null) return const {};
+    final result = <double>{};
+    await for (final dir in _findMediaDirectories(rootPath, media)) {
+      result.addAll(await _readEpisodeNumbers(dir));
+    }
+    return result;
+  }
 
+  static Future<Set<double>> _readEpisodeNumbers(Directory dir) async {
     final result = <double>{};
     final metaFile = File('${dir.path}/$_fileName');
     if (await metaFile.exists()) {
@@ -157,9 +190,17 @@ class DownloadMetadataStore {
     required UnifiedMedia media,
     required double episodeNumber,
   }) async {
-    final dir = await _findMediaDirectory(rootPath, media);
-    if (dir == null) return null;
+    await for (final dir in _findMediaDirectories(rootPath, media)) {
+      final found = await _findEpisodeInDirectory(dir, episodeNumber);
+      if (found != null) return found;
+    }
+    return null;
+  }
 
+  static Future<String?> _findEpisodeInDirectory(
+    Directory dir,
+    double episodeNumber,
+  ) async {
     final metaFile = File('${dir.path}/$_fileName');
     if (await metaFile.exists()) {
       try {

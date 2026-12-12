@@ -13,25 +13,23 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/services/notification_service.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
+import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
+import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
 import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
 
 import 'package:byte_me/byte_me.dart' as bm;
 
-final downloadRepositoryProvider = Provider.autoDispose<DownloadRepository>((
-  ref,
-) {
-  return DownloadRepository(ref.watch(databaseProvider));
-});
+export 'package:shonenx/features/downloads/domain/download_repository.dart'
+    show downloadRepositoryProvider;
 
 final downloadTasksProvider = StreamProvider.autoDispose<List<DownloadTask>>((
   ref,
@@ -123,8 +121,9 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     if (!operationRef.mounted) return;
     final repository = repo;
     final prefs = await operationRef.read(downloadPrefsProvider.future);
-    final sanitize = RegExp(r'[\\/:*?"<>|]');
-    final mangaTitle = media.title.getPreferedTitle.replaceAll(sanitize, '_');
+    final mangaTitle = DownloadFolders.sanitizeName(
+      media.title.getPreferedTitle,
+    );
     final chNum = chapter.number.toString().endsWith('.0')
         ? chapter.number.toInt().toString()
         : chapter.number.toString();
@@ -133,9 +132,9 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       title: mangaTitle,
       number: 'Chapter $chNum',
     );
-    final safeBaseName = baseName.replaceAll(sanitize, '_');
+    final safeBaseName = DownloadFolders.sanitizeName(baseName);
 
-    final targetDir = p.join(prefs.mediaRootPath(isManga: true), mangaTitle);
+    final targetDir = DownloadFolders.mediaPath(prefs.downloadPath, media);
     await Directory(targetDir).create(recursive: true);
 
     final isCbz = prefs.mangaFormat == MangaDownloadFormat.cbz;
@@ -418,10 +417,12 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         }
       }
 
-      await notif.showDownloadComplete(id: dbTaskId, title: task.fileName);
       if (isStopped()) return;
       await repository.deleteTask(dbTaskId);
+      if (!operationRef.mounted) return;
+      operationRef.invalidate(offlineDownloadsProvider);
       _lastNotifiedPct.remove(dbTaskId);
+      await notif.showDownloadComplete(id: dbTaskId, title: task.fileName);
     } catch (e) {
       if (isStopped()) return;
       final current = await repository.getTaskById(dbTaskId);
@@ -662,20 +663,24 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     _progressSubs[dbTaskId]?.cancel();
     _statusSubs[dbTaskId]?.cancel();
 
-    _progressSubs[dbTaskId] = job.progressStream.listen((progress) async {
+    // Keep progress and status writes ordered so completion can remove the row
+    // without a pending progress write putting it back.
+    var writes = Future<void>.value();
+    var terminalQueued = false;
+    void enqueueWrite(Future<void> Function() write) {
+      writes = writes.then((_) => write()).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        _log.w('Could not update download $dbTaskId', error, stack);
+      });
+    }
+
+    Future<void> handleProgress(
+      bm.DownloadProgress progress,
+      DateTime now,
+    ) async {
       if (!operationRef.mounted) return;
-      final now = DateTime.now();
-      final lastWrite = _lastDbWriteTime[dbTaskId];
-
-      // Throttle updates (DB read/write & notifications) to once per second,
-      // but always process the final 100% completion event.
-      if (progress.percent < 1.0 &&
-          lastWrite != null &&
-          now.difference(lastWrite).inMilliseconds < 1000) {
-        return;
-      }
-      _lastDbWriteTime[dbTaskId] = now;
-
       final task = await repository.getTaskById(dbTaskId);
       if (task == null || !operationRef.mounted) return;
 
@@ -707,6 +712,19 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
           progress: progress.percent,
         );
       }
+    }
+
+    _progressSubs[dbTaskId] = job.progressStream.listen((progress) {
+      if (terminalQueued || !operationRef.mounted) return;
+      final now = DateTime.now();
+      final lastWrite = _lastDbWriteTime[dbTaskId];
+      if (progress.percent < 1.0 &&
+          lastWrite != null &&
+          now.difference(lastWrite).inMilliseconds < 1000) {
+        return;
+      }
+      _lastDbWriteTime[dbTaskId] = now;
+      enqueueWrite(() => handleProgress(progress, now));
     });
 
     Future<void> handleStatus(bm.DownloadStatus status) async {
@@ -732,12 +750,11 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
           await notif.cancelDownloadNotification(dbTaskId);
           break;
         case bm.DownloadStatus.completed:
-          task.status = DownloadStatus.completed;
-          task.errorReason = null;
-          await notif.showDownloadComplete(id: dbTaskId, title: title);
-          if (!operationRef.mounted) return;
           await repository.deleteTask(dbTaskId);
-          if (operationRef.mounted) _cleanupJob(dbTaskId, job.id);
+          if (!operationRef.mounted) return;
+          operationRef.invalidate(offlineDownloadsProvider);
+          _cleanupJob(dbTaskId, job.id);
+          await notif.showDownloadComplete(id: dbTaskId, title: title);
           return;
         case bm.DownloadStatus.failed:
           task.status = DownloadStatus.failed;
@@ -755,19 +772,23 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       await repository.putTask(task);
       if (!operationRef.mounted) return;
 
-      if (status == bm.DownloadStatus.completed ||
-          status == bm.DownloadStatus.failed ||
+      if (status == bm.DownloadStatus.failed ||
           status == bm.DownloadStatus.cancelled) {
         _cleanupJob(dbTaskId, job.id);
       }
     }
 
-    _statusSubs[dbTaskId] = job.statusStream.listen(handleStatus);
-
-    // If job has already transitioned past queued before subscription, sync status immediately
-    if (job.status != bm.DownloadStatus.queued) {
-      handleStatus(job.status);
+    void enqueueStatus(bm.DownloadStatus status) {
+      if (terminalQueued) return;
+      terminalQueued =
+          status == bm.DownloadStatus.completed ||
+          status == bm.DownloadStatus.failed ||
+          status == bm.DownloadStatus.cancelled;
+      enqueueWrite(() => handleStatus(status));
     }
+
+    _statusSubs[dbTaskId] = job.statusStream.listen(enqueueStatus);
+    if (job.status != bm.DownloadStatus.queued) enqueueStatus(job.status);
   }
 
   void _cleanupJob(int dbTaskId, String jobId) {

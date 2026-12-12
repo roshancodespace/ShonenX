@@ -18,6 +18,13 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
+final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((ref) {
+  final mode = ref.watch(discoveryPrefsProvider.select((prefs) => prefs.mode));
+  return mode == MetadataMode.source
+      ? MediaType.values
+      : ref.watch(metadataSourceProvider).supportedMediaTypes;
+});
+
 class DiscoverScreen extends ConsumerStatefulWidget {
   final String? initialQuery;
   final String? category;
@@ -78,7 +85,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _searchFocusNode = FocusNode();
     _scrollController = ScrollController()..addListener(_onScroll);
 
-    _supportedMediaTypes = ref.read(metadataSourceProvider).supportedMediaTypes;
+    _supportedMediaTypes = ref.read(_discoverMediaTypesProvider);
     if (!_supportedMediaTypes.contains(_selectedType) &&
         _supportedMediaTypes.isNotEmpty) {
       _selectedType = _supportedMediaTypes.first;
@@ -413,10 +420,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : null;
     final canPop = Navigator.of(context).canPop();
 
-    ref.listen(metadataSourceProvider, (prev, next) {
-      if (prev?.supportedMediaTypes != next.supportedMediaTypes) {
+    ref.listen(_discoverMediaTypesProvider, (prev, next) {
+      if (!listEquals(prev, next)) {
         setState(() {
-          _supportedMediaTypes = next.supportedMediaTypes;
+          _supportedMediaTypes = next;
           if (!_supportedMediaTypes.contains(_selectedType) &&
               _supportedMediaTypes.isNotEmpty) {
             _selectedType = _supportedMediaTypes.first;

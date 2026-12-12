@@ -254,7 +254,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
               ],
             ),
           ),
-          if (widget.media.type == MediaType.ANIME)
+          if (!_isReading)
             AppCardSurface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               onTap: () {
@@ -283,7 +283,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                 ],
               ),
             ),
-          if (widget.media.type == MediaType.MANGA)
+          if (_isReading)
             AppCardSurface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               onTap: () {

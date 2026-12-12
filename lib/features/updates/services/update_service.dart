@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/updates/models/app_version.dart';
 import 'package:shonenx/features/updates/models/github_release.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -99,6 +99,8 @@ class UpdateService {
 
   UpdateService(this._ref);
 
+  HTTP get _client => _ref.read(httpClientProvider);
+
   static String resolveRepo() {
     final envRepo = Env.RELEASE_REPO.trim();
     if (envRepo.isNotEmpty) return envRepo;
@@ -153,12 +155,13 @@ class UpdateService {
     );
 
     try {
-      final response = await http.get(
-        Uri.parse(apiUrl),
+      final response = await _client.get(
+        apiUrl,
         headers: {
           'Accept': 'application/vnd.github.v3+json',
           'User-Agent': 'ShonenX-App',
         },
+        cacheDuration: const Duration(minutes: 1),
       );
       if (!_ref.mounted) return null;
 
@@ -251,12 +254,13 @@ class UpdateService {
     if (repo.isEmpty) return [];
     final apiUrl = 'https://api.github.com/repos/$repo/releases';
     try {
-      final response = await http.get(
-        Uri.parse(apiUrl),
+      final response = await _client.get(
+        apiUrl,
         headers: {
           'Accept': 'application/vnd.github.v3+json',
           'User-Agent': 'ShonenX-App',
         },
+        cacheDuration: const Duration(minutes: 1),
       );
       if (response.statusCode != 200) return [];
       final List<dynamic> data = jsonDecode(response.body);

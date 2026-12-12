@@ -79,7 +79,8 @@ class AppActionButtonGroup extends ConsumerWidget {
     final isClassic =
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
         SettingsStyle.classic;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final variant =
         this.variant ??
         (outlined
@@ -120,7 +121,7 @@ class AppActionButtonGroup extends ConsumerWidget {
           _ => (baseBg, baseFg),
         };
         return _groupButton(
-          colors: cs,
+          theme: theme,
           index: index,
           count: items.length,
           height: height,
@@ -270,7 +271,8 @@ class AppButtonGroup<T> extends ConsumerWidget {
           : seg;
     }
 
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return _groupRow(
       count: segments.length,
       expand: expandSegments,
@@ -279,7 +281,7 @@ class AppButtonGroup<T> extends ConsumerWidget {
         final segment = segments[index];
         final isSelected = selected.contains(segment.value);
         return _groupButton(
-          colors: cs,
+          theme: theme,
           index: index,
           count: segments.length,
           height: height,
@@ -334,7 +336,7 @@ Widget _groupRow({
 }
 
 Widget _groupButton({
-  required ColorScheme colors,
+  required ThemeData theme,
   required int index,
   required int count,
   required double height,
@@ -361,10 +363,11 @@ Widget _groupButton({
     onPressed!();
   }
 
-  final textStyle = TextStyle(
+  final textStyle = (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
     fontSize: 13,
     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
   );
+  final colors = theme.colorScheme;
   final disabledBg = background == Colors.transparent
       ? Colors.transparent
       : colors.onSurface.withValues(alpha: 0.12);

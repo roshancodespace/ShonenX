@@ -109,12 +109,6 @@ class DownloadPrefs {
     this.offlinePlaybackMode = OfflinePlaybackMode.ask,
   });
 
-  /// Returns the base directory for the given media type (e.g. Anime, Manga, Movie).
-  String mediaRootPath({String? mediaType, bool isManga = false}) {
-    final sub = mediaType ?? (isManga ? 'Manga' : 'Anime');
-    return '$downloadPath/$sub';
-  }
-
   /// Formats a download filename using [fileNameTemplate].
   String formatFileName({required String title, required String number}) {
     return fileNameTemplate

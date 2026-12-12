@@ -15,10 +15,10 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
-import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -382,7 +382,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           )
         : historyEntries;
 
-    final historyWatchedSet = widget.media.type == MediaType.ANIME
+    final historyWatchedSet = widget.media.type.usesAnimeSources
         ? seasonScopedHistory
               .where(
                 (e) => e.total > 0 && e.progress >= e.total * syncThreshold,
@@ -623,29 +623,47 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (uniqueSeasons.length > 1) ...[
-                              _FilterMenuButton<int?>(
-                                current: activeSeason,
-                                items: uniqueSeasons,
-                                labelBuilder: (s) =>
-                                    s == null ? 'Specials' : 'S$s',
-                                icon: Icons.layers_rounded,
+                              AppDropdown<int>(
+                                value: activeSeason,
+                                compact: true,
+                                leadingIcon: Icons.layers_rounded,
                                 highlighted: activeSeason != null,
-                                onSelected: (s) => setState(() {
-                                  _selectedSeason = s;
+                                items: [
+                                  for (final season in uniqueSeasons)
+                                    DropdownMenuItem(
+                                      value: season,
+                                      child: Text(
+                                        season == null
+                                            ? 'Specials'
+                                            : 'S$season',
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (season) => setState(() {
+                                  _selectedSeason = season;
                                   _chunkIndex = 0;
                                 }),
                               ),
                               const SizedBox(width: 8),
                             ],
                             if (chunks.length > 1) ...[
-                              _FilterMenuButton<int>(
-                                current: safeIdx,
-                                items: List.generate(chunks.length, (i) => i),
-                                labelBuilder: (i) => chunks[i].label,
-                                icon: Icons.tag_rounded,
+                              AppDropdown<int>(
+                                value: safeIdx,
+                                compact: true,
+                                leadingIcon: Icons.tag_rounded,
                                 highlighted: safeIdx > 0,
-                                onSelected: (i) =>
-                                    setState(() => _chunkIndex = i),
+                                items: [
+                                  for (final (index, chunk) in chunks.indexed)
+                                    DropdownMenuItem(
+                                      value: index,
+                                      child: Text(chunk.label),
+                                    ),
+                                ],
+                                onChanged: (index) {
+                                  if (index != null) {
+                                    setState(() => _chunkIndex = index);
+                                  }
+                                },
                               ),
                               const SizedBox(width: 8),
                             ],
@@ -689,10 +707,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           height: 34,
                           outlined: false,
                           items: [
-                            if (!widget.isTv &&
-                                (widget.media.type == MediaType.ANIME ||
-                                    widget.media.type == MediaType.MANGA) &&
-                                finalEpisodes.isNotEmpty)
+                            if (!widget.isTv && finalEpisodes.isNotEmpty)
                               AppActionItem(
                                 icon: Icons.download_for_offline_outlined,
                                 tooltip: 'Batch Download',
@@ -922,7 +937,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         final diskDownloaded =
             ref.watch(downloadedDiskEpisodesProvider(widget.media)).value ??
             const <double>{};
-        final isManga = widget.media.type != MediaType.ANIME;
+        final isManga = !widget.media.type.usesAnimeSources;
         final mediaIdStr = widget.media.id.toString();
         final downloadedNums = {
           ...diskDownloaded,
@@ -1161,105 +1176,6 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             );
         }
       },
-    );
-  }
-}
-
-class _FilterMenuButton<T> extends StatefulWidget {
-  final T current;
-  final List<T> items;
-  final String Function(T) labelBuilder;
-  final void Function(T) onSelected;
-  final IconData icon;
-  final bool highlighted;
-
-  const _FilterMenuButton({
-    required this.current,
-    required this.items,
-    required this.labelBuilder,
-    required this.onSelected,
-    required this.icon,
-    this.highlighted = false,
-  });
-
-  @override
-  State<_FilterMenuButton<T>> createState() => _FilterMenuButtonState<T>();
-}
-
-class _FilterMenuButtonState<T> extends State<_FilterMenuButton<T>> {
-  final GlobalKey<AppDropdownState<T>> _dropdownKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppDropdown<T>(
-      key: _dropdownKey,
-      value: widget.current,
-      isExpanded: false,
-      compact: true,
-      openOnTap: false,
-      items: widget.items
-          .map(
-            (item) => DropdownMenuItem<T>(
-              value: item,
-              child: Text(widget.labelBuilder(item)),
-            ),
-          )
-          .toList(),
-      onChanged: (val) {
-        if (val != null) widget.onSelected(val);
-      },
-      customTrigger: AppFocusHover(
-        onTap: () => _dropdownKey.currentState?.openMenu(),
-        scaleFactor: 1.05,
-        builder: (context, isFocused, isHovered) {
-          final active = isFocused || isHovered;
-          final bg = active
-              ? cs.primary
-              : widget.highlighted
-              ? cs.secondaryContainer
-              : cs.surfaceContainerHighest;
-          final fg = active
-              ? cs.onPrimary
-              : widget.highlighted
-              ? cs.onSecondaryContainer
-              : cs.onSurfaceVariant;
-          final iconFg = active
-              ? cs.onPrimary
-              : widget.highlighted
-              ? cs.onSecondaryContainer
-              : cs.primary;
-
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOutCubic,
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: ShapeDecoration(
-              color: bg,
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(widget.icon, size: 15, color: iconFg),
-                const SizedBox(width: 6),
-                Text(
-                  widget.labelBuilder(widget.current),
-                  style: textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: fg),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

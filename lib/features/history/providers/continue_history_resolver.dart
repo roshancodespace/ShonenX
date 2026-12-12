@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
+import 'package:shonenx/features/discovery/domain/source_media_type_preferences.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
@@ -10,8 +11,9 @@ import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 final continueHistoryResolverProvider = Provider(
   (ref) => ContinueHistoryResolver(ref),
@@ -44,9 +46,7 @@ class ContinueHistoryResolver {
       providerId = prefState.matchedMediaId!;
     } else if (entry.sourceId != null && entry.providerId != null) {
       final availableSourcesInfo = await ref.read(
-        mediaType == MediaType.ANIME
-            ? availableAnimeSourcesProvider.future
-            : availableMangaSourcesProvider.future,
+        mediaType.availableSourcesProvider.future,
       );
       sourceInfo =
           availableSourcesInfo.firstWhereOrNull(
@@ -98,7 +98,7 @@ class ContinueHistoryResolver {
             : null) ??
         filtered.firstWhereOrNull((e) => e.number == entry.itemNumber);
 
-    if (mediaType == MediaType.ANIME) {
+    if (mediaType.usesAnimeSources) {
       // 5. Determine progress (advance to next within the same filtered list)
       final threshold = ref.read(trackingPrefsProvider).syncThreshold;
       final isWatched =
@@ -118,15 +118,27 @@ class ContinueHistoryResolver {
         throw Exception('Episode not found in the selected source.');
       }
 
+      final sourceType =
+          entry.sourceId == sourceInfo.id &&
+              entry.providerId == providerId &&
+              entry.mediaId.startsWith('$providerId|')
+          ? readSourceMediaType(
+              ref.read(sharedPreferencesProvider),
+              sourceInfo.id,
+              providerId,
+            )
+          : null;
       return PlayerModeOnline(
         media: UnifiedMedia(
           id: entry.mediaId,
           idMal: entry.mediaIdMal,
           providerId: providerId,
+          sourceId: sourceType != null ? sourceInfo.id : null,
+          sourceName: sourceType != null ? sourceInfo.name : null,
           externalIds: entry.externalIds,
           cover: entry.cover,
           banner: entry.banner,
-          type: mediaType,
+          type: sourceType ?? mediaType,
           title: MediaTitle(english: entry.mediaTitle),
         ),
         episode: targetEpisode,

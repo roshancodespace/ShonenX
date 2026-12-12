@@ -1,5 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
+import 'package:shonenx/shared/providers/database_provider.dart';
+
+final downloadRepositoryProvider = Provider.autoDispose<DownloadRepository>((
+  ref,
+) {
+  return DownloadRepository(ref.watch(databaseProvider));
+});
 
 class DownloadRepository {
   final Isar _isar;

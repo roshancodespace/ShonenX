@@ -11,6 +11,7 @@ import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/features/discovery/providers/discovery_tracker_error_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 
@@ -121,7 +122,7 @@ final singleSourceFeedProvider =
       (ref, arg) async {
         final (info, mediaType) = arg;
         try {
-          final source = mediaType == MediaType.ANIME
+          final source = mediaType.usesAnimeSources
               ? ref.read(animeSourceProvider(info))
               : ref.read(mangaSourceProvider(info));
 
@@ -130,7 +131,7 @@ final singleSourceFeedProvider =
           return items;
         } catch (e) {
           try {
-            final source = mediaType == MediaType.ANIME
+            final source = mediaType.usesAnimeSources
                 ? ref.read(animeSourceProvider(info))
                 : ref.read(mangaSourceProvider(info));
             return await source.search('', mediaType);
@@ -147,18 +148,26 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
 
   if (mode == MetadataMode.source) {
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final allAnime = ref.watch(availableAnimeSourcesProvider).value ?? [];
-    final allManga = ref.watch(availableMangaSourcesProvider).value ?? [];
+    final activeIds = ref
+        .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
+        .toSet();
+    final sources = ref.watch(allAvailableSourcesProvider).value ?? [];
+    final watching = <HomeFeedSection>[];
+    final reading = <HomeFeedSection>[];
 
-    final activeAnime = allAnime.where(
-      (s) => prefs.activeSources.contains(s.id),
-    );
-    final activeManga = allManga.where(
-      (s) => prefs.activeSources.contains(s.id),
-    );
-
-    final sections = <HomeFeedSection>[];
+    for (final source in sources) {
+      if (!activeIds.contains(source.id)) continue;
+      final type = source.mediaType;
+      final section = HomeFeedSection(
+        id: 'src-${type.id}-${source.id}',
+        title: '${source.name} (${type.displayName})',
+        type: HomeSectionType.discovery,
+        mediaType: type,
+        sourceInfo: source,
+      );
+      final sections = type.usesAnimeSources ? watching : reading;
+      sections.add(section);
+    }
 
     final continueAnime = const HomeFeedSection(
       id: 'continue-watching',
@@ -174,45 +183,13 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
       mediaType: MediaType.MANGA,
     );
 
-    if (activeAnime.isNotEmpty) {
-      final list = activeAnime.toList();
-      for (int i = 0; i < list.length; i++) {
-        sections.add(
-          HomeFeedSection(
-            id: 'src-anime-${list[i].id}',
-            title: '${list[i].name} (Anime)',
-            type: HomeSectionType.discovery,
-            mediaType: MediaType.ANIME,
-            sourceInfo: list[i],
-          ),
-        );
-        if (i == 1 || (i == 0 && list.length == 1)) {
-          sections.add(continueAnime);
-          if (activeManga.isNotEmpty) {
-            sections.add(continueManga);
-          }
-        }
-      }
-    } else {
-      sections.add(continueAnime);
-      if (activeManga.isNotEmpty) {
-        sections.add(continueManga);
-      }
-    }
-
-    for (final info in activeManga) {
-      sections.add(
-        HomeFeedSection(
-          id: 'src-manga-${info.id}',
-          title: '${info.name} (Manga)',
-          type: HomeSectionType.discovery,
-          mediaType: MediaType.MANGA,
-          sourceInfo: info,
-        ),
-      );
-    }
-
-    return sections;
+    return [
+      ...watching.take(2),
+      continueAnime,
+      if (reading.isNotEmpty) continueManga,
+      ...watching.skip(2),
+      ...reading,
+    ];
   } else {
     final userSections = ref
         .watch(userHomeLayoutProvider)

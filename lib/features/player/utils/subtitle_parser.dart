@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:shonenx/features/player/utils/parsers/subtitle_parser_base.dart';
 import 'package:shonenx/features/player/utils/parsers/srt_parser.dart';
@@ -31,6 +32,13 @@ class SubtitleParser {
   }) async {
     try {
       _log.i('Fetching subtitle from: $url');
+      final uri = Uri.tryParse(url);
+      if (uri?.scheme == 'file') {
+        return parseString(await File.fromUri(uri!).readAsString());
+      }
+      if (uri?.hasScheme == false || RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url)) {
+        return parseString(await File(url).readAsString());
+      }
       final response = await httpClient.get(url, headers: headers);
       if (response.statusCode == 200) {
         final content = response.body;

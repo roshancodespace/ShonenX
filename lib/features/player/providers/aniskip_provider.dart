@@ -37,8 +37,6 @@ final aniSkipProvider = FutureProvider.autoDispose
         return [];
       }
 
-      ref.keepAlive();
-
       final prefs = ref.watch(aniskipPrefsProvider);
       final enabledTypes = prefs.enabledTypes();
       if (enabledTypes.isEmpty) {

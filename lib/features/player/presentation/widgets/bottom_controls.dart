@@ -21,7 +21,6 @@ import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:window_manager/window_manager.dart';
 
 enum _SubtitleAction { load, customize }
 
@@ -31,10 +30,9 @@ class BottomControls extends ConsumerStatefulWidget {
   final VideoEngine engine;
   final PlayerState playerState;
   final PlayerController controller;
-  final ThemeData theme;
   final PlayerMode mode;
-  final bool? isFullScreen;
-  final VoidCallback? onToggleFullScreen;
+  final bool isFullScreen;
+  final VoidCallback onToggleFullScreen;
   final VoidCallback onShowEpisodePanel;
 
   const BottomControls({
@@ -44,10 +42,9 @@ class BottomControls extends ConsumerStatefulWidget {
     required this.engine,
     required this.playerState,
     required this.controller,
-    required this.theme,
     required this.mode,
-    this.isFullScreen,
-    this.onToggleFullScreen,
+    required this.isFullScreen,
+    required this.onToggleFullScreen,
     required this.onShowEpisodePanel,
   });
 
@@ -56,42 +53,7 @@ class BottomControls extends ConsumerStatefulWidget {
 }
 
 class _BottomControlsState extends ConsumerState<BottomControls> {
-  double? _dragingValue;
-  bool _isFullScreen = false;
   bool _isPortrait = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      windowManager.isFullScreen().then((val) {
-        if (mounted) setState(() => _isFullScreen = val);
-      });
-    }
-  }
-
-  void _toggleFullScreen() async {
-    if (widget.onToggleFullScreen != null) {
-      widget.onToggleFullScreen!();
-      return;
-    }
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      bool isFull = await windowManager.isFullScreen();
-      if (isFull) {
-        await windowManager.setFullScreen(false);
-        if (Platform.isWindows) {
-          await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-        }
-        if (mounted) setState(() => _isFullScreen = false);
-      } else {
-        if (Platform.isWindows) {
-          await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-        }
-        await windowManager.setFullScreen(true);
-        if (mounted) setState(() => _isFullScreen = true);
-      }
-    }
-  }
 
   void _toggleOrientation() {
     setState(() => _isPortrait = !_isPortrait);
@@ -111,13 +73,13 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         widget.engine.activeAudioNotifier,
       ]),
       builder: (context, _) {
-        final theme = Theme.of(context);
         final activeEpisode = widget.playerState.activeEpisode;
         final malId = widget.playerState.malId;
         final durationSec = widget.engine.durationNotifier.value.inSeconds;
 
         final aniskipArgs =
-            (malId != null &&
+            (!widget.playerState.isLoading &&
+                malId != null &&
                 activeEpisode != null &&
                 activeEpisode.number % 1 == 0 &&
                 durationSec >= 50)
@@ -206,22 +168,9 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                       ),
 
                       ProgressBar(
+                        key: ValueKey(activeEpisode?.id),
                         aniSkips: aniSkips.value ?? [],
                         engine: widget.engine,
-                        draggingValue: _dragingValue,
-                        onDragStart: (value) {
-                          setState(() => _dragingValue = value);
-                        },
-                        onChanged: (value) {
-                          setState(() => _dragingValue = value);
-                        },
-                        onDragEnd: (value) {
-                          widget.engine
-                              .seekTo(Duration(seconds: value.toInt()))
-                              .then(
-                                (_) => setState(() => _dragingValue = null),
-                              );
-                        },
                       ),
 
                       Padding(
@@ -235,10 +184,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                             if (!isVeryCompact)
                               PlayerTimeDisplay(engine: widget.engine),
 
-                            _buildRightControls(
-                              theme: theme,
-                              isCompact: isCompact,
-                            ),
+                            _buildRightControls(isCompact: isCompact),
                           ],
                         ),
                       ),
@@ -313,10 +259,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     );
   }
 
-  Widget _buildRightControls({
-    required ThemeData theme,
-    required bool isCompact,
-  }) {
+  Widget _buildRightControls({required bool isCompact}) {
     final serverLabel = (() {
       if (widget.playerState.isUsingLocalFile) return 'Offline';
       final server = widget.playerState.activeServer;
@@ -327,9 +270,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     })();
 
     final items = <AppActionItem>[
-      if ((widget.playerState.servers.length > 1 ||
-              widget.playerState.availableLocalPath != null) &&
-          !isCompact)
+      if (widget.playerState.availableLocalPath != null ||
+          (!isCompact && widget.playerState.servers.length > 1))
         AppActionItem(
           icon: Icons.dns_outlined,
           label: serverLabel,
@@ -365,11 +307,11 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         ),
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
         AppActionItem(
-          icon: (widget.isFullScreen ?? _isFullScreen)
+          icon: widget.isFullScreen
               ? Icons.fullscreen_exit_rounded
               : Icons.fullscreen_rounded,
           tooltip: 'Fullscreen',
-          onTap: _toggleFullScreen,
+          onTap: widget.onToggleFullScreen,
         ),
     ];
 

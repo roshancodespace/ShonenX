@@ -12,7 +12,6 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
@@ -20,7 +19,6 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 class ProgressContext {
   final UnifiedMedia? media;
   final UnifiedEpisode? activeEpisode;
-  final VideoServer? activeServer;
   final SourceInfo? sourceInfo;
   final VideoEngine engine;
   final bool canCapture;
@@ -28,7 +26,6 @@ class ProgressContext {
   const ProgressContext({
     this.media,
     this.activeEpisode,
-    this.activeServer,
     this.sourceInfo,
     required this.engine,
     this.canCapture = true,
@@ -49,6 +46,7 @@ class ProgressTracker {
   String? _cachedThumbnail;
   DateTime? _lastThumbnailTime;
   int _thumbnailGeneration = 0;
+  int _saveRequest = 0;
   static const _thumbnailRefreshInterval = Duration(minutes: 2);
 
   ProgressTracker(this._ref);
@@ -85,6 +83,9 @@ class ProgressTracker {
   void cancel() {
     _progressTimer?.cancel();
     _progressTimer = null;
+    _contextProvider = null;
+    _screenshotController = null;
+    resetThumbnail();
   }
 
   void resetThumbnail() {
@@ -93,68 +94,20 @@ class ProgressTracker {
     _lastThumbnailTime = null;
   }
 
-  // Quickly updates history and syncs tracking before player closes without thumbnail capture delay.
-  Future<void> saveExitProgress({
-    required UnifiedMedia? media,
-    required UnifiedEpisode? activeEpisode,
-    required VideoServer? activeServer,
-    required SourceInfo? sourceInfo,
-    required VideoEngine engine,
-  }) async {
-    await _saveCurrentProgress(
-      skipCapture: true,
-      ctx: ProgressContext(
-        media: media,
-        activeEpisode: activeEpisode,
-        activeServer: activeServer,
-        sourceInfo: sourceInfo,
-        engine: engine,
-      ),
-    );
-  }
-
-  // Captures one final thumbnail and updates history before player closes.
-  Future<void> captureExitThumbnail({
-    required UnifiedMedia? media,
-    required UnifiedEpisode? activeEpisode,
-    required VideoServer? activeServer,
-    required SourceInfo? sourceInfo,
-    required VideoEngine engine,
-  }) async {
-    if (!engine.isInSystemPip && !engine.isInAppPip) {
-      await _captureThumbnail();
-    }
-    await _saveCurrentProgress(
-      skipCapture: true,
-      ctx: ProgressContext(
-        media: media,
-        activeEpisode: activeEpisode,
-        activeServer: activeServer,
-        sourceInfo: sourceInfo,
-        engine: engine,
-      ),
-    );
-  }
-
-  Future<void> _saveCurrentProgress({
-    bool skipCapture = false,
-    ProgressContext? ctx,
-  }) async {
+  Future<void> _saveCurrentProgress({bool skipCapture = false}) async {
     if (!_ref.mounted) {
       cancel();
       return;
     }
 
-    // Use provided context or fetch from the controller
-    final context = ctx ?? _contextProvider?.call();
+    final context = _contextProvider?.call();
     if (context == null) return;
 
     final media = context.media;
     final activeEpisode = context.activeEpisode;
-    final activeServer = context.activeServer;
     final sourceInfo = context.sourceInfo;
 
-    if (activeServer == null || media == null) return;
+    if (media == null || activeEpisode == null || sourceInfo == null) return;
     if (_ref.read(securityPrefsProvider).incognitoMode) return;
 
     final engine = context.engine;
@@ -164,48 +117,53 @@ class ProgressTracker {
     // Don't save if the player hasn't started playing yet
     if (position == Duration.zero || duration == Duration.zero) return;
 
+    final request = ++_saveRequest;
+    final generation = _thumbnailGeneration;
     if (!skipCapture && context.canCapture && _shouldCaptureThumbnail) {
       await _captureThumbnail();
     }
 
+    if (!_ref.mounted ||
+        request != _saveRequest ||
+        generation != _thumbnailGeneration) {
+      return;
+    }
     final thumbnail = _cachedThumbnail ?? '';
 
     final entry = HistoryEntry()
       ..mediaType = MediaType.ANIME.id
-      ..itemNumber = activeEpisode?.number ?? 1
+      ..itemNumber = activeEpisode.number
       ..mediaId = media.id
       ..mediaIdMal = media.idMal
       ..externalIds = media.externalIds
       ..mediaTitle = media.title.getPreferedTitle
-      ..itemTitle = activeEpisode?.title
+      ..itemTitle = activeEpisode.title
       ..cover = media.cover
       ..banner = media.banner
       ..thumbnailUrl = thumbnail.isNotEmpty
           ? thumbnail
-          : activeEpisode?.thumbnailUrl
+          : activeEpisode.thumbnailUrl
       ..progress = position.inMilliseconds
       ..total = duration.inMilliseconds
-      ..sourceId = sourceInfo?.id ?? media.sourceId
-      ..sourceName = sourceInfo?.name ?? media.sourceName
+      ..sourceId = sourceInfo.id
+      ..sourceName = sourceInfo.name
       ..providerId = media.providerId != media.id ? media.providerId : null
-      ..season = activeEpisode?.season
-      ..scanlator = activeEpisode?.scanlator
-      ..itemId = activeEpisode?.id
+      ..season = activeEpisode.season
+      ..scanlator = activeEpisode.scanlator
+      ..itemId = activeEpisode.id
       ..lastUpdated = DateTime.now();
 
     await _ref.read(historyRepositoryProvider).saveProgress(entry);
 
-    // Also sync to tracking services (MAL, AniList, etc.)
-    if (activeEpisode != null) {
-      await _ref
-          .read(syncEngineProvider)
-          .processPlayback(
-            media: media,
-            episodeNumber: activeEpisode.number,
-            position: position,
-            duration: duration,
-          );
-    }
+    if (!_ref.mounted) return;
+    await _ref
+        .read(syncEngineProvider)
+        .processPlayback(
+          media: media,
+          episodeNumber: activeEpisode.number,
+          position: position,
+          duration: duration,
+        );
   }
 
   bool get _shouldCaptureThumbnail {

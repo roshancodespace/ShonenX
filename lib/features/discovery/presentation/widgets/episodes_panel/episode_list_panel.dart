@@ -41,7 +41,10 @@ class _Chunk {
 }
 
 class EpisodeListPanel extends ConsumerStatefulWidget {
-  final UnifiedMedia media;
+  final UnifiedMedia? media;
+  final List<UnifiedEpisode>? localEpisodes;
+  final String? currentEpisodeId;
+  final ValueChanged<UnifiedEpisode>? onLocalEpisodeTap;
 
   final double? currentEpisodeNumber;
   final double watchedProgress;
@@ -49,7 +52,7 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
   final bool useScrollController;
   final bool isTv;
 
-  final void Function(UnifiedEpisode episode, SourceInfo sourceInfo)
+  final void Function(UnifiedEpisode episode, SourceInfo sourceInfo)?
   onEpisodeTap;
 
   final List<Widget> Function(
@@ -67,8 +70,8 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
 
   const EpisodeListPanel({
     super.key,
-    required this.media,
-    required this.onEpisodeTap,
+    required UnifiedMedia this.media,
+    required void Function(UnifiedEpisode, SourceInfo) this.onEpisodeTap,
     this.currentEpisodeNumber,
     this.watchedProgress = 0,
     this.episodeActionsBuilder,
@@ -78,7 +81,27 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
     this.imageFadeStops,
     this.imageOpacity = 0.3,
     this.imageBlurSigma = 0,
-  });
+  }) : localEpisodes = null,
+       currentEpisodeId = null,
+       onLocalEpisodeTap = null;
+
+  const EpisodeListPanel.offline({
+    super.key,
+    this.media,
+    required List<UnifiedEpisode> episodes,
+    required this.currentEpisodeId,
+    required ValueChanged<UnifiedEpisode> this.onLocalEpisodeTap,
+  }) : localEpisodes = episodes,
+       onEpisodeTap = null,
+       currentEpisodeNumber = null,
+       watchedProgress = 0,
+       useScrollController = true,
+       isTv = false,
+       episodeActionsBuilder = null,
+       imageFadeDirection = EpisodeImageFadeDirection.left,
+       imageFadeStops = null,
+       imageOpacity = 0.3,
+       imageBlurSigma = 0;
 
   @override
   ConsumerState<EpisodeListPanel> createState() => _EpisodeListPanelState();
@@ -99,12 +122,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
   void didUpdateWidget(covariant EpisodeListPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentEpisodeNumber != widget.currentEpisodeNumber ||
-        oldWidget.media.id != widget.media.id) {
+        oldWidget.currentEpisodeId != widget.currentEpisodeId ||
+        oldWidget.media?.id != widget.media?.id) {
       _hasAutoScrolled = false;
       _lastAutoChunkEpisode = null;
       _hasInitializedSort = false;
     }
-    if (oldWidget.media.id != widget.media.id) {
+    if (oldWidget.media?.id != widget.media?.id) {
       _hasInitializedSeason = false;
       _selectedSeason = null;
     }
@@ -164,8 +188,8 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
       context: context,
       isScrollControlled: true,
       builder: (_) => ManualMatchSheet(
-        mediaTitle: widget.media.title.getPreferedTitle,
-        type: widget.media.type,
+        mediaTitle: widget.media!.title.getPreferedTitle,
+        type: widget.media!.type,
         matchArgs: matchArgs,
       ),
     );
@@ -346,7 +370,23 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     final viewMode = ref.watch(
       uiPrefsProvider.select((s) => s.episodeViewMode),
     );
-    final matchArgs = MediaArgs.fromMedia(widget.media);
+    final localEpisodes = widget.localEpisodes;
+    if (localEpisodes != null) {
+      return SafeArea(
+        child: _buildEpisodeView(
+          context,
+          episodes: localEpisodes,
+          viewMode: viewMode,
+          effectiveWatchedProgress: 0,
+          historyWatchedSet: const {},
+          currentIndex: localEpisodes.indexWhere(
+            (ep) => ep.id == widget.currentEpisodeId,
+          ),
+        ),
+      );
+    }
+    final media = widget.media!;
+    final matchArgs = MediaArgs.fromMedia(media);
     final matchedMediaState = ref.watch(matchedMediaProvider(matchArgs));
     final episodesAsync = ref.watch(episodesListProvider(matchArgs));
 
@@ -367,12 +407,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
     final primaryTracker = ref.watch(primaryTrackerProvider);
     final trackingState = ref.watch(
-      mediaTrackingProvider(TrackingQuery(primaryTracker.type, widget.media)),
+      mediaTrackingProvider(TrackingQuery(primaryTracker.type, media)),
     );
     final trackedProgress = trackingState.value?.progress.toDouble() ?? 0;
 
     final historyEntries =
-        ref.watch(historyForMediaProvider(widget.media.id)).value ?? [];
+        ref.watch(historyForMediaProvider(media.id)).value ?? [];
 
     final syncThreshold = ref.watch(trackingPrefsProvider).syncThreshold;
 
@@ -382,7 +422,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           )
         : historyEntries;
 
-    final historyWatchedSet = widget.media.type.usesAnimeSources
+    final historyWatchedSet = media.type.usesAnimeSources
         ? seasonScopedHistory
               .where(
                 (e) => e.total > 0 && e.progress >= e.total * syncThreshold,
@@ -449,7 +489,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         icon: Icons.folder_open_rounded,
         title: 'No match found on $sourceName',
         subtitle:
-            'Try performing a manual match for "${widget.media.title.getPreferedTitle}"',
+            'Try performing a manual match for "${media.title.getPreferedTitle}"',
         actions: _buildRecoveryActions(
           context,
           matchArgs,
@@ -483,7 +523,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           return _buildStatusView(
             context,
             icon: Icons.folder_open_rounded,
-            title: widget.media.type == MediaType.MANGA
+            title: media.type == MediaType.MANGA
                 ? 'No chapters found'
                 : 'No episodes found',
             subtitle:
@@ -511,7 +551,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         if (!_hasInitializedSeason && uniqueSeasons.isNotEmpty) {
           _hasInitializedSeason = true;
           final historySeason = historyEntries.firstOrNull?.season;
-          final inferred = _inferSeasonFromMedia(widget.media);
+          final inferred = _inferSeasonFromMedia(media);
           if (historySeason != null && uniqueSeasons.contains(historySeason)) {
             _selectedSeason = historySeason;
           } else if (inferred != null && uniqueSeasons.contains(inferred)) {
@@ -579,9 +619,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
         final safeIdx = _chunkIndex < chunks.length ? _chunkIndex : 0;
         final activeChunk = chunks[safeIdx];
-        final prefScanlator = ref.read(
-          preferredScanlatorProvider(widget.media.id),
-        );
+        final prefScanlator = ref.read(preferredScanlatorProvider(media.id));
 
         final dedupedMap = <double, UnifiedEpisode>{};
 
@@ -678,7 +716,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                '${finalEpisodes.length} ${widget.media.type == MediaType.MANGA ? 'ch' : 'ep'}',
+                                '${finalEpisodes.length} ${media.type == MediaType.MANGA ? 'ch' : 'ep'}',
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: cs.onSurfaceVariant,
@@ -716,7 +754,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                                   finalEpisodes,
                                   effectiveWatchedProgress,
                                   state.source,
-                                  widget.media,
+                                  media,
                                   watchedEpisodeNumbers: historyWatchedSet,
                                 ),
                               ),
@@ -763,8 +801,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                   elevation: 0,
                   backgroundColor: cs.surfaceContainerHigh,
                   color: cs.primary,
-                  onRefresh: () =>
-                      _triggerRetry(MediaArgs.fromMedia(widget.media)),
+                  onRefresh: () => _triggerRetry(MediaArgs.fromMedia(media)),
                   child: _buildEpisodeView(
                     context,
                     episodes: finalEpisodes,
@@ -789,22 +826,32 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
   Widget _buildEpisodeView(
     BuildContext context, {
     required List<UnifiedEpisode> episodes,
-    required SourceInfo source,
+    SourceInfo? source,
     required EpisodeViewMode viewMode,
     required double effectiveWatchedProgress,
     required Set<double> historyWatchedSet,
     int currentIndex = -1,
     double? currentEpisodeNumber,
   }) {
+    final media = widget.media;
+    final mediaType = media?.type ?? MediaType.ANIME;
+    void onTap(UnifiedEpisode episode) {
+      if (source != null) {
+        widget.onEpisodeTap!(episode, source);
+      } else {
+        widget.onLocalEpisodeTap!(episode);
+      }
+    }
+
     if (widget.isTv) {
       return TvEpisodeListPanel(
         episodes: episodes,
-        media: widget.media,
-        source: source,
+        media: media!,
+        source: source!,
         effectiveWatchedProgress: effectiveWatchedProgress,
         historyWatchedSet: historyWatchedSet,
         currentEpisodeNumber: currentEpisodeNumber,
-        onEpisodeTap: widget.onEpisodeTap,
+        onEpisodeTap: widget.onEpisodeTap!,
       );
     }
 
@@ -931,22 +978,26 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           });
         }
 
-        final fallbackThumbnailUrl = widget.media.banner ?? widget.media.cover;
-        final downloadTasks =
-            ref.watch(downloadTasksProvider).value ?? const <DownloadTask>[];
-        final diskDownloaded =
-            ref.watch(downloadedDiskEpisodesProvider(widget.media)).value ??
-            const <double>{};
-        final isManga = !widget.media.type.usesAnimeSources;
-        final mediaIdStr = widget.media.id.toString();
-        final downloadedNums = {
-          ...diskDownloaded,
-          for (final t in downloadTasks)
-            if (t.status == DownloadStatus.completed &&
-                t.isManga == isManga &&
-                t.mediaId == mediaIdStr)
-              t.episodeNumber,
-        };
+        final fallbackThumbnailUrl = media?.banner ?? media?.cover;
+        final isOffline = widget.localEpisodes != null;
+        final downloadedNums = <double>{};
+        if (!isOffline && media != null) {
+          final tasks =
+              ref.watch(downloadTasksProvider).value ?? const <DownloadTask>[];
+          downloadedNums.addAll(
+            ref.watch(downloadedDiskEpisodesProvider(media)).value ?? const {},
+          );
+          downloadedNums.addAll(
+            tasks
+                .where(
+                  (task) =>
+                      task.status == DownloadStatus.completed &&
+                      task.isManga == !mediaType.usesAnimeSources &&
+                      task.mediaId == media.id.toString(),
+                )
+                .map((task) => task.episodeNumber),
+          );
+        }
 
         final isClassic =
             ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
@@ -1003,13 +1054,15 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             innerRadius: 6.0,
             classicRadius: 12.0,
           );
-          final isCurrent = currentEpisodeNumber == ep.number;
+          final isCurrent = isOffline
+              ? widget.currentEpisodeId == ep.id
+              : currentEpisodeNumber == ep.number;
           final isWatched =
               effectiveWatchedProgress >= ep.number ||
               historyWatchedSet.contains(ep.number);
-          final isDownloaded = downloadedNums.any(
-            (n) => (n - ep.number).abs() < 0.01,
-          );
+          final isDownloaded =
+              isOffline ||
+              downloadedNums.any((n) => (n - ep.number).abs() < 0.01);
           final actions =
               widget.episodeActionsBuilder?.call(
                 context,
@@ -1023,7 +1076,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             case EpisodeViewMode.classic:
               return EpisodeClassicTile(
                 episode: ep,
-                mediaType: widget.media.type,
+                mediaType: mediaType,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
@@ -1034,12 +1087,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 isFiller: ep.isFiller,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 actions: actions,
-                onTap: () => widget.onEpisodeTap(ep, source),
+                onTap: () => onTap(ep),
               );
             case EpisodeViewMode.compact:
               return EpisodeCompactTile(
                 episode: ep,
-                mediaType: widget.media.type,
+                mediaType: mediaType,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
@@ -1047,12 +1100,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 borderRadius: borderRadius,
                 actions: actions,
-                onTap: () => widget.onEpisodeTap(ep, source),
+                onTap: () => onTap(ep),
               );
             case EpisodeViewMode.cover:
               return EpisodeCoverTile(
                 episode: ep,
-                mediaType: widget.media.type,
+                mediaType: mediaType,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
@@ -1060,12 +1113,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 borderRadius: borderRadius,
                 actions: actions,
-                onTap: () => widget.onEpisodeTap(ep, source),
+                onTap: () => onTap(ep),
               );
             case EpisodeViewMode.grid:
               return EpisodeGridTile(
                 episode: ep,
-                mediaType: widget.media.type,
+                mediaType: mediaType,
                 isCurrent: isCurrent,
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
@@ -1073,19 +1126,19 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 borderRadius: borderRadius,
                 actions: actions,
-                onTap: () => widget.onEpisodeTap(ep, source),
+                onTap: () => onTap(ep),
               );
             case EpisodeViewMode.box:
               return EpisodeBoxTile(
                 episode: ep,
-                mediaType: widget.media.type,
+                mediaType: mediaType,
                 isCurrent: isCurrent,
                 isFiller: ep.isFiller,
                 isWatched: isWatched,
                 isDownloaded: isDownloaded,
                 fallbackThumbnailUrl: fallbackThumbnailUrl,
                 borderRadius: borderRadius,
-                onTap: () => widget.onEpisodeTap(ep, source),
+                onTap: () => onTap(ep),
               );
           }
         }
@@ -1114,11 +1167,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               large: 16.0,
             );
             final coverSpacing = isClassic
-                ? panelTier.pickOrFold(
-                    compact: 8.0,
-                    medium: 10.0,
-                    large: 12.0,
-                  )
+                ? panelTier.pickOrFold(compact: 8.0, medium: 10.0, large: 12.0)
                 : 3.0;
 
             return GridView.builder(
@@ -1141,11 +1190,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               large: 16.0,
             );
             final gridSpacing = isClassic
-                ? panelTier.pickOrFold(
-                    compact: 8.0,
-                    medium: 10.0,
-                    large: 14.0,
-                  )
+                ? panelTier.pickOrFold(compact: 8.0, medium: 10.0, large: 14.0)
                 : 3.0;
 
             return GridView.builder(

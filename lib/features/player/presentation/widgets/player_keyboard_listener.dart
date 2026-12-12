@@ -36,14 +36,17 @@ class PlayerKeyboardListener extends ConsumerStatefulWidget {
 
 class _PlayerKeyboardListenerState
     extends ConsumerState<PlayerKeyboardListener> {
-  double _currentPlaybackSpeed = 1.0;
-
   Future<void> _adjustVolume(double delta) async {
     try {
       final current = await VolumeController.instance.getVolume();
       final newVal = (current + delta).clamp(0.0, 1.0);
-      VolumeController.instance.setVolume(newVal);
+      if (mounted) await VolumeController.instance.setVolume(newVal);
     } catch (_) {}
+  }
+
+  void _adjustSpeed(double delta) {
+    final speed = ref.read(playerControllerProvider).playbackSpeed;
+    widget.controller.changeSpeed((speed + delta).clamp(0.25, 3.0));
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -138,22 +141,19 @@ class _PlayerKeyboardListenerState
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.bracketRight) {
       if (event is KeyDownEvent) {
-        _currentPlaybackSpeed = (_currentPlaybackSpeed + 0.25).clamp(0.25, 3.0);
-        widget.engine.setSpeed(_currentPlaybackSpeed);
+        _adjustSpeed(0.25);
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.bracketLeft) {
       if (event is KeyDownEvent) {
-        _currentPlaybackSpeed = (_currentPlaybackSpeed - 0.25).clamp(0.25, 3.0);
-        widget.engine.setSpeed(_currentPlaybackSpeed);
+        _adjustSpeed(-0.25);
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.backspace) {
       if (event is KeyDownEvent) {
-        _currentPlaybackSpeed = 1.0;
-        widget.engine.setSpeed(1.0);
+        widget.controller.changeSpeed(1.0);
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;

@@ -50,7 +50,10 @@ class SubtitleExtractor {
           if (!seenUrls.contains(sub.url) && sub.url.isNotEmpty) {
             seenUrls.add(sub.url);
             result.add(
-              sub.copyWith(label: resolveSubtitleLabel(sub, stream, server)),
+              sub.copyWith(
+                label: resolveSubtitleLabel(sub, stream, server),
+                headers: sub.headers ?? stream.headers,
+              ),
             );
           }
         }

@@ -58,15 +58,28 @@ class SubtitleTrack {
   final String language;
   final String? label;
 
-  const SubtitleTrack({required this.url, required this.language, this.label});
+  final Map<String, String>? headers;
+
+  const SubtitleTrack({
+    required this.url,
+    required this.language,
+    this.label,
+    this.headers,
+  });
 
   static const none = SubtitleTrack(url: '', language: 'Off');
 
-  SubtitleTrack copyWith({String? url, String? language, String? label}) {
+  SubtitleTrack copyWith({
+    String? url,
+    String? language,
+    String? label,
+    Map<String, String>? headers,
+  }) {
     return SubtitleTrack(
       url: url ?? this.url,
       language: language ?? this.language,
       label: label ?? this.label,
+      headers: headers ?? this.headers,
     );
   }
 

@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_list_panel.dart';
@@ -25,6 +24,7 @@ import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/player/utils/player_orientation.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
+import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -42,7 +42,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     with WidgetsBindingObserver {
   final ScreenshotController _screenshotController = ScreenshotController();
 
-  bool _showControls = false;
+  final _controlsVisible = ValueNotifier(false);
+  final _tapSequenceActive = ValueNotifier(false);
   bool _lockControls = false;
   bool _showLockedIcon = false;
   Timer? _controlsTimer;
@@ -65,14 +66,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    try {
-      WakelockPlus.enable().catchError((_) {});
-    } catch (_) {}
     _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _initSystemUI();
     _initDesktopWindowState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref
           .read(playerControllerProvider.notifier)
           .initialize(widget.mode, screenshotController: _screenshotController);
@@ -102,10 +101,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    try {
-      WakelockPlus.disable().catchError((_) {});
-    } catch (_) {}
     _controlsTimer?.cancel();
+    _controlsVisible.dispose();
+    _tapSequenceActive.dispose();
     _lockedIconTimer?.cancel();
     _disposeSystemUI();
 
@@ -171,7 +169,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _controlsTimer?.cancel();
     setState(() {
       _lockControls = true;
-      _showControls = false;
+      _controlsVisible.value = false;
       _showLockedIcon = true;
     });
     _startLockedIconTimer();
@@ -189,26 +187,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _showControlsTemporarily() {
     if (_lockControls) return;
     _controlsTimer?.cancel();
-    if (!_showControls && mounted) setState(() => _showControls = true);
+    if (!mounted) return;
+    _controlsVisible.value = true;
     _controlsTimer = Timer(_controlsAutoHideDuration, () {
-      if (mounted) setState(() => _showControls = false);
+      _controlsVisible.value = false;
     });
   }
 
   void _toggleControls() {
     if (_lockControls) return;
-    if (_showControls) {
+    if (_controlsVisible.value) {
       _controlsTimer?.cancel();
-      setState(() => _showControls = false);
+      _controlsVisible.value = false;
     } else {
       _showControlsTemporarily();
     }
   }
 
   void _hideControls() {
-    if (_showControls) {
+    if (_controlsVisible.value) {
       _controlsTimer?.cancel();
-      if (mounted) setState(() => _showControls = false);
+      _controlsVisible.value = false;
     }
   }
 
@@ -273,62 +272,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: AppProgressIndicator(type: AppProgressType.circular),
                   );
                 }
-                if (widget.mode is PlayerModeOnline) {
-                  return EpisodeListPanel(
-                    media: (widget.mode as PlayerModeOnline).media,
-                    currentEpisodeNumber: currentEpisode.number,
-                    onEpisodeTap: (episode, sourceInfo) {
-                      Navigator.of(context).pop();
-                      ref
-                          .read(playerControllerProvider.notifier)
-                          .loadEpisode(episode);
-                    },
-                  );
+                void selectEpisode(UnifiedEpisode episode) {
+                  Navigator.of(context).pop();
+                  unawaited(controller.selectEpisode(episode));
                 }
-                final offlineList = controller.offlineEpisodes ?? const [];
-                final cs = Theme.of(context).colorScheme;
-                return SafeArea(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: offlineList.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) {
-                      final ep = offlineList[index];
-                      final isActive = ep.id == currentEpisode.id;
-                      return ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        tileColor: isActive
-                            ? cs.primaryContainer
-                            : cs.surfaceContainerLow,
-                        leading: Icon(
-                          isActive
-                              ? Icons.play_arrow_rounded
-                              : Icons.download_done_rounded,
-                          color: isActive ? cs.onPrimaryContainer : cs.primary,
-                        ),
-                        title: Text(
-                          ep.title ?? 'Episode ${ep.number.toInt()}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: isActive
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: isActive
-                                ? cs.onPrimaryContainer
-                                : cs.onSurface,
-                          ),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          controller.loadEpisode(ep);
-                        },
-                      );
-                    },
+
+                final mode = widget.mode;
+                return switch (mode) {
+                  PlayerModeOnline() => EpisodeListPanel(
+                    media: mode.media,
+                    currentEpisodeNumber: currentEpisode.number,
+                    onEpisodeTap: (episode, _) => selectEpisode(episode),
                   ),
-                );
+                  PlayerModeOffline() => EpisodeListPanel.offline(
+                    media: mode.media,
+                    episodes: controller.offlineEpisodes ?? const [],
+                    currentEpisodeId: currentEpisode.id,
+                    onLocalEpisodeTap: selectEpisode,
+                  ),
+                };
               },
             ),
           ),
@@ -342,7 +304,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         child: child,
       ),
     ).then((_) {
-      if (mounted) setState(() => _isEpisodePanelOpen = false);
+      _isEpisodePanelOpen = false;
     });
   }
 
@@ -380,9 +342,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     if (didPop || _isExiting) return;
     _isExiting = true;
-    await controller.handleExitWithPip(context);
-    if (mounted) {
-      context.pop();
+    try {
+      await controller.handleExitWithPip(context);
+    } finally {
+      if (mounted) context.pop();
     }
   }
 
@@ -446,6 +409,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final playerState = ref.watch(playerControllerProvider);
     final controller = ref.read(playerControllerProvider.notifier);
     final engine = controller.engine;
+    final prefs = ref.watch(
+      playerPrefsProvider.select(
+        (prefs) => (prefs.fit, prefs.pipSubtitleScale, prefs.pipBehavior),
+      ),
+    );
+    final (fit, pipSubtitleScale, pipBehavior) = prefs;
 
     ref.listen(playerControllerProvider.select((s) => s.error), (prev, next) {
       if (next != null && next != prev && mounted) {
@@ -563,15 +532,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               _handlePop(false, engine, controller);
             }
           },
-          child: MouseRegion(
-            cursor: _lockControls
-                ? (_showLockedIcon
-                      ? SystemMouseCursors.basic
-                      : SystemMouseCursors.none)
-                : (_showControls
-                      ? SystemMouseCursors.basic
-                      : SystemMouseCursors.none),
-            onHover: _onMouseHover,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _controlsVisible,
+            builder: (context, visible, child) => MouseRegion(
+              cursor: (_lockControls ? _showLockedIcon : visible)
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.none,
+              onHover: _onMouseHover,
+              child: child,
+            ),
             child: Stack(
               children: [
                 _buildVideoLayer(engine, playerState),
@@ -581,90 +550,93 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     builder: (context, isInSystemPip, _) =>
                         CustomSubtitleOverlay(
                           engine: engine,
-                          scaleFactor: isInSystemPip
-                              ? ref.watch(
-                                  playerPrefsProvider.select(
-                                    (s) => s.pipSubtitleScale,
-                                  ),
-                                )
-                              : 1.0,
+                          scaleFactor: isInSystemPip ? pipSubtitleScale : 1.0,
                         ),
                   ),
                 ValueListenableBuilder<bool>(
                   valueListenable: engine.isInSystemPipNotifier,
                   builder: (_, isInSystemPip, _) {
-                    if (isInSystemPip) return const SizedBox.shrink();
-                    return Stack(
-                      children: [
-                        Positioned.fill(
-                          child: PlayerGestureOverlay(
-                            onToggleControls: _toggleControls,
-                            onHideControls: _hideControls,
-                            onRightClick: _toggleEpisodePanel,
-                            onSeek: engine.seekRelative,
-                            onSeekTo: engine.seekTo,
-                            onSetSpeed: engine.setSpeed,
-                            onTogglePlayPause: () {
-                              if (engine.statusNotifier.value ==
-                                  PlayerStatus.playing) {
-                                engine.pause();
-                              } else {
-                                engine.play();
-                              }
-                            },
-                            onTogglePinchFit: () => ref
-                                .read(playerPrefsProvider.notifier)
-                                .cycleFit(),
-                            currentFitLabel: switch (ref.watch(
-                              playerPrefsProvider.select((s) => s.fit),
-                            )) {
-                              BoxFit.contain => 'Fit Screen (Contain)',
-                              BoxFit.cover => 'Fill Screen (Cover)',
-                              BoxFit.fill => 'Stretch (Fill)',
-                              _ => 'Fit Changed',
-                            },
-                            getPosition: () => engine.currentPosition,
-                            getDuration: () => engine.durationNotifier.value,
-                            baseSpeed: playerState.playbackSpeed,
-                            isLocked: _lockControls,
-                            onToggleLockedIcon: _toggleLockedIcon,
+                    return Visibility(
+                      visible: !isInSystemPip,
+                      maintainState: true,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: PlayerGestureOverlay(
+                              onToggleControls: _toggleControls,
+                              controlsVisible: () => _controlsVisible.value,
+                              onShowControls: _showControlsTemporarily,
+                              onTapSequenceChanged: (active) =>
+                                  _tapSequenceActive.value = active,
+                              onHideControls: _hideControls,
+                              onRightClick: _toggleEpisodePanel,
+                              onSeek: engine.seekRelative,
+                              onSeekTo: engine.seekTo,
+                              onSetSpeed: engine.setSpeed,
+                              onTogglePlayPause: () {
+                                if (engine.statusNotifier.value ==
+                                    PlayerStatus.playing) {
+                                  engine.pause();
+                                } else {
+                                  engine.play();
+                                }
+                              },
+                              onTogglePinchFit: () => ref
+                                  .read(playerPrefsProvider.notifier)
+                                  .cycleFit(),
+                              currentFitLabel: switch (fit) {
+                                BoxFit.contain => 'Fit Screen (Contain)',
+                                BoxFit.cover => 'Fill Screen (Cover)',
+                                BoxFit.fill => 'Stretch (Fill)',
+                                _ => 'Fit Changed',
+                              },
+                              getPosition: () => engine.currentPosition,
+                              getDuration: () => engine.durationNotifier.value,
+                              baseSpeed: playerState.playbackSpeed,
+                              isLocked: _lockControls,
+                              onToggleLockedIcon: _toggleLockedIcon,
+                            ),
                           ),
-                        ),
-                        if (_lockControls)
-                          _buildLockedOverlay()
-                        else
-                          PlayerControlsOverlay(
-                            showControls: _showControls,
-                            engine: engine,
-                            playerState: playerState,
-                            controller: controller,
-                            mode: widget.mode,
-                            mediaTitle: _mediaTitle,
-                            isFullScreen: _isFullScreen,
-                            onBack: () => _handlePop(false, engine, controller),
-                            onComments: _showCommentsSheet,
-                            onEnterPip:
-                                ref.watch(
-                                      playerPrefsProvider.select(
-                                        (s) => s.pipBehavior,
-                                      ),
-                                    ) !=
-                                    PipBehavior.disabled
-                                ? () async {
-                                    if (_isExiting) return;
-                                    final enteredInApp = await controller
-                                        .enterPip(context);
-                                    if (enteredInApp && context.mounted) {
-                                      _isExiting = true;
-                                      context.pop();
-                                    }
-                                  }
-                                : null,
-                            onToggleFullScreen: _toggleFullScreen,
-                            onShowEpisodePanel: _toggleEpisodePanel,
-                            onToggleLockControls: _lockScreen,
-                          ),
-                      ],
+                          if (_lockControls)
+                            _buildLockedOverlay()
+                          else
+                            ValueListenableBuilder<bool>(
+                              valueListenable: _controlsVisible,
+                              builder: (context, visible, _) =>
+                                  PlayerControlsOverlay(
+                                    showControls: visible,
+                                    tapSequenceActive: _tapSequenceActive,
+                                    engine: engine,
+                                    playerState: playerState,
+                                    controller: controller,
+                                    mode: widget.mode,
+                                    mediaTitle: _mediaTitle,
+                                    isFullScreen: _isFullScreen,
+                                    onBack: () =>
+                                        _handlePop(false, engine, controller),
+                                    onComments: _showCommentsSheet,
+                                    onEnterPip:
+                                        pipBehavior != PipBehavior.disabled
+                                        ? () async {
+                                            if (_isExiting) return;
+                                            final enteredInApp =
+                                                await controller.enterPip(
+                                                  context,
+                                                );
+                                            if (enteredInApp &&
+                                                context.mounted) {
+                                              _isExiting = true;
+                                              context.pop();
+                                            }
+                                          }
+                                        : null,
+                                    onToggleFullScreen: _toggleFullScreen,
+                                    onShowEpisodePanel: _toggleEpisodePanel,
+                                    onToggleLockControls: _lockScreen,
+                                  ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),

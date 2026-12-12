@@ -36,7 +36,7 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
     final theme = Theme.of(context);
 
     final media = widget.controller.media;
-    if (media != null) {
+    if (media != null && widget.controller.canSwitchToOnline) {
       ref.watch(
         episodesListProvider(
           MediaArgs.fromMedia(media),

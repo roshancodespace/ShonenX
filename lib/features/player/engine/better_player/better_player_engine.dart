@@ -19,6 +19,8 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   VideoStream? _currentStream;
   SubtitleTrack? _currentSubtitle;
   BoxFit? _lastFit;
+  final _controllerVersion = ValueNotifier(0);
+  bool _disposed = false;
 
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
@@ -109,19 +111,38 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     return BetterPlayerDataSourceType.network;
   }
 
+  BetterPlayerSubtitlesSource _subtitleSource(SubtitleTrack subtitle) {
+    final uri = Uri.tryParse(subtitle.url);
+    final isFile =
+        uri?.scheme == 'file' ||
+        _detectDataSourceType(subtitle.url) == BetterPlayerDataSourceType.file;
+    return BetterPlayerSubtitlesSource(
+      type: isFile
+          ? BetterPlayerSubtitlesSourceType.file
+          : BetterPlayerSubtitlesSourceType.network,
+      urls: [uri?.scheme == 'file' ? uri!.toFilePath() : subtitle.url],
+      headers: subtitle.headers,
+      selectedByDefault: true,
+    );
+  }
+
   @override
   Future<void> initialize(
     VideoStream stream, {
     SubtitleTrack? subtitle,
     Duration? startAt,
   }) async {
+    if (_disposed) return;
     _currentStream = stream;
     _currentSubtitle = subtitle;
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${stream.url}');
     _controller?.removeEventsListener(_listener);
-    _controller?.dispose();
+    _controller?.dispose(forceDispose: true);
+    _controller = null;
+    _lastFit = null;
+    _controllerVersion.value++;
 
     final headers = <String, String>{...?stream.headers};
 
@@ -129,17 +150,12 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     if (subtitle != null &&
         subtitle.url.isNotEmpty &&
         !subtitle.url.startsWith('internal:')) {
-      subtitles.add(
-        BetterPlayerSubtitlesSource(
-          type: BetterPlayerSubtitlesSourceType.network,
-          urls: [subtitle.url],
-          selectedByDefault: true,
-        ),
-      );
+      subtitles.add(_subtitleSource(subtitle));
     }
 
     final dataSourceType = _detectDataSourceType(stream.url);
     final videoFormat = await detectVideoFormat(stream.url, headers: headers);
+    if (_disposed) return;
 
     final dataSource = BetterPlayerDataSource(
       dataSourceType,
@@ -160,6 +176,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
     final config = BetterPlayerConfiguration(
       autoPlay: true,
+      autoDispose: false,
       startAt: startAt,
       handleLifecycle: false,
       controlsConfiguration: const BetterPlayerControlsConfiguration(
@@ -168,9 +185,10 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
       fit: BoxFit.contain,
     );
 
-    _controller = BetterPlayerController(config);
-    _controller?.setupDataSource(dataSource);
-    _controller?.addEventsListener(_listener);
+    final controller = _controller = BetterPlayerController(config);
+    controller.addEventsListener(_listener);
+    await controller.setupDataSource(dataSource);
+    if (!_disposed) _controllerVersion.value++;
   }
 
   void _listener(BetterPlayerEvent event) {
@@ -262,21 +280,23 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     BoxFit fit = BoxFit.contain,
     FilterQuality filterQuality = FilterQuality.low,
   }) {
-    if (_controller == null ||
-        _controller!.videoPlayerController == null ||
-        !_controller!.videoPlayerController!.value.initialized) {
-      return const ColoredBox(color: Colors.black);
-    }
-
-    // Apply fit only when it changes to avoid redundant controller notifications.
-    if (_lastFit != fit) {
-      _lastFit = fit;
-      _controller!.setOverriddenFit(fit);
-    }
-
-    return ColoredBox(
-      color: Colors.black,
-      child: BetterPlayer(controller: _controller!),
+    return ValueListenableBuilder<int>(
+      valueListenable: _controllerVersion,
+      builder: (context, version, _) {
+        final controller = _controller;
+        if (controller == null ||
+            controller.videoPlayerController?.value.initialized != true) {
+          return const ColoredBox(color: Colors.black);
+        }
+        if (_lastFit != fit) {
+          _lastFit = fit;
+          controller.setOverriddenFit(fit);
+        }
+        return ColoredBox(
+          color: Colors.black,
+          child: BetterPlayer(key: ValueKey(version), controller: controller),
+        );
+      },
     );
   }
 
@@ -334,9 +354,10 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   @override
   Future<void> setSubtitle(SubtitleTrack? subtitle) async {
     if (_controller == null) return;
+    _currentSubtitle = subtitle;
     if (subtitle == null || subtitle.url.isEmpty) {
       _log.d('Disabling subtitle');
-      _controller?.setupSubtitleSource(
+      await _controller?.setupSubtitleSource(
         BetterPlayerSubtitlesSource(type: BetterPlayerSubtitlesSourceType.none),
       );
       return;
@@ -346,14 +367,8 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
       return;
     }
 
-    _log.d('Setting subtitle: \${subtitle.url}');
-    _controller?.setupSubtitleSource(
-      BetterPlayerSubtitlesSource(
-        type: BetterPlayerSubtitlesSourceType.network,
-        urls: [subtitle.url],
-        selectedByDefault: true,
-      ),
-    );
+    _log.d('Setting subtitle: ${subtitle.url}');
+    await _controller?.setupSubtitleSource(_subtitleSource(subtitle));
   }
 
   @override
@@ -405,12 +420,15 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     _log.i('Disposing engine');
     await disposePip();
     _controller?.removeEventsListener(_listener);
-    _controller?.dispose();
+    _controller?.dispose(forceDispose: true);
     _controller = null;
 
+    _controllerVersion.dispose();
     positionNotifier.dispose();
     durationNotifier.dispose();
     bufferNotifier.dispose();

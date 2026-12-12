@@ -29,7 +29,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
   bool _disposed = false;
 
-  StreamSubscription<Duration>? _positionSubscription;
+  Completer<void>? _ready;
 
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
@@ -154,10 +154,9 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     }
     _subscriptions.clear();
 
-    await _positionSubscription?.cancel();
-    _positionSubscription = null;
-
+    _cancelReadyWait();
     await _player.dispose();
+    if (_disposed) return;
 
     _initPlayerAndController();
 
@@ -286,28 +285,26 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     });
   }
 
-  Future<void> _waitUntilReady(Future<void> Function() onReady) async {
-    await _positionSubscription?.cancel();
-    _positionSubscription = null;
+  void _cancelReadyWait() {
+    final ready = _ready;
+    _ready = null;
+    if (ready != null && !ready.isCompleted) ready.complete();
+  }
 
-    final completer = Completer<void>();
-    var handled = false;
-
-    _positionSubscription = _player.stream.position.listen((position) async {
-      if (handled || position.inMilliseconds <= 0) return;
-      handled = true;
-
-      await _positionSubscription?.cancel();
-      _positionSubscription = null;
-
-      try {
-        await onReady();
-      } finally {
-        if (!completer.isCompleted) completer.complete();
-      }
+  Future<bool> _waitUntilReady(Player player) async {
+    if (player.state.position > Duration.zero) return true;
+    _cancelReadyWait();
+    final ready = _ready = Completer<void>();
+    final subscription = player.stream.position.listen((position) {
+      if (position > Duration.zero && !ready.isCompleted) ready.complete();
     });
-
-    await completer.future;
+    try {
+      await ready.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+      return !_disposed && identical(_ready, ready);
+    } finally {
+      if (identical(_ready, ready)) _ready = null;
+      await subscription.cancel();
+    }
   }
 
   @override
@@ -316,6 +313,8 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     stream.SubtitleTrack? subtitle,
     Duration? startAt,
   }) async {
+    if (_disposed) return;
+    final player = _player;
     _currentStream = videoStream;
     _currentSubtitle = subtitle;
     statusNotifier.value = PlayerStatus.loading;
@@ -323,16 +322,14 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     _log.i('Initializing player with URL: ${videoStream.url}');
     final media = Media(videoStream.url, httpHeaders: videoStream.headers);
 
-    await _player.open(media, play: true);
-
-    await _waitUntilReady(() async {
-      if (subtitle != null) {
-        await setSubtitle(subtitle);
-      }
-      if (startAt != null) {
-        await _player.seek(startAt);
-      }
-    });
+    await player.open(media, play: true);
+    if (_disposed || !identical(player, _player)) return;
+    if (subtitle == null && startAt == null) return;
+    if (!await _waitUntilReady(player) || _disposed) return;
+    if (subtitle != null) await setSubtitle(subtitle);
+    if (startAt != null && !_disposed && identical(player, _player)) {
+      await player.seek(startAt);
+    }
   }
 
   @override
@@ -443,15 +440,11 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
   @override
   Future<void> changeQuality(stream.VideoStream newStream) async {
-    _log.i('Changing quality to URL: ${newStream.url}');
-    statusNotifier.value = PlayerStatus.loading;
-    final currentPos = _player.state.position;
-
-    await _player.open(Media(newStream.url, httpHeaders: newStream.headers));
-    await _waitUntilReady(() async {
-      await _player.seek(currentPos);
-      await _player.play();
-    });
+    await initialize(
+      newStream,
+      subtitle: _currentSubtitle,
+      startAt: currentPosition,
+    );
   }
 
   @override
@@ -600,8 +593,8 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     if (_disposed) return;
     _log.i('Disposing engine');
     _disposed = true;
+    _cancelReadyWait();
     await disposePip();
-    await _positionSubscription?.cancel();
     for (final sub in _subscriptions) {
       await sub.cancel();
     }

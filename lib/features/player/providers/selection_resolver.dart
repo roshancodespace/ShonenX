@@ -113,12 +113,7 @@ class SelectionResolver {
           qualitiesList.add(activeStream.copyWith(quality: 'Auto'));
           for (final q in parsed) {
             qualitiesList.add(
-              VideoStream(
-                url: q.url,
-                headers: activeStream.headers,
-                quality: q.quality,
-                subtitles: activeStream.subtitles,
-              ),
+              activeStream.copyWith(url: q.url, quality: q.quality),
             );
           }
           extractedFromM3u8 = true;

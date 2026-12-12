@@ -12,7 +12,7 @@ import 'package:shonenx/source_engine/addon_service.dart';
 
 import 'package:collection/collection.dart';
 import 'package:shonenx/core/network/http_client.dart';
-import 'package:shonenx/core/utils/subtitle_extractor.dart';
+import 'package:shonenx/features/player/providers/episode_playback_sources.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
@@ -79,8 +79,6 @@ class PlayerState {
     this.availableLocalPath,
   });
 
-  bool get canSwitchToLocal => !isUsingLocalFile && availableLocalPath != null;
-
   PlayerState copyWith({
     List<VideoServer>? servers,
     List<VideoStream>? streams,
@@ -95,13 +93,11 @@ class PlayerState {
     SubtitleTrack? activeSubtitle,
     bool clearActiveSubtitle = false,
     UnifiedEpisode? activeEpisode,
-    bool clearActiveEpisode = false,
     double? playbackSpeed,
     bool? isLoading,
     String? error,
     bool clearError = false,
     int? malId,
-    bool clearMalId = false,
     bool? isUsingLocalFile,
     String? availableLocalPath,
     bool clearAvailableLocalPath = false,
@@ -123,13 +119,11 @@ class PlayerState {
       activeSubtitle: clearActiveSubtitle
           ? null
           : (activeSubtitle ?? this.activeSubtitle),
-      activeEpisode: clearActiveEpisode
-          ? null
-          : (activeEpisode ?? this.activeEpisode),
+      activeEpisode: activeEpisode ?? this.activeEpisode,
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
-      malId: clearMalId ? null : (malId ?? this.malId),
+      malId: malId ?? this.malId,
       isUsingLocalFile: isUsingLocalFile ?? this.isUsingLocalFile,
       availableLocalPath: clearAvailableLocalPath
           ? null
@@ -168,8 +162,19 @@ class PlayerController extends Notifier<PlayerState> {
   int _lastProgressSecond = -1;
   ProviderSubscription<AsyncValue<EpisodesListState>>? _episodesSub;
 
+  int _playbackRequest = 0;
+  int _episodeRequest = 0;
+  int _subtitleSelection = 0;
+  Future<void> _engineOperation = Future.value();
+  AniSkipArgs? _skipRequest;
+  ProviderSubscription<AsyncValue<List<AniSkipStamp>>>? _skipSubscription;
   String? _currentHlsStreamId;
   PlayerMode? _activeMode;
+
+  bool _isCurrent(int request) => !_isDisposed && request == _playbackRequest;
+
+  bool _isCurrentEpisode(int request) =>
+      !_isDisposed && request == _episodeRequest;
 
   @override
   PlayerState build() {
@@ -189,29 +194,38 @@ class PlayerController extends Notifier<PlayerState> {
     _progressTracker.start(
       () => ProgressContext(
         media: _media,
-        activeEpisode: state.activeEpisode,
-        activeServer: state.activeServer,
-        sourceInfo: _source?.sourceInfo,
+        activeEpisode: state.isLoading ? null : state.activeEpisode,
+        sourceInfo: switch (_activeMode) {
+          PlayerModeOnline(:final sourceInfo) => sourceInfo,
+          _ => null,
+        },
         engine: _engine,
         canCapture:
             !state.isLoading && !_engine.isInSystemPip && !_engine.isInAppPip,
       ),
     );
 
-    final playerType = ref.watch(
-      playerPrefsProvider.select((s) => s.playerType),
-    );
+    // The engine belongs to the playback session, including in-app PiP.
+    final playerType = prefs.playerType;
     if (playerType == PlayerType.mediakit) {
       final prefs = ref.read(mediaKitPrefsProvider);
       _engine = MediaKitEngine(prefs);
       ref.listen(mediaKitPrefsProvider, (_, next) {
-        (_engine as MediaKitEngine).updatePrefs(next);
+        unawaited(
+          _queueEngineOperation(
+            () => (_engine as MediaKitEngine).updatePrefs(next),
+          ).catchError((Object _) {}),
+        );
       });
     } else {
       final prefs = ref.read(betterPlayerPrefsProvider);
       _engine = BetterPlayerEngine(prefs);
       ref.listen(betterPlayerPrefsProvider, (_, next) {
-        (_engine as BetterPlayerEngine).updatePrefs(next);
+        unawaited(
+          _queueEngineOperation(
+            () => (_engine as BetterPlayerEngine).updatePrefs(next),
+          ).catchError((Object _) {}),
+        );
       });
     }
 
@@ -222,10 +236,11 @@ class PlayerController extends Notifier<PlayerState> {
       _isDisposed = true;
       _episodesSub?.close();
       _episodesSub = null;
+      _skipSubscription?.close();
       unawaited(WakelockPlus.disable().catchError((_) {}));
       _endingSkipCooldownTimer?.cancel();
       _progressTracker.cancel();
-      _engine.dispose();
+      unawaited(_engine.dispose());
       unawaited(addonService.stopTorrentStream());
       if (_currentHlsStreamId != null) {
         streamServer.unregister(_currentHlsStreamId!);
@@ -322,7 +337,7 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   void _onPlaybackProgress(Duration position, Duration duration) {
-    if (_media == null || state.activeEpisode == null) return;
+    if (state.isLoading || state.activeEpisode == null) return;
     if (duration.inSeconds < 30 || position.inSeconds <= 0) return;
 
     final seconds = position.inSeconds;
@@ -368,70 +383,86 @@ class PlayerController extends Notifier<PlayerState> {
     _engine.hideInAppPip();
     _screenshotController = screenshotController;
     _progressTracker.setScreenshotController(screenshotController);
-    if (_activeMode == mode && state.activeStream != null) {
-      return;
-    }
-    _activeMode = mode;
+    if (_activeMode == mode && state.activeEpisode != null) return;
 
+    _activeMode = mode;
+    _episodesSub?.close();
+    _episodesSub = null;
+    _source = null;
+    _offlineEpisodes = null;
+    _offlineFilePaths = const {};
+
+    final (episode, startPosition, localFilePath) = switch (mode) {
+      PlayerModeOnline() => (
+        mode.episode,
+        mode.startPosition,
+        mode.localFilePath,
+      ),
+      PlayerModeOffline() => (
+        mode.episode ??
+            UnifiedEpisode(
+              id: mode.filePath,
+              number: 1,
+              title: mode.title ?? 'Local Media',
+            ),
+        mode.startPosition,
+        mode.filePath,
+      ),
+    };
+    _media = switch (mode) {
+      PlayerModeOnline() => mode.media,
+      PlayerModeOffline() => mode.media,
+    };
+    Object? sourceError;
     if (mode is PlayerModeOnline) {
-      _source = ref.read(animeSourceProvider(mode.sourceInfo));
-      _media = mode.media;
-      _episodesSub?.close();
+      try {
+        _source = ref.read(animeSourceProvider(mode.sourceInfo));
+      } catch (error) {
+        sourceError = error;
+      }
       _episodesSub = ref.listen(
         episodesListProvider(MediaArgs.fromMedia(mode.media)),
         (_, _) {},
       );
-      _offlineEpisodes = null;
-      _offlineFilePaths = const {};
-      final immediateMalId =
-          int.tryParse(mode.media.externalIds.mal ?? '') ??
-          int.tryParse(mode.media.idMal ?? '');
-      state = state.copyWith(malId: immediateMalId);
-      if (immediateMalId == null) {
-        unawaited(_resolveMalId(mode.media));
-      }
-      await _loadData(
-        mode.episode,
-        startPosition: mode.startPosition,
-        localFilePath: mode.localFilePath,
-      );
     } else if (mode is PlayerModeOffline) {
-      _source = null;
-      _media = mode.media;
-      _offlineEpisodes = mode.episodes;
-      _offlineFilePaths = mode.episodeFilePaths ?? const {};
-      final immediateMalId =
-          int.tryParse(mode.media?.externalIds.mal ?? '') ??
-          int.tryParse(mode.media?.idMal ?? '');
-      state = state.copyWith(malId: immediateMalId);
-      final episode =
-          mode.episode ??
-          UnifiedEpisode(
-            id: mode.filePath,
-            number: 1,
-            title: mode.title ?? 'Local Media',
-          );
-      await _loadData(
-        episode,
-        startPosition: mode.startPosition,
-        localFilePath: mode.filePath,
-      );
+      _offlineEpisodes = mode.episodes ?? [episode];
+      _offlineFilePaths = {
+        ...?mode.episodeFilePaths,
+        episode.id: mode.filePath,
+      };
     }
+
+    final immediateMalId = mode is PlayerModeOnline
+        ? int.tryParse(mode.media.externalIds.mal ?? '') ??
+              int.tryParse(mode.media.idMal ?? '')
+        : null;
+    state = PlayerState(malId: immediateMalId);
+    if (mode is PlayerModeOnline && immediateMalId == null) {
+      unawaited(_resolveMalId(mode.media));
+    }
+    await _loadData(
+      episode,
+      startPosition: startPosition,
+      localFilePath: localFilePath,
+      sourceError: sourceError,
+    );
   }
 
   Future<void> _resolveMalId(UnifiedMedia media) async {
+    final mode = _activeMode;
     try {
       final id = await ref
           .read(aniSkipResolverProvider)
           .resolveMalId(media: media);
-      if (!_isDisposed && id != null) {
+      if (!_isDisposed && _activeMode == mode && id != null) {
         state = state.copyWith(malId: id);
         _fetchSkipsIfNeeded();
       }
     } catch (_) {}
   }
 
-  Future<void> _fetchSkipsIfNeeded({int? durationSec}) async {
+  void _fetchSkipsIfNeeded({int? durationSec}) {
+    if (state.isLoading) return;
     final duration = durationSec ?? _engine.durationNotifier.value.inSeconds;
     final malId = state.malId;
     final ep = state.activeEpisode;
@@ -445,11 +476,14 @@ class PlayerController extends Notifier<PlayerState> {
       episodeLength: duration,
     );
 
-    try {
-      _currentSkips = await ref.read(aniSkipProvider(args).future);
-    } catch (_) {
-      _currentSkips = [];
-    }
+    if (_skipRequest == args) return;
+    _skipRequest = args;
+    _skipSubscription?.close();
+    _skipSubscription = ref.listen(
+      aniSkipProvider(args),
+      (_, next) => _currentSkips = next.value ?? const [],
+      fireImmediately: true,
+    );
   }
 
   String? _resolveLocalPath(UnifiedEpisode episode) {
@@ -494,28 +528,36 @@ class PlayerController extends Notifier<PlayerState> {
     Duration? startPosition,
     bool force = false,
     String? localFilePath,
+    Object? sourceError,
   }) async {
+    final request = ++_playbackRequest;
+    final episodeRequest = ++_episodeRequest;
+    final source = _source;
+    final sources = source == null
+        ? null
+        : EpisodePlaybackSources(source, episode.id);
     final detectedLocal = _resolveLocalPath(episode);
-    final effectiveLocalPath =
-        (localFilePath != null && File(localFilePath).existsSync())
+    final localPath = localFilePath != null && File(localFilePath).existsSync()
         ? localFilePath
-        : (_source == null ? detectedLocal : null);
-
-    if (effectiveLocalPath == null && _source == null) {
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Offline file not found.',
-      );
-      return;
-    }
-
+        : source == null
+        ? detectedLocal
+        : null;
     final isNewEpisode = state.activeEpisode?.id != episode.id;
+    final knownServers = !isNewEpisode && !force
+        ? state.servers
+        : const <VideoServer>[];
 
     if (isNewEpisode) {
       _alreadyAutoSkipped.clear();
       _currentSkips = [];
+      _skipRequest = null;
+      _skipSubscription?.close();
+      _skipSubscription = null;
+      _lastProgressSecond = -1;
+      _endingSkipCooldown = false;
+      _endingSkipCooldownTimer?.cancel();
       _progressTracker.resetThumbnail();
-      _engine.pause();
+      unawaited(_engine.pause());
       ref.read(runtimeSubtitleTranslationProvider.notifier).resetForNewStream();
     }
 
@@ -523,180 +565,185 @@ class PlayerController extends Notifier<PlayerState> {
       isLoading: true,
       clearError: true,
       activeEpisode: episode,
-      isUsingLocalFile: effectiveLocalPath != null,
-      availableLocalPath: effectiveLocalPath ?? detectedLocal,
-      clearAvailableLocalPath: (effectiveLocalPath ?? detectedLocal) == null,
-      servers: isNewEpisode ? [] : state.servers,
-      activeServer: isNewEpisode ? null : state.activeServer,
-      streams: isNewEpisode ? [] : state.streams,
-      activeStream: isNewEpisode ? null : state.activeStream,
-      qualities: isNewEpisode ? [] : state.qualities,
-      activeQuality: isNewEpisode ? null : state.activeQuality,
-      subtitles: isNewEpisode ? [] : state.subtitles,
-      activeSubtitle: isNewEpisode ? null : state.activeSubtitle,
+      isUsingLocalFile: localPath != null,
+      availableLocalPath: localPath ?? detectedLocal,
+      clearAvailableLocalPath: (localPath ?? detectedLocal) == null,
+      servers: knownServers,
+      clearActiveServer: true,
+      streams: const [],
+      clearActiveStream: true,
+      qualities: const [],
+      clearActiveQuality: true,
+      subtitles: const [SubtitleTrack.none],
+      activeSubtitle: SubtitleTrack.none,
     );
 
-    if (effectiveLocalPath != null) {
-      try {
-        final localStream = VideoStream(
-          url: effectiveLocalPath,
-          quality: 'Offline · Local',
-          subtitles: const [],
-        );
-        final subtitles = [SubtitleTrack.none];
-        final activeSubtitle = _resolver.resolveSubtitle(subtitles);
-
-        state = state.copyWith(
-          streams: [localStream],
-          activeStream: localStream,
-          qualities: [localStream],
-          activeQuality: localStream,
-          subtitles: subtitles,
-          activeSubtitle: activeSubtitle,
-          isLoading: false,
-        );
-
-        await _initVideoPlayer(
-          localStream,
-          subtitle: activeSubtitle,
-          startAt: startPosition,
-          episode: episode,
-        );
-        _updateDiscordRpc();
-      } catch (e) {
-        state = state.copyWith(isLoading: false, error: e.toString());
-      }
-      return;
-    }
-
     try {
-      List<VideoServer> servers = state.servers;
-      if (force || server == null || isNewEpisode) {
-        servers = await _source!.getServers(episode.id);
-        if (servers.isEmpty) throw Exception('No servers available.');
+      if (localPath != null) {
+        final stream = VideoStream(url: localPath, quality: 'Offline · Local');
+        // Local playback starts independently of the extension.
+        await _openEpisodeStream(
+          request,
+          episode,
+          stream,
+          startPosition: startPosition,
+        );
+        if (_isCurrent(request) && sources != null) {
+          unawaited(_loadLocalPlaybackMetadata(episodeRequest, sources));
+        }
+        return;
       }
 
-      final activeServer = _resolver.resolveServer(servers, explicit: server);
-      state = state.copyWith(servers: servers, activeServer: activeServer);
+      if (sources == null) {
+        throw sourceError ?? StateError('Offline file not found.');
+      }
+      final servers = knownServers.isEmpty
+          ? await sources.getServers()
+          : knownServers;
+      if (!_isCurrent(request)) return;
+      if (servers.isEmpty) throw StateError('No servers available.');
 
-      final streams = await _source!.getSources(episode.id, activeServer);
-      if (streams.isEmpty) throw Exception('No streams available.');
+      final selected = _resolver.resolveServer(servers, explicit: server);
+      state = state.copyWith(servers: servers, activeServer: selected);
+      final streams = await sources.getStreams(selected);
+      if (!_isCurrent(request)) return;
+      if (streams.isEmpty) throw StateError('No streams available.');
 
-      final activeStream = _resolver.resolveStream(streams);
+      final stream = _resolver.resolveStream(streams);
+      final tracks = sources.subtitlesFrom({selected: streams});
+      final subtitle = _resolver.resolveSubtitle(tracks);
+      final qualities = _resolver.resolveQualities(
+        streams,
+        stream,
+        ref.read(httpClientProvider),
+      );
+      final wantsFixedQuality =
+          _resolver.preferredQuality != null &&
+          _resolver.preferredQuality != 'Auto';
+      final initialQualities = wantsFixedQuality ? await qualities : null;
+      if (!_isCurrent(request)) return;
 
       state = state.copyWith(
         streams: streams,
-        activeStream: activeStream,
-        qualities: [activeStream],
-        activeQuality: activeStream,
-        isLoading: false,
+        subtitles: tracks,
+        activeSubtitle: subtitle,
       );
-
-      unawaited(
-        _initVideoPlayer(
-          activeStream,
-          subtitle: SubtitleTrack.none,
-          startAt: startPosition,
-          episode: episode,
-        ).then((_) => _updateDiscordRpc()).catchError((e) {
-          if (!ref.mounted) return;
-          state = state.copyWith(isLoading: false, error: e.toString());
-        }),
+      await _openEpisodeStream(
+        request,
+        episode,
+        stream,
+        quality: initialQualities?.active,
+        qualities: initialQualities?.list,
+        startPosition: startPosition,
       );
-
-      final httpClient = ref.read(httpClientProvider);
-      final qualityResult = await _resolver.resolveQualities(
-        streams,
-        activeStream,
-        httpClient,
-      );
-
-      final subtitles = _mapSubtitles({activeServer: streams});
-      final activeSubtitle = _resolver.resolveSubtitle(subtitles);
-
-      state = state.copyWith(
-        qualities: qualityResult.list,
-        activeQuality: qualityResult.active,
-        subtitles: subtitles,
-        activeSubtitle: activeSubtitle,
-      );
-
-      if (activeSubtitle != SubtitleTrack.none) {
-        _applyNativeSubtitle(activeSubtitle);
-        _checkAndTriggerAutoTranslation(activeSubtitle, subtitles);
+      if (!_isCurrent(request)) return;
+      if (state.activeSubtitle == subtitle && subtitle != SubtitleTrack.none) {
+        _checkAndTriggerAutoTranslation(subtitle, state.subtitles);
       }
-
-      if (qualityResult.active.url != activeStream.url &&
-          _resolver.preferredQuality != null &&
-          _resolver.preferredQuality != 'Auto') {
-        final currentPos = _engine.currentPosition;
-        final finalStartAt = currentPos.inSeconds > 0
-            ? currentPos
-            : startPosition;
-
-        await _initVideoPlayer(
-          qualityResult.active,
-          subtitle: activeSubtitle,
-          startAt: finalStartAt,
-          episode: episode,
+      unawaited(
+        _loadOtherSubtitles(
+          episodeRequest,
+          sources,
+          servers,
+          alreadyLoaded: {selected: streams},
+        ),
+      );
+      if (initialQualities == null) {
+        final result = await qualities;
+        if (!_isCurrent(request)) return;
+        state = state.copyWith(
+          qualities: result.list,
+          activeQuality: result.active,
         );
       }
-
-      unawaited(_fetchAdditionalSubtitles(episode.id, activeServer, streams));
-    } catch (e) {
-      if (!ref.mounted) return;
-      state = state.copyWith(isLoading: false, error: e.toString());
+    } catch (error) {
+      if (_isCurrent(request)) {
+        state = state.copyWith(isLoading: false, error: error.toString());
+      }
     }
   }
 
-  List<SubtitleTrack> _mapSubtitles(
-    Map<VideoServer, List<VideoStream>> serverStreams,
-  ) {
-    return SubtitleExtractor.extractFromServers(
-      serverStreams,
-      includeNone: true,
+  Future<void> _openEpisodeStream(
+    int request,
+    UnifiedEpisode episode,
+    VideoStream stream, {
+    VideoStream? quality,
+    List<VideoStream>? qualities,
+    Duration? startPosition,
+  }) async {
+    final playbackStream = quality ?? stream;
+    state = state.copyWith(
+      streams: state.streams.isEmpty ? [stream] : state.streams,
+      activeStream: stream,
+      qualities: qualities ?? [playbackStream],
+      activeQuality: playbackStream,
     );
+    await _initVideoPlayer(
+      playbackStream,
+      request: request,
+      startAt: startPosition,
+      episode: episode,
+    );
+    if (!_isCurrent(request)) return;
+    state = state.copyWith(isLoading: false);
+    _fetchSkipsIfNeeded();
+    _updateDiscordRpc();
   }
 
-  Future<void> _fetchAdditionalSubtitles(
-    String episodeId,
-    VideoServer activeServer,
-    List<VideoStream> activeStreams,
+  Future<void> _loadLocalPlaybackMetadata(
+    int request,
+    EpisodePlaybackSources sources,
   ) async {
-    if (_source == null) return;
-
-    final otherServers = state.servers
-        .where((s) => s.id != activeServer.id)
-        .toList();
-    if (otherServers.isEmpty) return;
-
-    final streamsList = await Future.wait(
-      otherServers.map((server) async {
-        try {
-          return await _source!.getSources(episodeId, server);
-        } catch (_) {
-          return <VideoStream>[];
-        }
-      }),
-    );
-
-    if (_isDisposed || state.activeEpisode?.id != episodeId) return;
-
-    final allServerStreams = <VideoServer, List<VideoStream>>{
-      activeServer: activeStreams,
-    };
-
-    for (int i = 0; i < otherServers.length; i++) {
-      allServerStreams[otherServers[i]] = streamsList[i];
+    try {
+      final servers = await sources.getServers();
+      if (!_isCurrentEpisode(request) || servers.isEmpty) return;
+      state = state.copyWith(servers: servers);
+      await _loadOtherSubtitles(request, sources, servers, autoSelect: true);
+    } catch (_) {
+      // A failed extension request should never interrupt local playback.
     }
+  }
 
-    final newSubtitles = _mapSubtitles(allServerStreams);
-    state = state.copyWith(subtitles: newSubtitles);
+  Future<void> _loadOtherSubtitles(
+    int request,
+    EpisodePlaybackSources sources,
+    List<VideoServer> servers, {
+    Map<VideoServer, List<VideoStream>> alreadyLoaded = const {},
+    bool autoSelect = false,
+  }) async {
+    final selection = _subtitleSelection;
+    final remoteSubtitles = await sources.getSubtitles(
+      servers,
+      alreadyLoaded: alreadyLoaded,
+    );
+    if (!_isCurrentEpisode(request)) return;
+
+    final byUrl = {
+      for (final track in state.subtitles) track.url: track,
+      for (final track in remoteSubtitles) track.url: track,
+    };
+    final subtitles = byUrl.values.toList();
+    state = state.copyWith(subtitles: subtitles);
+    if (autoSelect &&
+        selection == _subtitleSelection &&
+        (state.activeSubtitle == null ||
+            state.activeSubtitle == SubtitleTrack.none)) {
+      final subtitle = _resolver.resolveSubtitle(subtitles);
+      if (subtitle == SubtitleTrack.none) return;
+      state = state.copyWith(activeSubtitle: subtitle);
+      await _applyNativeSubtitle(subtitle, reportError: false);
+      if (_isCurrentEpisode(request) && state.activeSubtitle == subtitle) {
+        _checkAndTriggerAutoTranslation(subtitle, subtitles);
+      }
+    }
   }
 
   Future<void> changeServer(VideoServer newServer) async {
+    final episode = state.activeEpisode;
+    if (episode == null) return;
     final active = state.activeServer;
-    if (active != null &&
+    if (!state.isUsingLocalFile &&
+        active != null &&
         newServer.id == active.id &&
         newServer.type == active.type) {
       return; // Already on this server
@@ -707,11 +754,7 @@ class PlayerController extends Notifier<PlayerState> {
     ref.read(playerPrefsProvider.notifier).setDefaultServerType(newServer.type);
 
     final currentPos = _engine.currentPosition;
-    await _loadData(
-      state.activeEpisode!,
-      server: newServer,
-      startPosition: currentPos,
-    );
+    await _loadData(episode, server: newServer, startPosition: currentPos);
   }
 
   // Switch between sub/dub server variants if available
@@ -730,7 +773,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> changeStreamType({bool? isDub, bool toggle = true}) async {
     final currentStream = state.activeStream;
-    if (currentStream == null) return;
+    if (currentStream == null || state.isUsingLocalFile) return;
 
     bool targetDub = isDub ?? false;
     if (toggle && isDub == null) {
@@ -767,12 +810,14 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   Future<void> changeStream(VideoStream newStream) async {
+    if (state.isUsingLocalFile || !state.streams.contains(newStream)) return;
+    final request = ++_playbackRequest;
     final currentPos = _engine.currentPosition;
 
     state = state.copyWith(
       isLoading: true,
       activeStream: newStream,
-      error: null,
+      clearError: true,
     );
 
     try {
@@ -783,19 +828,21 @@ class PlayerController extends Notifier<PlayerState> {
         httpClient,
       );
 
+      if (!_isCurrent(request)) return;
       state = state.copyWith(
         qualities: qualityResult.list,
         activeQuality: qualityResult.active,
-        isLoading: false,
       );
 
       await _initVideoPlayer(
         qualityResult.active,
-        subtitle: state.activeSubtitle,
+        request: request,
         startAt: currentPos,
         episode: state.activeEpisode,
       );
+      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
     } catch (e) {
+      if (!_isCurrent(request)) return;
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to switch stream: $e',
@@ -809,6 +856,8 @@ class PlayerController extends Notifier<PlayerState> {
       return;
     }
 
+    if (state.isUsingLocalFile || !state.qualities.contains(newQuality)) return;
+    final request = ++_playbackRequest;
     final cleanQuality = newQuality.resolution;
     _resolver.preferredQuality = cleanQuality;
     ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
@@ -818,18 +867,19 @@ class PlayerController extends Notifier<PlayerState> {
     state = state.copyWith(
       activeQuality: newQuality,
       isLoading: true,
-      error: null,
+      clearError: true,
     );
 
     try {
       await _initVideoPlayer(
         newQuality,
-        subtitle: state.activeSubtitle,
+        request: request,
         startAt: currentPos,
         episode: state.activeEpisode,
       );
       state = state.copyWith(isLoading: false);
     } catch (e) {
+      if (!_isCurrent(request)) return;
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to switch quality: $e',
@@ -839,6 +889,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<VideoStream> _resolveStream(
     VideoStream stream, {
+    required int request,
     UnifiedEpisode? episode,
   }) async {
     VideoStream resolvedStream = stream;
@@ -856,6 +907,7 @@ class PlayerController extends Notifier<PlayerState> {
         title: _media?.title.getPreferedTitle,
       );
 
+      if (!_isCurrent(request)) return stream;
       if (resolvedUrl.isEmpty) {
         throw Exception('Failed to resolve torrent stream URL.');
       }
@@ -865,14 +917,14 @@ class PlayerController extends Notifier<PlayerState> {
       unawaited(addonService.stopTorrentStream());
     }
 
+    final server = ref.read(streamServerProvider);
+    final previousStreamId = _currentHlsStreamId;
+    if (previousStreamId != null) {
+      server.unregister(previousStreamId);
+      _currentHlsStreamId = null;
+    }
     if (resolvedStream.requiresProxy) {
-      final server = ref.read(streamServerProvider);
-
-      if (_currentHlsStreamId != null) {
-        server.unregister(_currentHlsStreamId!);
-      }
-
-      final id = DateTime.now().millisecondsSinceEpoch.toString();
+      final id = DateTime.now().microsecondsSinceEpoch.toString();
       _currentHlsStreamId = id;
 
       final localUrl = await server.register(
@@ -882,39 +934,64 @@ class PlayerController extends Notifier<PlayerState> {
           headers: resolvedStream.headers ?? {},
         ),
       );
+      if (!_isCurrent(request)) {
+        server.unregister(id);
+        if (_currentHlsStreamId == id) _currentHlsStreamId = null;
+        return stream;
+      }
       resolvedStream = resolvedStream.copyWith(url: localUrl);
     }
 
     return resolvedStream;
   }
 
-  /// Resolves a video stream and initializes the video engine with subtitles and position.
+  /// Serializes engine opens and drops superseded requests before they start.
   Future<void> _initVideoPlayer(
     VideoStream stream, {
-    SubtitleTrack? subtitle,
+    required int request,
     Duration? startAt,
     UnifiedEpisode? episode,
-  }) async {
-    final streamToPlay = await _resolveStream(stream, episode: episode);
-    if (_isDisposed) return;
+  }) {
+    return _queueEngineOperation(() async {
+      if (!_isCurrent(request)) return;
+      final streamToPlay = await _resolveStream(
+        stream,
+        request: request,
+        episode: episode,
+      );
+      if (!_isCurrent(request)) return;
 
-    final useCustomSub = ref.read(subtitlePrefsProvider).useCustomSubtitle;
-    final isInternal = subtitle != null && subtitle.url.startsWith('internal:');
-    final activeSub =
-        ((useCustomSub && !isInternal) ||
-            subtitle == null ||
-            subtitle.url.isEmpty)
-        ? null
-        : subtitle;
+      final useCustomSub = ref.read(subtitlePrefsProvider).useCustomSubtitle;
+      final subtitle = state.activeSubtitle;
+      final isInternal = subtitle?.url.startsWith('internal:') ?? false;
+      final activeSub =
+          subtitle == null ||
+              subtitle.url.isEmpty ||
+              (useCustomSub && !isInternal)
+          ? null
+          : subtitle;
+      await _engine.initialize(
+        streamToPlay,
+        subtitle: activeSub,
+        startAt: startAt,
+      );
+      if (_isCurrent(request) && state.playbackSpeed != 1) {
+        await _engine.setSpeed(state.playbackSpeed);
+      }
+    });
+  }
 
-    await _engine.initialize(
-      streamToPlay,
-      subtitle: activeSub,
-      startAt: startAt,
-    );
+  Future<void> _queueEngineOperation(Future<void> Function() action) {
+    final operation = _engineOperation.then((_) async {
+      if (!_isDisposed) await action();
+    });
+    _engineOperation = operation.catchError((Object _) {});
+    return operation;
   }
 
   Future<void> changeSubtitle(SubtitleTrack? newSubtitle) async {
+    ++_subtitleSelection;
+    final request = _playbackRequest;
     if (newSubtitle != null && newSubtitle.url.isNotEmpty) {
       _resolver.preferredSubtitleLang = newSubtitle.language;
       ref
@@ -929,9 +1006,15 @@ class PlayerController extends Notifier<PlayerState> {
           .disableTranslation();
     }
 
-    state = state.copyWith(activeSubtitle: newSubtitle, error: null);
+    state = state.copyWith(
+      activeSubtitle: newSubtitle,
+      clearActiveSubtitle: newSubtitle == null,
+      clearError: true,
+    );
     await _applyNativeSubtitle(newSubtitle);
-    if (newSubtitle != null &&
+    if (_isCurrent(request) &&
+        state.activeSubtitle == newSubtitle &&
+        newSubtitle != null &&
         newSubtitle != SubtitleTrack.none &&
         newSubtitle.url.isNotEmpty) {
       _checkAndTriggerAutoTranslation(newSubtitle, state.subtitles);
@@ -976,7 +1059,11 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   // Set native subtitle track (or clear it if using custom Flutter overlay)
-  Future<void> _applyNativeSubtitle(SubtitleTrack? subtitle) async {
+  Future<void> _applyNativeSubtitle(
+    SubtitleTrack? subtitle, {
+    bool reportError = true,
+  }) async {
+    final request = _playbackRequest;
     final useCustom = ref.read(subtitlePrefsProvider).useCustomSubtitle;
     final isInternal = subtitle != null && subtitle.url.startsWith('internal:');
     try {
@@ -989,7 +1076,11 @@ class PlayerController extends Notifier<PlayerState> {
         await _engine.setSubtitle(subtitle);
       }
     } catch (e) {
-      state = state.copyWith(error: 'Failed to switch subtitle: $e');
+      if (reportError &&
+          _isCurrent(request) &&
+          state.activeSubtitle == subtitle) {
+        state = state.copyWith(error: 'Failed to switch subtitle: $e');
+      }
     }
   }
 
@@ -1039,16 +1130,16 @@ class PlayerController extends Notifier<PlayerState> {
     await _engine.setSpeed(speed);
   }
 
-  Future<void> loadEpisode(
-    UnifiedEpisode newEpisode, {
-    bool force = false,
-    String? localFilePath,
-  }) async {
-    _alreadyAutoSkipped.clear();
-    _endingSkipCooldown = false;
-    _endingSkipCooldownTimer?.cancel();
-    _progressTracker.resetThumbnail();
-    await _loadData(newEpisode, force: force, localFilePath: localFilePath);
+  Future<void> selectEpisode(UnifiedEpisode episode) async {
+    if (_isDisposed || state.activeEpisode?.id == episode.id) return;
+    final request = _playbackRequest;
+    try {
+      await saveExitProgress();
+    } catch (_) {
+      // Playback can continue even if history or tracking cannot be saved.
+    }
+    if (!_isCurrent(request)) return;
+    await _loadData(episode);
   }
 
   // Skip to next/previous episode with re-entrancy protection
@@ -1057,17 +1148,20 @@ class PlayerController extends Notifier<PlayerState> {
     if (state.activeEpisode == null) return;
 
     _isSkipping = true;
+    final request = _playbackRequest;
     try {
       final allEpisodes =
           _offlineEpisodes ??
-          (_media != null
+          (_media != null && _source != null
               ? await ref.read(
                   episodesListProvider(
                     MediaArgs.fromMedia(_media!),
                   ).selectAsync((s) => s.episodes),
                 )
               : null);
-      if (allEpisodes == null || allEpisodes.isEmpty) return;
+      if (!_isCurrent(request) || allEpisodes == null || allEpisodes.isEmpty) {
+        return;
+      }
 
       final episodes = _resolveSeasonEpisodes(
         allEpisodes,
@@ -1079,8 +1173,7 @@ class PlayerController extends Notifier<PlayerState> {
       final targetIndex = currentIndex + (forward ? 1 : -1);
       if (targetIndex < 0 || targetIndex >= episodes.length) return;
 
-      await saveExitProgress();
-      await loadEpisode(episodes[targetIndex]);
+      await selectEpisode(episodes[targetIndex]);
     } finally {
       _isSkipping = false;
     }
@@ -1126,7 +1219,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   List<UnifiedEpisode>? _getEpisodesList() {
     if (_offlineEpisodes != null) return _offlineEpisodes;
-    if (_media == null) return null;
+    if (_media == null || _source == null) return null;
     return ref
         .read(episodesListProvider(MediaArgs.fromMedia(_media!)))
         .value
@@ -1155,14 +1248,9 @@ class PlayerController extends Notifier<PlayerState> {
     );
   }
 
-  Future<void> saveExitProgress() async {
-    await _progressTracker.saveExitProgress(
-      media: _media,
-      activeEpisode: state.activeEpisode,
-      activeServer: state.activeServer,
-      sourceInfo: _source?.sourceInfo,
-      engine: _engine,
-    );
+  Future<void> saveExitProgress() {
+    if (_isDisposed || state.isLoading) return Future.value();
+    return _progressTracker.flushProgress();
   }
 
   Future<void> _syncPipBehavior(PipBehavior behavior) {
@@ -1179,14 +1267,15 @@ class PlayerController extends Notifier<PlayerState> {
       onExpand: () async {
         ref.read(routerProvider).push('/player', extra: mode);
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        _engine.hideInAppPip();
+        if (!_isDisposed) _engine.hideInAppPip();
       },
       onClose: () async {
         try {
           await _engine.pause();
         } catch (_) {}
+        if (_isDisposed) return;
         await saveExitProgress();
-        _engine.hideInAppPip();
+        if (!_isDisposed) _engine.hideInAppPip();
       },
     );
   }
@@ -1197,7 +1286,7 @@ class PlayerController extends Notifier<PlayerState> {
     if (behavior != PipBehavior.inAppOnExit) {
       if (await _engine.enterSystemPip()) return false;
     }
-    if (!context.mounted) return false;
+    if (_isDisposed || !context.mounted) return false;
     _showInAppPip(context);
     return true;
   }
@@ -1238,16 +1327,6 @@ class PlayerController extends Notifier<PlayerState> {
     } else {
       unawaited(WakelockPlus.disable().catchError((_) {}));
     }
-  }
-
-  Future<void> captureExitThumbnail() async {
-    await _progressTracker.captureExitThumbnail(
-      media: _media,
-      activeEpisode: state.activeEpisode,
-      activeServer: state.activeServer,
-      sourceInfo: _source?.sourceInfo,
-      engine: _engine,
-    );
   }
 
   void _updateDiscordRpc() {

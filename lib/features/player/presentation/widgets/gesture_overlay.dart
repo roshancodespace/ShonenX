@@ -12,6 +12,9 @@ import 'package:volume_controller/volume_controller.dart';
 
 class PlayerGestureOverlay extends ConsumerStatefulWidget {
   final VoidCallback onToggleControls;
+  final bool Function() controlsVisible;
+  final VoidCallback onShowControls;
+  final ValueChanged<bool> onTapSequenceChanged;
   final VoidCallback? onHideControls;
   final VoidCallback? onRightClick;
   final void Function(Duration) onSeek;
@@ -31,6 +34,9 @@ class PlayerGestureOverlay extends ConsumerStatefulWidget {
   const PlayerGestureOverlay({
     super.key,
     required this.onToggleControls,
+    required this.controlsVisible,
+    required this.onShowControls,
+    required this.onTapSequenceChanged,
     this.onHideControls,
     this.onRightClick,
     required this.onSeek,
@@ -55,17 +61,21 @@ class PlayerGestureOverlay extends ConsumerStatefulWidget {
 
 class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   // Tap & double-tap seek state
-  int _lastTapTime = 0;
+  Timer? _tapWindow;
+  bool _controlsBeforeTap = false;
   int _accumulatedSeekSeconds = 0;
   Timer? _seekAccumulationTimer;
-  Timer? _singleTapTimer;
+  late GesturePrefs _prefs;
 
   // Vertical swipe (volume / brightness) state
   bool _isDragging = false;
   bool _isLeftSwipe = false;
   double _brightness = 0.5;
   double _volume = 0.5;
-  double _initialVolume = 0.5;
+  double? _initialVolume;
+  bool _changedBrightness = false;
+  bool _changedVolume = false;
+  bool? _previousSystemVolumeUi;
 
   // Horizontal swipe seek state
   bool _isHorizontalSeeking = false;
@@ -82,23 +92,104 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   final Map<int, Offset> _activePointers = {};
   double? _initialPinchDistance;
   bool _pinchTriggered = false;
+  bool _multiTouchSequence = false;
   String? _fitHudMessage;
   Timer? _fitHudTimer;
 
   @override
   void initState() {
     super.initState();
-    _initializeSystemLevels();
+    _prefs = ref.read(playerPrefsProvider).gesturePrefs;
+    unawaited(_initializeSystemLevels());
   }
 
   Future<void> _initializeSystemLevels() async {
+    final volumeController = VolumeController.instance;
+    _previousSystemVolumeUi = volumeController.showSystemUI;
+    volumeController.showSystemUI = false;
+    final volume = await volumeController.getVolume().then<double?>(
+      (value) => value,
+      onError: (Object _) => null,
+    );
+    if (!mounted) return;
+    _initialVolume = volume;
+    if (!_changedVolume && volume != null) _volume = volume;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
-      VolumeController.instance.showSystemUI = false;
-      _brightness = await ScreenBrightness.instance.application;
-      _volume = await VolumeController.instance.getVolume();
-      _initialVolume = _volume;
-      if (mounted) setState(() {});
+      final brightness = await ScreenBrightness.instance.application;
+      if (mounted && !_changedBrightness) _brightness = brightness;
     } catch (_) {}
+  }
+
+  void _handleTap(double x, double width, GesturePrefs prefs) {
+    if (_multiTouchSequence) return;
+    if (widget.isLocked) {
+      _endTapSequence();
+      widget.onToggleLockedIcon?.call();
+      return;
+    }
+
+    final edgeSeek = !prefs.enableGestures || !prefs.enableDoubleTapSeek
+        ? null
+        : x < width * prefs.doubleTapWidth
+        ? -prefs.seekBackwardSeconds
+        : x > width * (1 - prefs.doubleTapWidth)
+        ? prefs.seekForwardSeconds
+        : null;
+    if (edgeSeek != null && _accumulatedSeekSeconds != 0) {
+      _endTapSequence();
+      _triggerSeek(edgeSeek, prefs);
+      return;
+    }
+
+    if (prefs.enableGestures && (_tapWindow?.isActive ?? false)) {
+      _endTapSequence();
+      if (edgeSeek != null) {
+        _triggerSeek(edgeSeek, prefs);
+        widget.onHideControls?.call();
+      } else {
+        switch (prefs.centerDoubleTapAction) {
+          case CenterDoubleTapAction.togglePlayPause:
+            _restoreControls();
+            _haptic(prefs);
+            widget.onTogglePlayPause?.call();
+          case CenterDoubleTapAction.toggleControls:
+            // The first tap already toggled the controls.
+            break;
+          case CenterDoubleTapAction.none:
+            _restoreControls();
+        }
+      }
+      return;
+    }
+
+    _controlsBeforeTap = widget.controlsVisible();
+    widget.onToggleControls();
+    if (prefs.enableGestures &&
+        (prefs.enableDoubleTapSeek ||
+            prefs.centerDoubleTapAction != CenterDoubleTapAction.none)) {
+      // Keep the second tap on the video when the first reveals the controls.
+      widget.onTapSequenceChanged(!_controlsBeforeTap);
+      _tapWindow = Timer(
+        Duration(milliseconds: prefs.doubleTapTimeoutMs),
+        _endTapSequence,
+      );
+    }
+  }
+
+  void _endTapSequence() {
+    if (_tapWindow == null) return;
+    _tapWindow?.cancel();
+    _tapWindow = null;
+    widget.onTapSequenceChanged(false);
+  }
+
+  void _restoreControls() {
+    if (_controlsBeforeTap) {
+      widget.onShowControls();
+    } else {
+      widget.onHideControls?.call();
+    }
   }
 
   void _haptic(GesturePrefs prefs) {
@@ -154,13 +245,20 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   }
 
   double _pinchDistance() {
-    final pts = _activePointers.values.toList();
-    if (pts.length < 2) return 0.0;
-    return (pts[0] - pts[1]).distance;
+    final points = _activePointers.values.iterator;
+    points.moveNext();
+    final first = points.current;
+    points.moveNext();
+    return (first - points.current).distance;
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    if (_activePointers.isEmpty) _multiTouchSequence = false;
     _activePointers[event.pointer] = event.localPosition;
+    if (_activePointers.length > 1) {
+      _multiTouchSequence = true;
+      _endTapSequence();
+    }
     if (_activePointers.length == 2) {
       _initialPinchDistance = _pinchDistance();
       _pinchTriggered = false;
@@ -168,15 +266,14 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   }
 
   void _handlePointerMove(PointerMoveEvent event, GesturePrefs prefs) {
-    if (!_activePointers.containsKey(event.pointer)) return;
-    _activePointers[event.pointer] = event.localPosition;
-
     if (!prefs.enableGestures ||
         !prefs.enablePinchZoom ||
         widget.isLocked ||
         widget.onTogglePinchFit == null) {
       return;
     }
+    if (!_activePointers.containsKey(event.pointer)) return;
+    _activePointers[event.pointer] = event.localPosition;
     if (_activePointers.length == 2 &&
         _initialPinchDistance != null &&
         _initialPinchDistance! > 20 &&
@@ -231,44 +328,55 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   @override
   void dispose() {
     _seekAccumulationTimer?.cancel();
-    _singleTapTimer?.cancel();
     _fitHudTimer?.cancel();
-    if (ref.context.mounted) {
-      final prefs = ref.read(playerPrefsProvider).gesturePrefs;
-      try {
-        if (prefs.restoreBrightnessOnExit &&
-            (Platform.isAndroid || Platform.isIOS)) {
-          ScreenBrightness.instance.resetApplicationScreenBrightness();
-        }
-        if (prefs.restoreSystemVolumeOnExit) {
-          VolumeController.instance.setVolume(_initialVolume);
-        }
-      } catch (_) {}
+    _tapWindow?.cancel();
+    final volumeController = VolumeController.instance;
+    final previousSystemVolumeUi = _previousSystemVolumeUi;
+    if (previousSystemVolumeUi != null) {
+      volumeController.showSystemUI = previousSystemVolumeUi;
+    }
+    if (_prefs.restoreBrightnessOnExit &&
+        _changedBrightness &&
+        (Platform.isAndroid || Platform.isIOS)) {
+      unawaited(
+        ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
+          (Object _) {},
+        ),
+      );
+    }
+    final initialVolume = _initialVolume;
+    if (_prefs.restoreSystemVolumeOnExit && initialVolume != null) {
+      unawaited(
+        volumeController.setVolume(initialVolume).catchError((Object _) {}),
+      );
     }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final prefs = ref.watch(playerPrefsProvider.select((s) => s.gesturePrefs));
-    final cs = Theme.of(context).colorScheme;
-    final isDraggingVolume = prefs.swapVolumeAndBrightness
-        ? _isLeftSwipe
-        : !_isLeftSwipe;
-    final dragValue = isDraggingVolume ? _volume : _brightness;
-    final gesturesActive = prefs.enableGestures && !widget.isLocked;
-    final hasDoubleTap =
-        prefs.enableDoubleTapSeek ||
-        prefs.centerDoubleTapAction != CenterDoubleTapAction.none;
-
-    final activeDuration = widget.getDuration?.call() ?? widget.duration;
-    final previewPos = Duration(
+  Duration _seekPreview(Duration activeDuration) {
+    return Duration(
       seconds: (_horizontalSeekStartPos.inSeconds + _horizontalSeekDeltaSeconds)
           .clamp(
             0,
             activeDuration.inSeconds > 0 ? activeDuration.inSeconds : 86400,
           ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = ref.watch(playerPrefsProvider.select((s) => s.gesturePrefs));
+    _prefs = prefs;
+    final cs = Theme.of(context).colorScheme;
+    final isDraggingVolume = prefs.swapVolumeAndBrightness
+        ? _isLeftSwipe
+        : !_isLeftSwipe;
+    final dragValue = isDraggingVolume ? _volume : _brightness;
+    final gesturesActive = prefs.enableGestures && !widget.isLocked;
+    final activeDuration = _isHorizontalSeeking
+        ? widget.getDuration?.call() ?? widget.duration
+        : Duration.zero;
+    final previewPos = _seekPreview(activeDuration);
 
     return Listener(
       behavior: HitTestBehavior.translucent,
@@ -284,74 +392,19 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                 final width = constraints.maxWidth;
                 final height = constraints.maxHeight;
 
+                final verticalSwipe =
+                    gesturesActive &&
+                    (prefs.enableVolumeSwipe || prefs.enableBrightnessSwipe);
+
                 return GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onSecondaryTapUp: (_) => widget.onRightClick?.call(),
-                  onTapUp: (details) {
-                    if (widget.isLocked) {
-                      widget.onToggleLockedIcon?.call();
-                      return;
-                    }
-
-                    if (!prefs.enableGestures || !hasDoubleTap) {
-                      widget.onToggleControls();
-                      return;
-                    }
-
-                    final now = DateTime.now().millisecondsSinceEpoch;
-                    final dx = details.localPosition.dx;
-                    final isLeft = dx < width * prefs.doubleTapWidth;
-                    final isRight = dx > width * (1.0 - prefs.doubleTapWidth);
-
-                    if (_accumulatedSeekSeconds != 0 &&
-                        prefs.enableDoubleTapSeek) {
-                      if (isLeft) {
-                        _triggerSeek(-prefs.seekBackwardSeconds, prefs);
-                        return;
-                      } else if (isRight) {
-                        _triggerSeek(prefs.seekForwardSeconds, prefs);
-                        return;
-                      }
-                    }
-
-                    if (now - _lastTapTime < prefs.doubleTapTimeoutMs) {
-                      _singleTapTimer?.cancel();
-                      _lastTapTime = 0;
-
-                      if (isLeft && prefs.enableDoubleTapSeek) {
-                        _triggerSeek(-prefs.seekBackwardSeconds, prefs);
-                        widget.onHideControls?.call();
-                      } else if (isRight && prefs.enableDoubleTapSeek) {
-                        _triggerSeek(prefs.seekForwardSeconds, prefs);
-                        widget.onHideControls?.call();
-                      } else {
-                        switch (prefs.centerDoubleTapAction) {
-                          case CenterDoubleTapAction.togglePlayPause:
-                            _haptic(prefs);
-                            widget.onTogglePlayPause?.call();
-                          case CenterDoubleTapAction.toggleControls:
-                            widget.onToggleControls();
-                          case CenterDoubleTapAction.none:
-                            break;
-                        }
-                      }
-                    } else {
-                      _lastTapTime = now;
-                      _singleTapTimer?.cancel();
-                      _singleTapTimer = Timer(
-                        Duration(milliseconds: prefs.doubleTapTimeoutMs),
-                        () {
-                          if (mounted) {
-                            widget.onToggleControls();
-                          }
-                        },
-                      );
-                    }
-                  },
-                  onVerticalDragStart: !gesturesActive
+                  onTapUp: (details) =>
+                      _handleTap(details.localPosition.dx, width, prefs),
+                  onVerticalDragStart: !verticalSwipe
                       ? null
                       : (details) {
-                          if (_activePointers.length > 1) return;
+                          if (_multiTouchSequence) return;
                           if (!_isInsideSafeZone(
                             details.localPosition,
                             width,
@@ -374,50 +427,59 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                             return;
                           }
 
+                          _endTapSequence();
                           widget.onHideControls?.call();
                           setState(() {
                             _isDragging = true;
                             _isLeftSwipe = isLeft;
                           });
                         },
-                  onVerticalDragUpdate: !gesturesActive
+                  onVerticalDragUpdate: !verticalSwipe
                       ? null
                       : (details) {
-                          if (!_isDragging || _activePointers.length > 1) {
+                          if (!_isDragging || _multiTouchSequence) {
                             return;
                           }
 
-                          setState(() {
-                            final changeVolume = prefs.swapVolumeAndBrightness
-                                ? _isLeftSwipe
-                                : !_isLeftSwipe;
-                            final sensFactor = changeVolume
-                                ? prefs.volumeSensitivity
-                                : prefs.brightnessSensitivity;
-                            final sensitivity =
-                                MediaQuery.of(context).size.height / sensFactor;
-                            final delta = -details.delta.dy / sensitivity;
-
-                            if (changeVolume) {
-                              _volume = (_volume + delta).clamp(0.0, 1.0);
-                              VolumeController.instance.setVolume(_volume);
-                            } else {
-                              _brightness = (_brightness + delta).clamp(
-                                0.0,
-                                1.0,
-                              );
+                          final sensitivity = isDraggingVolume
+                              ? prefs.volumeSensitivity
+                              : prefs.brightnessSensitivity;
+                          final delta =
+                              -details.delta.dy *
+                              sensitivity /
+                              MediaQuery.sizeOf(context).height;
+                          if (isDraggingVolume) {
+                            final volume = (_volume + delta).clamp(0.0, 1.0);
+                            if (volume == _volume) return;
+                            _changedVolume = true;
+                            setState(() => _volume = volume);
+                            unawaited(
+                              VolumeController.instance
+                                  .setVolume(volume)
+                                  .catchError((Object _) {}),
+                            );
+                          } else {
+                            final brightness = (_brightness + delta).clamp(
+                              0.0,
+                              1.0,
+                            );
+                            if (brightness == _brightness) return;
+                            _changedBrightness = true;
+                            setState(() => _brightness = brightness);
+                            unawaited(
                               ScreenBrightness.instance
-                                  .setApplicationScreenBrightness(_brightness);
-                            }
-                          });
+                                  .setApplicationScreenBrightness(brightness)
+                                  .catchError((Object _) {}),
+                            );
+                          }
                         },
-                  onVerticalDragEnd: !gesturesActive
+                  onVerticalDragEnd: !verticalSwipe
                       ? null
                       : (_) {
                           if (!_isDragging) return;
                           setState(() => _isDragging = false);
                         },
-                  onVerticalDragCancel: !gesturesActive
+                  onVerticalDragCancel: !verticalSwipe
                       ? null
                       : () {
                           if (!_isDragging) return;
@@ -427,7 +489,7 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                       (!gesturesActive || !prefs.enableHorizontalSeek)
                       ? null
                       : (details) {
-                          if (_activePointers.length > 1) return;
+                          if (_multiTouchSequence) return;
                           if (!_isInsideSafeZone(
                             details.localPosition,
                             width,
@@ -436,6 +498,7 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                           )) {
                             return;
                           }
+                          _endTapSequence();
                           widget.onHideControls?.call();
                           setState(() {
                             _isHorizontalSeeking = true;
@@ -449,8 +512,7 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                       (!gesturesActive || !prefs.enableHorizontalSeek)
                       ? null
                       : (details) {
-                          if (!_isHorizontalSeeking ||
-                              _activePointers.length > 1) {
+                          if (!_isHorizontalSeeking || _multiTouchSequence) {
                             return;
                           }
                           final dx =
@@ -459,9 +521,10 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                               ((dx / math.max(1.0, width)) *
                                       prefs.horizontalSeekSensitivity)
                                   .round();
-                          setState(() {
-                            _horizontalSeekDeltaSeconds = rawDelta;
-                          });
+                          if (rawDelta == _horizontalSeekDeltaSeconds) return;
+                          setState(
+                            () => _horizontalSeekDeltaSeconds = rawDelta,
+                          );
                         },
                   onHorizontalDragEnd:
                       (!gesturesActive || !prefs.enableHorizontalSeek)
@@ -469,7 +532,9 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                       : (_) {
                           if (!_isHorizontalSeeking) return;
                           final delta = _horizontalSeekDeltaSeconds;
-                          final target = previewPos;
+                          final target = _seekPreview(
+                            widget.getDuration?.call() ?? widget.duration,
+                          );
                           setState(() {
                             _isHorizontalSeeking = false;
                             _horizontalSeekDeltaSeconds = 0;
@@ -496,7 +561,7 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                   onLongPressStart: (!gesturesActive || !prefs.enableHoldSpeed)
                       ? null
                       : (details) {
-                          if (_activePointers.length > 1) return;
+                          if (_multiTouchSequence) return;
                           if (!_isInsideSafeZone(
                             details.localPosition,
                             width,
@@ -512,6 +577,7 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                           )) {
                             return;
                           }
+                          _endTapSequence();
                           widget.onHideControls?.call();
                           _haptic(prefs);
                           setState(() {
@@ -632,7 +698,10 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                     transitionBuilder: (child, anim) => FadeTransition(
                       opacity: anim,
                       child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.94, end: 1.0).animate(anim),
+                        scale: Tween<double>(
+                          begin: 0.94,
+                          end: 1.0,
+                        ).animate(anim),
                         child: child,
                       ),
                     ),
@@ -710,7 +779,10 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                     transitionBuilder: (child, anim) => FadeTransition(
                       opacity: anim,
                       child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.94, end: 1.0).animate(anim),
+                        scale: Tween<double>(
+                          begin: 0.94,
+                          end: 1.0,
+                        ).animate(anim),
                         child: child,
                       ),
                     ),
@@ -788,7 +860,10 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                     transitionBuilder: (child, anim) => FadeTransition(
                       opacity: anim,
                       child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
+                        scale: Tween<double>(
+                          begin: 0.92,
+                          end: 1.0,
+                        ).animate(anim),
                         child: child,
                       ),
                     ),

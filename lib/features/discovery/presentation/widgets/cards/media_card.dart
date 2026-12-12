@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/card/card_content.dart';
 import 'package:shonenx/shared/widgets/card/card_renderer.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,22 +73,24 @@ class MediaCard extends ConsumerWidget {
           final baseLayout = style.getBaseLayout(isWideMode: isWideMode);
           final child = CardRenderer(
             style: style,
-            media: media,
-            width: baseLayout.width,
-            height: baseLayout.height,
-            isActive: isActive,
-            isWideMode: isWideMode,
-            showRatings: showRatings,
-            showYear: showYear,
-            showGenres: showGenres,
-            subtitle: subtitle,
-            progress: progress,
-            progressText: progressText,
-            heroTag: tag,
-            topLeftBadge: topLeftBadge,
-            topRightBadge: topRightBadge,
-            bottomLeftBadge: bottomLeftBadge,
-            bottomRightBadge: bottomRightBadge,
+            content: CardContent(
+              media: media,
+              width: baseLayout.width,
+              height: baseLayout.height,
+              isActive: isActive,
+              isWideMode: isWideMode,
+              showRatings: showRatings,
+              showYear: showYear,
+              showGenres: showGenres,
+              subtitle: subtitle,
+              progress: progress,
+              progressText: progressText,
+              heroTag: tag,
+              topLeftBadge: topLeftBadge,
+              topRightBadge: topRightBadge,
+              bottomLeftBadge: bottomLeftBadge,
+              bottomRightBadge: bottomRightBadge,
+            ),
           );
 
           final currentTextScale = MediaQuery.of(context).textScaler.scale(1.0);

@@ -1,27 +1,25 @@
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/theme/ui_visual_values.dart';
 
 class CardThumbnail extends StatelessWidget {
-  final UnifiedMedia media;
+  final String? imageUrl;
   final double width;
   final double height;
-  final double? radiusOverride;
-  final BorderRadius? borderRadiusOverride;
+  final BorderRadius borderRadius;
+  final Alignment alignment;
   final bool isActive;
   final double? progress;
   final String? heroTag;
 
   const CardThumbnail({
     super.key,
-    required this.media,
+    required this.imageUrl,
     required this.width,
     required this.height,
-    this.radiusOverride,
-    this.borderRadiusOverride,
-    required this.isActive,
+    required this.borderRadius,
+    this.alignment = Alignment.center,
+    this.isActive = false,
     this.progress,
     this.heroTag,
   });
@@ -43,17 +41,8 @@ class CardThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final radius = radiusOverride ?? GlobalUI.uiRoundness;
-    final effectiveBorderRadius =
-        borderRadiusOverride ?? BorderRadius.circular(radius);
-
     if (progress == null) {
-      return _buildImage(
-        cs,
-        w: width,
-        h: height,
-        borderRadius: effectiveBorderRadius,
-      );
+      return _buildImage(cs, w: width, h: height, borderRadius: borderRadius);
     }
 
     final strokeW = isActive ? 3.5 : 2.8;
@@ -65,7 +54,7 @@ class CardThumbnail extends StatelessWidget {
             cs,
             w: width == double.maxFinite ? width : width - (strokeW * 2),
             h: height - (strokeW * 2),
-            borderRadius: _insetBorderRadius(effectiveBorderRadius, strokeW),
+            borderRadius: _insetBorderRadius(borderRadius, strokeW),
           ),
         ),
         Positioned.fill(
@@ -75,7 +64,7 @@ class CardThumbnail extends StatelessWidget {
               color: cs.primary,
               trackColor: cs.primary.withValues(alpha: UiAlpha.subtle),
               strokeWidth: strokeW,
-              borderRadius: effectiveBorderRadius,
+              borderRadius: borderRadius,
             ),
           ),
         ),
@@ -92,15 +81,14 @@ class CardThumbnail extends StatelessWidget {
     final finalW = (w.isFinite && w > 0) ? w : double.infinity;
     final finalH = (h.isFinite && h > 0) ? h : double.infinity;
 
-    if ((media.cover ?? media.banner) != null &&
-        (media.cover ?? media.banner)!.isNotEmpty) {
-      final rawUrl = (media.cover ?? media.banner)!.trim();
+    final url = imageUrl;
+    if (url != null && url.isNotEmpty) {
       Widget img = SmartImage(
-        imageUrl: rawUrl,
+        imageUrl: url.trim(),
         width: finalW,
         height: finalH,
         fit: BoxFit.cover,
-        alignment: Alignment.center,
+        alignment: alignment,
         fadeInDuration: const Duration(milliseconds: 220),
         placeholderFadeInDuration: const Duration(milliseconds: 120),
         placeholder: (_, __) => _buildPlaceholder(cs, finalW, finalH),

@@ -1,266 +1,280 @@
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import '../components/card_content.dart';
-import '../components/card_metadata.dart';
+import 'package:shonenx/shared/theme/ui_visual_values.dart';
+
+import '../card_content.dart';
+import '../parts/card_badges.dart';
+import '../parts/card_metadata.dart';
+import '../parts/card_thumbnail.dart';
 
 class LiquidGlassCard extends StatelessWidget {
-  final CardContent content;
-
   const LiquidGlassCard({super.key, required this.content});
+
+  final CardContent content;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (content.isWideMode) {
-      return _buildWide(theme);
-    }
-    return _buildPortrait(theme);
-  }
-
-  Widget _frame({
-    required ThemeData theme,
-    required double radius,
-    required Widget child,
-  }) {
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final active = content.isActive;
+    final radius = BorderRadius.circular(GlobalUI.uiRoundness * 1.65);
+    final wide = content.isWideMode;
+    final rating = content.rating;
+    final label = content.artworkLabel;
 
     return AnimatedContainer(
       duration: Durations.short4,
-      curve: Curves.easeOutCubic,
-      width: content.width,
-      height: content.height,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: radius,
         border: Border.all(
-          color: active ? cs.primary : Colors.transparent,
-          width: 2.5,
+          color: content.isActive ? cs.primary : cs.outlineVariant,
+          width: content.isActive ? 2 : 1,
           strokeAlign: BorderSide.strokeAlignOutside,
         ),
         boxShadow: [
           BoxShadow(
-            color: active
-                ? cs.primary.withValues(alpha: 0.34)
-                : Colors.black.withValues(alpha: isDark ? 0.32 : 0.14),
-            blurRadius: active ? 24 : 18,
-            spreadRadius: -2,
-            offset: const Offset(0, 8),
+            color: cs.shadow.withValues(alpha: UiAlpha.subtle),
+            offset: const Offset(0, 4),
+            blurRadius: UiBlur.glowWide,
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: child,
+        borderRadius: radius,
+        child: LiquidGlassView(
+          pixelRatio: 0.75,
+          refreshRate: LiquidGlassRefreshRate.low,
+          backgroundWidget: Stack(
+            fit: StackFit.expand,
+            children: [
+              CardThumbnail(
+                imageUrl: wide
+                    ? content.landscapeArtwork
+                    : content.media.cover ?? content.media.banner,
+                width: content.width,
+                height: content.height,
+                alignment: wide
+                    ? const Alignment(-0.25, -0.25)
+                    : Alignment.center,
+                borderRadius: BorderRadius.zero,
+                heroTag: content.heroTag,
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: wide ? Alignment.centerLeft : Alignment.topCenter,
+                    end: wide ? Alignment.centerRight : Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      cs.scrim.withValues(alpha: UiAlpha.outline),
+                      cs.scrim.withValues(alpha: UiAlpha.scrim),
+                    ],
+                    stops: const [0.25, 0.55, 1],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              LiquidGlassBlender(
+                smoothness: 24,
+                style: _material(cs),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (wide)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: UiSpace.sm,
+                          ),
+                          child: SizedBox(
+                            width: content.width * 0.56,
+                            child: _buildLenses(theme, rating, label),
+                          ),
+                        ),
+                      )
+                    else
+                      Positioned(
+                        left: UiSpace.sm,
+                        right: UiSpace.sm,
+                        bottom: UiSpace.sm,
+                        child: _buildLenses(theme, rating, label),
+                      ),
+                  ],
+                ),
+              ),
+              Positioned.fill(
+                right: wide ? content.width * 0.56 + UiSpace.sm : 0,
+                bottom: wide ? 0 : (content.progressLabel == null ? 88 : 102),
+                child: Stack(
+                  children: [
+                    CardCornerBadges(
+                      topLeft:
+                          content.topLeftBadge ??
+                          (rating == null ? null : cardFormatBadge(label)),
+                      topRight: content.topRightBadge,
+                      bottomLeft: content.bottomLeftBadge,
+                      bottomRight: content.bottomRightBadge,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  LiquidGlassStyle _lensStyle(ThemeData theme, double cornerRadius) {
-    final isDark = theme.brightness == Brightness.dark;
-
+  LiquidGlassStyle _material(ColorScheme colors) {
     return LiquidGlassStyle(
-      shape: LiquidGlassShape.continuousRoundedRectangle(
-        cornerRadius: cornerRadius,
-      ),
       specular: const LiquidGlassLight.specular(
         thickness: 4.5,
-        sharpness: 0.6,
-        angle: 39,
-        spread: 0.9,
-        intensity: 1.15,
+        sharpness: 0.7,
+        angle: 42,
+        spread: 0.85,
+        intensity: 1.2,
       ),
-      glow: LiquidGlassLight.glow(
-        thickness: 9,
-        angle: 129,
-        spread: 0.55,
-        intensity: isDark ? 0.55 : 0.4,
+      glow: const LiquidGlassLight.glow(
+        thickness: 7,
+        angle: 142,
+        spread: 0.6,
+        intensity: 0.5,
       ),
-      refractionIndex: 1.07,
-      refractionWidth: 24,
-      magnification: 1.04,
-      dispersion: 1.25,
-      blur: 2.2,
-      saturation: 1.4,
-      color: isDark
-          ? Colors.black.withValues(alpha: 0.14)
-          : Colors.white.withValues(alpha: 0.18),
+      refractionIndex: 1.14,
+      refractionWidth: 18,
+      magnification: 1.06,
+      dispersion: 1.5,
+      blur: 1.1,
+      saturation: 1.18,
+      color: colors.scrim.withValues(alpha: UiAlpha.outline),
     );
   }
 
-  Widget _buildPortrait(ThemeData theme) {
-    final radius = GlobalUI.uiRoundness;
-    const inset = 7.0;
-    final panelRadius = (radius - inset).clamp(12.0, 999.0);
+  Widget _buildLenses(ThemeData theme, String? rating, String? label) {
+    final wide = content.isWideMode;
+    final bubbleText = rating != null
+        ? '★ $rating'
+        : content.topLeftBadge == null
+        ? label?.toUpperCase()
+        : null;
+    final bubbleWidth = bubbleText == null || bubbleText.isEmpty ? 24.0 : 50.0;
+    const bubbleHeight = 28.0;
+    final gap = content.isActive ? -2.0 : 7.0;
 
-    return _frame(
-      theme: theme,
-      radius: radius,
-      child: LiquidGlassView(
-        pixelRatio: 0.75,
-        realTimeCapture: true,
-        refreshRate: LiquidGlassRefreshRate.low,
-        regionCapture: true,
-        backgroundWidget: Stack(
-          fit: StackFit.expand,
-          children: [
-            CardMediaStack(
-              content: content,
-              styleName: 'liquid_glass',
-              thumbWidth: content.width,
-              thumbHeight: content.height,
-              radiusOverride: 0,
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        LiquidGlassLens(
+          style: const LiquidGlassStyle(
+            shape: LiquidGlassShape.squircle(cornerRadius: UiSpace.lg),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UiSpace.md,
+              vertical: UiSpace.sm,
             ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.55, 1.0],
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.25),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            child: _buildCaption(theme),
+          ),
         ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: LiquidGlassLite(
-                  shape: LiquidGlassShape.continuousRoundedRectangle(
-                    cornerRadius: radius,
-                  ),
-                  blur: 0,
-                  borderAlpha: 0.75,
-                  specular: const LiquidGlassLight.specular(
-                    thickness: 4.0,
-                    angle: 39,
-                    spread: 0.9,
-                    intensity: 1.0,
-                  ),
+        AnimatedPositioned(
+          duration: Durations.short4,
+          curve: Curves.easeOutCubic,
+          top: wide ? UiSpace.sm : -bubbleHeight - gap,
+          left: wide ? -bubbleWidth - gap : null,
+          right: wide ? null : UiSpace.sm,
+          width: bubbleWidth,
+          height: bubbleHeight,
+          child: IgnorePointer(
+            child: LiquidGlassLens(
+              style: const LiquidGlassStyle(
+                shape: LiquidGlassShape.roundedRectangle(
+                  cornerRadius: bubbleHeight / 2,
                 ),
               ),
-            ),
-            Positioned(
-              left: inset,
-              right: inset,
-              bottom: inset,
-              child: LiquidGlassLens(
-                style: _lensStyle(theme, panelRadius),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        content.media.title.getPreferedTitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.1,
-                          color: Colors.white,
-                          height: 1.2,
-                          shadows: const [
-                            Shadow(
-                              color: Colors.black54,
-                              blurRadius: 6,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
+              child: Center(
+                child: bubbleText == null || bubbleText.isEmpty
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: UiSpace.xs,
+                        ),
+                        child: Text(
+                          bubbleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            shadows: _textShadow,
+                          ),
                         ),
                       ),
-                      if (content.resolvedSubtitle != null) ...[
-                        const SizedBox(height: 4),
-                        PortraitMetadataRow(
-                          media: content.media,
-                          showRatings: content.showRatings,
-                          showYear: content.showYear,
-                          showGenres: content.showGenres,
-                          subtitle: content.subtitle,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildWide(ThemeData theme) {
-    final radius = GlobalUI.uiRoundness;
-    const inset = 6.0;
-    final thumbRadius = (radius - inset).clamp(8.0, 999.0);
-    final thumbW = content.width * 0.42;
+  static const _textShadow = [
+    Shadow(color: Colors.black87, blurRadius: 4, offset: Offset(0, 1)),
+  ];
 
-    return _frame(
-      theme: theme,
-      radius: radius,
-      child: LiquidGlassView(
-        pixelRatio: 0.75,
-        realTimeCapture: true,
-        refreshRate: LiquidGlassRefreshRate.low,
-        backgroundWidget: Opacity(
-          opacity: 0.55,
-          child: CardMediaStack(
-            content: content,
-            styleName: 'liquid_glass_wide_bg',
-            thumbWidth: content.width,
-            thumbHeight: content.height,
-            radiusOverride: 0,
+  Widget _buildCaption(ThemeData theme) {
+    final details = [
+      ?content.customSubtitle,
+      ?content.year,
+      ?content.status,
+      ...content.genres.take(2),
+    ].join(' · ');
+    final progress = content.progress;
+    final progressText = content.progressText;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          content.media.title.getPreferedTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            height: 1.1,
+            shadows: _textShadow,
           ),
         ),
-        child: LiquidGlassLens(
-          style: _lensStyle(theme, radius),
-          child: Padding(
-            padding: const EdgeInsets.all(inset),
-            child: Row(
-              children: [
-                CardMediaStack(
-                  content: content,
-                  styleName: 'liquid_glass_wide',
-                  thumbWidth: thumbW,
-                  thumbHeight: content.height - inset * 2,
-                  radiusOverride: thumbRadius,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: WideMetadataColumn(
-                      media: content.media,
-                      showRatings: content.showRatings,
-                      showYear: content.showYear,
-                      showGenres: content.showGenres,
-                      subtitle: content.subtitle,
-                      height: content.height - 20,
-                      progress: content.progress,
-                      progressText: content.progressText,
-                      topRightBadge: content.topRightBadge,
-                    ),
-                  ),
-                ),
-              ],
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: UiSpace.xs),
+          Text(
+            details,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: Colors.white,
+              shadows: _textShadow,
             ),
           ),
-        ),
-      ),
+        ],
+        if (progress != null || progressText != null) ...[
+          const SizedBox(height: UiSpace.xs),
+          CardProgress(
+            value: progress,
+            label: progressText,
+            color: Colors.white,
+            height: 2,
+          ),
+        ],
+      ],
     );
   }
 }

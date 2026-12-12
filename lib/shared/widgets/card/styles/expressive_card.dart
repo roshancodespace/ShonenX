@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/theme/ui_visual_values.dart';
-import '../components/card_metadata.dart';
-import '../components/card_content.dart';
+import 'package:shonenx/shared/widgets/marquee_text.dart';
+
+import '../card_content.dart';
+import '../parts/card_badges.dart';
+import '../parts/card_metadata.dart';
+import '../parts/card_thumbnail.dart';
 
 class ExpressiveCard extends StatelessWidget {
   final CardContent content;
@@ -25,32 +29,35 @@ class ExpressiveCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          cs.primary.withValues(alpha: 0.06),
-          cs.surfaceContainerHigh,
-        ),
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        border: Border.all(
-          color: content.isActive
-              ? cs.primary
-              : cs.outlineVariant.withValues(alpha: UiAlpha.outline),
-          width: content.isActive ? 2.5 : 1.0,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
-      ),
-      padding: const EdgeInsets.all(6),
+      decoration: _decoration(cs),
+      padding: const EdgeInsets.all(UiSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: LayoutBuilder(
-              builder: (context, constraints) => CardMediaStack(
-                content: content,
-                styleName: 'expressive',
-                thumbWidth: constraints.maxWidth,
-                thumbHeight: constraints.maxHeight,
-                radiusOverride: (GlobalUI.uiRoundness - 6).clamp(2.0, 999.0),
+              builder: (context, constraints) => Stack(
+                children: [
+                  CardThumbnail(
+                    imageUrl: content.media.cover ?? content.media.banner,
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(GlobalUI.uiRoundness),
+                      topRight: Radius.circular(GlobalUI.uiRoundness * 0.4),
+                      bottomLeft: Radius.circular(GlobalUI.uiRoundness * 0.4),
+                      bottomRight: Radius.circular(GlobalUI.uiRoundness),
+                    ),
+                    heroTag: content.heroTag,
+                    isActive: content.isActive,
+                    progress: content.progress,
+                  ),
+                  _buildPortraitBadges(
+                    theme,
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                  ),
+                ],
               ),
             ),
           ),
@@ -59,34 +66,33 @@ class ExpressiveCard extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  content.media.title.getPreferedTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                    color: cs.onSurface,
-                    height: 1.18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    content.media.title.getPreferedTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: cs.onSurface,
+                      height: 1.08,
+                    ),
                   ),
-                ),
-                if (content.resolvedSubtitle != null) ...[
-                  const SizedBox(height: 4),
-                  PortraitMetadataRow(
-                    media: content.media,
-                    showRatings: content.showRatings,
-                    showYear: content.showYear,
-                    showGenres: content.showGenres,
-                    subtitle: content.subtitle,
-                  ),
+                  if (content.hasMetadata) ...[
+                    const SizedBox(height: 4),
+                    CardCaption(
+                      subtitle: content.customSubtitle,
+                      year: content.year,
+                      status: content.status,
+                      genres: content.genres,
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              ),
             ),
           ),
         ],
@@ -102,31 +108,35 @@ class ExpressiveCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          cs.primary.withValues(alpha: 0.08),
-          cs.surfaceContainerHigh,
-        ),
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness * 1.5),
-        border: Border.all(
-          color: content.isActive
-              ? cs.primary
-              : cs.outlineVariant.withValues(alpha: UiAlpha.outline),
-          width: content.isActive ? 2.5 : 1.0,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
-      ),
-      padding: const EdgeInsets.all(6),
+      decoration: _decoration(cs),
+      padding: const EdgeInsets.all(UiSpace.sm),
       child: Row(
         children: [
           Stack(
             children: [
-              CardMediaStack(
-                content: content,
-                styleName: 'expressive',
-                thumbWidth: thumbW,
-                thumbHeight: content.height,
-                radiusOverride: (GlobalUI.uiRoundness * 1.5 - 6).clamp(2.0, 999.0),
+              CardThumbnail(
+                imageUrl: content.media.cover ?? content.media.banner,
+                width: thumbW,
+                height: content.height,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(GlobalUI.uiRoundness),
+                  topRight: Radius.circular(GlobalUI.uiRoundness * 0.4),
+                  bottomLeft: Radius.circular(GlobalUI.uiRoundness * 0.4),
+                  bottomRight: Radius.circular(GlobalUI.uiRoundness),
+                ),
+                heroTag: content.heroTag,
+                isActive: content.isActive,
+                progress: content.progress,
+              ),
+              CardCornerBadges(
+                topLeft:
+                    content.topLeftBadge ??
+                    cardFormatBadge(
+                      content.artworkLabel,
+                      radius: UiRadius.wide,
+                    ),
+                bottomLeft: content.bottomLeftBadge,
+                bottomRight: content.bottomRightBadge,
               ),
             ],
           ),
@@ -134,21 +144,166 @@ class ExpressiveCard extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-              child: WideMetadataColumn(
-                media: content.media,
-                showRatings: content.showRatings,
-                showYear: content.showYear,
-                showGenres: content.showGenres,
-                subtitle: content.subtitle,
-                height: content.height,
-                progress: content.progress,
-                progressText: content.progressText,
-                topRightBadge: content.topRightBadge,
-              ),
+              child: _buildWideMetadata(theme),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  BoxDecoration _decoration(ColorScheme colors) {
+    final radius = GlobalUI.uiRoundness;
+    return BoxDecoration(
+      color: content.isActive
+          ? Color.alphaBlend(
+              colors.primary.withValues(alpha: UiAlpha.chip),
+              colors.surfaceContainerLow,
+            )
+          : colors.surfaceContainerLow,
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(radius * 1.65),
+        topRight: Radius.circular(radius * 0.75),
+        bottomLeft: Radius.circular(radius * 0.75),
+        bottomRight: Radius.circular(radius * 1.65),
+      ),
+      border: Border.all(
+        color: content.isActive ? colors.primary : colors.outlineVariant,
+        width: content.isActive ? 2 : 1,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      ),
+    );
+  }
+
+  Widget _buildPortraitBadges(
+    ThemeData theme, {
+    required double width,
+    required double height,
+  }) {
+    final cs = theme.colorScheme;
+    final horizontal = width > height * 1.35;
+    final rating = horizontal ? null : content.rating;
+    final progress = horizontal ? null : content.progressLabel;
+    return CardCornerBadges(
+      topLeft:
+          content.topLeftBadge ??
+          cardFormatBadge(content.artworkLabel, radius: UiRadius.wide),
+      topRight:
+          content.topRightBadge ??
+          (rating == null
+              ? null
+              : CardRatingBadge(
+                  rating,
+                  iconSize: 11,
+                  iconColor: cs.primary,
+                  textColor: cs.onSurface,
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(UiRadius.wide),
+                  ),
+                )),
+      bottomLeft:
+          content.bottomLeftBadge ??
+          (progress == null || progress.isEmpty
+              ? null
+              : IgnorePointer(
+                  child: CardProgressBadge(
+                    progress,
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHigh.withValues(
+                        alpha: UiAlpha.strong,
+                      ),
+                      borderRadius: BorderRadius.circular(UiRadius.wide),
+                    ),
+                    textColor: cs.onSurface,
+                    iconColor: cs.primary,
+                  ),
+                )),
+      bottomRight: content.bottomRightBadge,
+    );
+  }
+
+  Widget _buildWideMetadata(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final titleColor = cs.onSurface;
+    final mutedColor = cs.onSurfaceVariant;
+    final details = [
+      ?content.year,
+      ?content.status,
+      ?content.customSubtitle,
+    ].join(' • ');
+    final rating = content.rating;
+    final genres = content.genres;
+    final progress = content.progress;
+    final progressText = content.progressText;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: MarqueeText(
+                text: content.media.title.getPreferedTitle,
+                style:
+                    theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: titleColor,
+                      height: 1.08,
+                    ) ??
+                    TextStyle(color: titleColor),
+              ),
+            ),
+            if (content.topRightBadge case final badge?) ...[
+              const SizedBox(width: 6),
+              Flexible(child: badge),
+            ],
+          ],
+        ),
+        if (rating != null || details.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (rating != null)
+                CardInlineRating(rating, textColor: titleColor),
+              if (rating != null && details.isNotEmpty)
+                const SizedBox(width: 6),
+              if (details.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: mutedColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (genres.isNotEmpty && content.height >= 105) ...[
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final genre in genres.take(2)) CardGenreChip(genre),
+            ],
+          ),
+        ],
+        if (progress != null || progressText != null) ...[
+          const SizedBox(height: 6),
+          CardProgress(value: progress, label: progressText),
+        ],
+      ],
     );
   }
 }

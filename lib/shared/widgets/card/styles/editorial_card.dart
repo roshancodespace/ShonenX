@@ -1,180 +1,181 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/theme/ui_visual_values.dart';
-import '../components/card_metadata.dart';
-import '../components/card_content.dart';
+
+import '../card_content.dart';
+import '../parts/card_badges.dart';
+import '../parts/card_metadata.dart';
+import '../parts/card_thumbnail.dart';
 
 class EditorialCard extends StatelessWidget {
-  final CardContent content;
-
   const EditorialCard({super.key, required this.content});
+
+  final CardContent content;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (content.isWideMode) {
-      return _buildWide(theme);
-    }
-    return _buildPortrait(theme);
-  }
-
-  Widget _buildPortrait(ThemeData theme) {
     final cs = theme.colorScheme;
+    final paper = Color.alphaBlend(
+      cs.tertiary.withValues(alpha: UiAlpha.chip),
+      cs.surfaceContainerLowest,
+    );
+    final ink = cs.onSurface;
+    final accent = cs.tertiary;
+    final radius = BorderRadius.circular(GlobalUI.uiRoundness * 0.55);
+    const padding = UiSpace.sm;
 
     return AnimatedContainer(
       duration: Durations.short4,
-      width: content.width,
-      height: content.height,
+      padding: const EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
+        color: paper,
+        borderRadius: radius,
         border: Border.all(
-          color: content.isActive ? cs.primary : Colors.transparent,
-          width: content.isActive ? 2.5 : 1.0,
+          color: content.isActive ? cs.primary : cs.outlineVariant,
+          width: content.isActive ? 2 : 1,
           strokeAlign: BorderSide.strokeAlignOutside,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => CardMediaStack(
-                content: content,
-                styleName: 'editorial',
-                thumbWidth: constraints.maxWidth,
-                thumbHeight: constraints.maxHeight,
-                radiusOverride: GlobalUI.uiRoundness,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 62),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+      child: content.isWideMode
+          ? Row(
               children: [
-                Text(
-                  content.media.title.getPreferedTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.25,
-                    color: cs.onSurface,
-                    height: 1.16,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 1, 12, 1),
+                    child: _buildStory(theme, ink, accent),
                   ),
                 ),
-                if (content.resolvedSubtitle != null) ...[
-                  const SizedBox(height: 5),
-                  Container(
-                    width: 22,
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  PortraitMetadataRow(
-                    media: content.media,
-                    showRatings: content.showRatings,
-                    showYear: content.showYear,
-                    showGenres: content.showGenres,
-                    subtitle: content.subtitle,
-                  ),
-                ],
+                SizedBox(width: content.width * 0.36, child: _buildArtwork()),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _buildArtwork()),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: _buildStory(theme, ink, accent),
+                ),
               ],
             ),
-            ),
+    );
+  }
+
+  Widget _buildArtwork() {
+    final rating = content.isWideMode ? null : content.rating;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          CardThumbnail(
+            imageUrl: content.media.cover ?? content.media.banner,
+            width: constraints.maxWidth,
+            height: constraints.maxHeight,
+            borderRadius: BorderRadius.circular(3),
+            alignment: const Alignment(0, -0.2),
+            heroTag: content.heroTag,
+            isActive: content.isActive,
+            progress: content.isWideMode ? null : content.progress,
+          ),
+          CardCornerBadges(
+            topLeft:
+                content.topLeftBadge ??
+                cardFormatBadge(content.artworkLabel, radius: 3),
+            topRight:
+                content.topRightBadge ??
+                (rating == null ? null : CardRatingBadge(rating)),
+            bottomLeft: content.bottomLeftBadge,
+            bottomRight: content.bottomRightBadge,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildWide(ThemeData theme) {
-    final cs = theme.colorScheme;
-    final thumbW = content.width * 0.42;
+  Widget _buildStory(ThemeData theme, Color ink, Color accent) {
+    final details = [
+      ?content.customSubtitle,
+      ?content.year,
+      ?content.status,
+      ...content.genres.take(2),
+    ].join('  /  ');
+    final rating = content.isWideMode ? content.rating : null;
+    final progress = content.progress;
+    final progressText = content.progressText;
+    final title = Text(
+      content.media.title.getPreferedTitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleMedium?.copyWith(
+        fontFamily: 'serif',
+        fontFamilyFallback: const ['Georgia', 'Noto Serif'],
+        color: ink,
+        fontSize: content.isWideMode ? 20 : 17,
+        fontWeight: FontWeight.w700,
+        height: 1.02,
+        letterSpacing: -0.4,
+      ),
+    );
 
-    return AnimatedContainer(
-      duration: Durations.short4,
-      width: content.width,
-      height: content.height,
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: UiAlpha.half),
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        border: Border.all(
-          color: content.isActive ? cs.primary : Colors.transparent,
-          width: content.isActive ? 2.5 : 1.0,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        child: Row(
-          children: [
-            CardMediaStack(
-              content: content,
-              styleName: 'editorial',
-              thumbWidth: thumbW,
-              thumbHeight: content.height,
-              borderRadiusOverride: BorderRadius.horizontal(
-                left: Radius.circular(GlobalUI.uiRoundness),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 10,
-                  horizontal: 12,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 26, height: 2, color: accent),
+        const SizedBox(height: 5),
+        if (content.isWideMode) Flexible(child: title) else title,
+        if (rating != null || details.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (rating != null)
+                Text(
+                  '★ $rating',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      content.media.title.getPreferedTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.25,
-                        color: cs.onSurface,
-                        height: 1.16,
-                      ),
+              if (rating != null && details.isNotEmpty)
+                const SizedBox(width: 6),
+              if (details.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
                     ),
-                    if (content.resolvedSubtitle != null) ...[
-                      const SizedBox(height: 5),
-                      Container(
-                        width: 22,
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: cs.primary,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      PortraitMetadataRow(
-                        media: content.media,
-                        showRatings: content.showRatings,
-                        showYear: content.showYear,
-                        showGenres: content.showGenres,
-                        subtitle: content.subtitle,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        ],
+        if (content.isWideMode &&
+            (progress != null || progressText != null)) ...[
+          const SizedBox(height: 4),
+          CardProgress(
+            value: progress,
+            label: progressText,
+            color: accent,
+            height: 2,
+          ),
+        ] else if (content.progressLabel case final label?)
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(color: accent),
+          ),
+      ],
     );
   }
 }

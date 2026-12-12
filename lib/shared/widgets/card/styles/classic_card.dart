@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/theme/ui_visual_values.dart';
-import '../components/card_metadata.dart';
-import '../components/card_content.dart';
+import 'package:shonenx/shared/widgets/marquee_text.dart';
+
+import '../card_content.dart';
+import '../parts/card_badges.dart';
+import '../parts/card_metadata.dart';
+import '../parts/card_thumbnail.dart';
 
 class ClassicCard extends StatelessWidget {
   final CardContent content;
@@ -25,10 +29,19 @@ class ClassicCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
+      padding: const EdgeInsets.all(UiSpace.xs),
       decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        boxShadow: [
+          BoxShadow(
+            color: cs.shadow.withValues(alpha: UiAlpha.chip),
+            offset: const Offset(0, 3),
+            blurRadius: 7,
+          ),
+        ],
         borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
         border: Border.all(
-          color: content.isActive ? cs.primary : Colors.transparent,
+          color: content.isActive ? cs.primary : cs.outlineVariant,
           width: content.isActive ? 2.5 : 1.0,
           strokeAlign: BorderSide.strokeAlignOutside,
         ),
@@ -38,47 +51,64 @@ class ClassicCard extends StatelessWidget {
         children: [
           Expanded(
             child: LayoutBuilder(
-              builder: (context, constraints) => CardMediaStack(
-                content: content,
-                styleName: 'classic',
-                thumbWidth: constraints.maxWidth,
-                thumbHeight: constraints.maxHeight,
+              builder: (context, constraints) => Stack(
+                children: [
+                  CardThumbnail(
+                    imageUrl: content.media.cover ?? content.media.banner,
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                    borderRadius: BorderRadius.circular(
+                      GlobalUI.uiRoundness * 0.65,
+                    ),
+                    heroTag: content.heroTag,
+                    isActive: content.isActive,
+                    progress: content.progress,
+                  ),
+                  _buildPortraitBadges(
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: UiSpace.sm),
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: UiSpace.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  content.media.title.getPreferedTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.15,
-                    color: cs.onSurface,
-                    height: 1.2,
+              padding: const EdgeInsets.fromLTRB(
+                UiSpace.xs,
+                0,
+                UiSpace.xs,
+                UiSpace.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    content.media.title.getPreferedTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.15,
+                      color: cs.onSurface,
+                      height: 1.2,
+                    ),
                   ),
-                ),
-                if (content.resolvedSubtitle != null) ...[
-                  const SizedBox(height: 3),
-                  PortraitMetadataRow(
-                    media: content.media,
-                    showRatings: content.showRatings,
-                    showYear: content.showYear,
-                    showGenres: content.showGenres,
-                    subtitle: content.subtitle,
-                  ),
+                  if (content.hasMetadata) ...[
+                    const SizedBox(height: 3),
+                    CardCaption(
+                      subtitle: content.customSubtitle,
+                      year: content.year,
+                      status: content.status,
+                      genres: content.genres,
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              ),
             ),
           ),
         ],
@@ -88,50 +118,167 @@ class ClassicCard extends StatelessWidget {
 
   Widget _buildWide(ThemeData theme) {
     final cs = theme.colorScheme;
-    final thumbW = content.width * 0.44;
+    final thumbW = content.width * 0.35;
 
     return AnimatedContainer(
       duration: Durations.short4,
       width: content.width,
       height: content.height,
+      padding: const EdgeInsets.all(UiSpace.xs),
       decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        boxShadow: [
+          BoxShadow(
+            color: cs.shadow.withValues(alpha: UiAlpha.chip),
+            offset: const Offset(0, 3),
+            blurRadius: 7,
+          ),
+        ],
         borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
         border: Border.all(
-          color: content.isActive ? cs.primary : Colors.transparent,
+          color: content.isActive ? cs.primary : cs.outlineVariant,
           width: content.isActive ? 2.5 : 1.0,
           strokeAlign: BorderSide.strokeAlignOutside,
         ),
       ),
       child: Row(
         children: [
-          CardMediaStack(
-            content: content,
-            styleName: 'classic',
-            thumbWidth: thumbW,
-            thumbHeight: content.height,
+          Stack(
+            children: [
+              CardThumbnail(
+                imageUrl: content.media.cover ?? content.media.banner,
+                width: thumbW,
+                height: content.height,
+                borderRadius: BorderRadius.circular(
+                  GlobalUI.uiRoundness * 0.65,
+                ),
+                heroTag: content.heroTag,
+                isActive: content.isActive,
+                progress: content.progress,
+              ),
+              CardCornerBadges(
+                topLeft:
+                    content.topLeftBadge ??
+                    cardFormatBadge(content.artworkLabel),
+                bottomLeft: content.bottomLeftBadge,
+                bottomRight: content.bottomRightBadge,
+              ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 vertical: UiSpace.sm,
-                horizontal: UiSpace.xs,
+                horizontal: 4,
               ),
-              child: WideMetadataColumn(
-                media: content.media,
-                showRatings: content.showRatings,
-                showYear: content.showYear,
-                showGenres: content.showGenres,
-                subtitle: content.subtitle,
-                height: content.height,
-                progress: content.progress,
-                progressText: content.progressText,
-                topRightBadge: content.topRightBadge,
-              ),
+              child: _buildWideMetadata(theme),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPortraitBadges({required double width, required double height}) {
+    final horizontal = width > height * 1.35;
+    final rating = horizontal ? null : content.rating;
+    final progress = horizontal ? null : content.progressLabel;
+    return CardCornerBadges(
+      topLeft: content.topLeftBadge ?? cardFormatBadge(content.artworkLabel),
+      topRight:
+          content.topRightBadge ??
+          (rating == null ? null : CardRatingBadge(rating)),
+      bottomLeft:
+          content.bottomLeftBadge ??
+          (progress == null || progress.isEmpty
+              ? null
+              : IgnorePointer(child: CardProgressBadge(progress))),
+      bottomRight: content.bottomRightBadge,
+    );
+  }
+
+  Widget _buildWideMetadata(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final titleColor = cs.onSurface;
+    final mutedColor = cs.onSurfaceVariant;
+    final details = [
+      ?content.year,
+      ?content.status,
+      ?content.customSubtitle,
+    ].join(' • ');
+    final rating = content.rating;
+    final genres = content.genres;
+    final progress = content.progress;
+    final progressText = content.progressText;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: MarqueeText(
+                text: content.media.title.getPreferedTitle,
+                style:
+                    theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: titleColor,
+                      height: 1.18,
+                    ) ??
+                    TextStyle(color: titleColor),
+              ),
+            ),
+            if (content.topRightBadge case final badge?) ...[
+              const SizedBox(width: 6),
+              Flexible(child: badge),
+            ],
+          ],
+        ),
+        if (rating != null || details.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (rating != null)
+                CardInlineRating(rating, textColor: titleColor),
+              if (rating != null && details.isNotEmpty)
+                const SizedBox(width: 6),
+              if (details.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: mutedColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (genres.isNotEmpty && content.height >= 105) ...[
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final genre in genres.take(2)) CardGenreChip(genre),
+            ],
+          ),
+        ],
+        if (progress != null || progressText != null) ...[
+          const SizedBox(height: 6),
+          CardProgress(value: progress, label: progressText),
+        ],
+      ],
     );
   }
 }

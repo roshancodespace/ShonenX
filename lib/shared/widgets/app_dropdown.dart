@@ -1,30 +1,9 @@
-import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-
-const double _kScreenMargin = 12.0;
-
-const double _kMenuGap = 6.0;
-
-const double _kMenuMinWidth = 160.0;
-const double _kMenuMinHeight = 120.0;
-const double _kMenuMaxHeightFraction = 0.6;
-
-const double _kEstimatedItemHeight = 48.0;
-
-const int _kMaxStaggeredItems = 8;
-
-const Duration _kOpenDuration = Duration(milliseconds: 220);
-const Duration _kCloseDuration = Duration(milliseconds: 160);
-const Duration _kFastDuration = Duration(milliseconds: 180);
-
-final Animatable<Offset> _swapSlide = Tween<Offset>(
-  begin: const Offset(0, 0.3),
-  end: Offset.zero,
-);
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 class AppDropdown<T> extends ConsumerStatefulWidget {
   final T? value;
@@ -56,173 +35,55 @@ class AppDropdown<T> extends ConsumerStatefulWidget {
   AppDropdownState<T> createState() => AppDropdownState<T>();
 }
 
-class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final OverlayPortalController _overlayController = OverlayPortalController();
-  final LayerLink _layerLink = LayerLink();
-  final ScrollController _scrollController = ScrollController();
+class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
+  final _controller = MenuController();
+  final _selectedItemKey = GlobalKey();
+  double _triggerWidth = 0;
 
-  final GlobalKey _selectedItemKey = GlobalKey();
-
-  late final AnimationController _animController;
-  late final CurvedAnimation _expandAnim;
-  late final Animation<double> _scaleAnim;
-
-  _MenuPlacement _placement = const _MenuPlacement();
-  bool _isOpen = false;
-
+  bool get isOpen => _controller.isOpen;
   bool get _enabled => widget.onChanged != null && widget.items.isNotEmpty;
-  bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-
-    _animController = AnimationController(
-      vsync: this,
-      duration: _kOpenDuration,
-      reverseDuration: _kCloseDuration,
-    );
-    _expandAnim = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    _scaleAnim = _expandAnim.drive(Tween<double>(begin: 0.94, end: 1.0));
-  }
+  Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 180);
 
   @override
   void didUpdateWidget(AppDropdown<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_isOpen && !_enabled) {
+    if (isOpen && !_enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_closeMenu());
+        if (mounted && !_enabled) _controller.close();
       });
     }
   }
 
-  @override
-  void didChangeMetrics() {
-    if (_isOpen) unawaited(_closeMenu());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _scrollController.dispose();
-    _expandAnim.dispose();
-    _animController.dispose();
-    super.dispose();
-  }
-
-  bool get isOpen => _isOpen;
-
   void openMenu() {
-    if (!_enabled || _isOpen) return;
-    _openMenu();
+    if (_enabled && !isOpen) _controller.open();
   }
 
-  Future<void> closeMenu() => _closeMenu();
+  Future<void> closeMenu() async => _controller.close();
 
   void _toggleMenu() {
-    if (!_enabled) return;
-    if (_isOpen) {
-      unawaited(_closeMenu());
+    if (isOpen) {
+      _controller.close();
     } else {
-      _openMenu();
+      openMenu();
     }
   }
 
-  void _openMenu() {
-    _placement = _computePlacement();
-
-    setState(() => _isOpen = true);
+  void _onOpen() {
+    setState(() => _triggerWidth = context.size?.width ?? 0);
     widget.onMenuStateChanged?.call(true);
-    _overlayController.show();
-    _animController.forward(from: 0.0);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelectedItem());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final item = _selectedItemKey.currentContext;
+      if (mounted && isOpen && item != null) {
+        Scrollable.ensureVisible(item, alignment: 0.5);
+      }
+    });
   }
 
-  Future<void> _closeMenu() async {
-    if (!_isOpen) return;
-    setState(() => _isOpen = false);
+  void _onClose() {
+    setState(() {});
     widget.onMenuStateChanged?.call(false);
-
-    await _animController.reverse();
-
-    if (mounted && !_isOpen && _overlayController.isShowing) {
-      _overlayController.hide();
-    }
-  }
-
-  void _revealSelectedItem() {
-    final itemContext = _selectedItemKey.currentContext;
-    if (!mounted || !_isOpen || itemContext == null) return;
-    Scrollable.ensureVisible(itemContext, alignment: 0.5);
-  }
-
-  void _select(DropdownMenuItem<T> item) {
-    unawaited(_closeMenu());
-    item.onTap?.call();
-    widget.onChanged?.call(item.value);
-  }
-
-  _MenuPlacement _computePlacement() {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return const _MenuPlacement();
-
-    final screen = MediaQuery.sizeOf(context);
-    final safe = MediaQuery.paddingOf(context);
-    final origin = box.localToGlobal(Offset.zero);
-    final size = box.size;
-
-    final minLeft = safe.left + _kScreenMargin;
-    final maxRight = screen.width - safe.right - _kScreenMargin;
-    final triggerRight = origin.dx + size.width;
-    final alignRight = origin.dx + size.width / 2 > screen.width / 2;
-
-    final availableW = alignRight
-        ? triggerRight - minLeft
-        : maxRight - origin.dx;
-    final maxWidth = math.min(
-      math.max(120.0, maxRight - minLeft),
-      math.max(_kMenuMinWidth, availableW),
-    );
-
-    var dx = 0.0;
-    if (alignRight && triggerRight > maxRight) {
-      dx = maxRight - triggerRight;
-    } else if (!alignRight && origin.dx < minLeft) {
-      dx = minLeft - origin.dx;
-    }
-
-    final spaceBelow =
-        screen.height -
-        safe.bottom -
-        _kScreenMargin -
-        (origin.dy + size.height);
-    final spaceAbove = origin.dy - (safe.top + _kScreenMargin);
-    final maxAllowed = screen.height * _kMenuMaxHeightFraction;
-    final estimatedHeight = math.min(
-      widget.items.length * _kEstimatedItemHeight + 16.0,
-      maxAllowed,
-    );
-    final openAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
-    final availableH = openAbove ? spaceAbove : spaceBelow;
-
-    return _MenuPlacement(
-      openAbove: openAbove,
-      alignRight: alignRight,
-      minWidth: math.min(math.max(size.width, _kMenuMinWidth), maxWidth),
-      maxWidth: maxWidth,
-      maxHeight: math.min(
-        maxAllowed,
-        math.max(_kMenuMinHeight, availableH - _kMenuGap),
-      ),
-      dx: dx,
-    );
   }
 
   @override
@@ -234,13 +95,102 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
     final selectedIndex = widget.items.indexWhere(
       (i) => i.value == widget.value,
     );
+    final screen = MediaQuery.sizeOf(context);
+    final maxWidth = math.max(0.0, screen.width - 24);
+    final minWidth = math.min(maxWidth, math.max(160.0, _triggerWidth));
 
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: OverlayPortal(
-        controller: _overlayController,
-        overlayChildBuilder: (_) => _buildMenu(cs, isExpressive, selectedIndex),
+    return PopScope(
+      canPop: !isOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _controller.close();
+      },
+      child: MenuAnchor(
+        controller: _controller,
+        onOpen: _onOpen,
+        onClose: _onClose,
+        consumeOutsideTap: true,
+        crossAxisUnconstrained: false,
+        alignmentOffset: const Offset(0, 6),
+        reservedPadding: const EdgeInsets.all(12),
+        clipBehavior: Clip.antiAlias,
+        style: MenuStyle(
+          minimumSize: WidgetStatePropertyAll(Size(minWidth, 0)),
+          maximumSize: WidgetStatePropertyAll(
+            Size(maxWidth, screen.height * 0.6),
+          ),
+          padding: WidgetStatePropertyAll(EdgeInsets.all(isExpressive ? 6 : 4)),
+          backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(isExpressive ? 22 : 12),
+              side: BorderSide(
+                color: cs.outlineVariant.withValues(alpha: 0.25),
+              ),
+            ),
+          ),
+        ),
+        menuChildren: [
+          for (var i = 0; i < widget.items.length; i++) ...[
+            if (i > 0 && isExpressive) const SizedBox(height: 3),
+            _buildItem(cs, i, selectedIndex, isExpressive, minWidth),
+          ],
+        ],
         child: _buildTrigger(cs, isExpressive, selectedIndex),
+      ),
+    );
+  }
+
+  Widget _buildItem(
+    ColorScheme cs,
+    int index,
+    int selectedIndex,
+    bool isExpressive,
+    double minWidth,
+  ) {
+    final item = widget.items[index];
+    final isSelected = index == selectedIndex;
+    final radius = isExpressive
+        ? AppCardPosition.at(
+            index,
+            widget.items.length,
+          ).radiusFor(outer: 16, inner: 6)
+        : BorderRadius.circular(8);
+    return Semantics(
+      key: isSelected ? _selectedItemKey : null,
+      selected: isSelected,
+      child: MenuItemButton(
+        onPressed: item.enabled
+            ? () {
+                item.onTap?.call();
+                widget.onChanged?.call(item.value);
+              }
+            : null,
+        trailingIcon: isSelected
+            ? const Icon(Icons.check_rounded, size: 17)
+            : null,
+        style: MenuItemButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          minimumSize: Size(
+            math.max(0, minWidth - (isExpressive ? 12 : 8)),
+            44,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          backgroundColor: isSelected
+              ? cs.primaryContainer.withValues(alpha: isExpressive ? 1 : 0.65)
+              : isExpressive
+              ? cs.surfaceContainer
+              : Colors.transparent,
+          foregroundColor: isSelected ? cs.onPrimaryContainer : cs.onSurface,
+          textStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          child: item.child,
+        ),
       ),
     );
   }
@@ -270,16 +220,16 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
 
     return AnimatedOpacity(
       opacity: _enabled ? 1.0 : 0.55,
-      duration: _kFastDuration,
+      duration: _motionDuration,
       child: AnimatedSize(
-        duration: _reduceMotion ? Duration.zero : _kFastDuration,
+        duration: _motionDuration,
         curve: Curves.easeOutCubic,
         alignment: AlignmentDirectional.centerStart,
         child: Material(
           color: cs.surfaceContainerHighest,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: _isOpen ? openSide : restingSide,
+            side: isOpen ? openSide : restingSide,
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -299,19 +249,13 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
                   else
                     Flexible(child: label),
                   SizedBox(width: widget.compact ? 4 : 8),
-                  AnimatedBuilder(
-                    animation: _expandAnim,
-                    builder: (_, _) => Transform.rotate(
-                      angle: _expandAnim.value * math.pi,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: iconSize,
-                        color: Color.lerp(
-                          cs.onSurfaceVariant,
-                          cs.primary,
-                          _expandAnim.value,
-                        ),
-                      ),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: _motionDuration,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: iconSize,
+                      color: isOpen ? cs.primary : cs.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -358,263 +302,8 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>>
               ));
 
     return AnimatedSwitcher(
-      duration: _reduceMotion ? Duration.zero : _kFastDuration,
-      layoutBuilder: _swapLayout,
-      transitionBuilder: _swapTransition,
+      duration: _motionDuration,
       child: KeyedSubtree(key: ValueKey<int>(selectedIndex), child: content),
-    );
-  }
-
-  Widget _buildMenu(ColorScheme cs, bool isExpressive, int selectedIndex) {
-    final p = _placement;
-    final items = widget.items;
-    final menuRadius = isExpressive ? 22.0 : 12.0;
-
-    return PopScope(
-      canPop: !_isOpen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_closeMenu());
-      },
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () => unawaited(_closeMenu()),
-            ),
-          ),
-          CompositedTransformFollower(
-            link: _layerLink,
-            showWhenUnlinked: false,
-            targetAnchor: p.targetAnchor,
-            followerAnchor: p.followerAnchor,
-            offset: p.offset,
-            child: FadeTransition(
-              opacity: _expandAnim,
-              child: ScaleTransition(
-                scale: _scaleAnim,
-                alignment: p.followerAnchor,
-                child: RepaintBoundary(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: p.minWidth,
-                        maxWidth: p.maxWidth,
-                        maxHeight: p.maxHeight,
-                      ),
-                      child: IntrinsicWidth(
-                        child: Container(
-                          padding: EdgeInsets.all(isExpressive ? 6 : 4),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(menuRadius),
-                            border: Border.all(
-                              color: cs.outlineVariant.withValues(
-                                alpha: isExpressive ? 0.25 : 0.2,
-                              ),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: cs.shadow.withValues(alpha: 0.28),
-                                blurRadius: isExpressive ? 20 : 14,
-                                offset: Offset(0, isExpressive ? 8 : 4),
-                              ),
-                            ],
-                          ),
-                          child: Scrollbar(
-                            controller: _scrollController,
-                            child: SingleChildScrollView(
-                              controller: _scrollController,
-                              primary: false,
-                              physics: const ClampingScrollPhysics(),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (var i = 0; i < items.length; i++) ...[
-                                    if (i > 0 && isExpressive)
-                                      const SizedBox(height: 3),
-                                    _staggered(
-                                      i,
-                                      _AppDropdownItem<T>(
-                                        key: i == selectedIndex
-                                            ? _selectedItemKey
-                                            : null,
-                                        item: items[i],
-                                        isSelected:
-                                            items[i].value == widget.value,
-                                        isExpressive: isExpressive,
-                                        radius: isExpressive
-                                            ? _itemRadius(i, items.length)
-                                            : BorderRadius.circular(8),
-                                        onTap: () => _select(items[i]),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _staggered(int index, Widget child) {
-    if (index >= _kMaxStaggeredItems || _reduceMotion) return child;
-
-    final start = index * 0.05;
-    final progress = _animController.drive(
-      CurveTween(
-        curve: Interval(start, start + 0.6, curve: Curves.easeOutCubic),
-      ),
-    );
-    final from = Offset(0, _placement.openAbove ? 0.15 : -0.15);
-
-    return FadeTransition(
-      opacity: progress,
-      child: SlideTransition(
-        position: progress.drive(Tween<Offset>(begin: from, end: Offset.zero)),
-        child: child,
-      ),
-    );
-  }
-
-  static BorderRadius _itemRadius(int index, int total) {
-    const outer = Radius.circular(16);
-    const inner = Radius.circular(6);
-    if (total <= 1) return const BorderRadius.all(outer);
-    if (index == 0) {
-      return const BorderRadius.vertical(top: outer, bottom: inner);
-    }
-    if (index == total - 1) {
-      return const BorderRadius.vertical(top: inner, bottom: outer);
-    }
-    return const BorderRadius.all(inner);
-  }
-}
-
-Widget _swapLayout(Widget? current, List<Widget> previous) {
-  return Stack(
-    alignment: AlignmentDirectional.centerStart,
-    children: [...previous, if (current != null) current],
-  );
-}
-
-Widget _swapTransition(Widget child, Animation<double> animation) {
-  return FadeTransition(
-    opacity: animation,
-    child: SlideTransition(position: animation.drive(_swapSlide), child: child),
-  );
-}
-
-@immutable
-class _MenuPlacement {
-  final bool openAbove;
-  final bool alignRight;
-  final double minWidth;
-  final double maxWidth;
-  final double maxHeight;
-
-  final double dx;
-
-  const _MenuPlacement({
-    this.openAbove = false,
-    this.alignRight = false,
-    this.minWidth = _kMenuMinWidth,
-    this.maxWidth = 320.0,
-    this.maxHeight = 280.0,
-    this.dx = 0.0,
-  });
-
-  Alignment get targetAnchor => openAbove
-      ? (alignRight ? Alignment.topRight : Alignment.topLeft)
-      : (alignRight ? Alignment.bottomRight : Alignment.bottomLeft);
-
-  Alignment get followerAnchor => openAbove
-      ? (alignRight ? Alignment.bottomRight : Alignment.bottomLeft)
-      : (alignRight ? Alignment.topRight : Alignment.topLeft);
-
-  Offset get offset => Offset(dx, openAbove ? -_kMenuGap : _kMenuGap);
-}
-
-class _AppDropdownItem<T> extends StatelessWidget {
-  final DropdownMenuItem<T> item;
-  final bool isSelected;
-  final bool isExpressive;
-  final BorderRadius radius;
-  final VoidCallback onTap;
-
-  const _AppDropdownItem({
-    super.key,
-    required this.item,
-    required this.isSelected,
-    required this.isExpressive,
-    required this.radius,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final enabled = item.enabled;
-
-    final bg = isSelected
-        ? (isExpressive
-              ? cs.primaryContainer
-              : cs.primaryContainer.withValues(alpha: 0.65))
-        : (isExpressive ? cs.surfaceContainer : Colors.transparent);
-    final baseFg = isSelected ? cs.onPrimaryContainer : cs.onSurface;
-    final fg = enabled ? baseFg : baseFg.withValues(alpha: 0.38);
-
-    return Semantics(
-      selected: isSelected,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(color: bg, borderRadius: radius),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: enabled ? onTap : null,
-            borderRadius: radius,
-            hoverColor: fg.withValues(alpha: 0.08),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: DefaultTextStyle.merge(
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 14,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                      child: item.child,
-                    ),
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 8),
-                    Icon(Icons.check_rounded, size: 17, color: fg),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

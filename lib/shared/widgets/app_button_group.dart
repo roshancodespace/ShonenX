@@ -1,8 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
 enum AppActionGroupVariant { outlined, tonal, filled, surface }
 
@@ -80,357 +79,101 @@ class AppActionButtonGroup extends ConsumerWidget {
     final isClassic =
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
         SettingsStyle.classic;
-    final resolvedVariant =
-        variant ??
+    final cs = Theme.of(context).colorScheme;
+    final variant =
+        this.variant ??
         (outlined
             ? AppActionGroupVariant.outlined
             : AppActionGroupVariant.surface);
-    final effectiveOuter = outerRadius ?? (height / 2);
-
-    if (isClassic) {
-      final cs = Theme.of(context).colorScheme;
-      final effectiveBorder = borderColor ?? cs.outlineVariant;
-      final bg =
-          backgroundColor ??
-          switch (resolvedVariant) {
-            AppActionGroupVariant.outlined => Colors.transparent,
-            AppActionGroupVariant.tonal => cs.secondaryContainer,
-            AppActionGroupVariant.filled => cs.primary,
-            AppActionGroupVariant.surface => cs.surfaceContainerHighest,
-          };
-
-      return Container(
-        height: height,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(effectiveOuter),
-          border: resolvedVariant == AppActionGroupVariant.outlined
-              ? Border.all(color: effectiveBorder)
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: expandItems ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0)
-                Container(
-                  width: 1,
-                  height: height,
-                  color: effectiveBorder.withValues(alpha: 0.6),
-                ),
-              _wrapExpanded(
-                expandItems,
-                _AppActionButton(
-                  item: items[i],
-                  isFirst: i == 0,
-                  isLast: i == items.length - 1,
-                  isClassic: true,
-                  variant: resolvedVariant,
-                  height: height,
-                  outerRadius: effectiveOuter,
-                  innerRadius: innerRadius,
-                  pressedRadius: pressedRadius,
-                  foregroundColor: foregroundColor,
-                  borderColor: borderColor,
-                  backgroundColor: Colors.transparent,
-                  enableHaptics: enableHaptics,
-                  iconSize: iconSize,
-                  itemPadding: itemPadding,
-                  expand: expandItems,
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Row(
-      mainAxisSize: expandItems ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) SizedBox(width: gap),
-          _wrapExpanded(
-            expandItems,
-            _AppActionButton(
-              item: items[i],
-              isFirst: i == 0,
-              isLast: i == items.length - 1,
-              isClassic: false,
-              variant: resolvedVariant,
-              height: height,
-              outerRadius: effectiveOuter,
-              innerRadius: innerRadius,
-              pressedRadius: pressedRadius,
-              foregroundColor: foregroundColor,
-              borderColor: borderColor,
-              backgroundColor: backgroundColor,
-              enableHaptics: enableHaptics,
-              iconSize: iconSize,
-              itemPadding: itemPadding,
-              expand: expandItems,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _wrapExpanded(bool expand, Widget child) {
-    return expand ? Expanded(child: child) : child;
-  }
-}
-
-class _AppActionButton extends StatefulWidget {
-  final AppActionItem item;
-  final bool isFirst;
-  final bool isLast;
-  final bool isClassic;
-  final AppActionGroupVariant variant;
-  final double height;
-  final double outerRadius;
-  final double innerRadius;
-  final double pressedRadius;
-  final Color? foregroundColor;
-  final Color? borderColor;
-  final Color? backgroundColor;
-  final bool enableHaptics;
-  final double iconSize;
-  final EdgeInsetsGeometry? itemPadding;
-  final bool expand;
-
-  const _AppActionButton({
-    required this.item,
-    required this.isFirst,
-    required this.isLast,
-    required this.isClassic,
-    required this.variant,
-    required this.height,
-    required this.outerRadius,
-    required this.innerRadius,
-    required this.pressedRadius,
-    this.foregroundColor,
-    this.borderColor,
-    this.backgroundColor,
-    required this.enableHaptics,
-    required this.iconSize,
-    this.itemPadding,
-    required this.expand,
-  });
-
-  @override
-  State<_AppActionButton> createState() => _AppActionButtonState();
-}
-
-class _AppActionButtonState extends State<_AppActionButton> {
-  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
-  static const Curve _scaleCurve = Cubic(0.34, 1.2, 0.3, 1.0);
-
-  bool _pressed = false;
-  bool _hovered = false;
-  bool _focused = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value && mounted) {
-      setState(() => _pressed = value);
-    }
-  }
-
-  BorderRadius _resolveRadius() {
-    if (widget.isClassic) return BorderRadius.zero;
-    final outer = Radius.circular(widget.outerRadius);
-    final inner = Radius.circular(widget.innerRadius);
-    if (_pressed) {
-      return BorderRadius.circular(widget.pressedRadius);
-    }
-    if (widget.item.isSelected || (widget.isFirst && widget.isLast)) {
-      return BorderRadius.all(outer);
-    }
-    if (widget.isFirst) {
-      return BorderRadius.horizontal(left: outer, right: inner);
-    }
-    if (widget.isLast) {
-      return BorderRadius.horizontal(left: inner, right: outer);
-    }
-    return BorderRadius.all(inner);
-  }
-
-  (Color bg, Color fg, Color? border) _resolveColors(ColorScheme cs) {
-    final item = widget.item;
-    final enabled = item.enabled && item.onTap != null;
-
-    Color baseBg;
-    Color baseFg;
-    Color? baseBorder;
-
-    if (item.isDestructive) {
-      baseBg = widget.isClassic ? Colors.transparent : cs.errorContainer;
-      baseFg = widget.isClassic ? cs.error : cs.onErrorContainer;
-    } else if (item.isSelected) {
-      baseBg = cs.primary;
-      baseFg = cs.onPrimary;
-    } else {
-      switch (widget.variant) {
-        case AppActionGroupVariant.outlined:
-          baseBg = Colors.transparent;
-          baseFg = cs.onSurface;
-          baseBorder = widget.borderColor ?? cs.outlineVariant;
-        case AppActionGroupVariant.tonal:
-          baseBg = cs.secondaryContainer;
-          baseFg = cs.onSecondaryContainer;
-        case AppActionGroupVariant.filled:
-          baseBg = cs.primary;
-          baseFg = cs.onPrimary;
-        case AppActionGroupVariant.surface:
-          baseBg = cs.surfaceContainerHighest;
-          baseFg = cs.onSurface;
-      }
-    }
-
-    final resolvedBg = item.backgroundColor ?? widget.backgroundColor ?? baseBg;
-    final resolvedFg = item.foregroundColor ?? widget.foregroundColor ?? baseFg;
-
-    if (!enabled) {
-      return (
-        resolvedBg == Colors.transparent
-            ? Colors.transparent
-            : cs.onSurface.withValues(alpha: 0.12),
-        cs.onSurface.withValues(alpha: 0.38),
-        baseBorder?.withValues(alpha: 0.25),
-      );
-    }
-
-    return (resolvedBg, resolvedFg, baseBorder);
-  }
-
-  void _handleTap() {
-    if (widget.enableHaptics) {
-      HapticFeedback.selectionClick();
-    }
-    widget.item.onTap?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final item = widget.item;
-    final enabled = item.enabled && item.onTap != null;
-    final (baseBg, fg, borderColor) = _resolveColors(cs);
-    final radius = _resolveRadius();
-
-    final overlay = !enabled
-        ? 0.0
-        : (_pressed ? 0.14 : (_hovered ? 0.08 : 0.0));
-    final fill = overlay == 0.0
-        ? baseBg
-        : (baseBg == Colors.transparent
-              ? fg.withValues(alpha: overlay)
-              : Color.alphaBlend(fg.withValues(alpha: overlay), baseBg));
-
-    final effectivePadding =
-        widget.itemPadding ??
-        EdgeInsets.symmetric(horizontal: item.label != null ? 14 : 11);
-
-    Widget btn = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: enabled ? (_) => _setPressed(true) : null,
-      onPointerUp: enabled ? (_) => _setPressed(false) : null,
-      onPointerCancel: enabled ? (_) => _setPressed(false) : null,
-      child: AnimatedScale(
-        scale: (!widget.isClassic && _pressed) ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 180),
-        curve: _scaleCurve,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: _morphCurve,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: radius,
-            border: _focused
-                ? Border.all(
-                    color: item.isSelected ? cs.onPrimary : cs.primary,
-                    width: 2,
-                  )
-                : (!widget.isClassic && borderColor != null)
-                ? Border.all(color: borderColor)
-                : null,
-          ),
-          child: AppFocusHover(
-            onTap: enabled ? _handleTap : null,
-            onLongPress: enabled ? item.onLongPress : null,
-            canRequestFocus: enabled,
-            scaleFactor: 1.0,
-            onHoverChange: enabled
-                ? (v) {
-                    if (_hovered != v) setState(() => _hovered = v);
-                  }
-                : null,
-            onFocusChange: enabled
-                ? (v) {
-                    if (_focused != v) setState(() => _focused = v);
-                  }
-                : null,
-            child: Padding(
-              padding: effectivePadding,
-              child: Row(
-                mainAxisSize: widget.expand
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Badge(
-                    label: Text(item.badge ?? ''),
-                    isLabelVisible: item.badge != null,
-                    backgroundColor: item.isSelected
-                        ? cs.onPrimary
-                        : cs.primary,
-                    textColor: item.isSelected ? cs.primary : cs.onPrimary,
-                    child: Icon(
-                      item.icon,
-                      size: item.iconSize ?? widget.iconSize,
-                      color: fg,
-                    ),
-                  ),
-                  if (item.label != null) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        item.label!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: item.isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: fg,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
+    final (baseBg, baseFg) = switch (variant) {
+      AppActionGroupVariant.outlined => (Colors.transparent, cs.onSurface),
+      AppActionGroupVariant.tonal => (
+        cs.secondaryContainer,
+        cs.onSecondaryContainer,
       ),
+      AppActionGroupVariant.filled => (cs.primary, cs.onPrimary),
+      AppActionGroupVariant.surface => (
+        cs.surfaceContainerHighest,
+        cs.onSurface,
+      ),
+    };
+    final outline = borderColor ?? cs.outlineVariant;
+    final hasOutline = variant == AppActionGroupVariant.outlined;
+    final row = _groupRow(
+      count: items.length,
+      expand: expandItems,
+      separator: isClassic
+          ? SizedBox(
+              width: 1,
+              height: height,
+              child: ColoredBox(color: outline.withValues(alpha: 0.6)),
+            )
+          : SizedBox(width: gap),
+      itemBuilder: (index) {
+        final item = items[index];
+        final (bg, fg) = switch (item) {
+          AppActionItem(isDestructive: true) =>
+            isClassic
+                ? (Colors.transparent, cs.error)
+                : (cs.errorContainer, cs.onErrorContainer),
+          AppActionItem(isSelected: true) => (cs.primary, cs.onPrimary),
+          _ => (baseBg, baseFg),
+        };
+        return _groupButton(
+          colors: cs,
+          index: index,
+          count: items.length,
+          height: height,
+          outerRadius: outerRadius ?? height / 2,
+          innerRadius: innerRadius,
+          pressedRadius: pressedRadius,
+          isClassic: isClassic,
+          selected: item.isSelected,
+          background:
+              item.backgroundColor ??
+              (isClassic ? Colors.transparent : backgroundColor ?? bg),
+          foreground: item.foregroundColor ?? foregroundColor ?? fg,
+          border:
+              !isClassic &&
+                  hasOutline &&
+                  !item.isSelected &&
+                  !item.isDestructive
+              ? outline
+              : null,
+          padding:
+              itemPadding ??
+              EdgeInsets.symmetric(horizontal: item.label == null ? 11 : 14),
+          iconSize: item.iconSize ?? iconSize,
+          icon: Badge(
+            label: item.badge == null ? null : Text(item.badge!),
+            isLabelVisible: item.badge != null,
+            backgroundColor: item.isSelected ? cs.onPrimary : cs.primary,
+            textColor: item.isSelected ? cs.primary : cs.onPrimary,
+            child: Icon(item.icon),
+          ),
+          label: item.label == null ? null : Text(item.label!),
+          tooltip: item.tooltip,
+          semanticLabel: item.semanticLabel,
+          onPressed: item.enabled ? item.onTap : null,
+          onLongPress: item.enabled && item.onTap != null
+              ? item.onLongPress
+              : null,
+          enableHaptics: enableHaptics,
+        );
+      },
     );
 
-    btn = Semantics(
-      button: true,
-      enabled: enabled,
-      selected: item.isSelected,
-      label: item.semanticLabel ?? item.label ?? item.tooltip,
-      child: btn,
+    if (!isClassic) return row;
+    return Container(
+      height: height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: backgroundColor ?? baseBg,
+        borderRadius: BorderRadius.circular(outerRadius ?? height / 2),
+        border: hasOutline ? Border.all(color: outline) : null,
+      ),
+      child: row,
     );
-
-    if (item.tooltip != null) {
-      btn = Tooltip(message: item.tooltip!, child: btn);
-    }
-
-    return btn;
   }
 }
 
@@ -439,7 +182,6 @@ class AppButtonGroup<T> extends ConsumerWidget {
   final Set<T> selected;
   final void Function(Set<T>)? onSelectionChanged;
   final bool expandSegments;
-  final Map<T, int>? segmentFlex;
   final double height;
   final bool multiSelectionEnabled;
   final bool emptySelectionAllowed;
@@ -462,7 +204,6 @@ class AppButtonGroup<T> extends ConsumerWidget {
     required this.selected,
     this.onSelectionChanged,
     this.expandSegments = false,
-    this.segmentFlex,
     this.height = 40,
     this.multiSelectionEnabled = false,
     this.emptySelectionAllowed = false,
@@ -529,275 +270,193 @@ class AppButtonGroup<T> extends ConsumerWidget {
           : seg;
     }
 
-    final effectiveOuter = outerRadius ?? (height / 2);
-
-    return Row(
-      mainAxisSize: expandSegments ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        for (var i = 0; i < segments.length; i++) ...[
-          if (i > 0) SizedBox(width: gap),
-          _buildSegment(i, effectiveOuter),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSegment(int index, double effectiveOuter) {
-    final segment = segments[index];
-    final isSelected = selected.contains(segment.value);
-    final enabled = segment.enabled && onSelectionChanged != null;
-
-    final pill = _ExpressiveSegmentButton(
-      icon: segment.icon,
-      label: segment.label,
-      tooltip: segment.tooltip,
-      isSelected: isSelected,
-      isFirst: index == 0,
-      isLast: index == segments.length - 1,
-      enabled: enabled,
-      height: height,
-      outerRadius: effectiveOuter,
-      innerRadius: innerRadius,
-      pressedRadius: pressedRadius,
-      selectedBackgroundColor: selectedBackgroundColor,
-      selectedForegroundColor: selectedForegroundColor,
-      unselectedBackgroundColor: unselectedBackgroundColor,
-      unselectedForegroundColor: unselectedForegroundColor,
-      outlined: outlined,
-      borderColor: borderColor,
-      enableHaptics: enableHaptics,
-      showSelectedIcon: showSelectedIcon,
-      onTap: enabled ? () => _handleSelection(segment.value, isSelected) : null,
-    );
-
-    return expandSegments
-        ? Expanded(flex: segmentFlex?[segment.value] ?? 1, child: pill)
-        : pill;
-  }
-}
-
-class _ExpressiveSegmentButton extends StatefulWidget {
-  final Widget? icon;
-  final Widget? label;
-  final String? tooltip;
-  final bool isSelected;
-  final bool isFirst;
-  final bool isLast;
-  final bool enabled;
-  final double height;
-  final double outerRadius;
-  final double innerRadius;
-  final double pressedRadius;
-  final Color? selectedBackgroundColor;
-  final Color? selectedForegroundColor;
-  final Color? unselectedBackgroundColor;
-  final Color? unselectedForegroundColor;
-  final bool outlined;
-  final Color? borderColor;
-  final bool enableHaptics;
-  final bool showSelectedIcon;
-  final VoidCallback? onTap;
-
-  const _ExpressiveSegmentButton({
-    this.icon,
-    this.label,
-    this.tooltip,
-    required this.isSelected,
-    required this.isFirst,
-    required this.isLast,
-    required this.enabled,
-    required this.height,
-    required this.outerRadius,
-    required this.innerRadius,
-    required this.pressedRadius,
-    this.selectedBackgroundColor,
-    this.selectedForegroundColor,
-    this.unselectedBackgroundColor,
-    this.unselectedForegroundColor,
-    required this.outlined,
-    this.borderColor,
-    required this.enableHaptics,
-    required this.showSelectedIcon,
-    this.onTap,
-  });
-
-  @override
-  State<_ExpressiveSegmentButton> createState() =>
-      _ExpressiveSegmentButtonState();
-}
-
-class _ExpressiveSegmentButtonState extends State<_ExpressiveSegmentButton> {
-  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
-  static const Curve _scaleCurve = Cubic(0.34, 1.2, 0.3, 1.0);
-
-  bool _pressed = false;
-  bool _hovered = false;
-  bool _focused = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value && mounted) {
-      setState(() => _pressed = value);
-    }
-  }
-
-  BorderRadius _resolveRadius() {
-    final outer = Radius.circular(widget.outerRadius);
-    final inner = Radius.circular(widget.innerRadius);
-    if (_pressed) {
-      return BorderRadius.circular(widget.pressedRadius);
-    }
-    if (widget.isSelected || (widget.isFirst && widget.isLast)) {
-      return BorderRadius.all(outer);
-    }
-    if (widget.isFirst) {
-      return BorderRadius.horizontal(left: outer, right: inner);
-    }
-    if (widget.isLast) {
-      return BorderRadius.horizontal(left: inner, right: outer);
-    }
-    return BorderRadius.all(inner);
-  }
-
-  void _handleTap() {
-    if (widget.enableHaptics) {
-      HapticFeedback.selectionClick();
-    }
-    widget.onTap?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final radius = _resolveRadius();
+    return _groupRow(
+      count: segments.length,
+      expand: expandSegments,
+      separator: SizedBox(width: gap),
+      itemBuilder: (index) {
+        final segment = segments[index];
+        final isSelected = selected.contains(segment.value);
+        return _groupButton(
+          colors: cs,
+          index: index,
+          count: segments.length,
+          height: height,
+          outerRadius: outerRadius ?? height / 2,
+          innerRadius: innerRadius,
+          pressedRadius: pressedRadius,
+          selected: isSelected,
+          background: isSelected
+              ? selectedBackgroundColor ?? cs.primary
+              : unselectedBackgroundColor ??
+                    (outlined
+                        ? Colors.transparent
+                        : cs.surfaceContainerHighest),
+          foreground: isSelected
+              ? selectedForegroundColor ?? cs.onPrimary
+              : unselectedForegroundColor ?? cs.onSurfaceVariant,
+          border: outlined && !isSelected
+              ? borderColor ?? cs.outlineVariant
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          iconSize: 17,
+          icon: isSelected && showSelectedIcon
+              ? const Icon(Icons.check_rounded)
+              : segment.icon,
+          label: segment.label,
+          tooltip: segment.tooltip,
+          onPressed: segment.enabled && onSelectionChanged != null
+              ? () => _handleSelection(segment.value, isSelected)
+              : null,
+          enableHaptics: enableHaptics,
+        );
+      },
+    );
+  }
+}
 
-    final baseBg = widget.isSelected
-        ? (widget.selectedBackgroundColor ?? cs.primary)
-        : (widget.unselectedBackgroundColor ??
-              (widget.outlined
-                  ? Colors.transparent
-                  : cs.surfaceContainerHighest));
+Widget _groupRow({
+  required int count,
+  required bool expand,
+  required Widget separator,
+  required Widget Function(int index) itemBuilder,
+}) {
+  return Row(
+    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+    children: [
+      for (var index = 0; index < count; index++) ...[
+        if (index > 0) separator,
+        if (expand) Expanded(child: itemBuilder(index)) else itemBuilder(index),
+      ],
+    ],
+  );
+}
 
-    final fg = widget.isSelected
-        ? (widget.selectedForegroundColor ?? cs.onPrimary)
-        : (widget.unselectedForegroundColor ?? cs.onSurfaceVariant);
+Widget _groupButton({
+  required ColorScheme colors,
+  required int index,
+  required int count,
+  required double height,
+  required double outerRadius,
+  required double innerRadius,
+  required double pressedRadius,
+  required bool selected,
+  required Color background,
+  required Color foreground,
+  required Color? border,
+  required EdgeInsetsGeometry padding,
+  required double iconSize,
+  required Widget? icon,
+  required Widget? label,
+  required String? tooltip,
+  required VoidCallback? onPressed,
+  required bool enableHaptics,
+  bool isClassic = false,
+  String? semanticLabel,
+  VoidCallback? onLongPress,
+}) {
+  void handlePress() {
+    if (enableHaptics) M3EHaptics.selection();
+    onPressed!();
+  }
 
-    final effectiveBg = widget.enabled
-        ? baseBg
-        : (baseBg == Colors.transparent
-              ? Colors.transparent
-              : cs.onSurface.withValues(alpha: 0.12));
-    final effectiveFg = widget.enabled
-        ? fg
-        : cs.onSurface.withValues(alpha: 0.38);
-
-    final overlay = !widget.enabled
-        ? 0.0
-        : (_pressed ? 0.14 : (_hovered ? 0.08 : 0.0));
-    final fill = overlay == 0.0
-        ? effectiveBg
-        : (effectiveBg == Colors.transparent
-              ? effectiveFg.withValues(alpha: overlay)
-              : Color.alphaBlend(
-                  effectiveFg.withValues(alpha: overlay),
-                  effectiveBg,
-                ));
-
-    final leadingIcon = widget.isSelected && widget.showSelectedIcon
-        ? const Icon(Icons.check_rounded, size: 17)
-        : widget.icon;
-
-    Widget content = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: widget.enabled ? (_) => _setPressed(true) : null,
-      onPointerUp: widget.enabled ? (_) => _setPressed(false) : null,
-      onPointerCancel: widget.enabled ? (_) => _setPressed(false) : null,
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 180),
-        curve: _scaleCurve,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 240),
-          curve: _morphCurve,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: radius,
-            border: _focused
-                ? Border.all(
-                    color: widget.isSelected ? cs.onPrimary : cs.primary,
-                    width: 2,
-                  )
-                : (widget.outlined && !widget.isSelected)
-                ? Border.all(color: widget.borderColor ?? cs.outlineVariant)
-                : null,
-          ),
-          child: AppFocusHover(
-            onTap: widget.enabled ? _handleTap : null,
-            canRequestFocus: widget.enabled,
-            scaleFactor: 1.0,
-            onHoverChange: widget.enabled
-                ? (v) {
-                    if (_hovered != v) setState(() => _hovered = v);
-                  }
-                : null,
-            onFocusChange: widget.enabled
-                ? (v) {
-                    if (_focused != v) setState(() => _focused = v);
-                  }
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: IconTheme(
-                data: IconThemeData(color: effectiveFg, size: 17),
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: effectiveFg,
-                    fontSize: 13,
-                    fontWeight: widget.isSelected
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (leadingIcon != null) ...[
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          switchInCurve: _morphCurve,
-                          child: KeyedSubtree(
-                            key: ValueKey(
-                              widget.isSelected && widget.showSelectedIcon,
-                            ),
-                            child: leadingIcon,
-                          ),
-                        ),
-                        if (widget.label != null) const SizedBox(width: 6),
-                      ],
-                      if (widget.label != null) Flexible(child: widget.label!),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+  final textStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+  );
+  final disabledBg = background == Colors.transparent
+      ? Colors.transparent
+      : colors.onSurface.withValues(alpha: 0.12);
+  final disabledFg = colors.onSurface.withValues(alpha: 0.38);
+  final content = Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (icon != null) icon,
+      if (icon != null && label != null) const SizedBox(width: 6),
+      if (label != null)
+        Flexible(
+          child: DefaultTextStyle.merge(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: label,
           ),
         ),
-      ),
-    );
+    ],
+  );
 
-    content = Semantics(
-      button: true,
-      enabled: widget.enabled,
-      selected: widget.isSelected,
+  if (isClassic) {
+    final button = FilledButton(
+      onPressed: onPressed == null ? null : handlePress,
+      onLongPress: onLongPress,
+      style: FilledButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        disabledBackgroundColor: disabledBg,
+        disabledForegroundColor: disabledFg,
+        shape: const RoundedRectangleBorder(),
+        padding: padding,
+        minimumSize: Size(0, height),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        textStyle: textStyle,
+        iconSize: iconSize,
+      ),
       child: content,
     );
-
-    if (widget.tooltip != null) {
-      content = Tooltip(message: widget.tooltip!, child: content);
-    }
-
-    return content;
+    Widget result = Semantics(
+      selected: selected,
+      label: semanticLabel,
+      child: button,
+    );
+    if (tooltip != null) result = Tooltip(message: tooltip, child: result);
+    return result;
   }
+
+  final connected = count > 1 && outerRadius == height / 2;
+  return M3EButton(
+    onPressed: onPressed == null ? null : handlePress,
+    onLongPress: onLongPress,
+    isSelected: selected,
+    size: M3EButtonSize.sm.copyWith(height: height, iconSize: iconSize),
+    isGroupConnected: connected,
+    isFirstInGroup: index == 0,
+    isLastInGroup: index == count - 1,
+    tooltip: tooltip,
+    semanticLabel: semanticLabel,
+    decoration: M3EButtonDecoration(
+      padding: padding,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      minimumSize: Size(0, height),
+      visualDensity: VisualDensity.standard,
+      iconSize: iconSize,
+      textStyle: textStyle,
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.disabled) ? disabledBg : background,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.disabled) ? disabledFg : foreground,
+      ),
+      side: WidgetStateProperty.resolveWith(
+        (states) => border == null
+            ? BorderSide.none
+            : BorderSide(
+                color: states.contains(WidgetState.disabled)
+                    ? border.withValues(alpha: 0.25)
+                    : border,
+              ),
+      ),
+      borderRadius: connected
+          ? null
+          : (selected || index == 0 || index == count - 1
+                ? outerRadius
+                : innerRadius),
+      selectedRadius: outerRadius,
+      connectedInnerRadius: innerRadius,
+      pressedRadius: pressedRadius,
+    ),
+    child: content,
+  );
 }

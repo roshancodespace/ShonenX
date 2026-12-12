@@ -4,7 +4,6 @@ import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
-import 'package:shonenx/shared/widgets/app_sheet_action.dart';
 
 class VideoAdjustmentsOverlay {
   const VideoAdjustmentsOverlay._();
@@ -37,14 +36,15 @@ class _ResetAction extends ConsumerWidget {
         prefs.contrast == 0 &&
         prefs.saturation == 0 &&
         prefs.gamma == 0 &&
-        prefs.hue == 0;
+        prefs.hue == 0 &&
+        prefs.colorPreset == MediaKitColorPreset.default_;
 
     if (isDefault) return const SizedBox.shrink();
 
-    return AppSheetAction(
+    return IconButton.filledTonal(
       tooltip: 'Reset to default',
-      icon: Icons.refresh_rounded,
-      onTap: () => notifier.updatePrefs(
+      icon: const Icon(Icons.refresh_rounded),
+      onPressed: () => notifier.updatePrefs(
         prefs.copyWith(
           brightness: 0,
           contrast: 0,

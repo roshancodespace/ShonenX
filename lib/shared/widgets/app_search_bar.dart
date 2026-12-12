@@ -217,9 +217,9 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                         height: widget.height,
                         color: bgColor,
                         borderColor: borderColor,
-                        borderRadius: BorderRadius.horizontal(
-                          left: Radius.circular(outerR),
-                          right: Radius.circular(innerR),
+                        borderRadius: BorderRadiusDirectional.horizontal(
+                          start: Radius.circular(outerR),
+                          end: Radius.circular(innerR),
                         ),
                         pressedRadius: BorderRadius.circular(
                           isClassic ? outerR : 14.0,
@@ -364,9 +364,9 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                               ? colors.primaryContainer
                               : bgColor,
                           borderColor: borderColor,
-                          borderRadius: BorderRadius.horizontal(
-                            left: Radius.circular(innerR),
-                            right: Radius.circular(outerR),
+                          borderRadius: BorderRadiusDirectional.horizontal(
+                            start: Radius.circular(innerR),
+                            end: Radius.circular(outerR),
                           ),
                           pressedRadius: BorderRadius.circular(
                             isClassic ? outerR : 14.0,
@@ -413,13 +413,13 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
   }
 }
 
-class _SearchSegmentButton extends StatefulWidget {
+class _SearchSegmentButton extends StatelessWidget {
   final double width;
   final double height;
   final Color color;
   final Color borderColor;
-  final BorderRadius borderRadius;
-  final BorderRadius pressedRadius;
+  final BorderRadiusGeometry borderRadius;
+  final BorderRadiusGeometry pressedRadius;
   final String? tooltip;
   final VoidCallback? onTap;
   final Widget child;
@@ -438,67 +438,44 @@ class _SearchSegmentButton extends StatefulWidget {
   });
 
   @override
-  State<_SearchSegmentButton> createState() => _SearchSegmentButtonState();
-}
-
-class _SearchSegmentButtonState extends State<_SearchSegmentButton> {
-  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
-
-  bool _pressed = false;
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final interactive = widget.onTap != null;
-    final radius = _pressed ? widget.pressedRadius : widget.borderRadius;
-    final overlay = !interactive
-        ? 0.0
-        : (_pressed ? 0.12 : (_hovered ? 0.06 : 0.0));
-    final fill = overlay == 0.0
-        ? widget.color
-        : Color.alphaBlend(
-            cs.onSurface.withValues(alpha: overlay),
-            widget.color,
+    final side = borderColor == Colors.transparent
+        ? BorderSide.none
+        : BorderSide(color: borderColor);
+    final shape = RoundedRectangleBorder(borderRadius: borderRadius);
+    final button = onTap == null
+        ? Material(
+            color: color,
+            shape: shape.copyWith(side: side),
+            clipBehavior: Clip.antiAlias,
+            child: Center(child: child),
+          )
+        : FilledButton(
+            onPressed: onTap,
+            clipBehavior: Clip.antiAlias,
+            style:
+                FilledButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: side,
+                ).copyWith(
+                  shape: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.pressed)
+                        ? shape.copyWith(borderRadius: pressedRadius)
+                        : shape,
+                  ),
+                ),
+            child: child,
           );
-
-    Widget btn = AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: _morphCurve,
-      width: widget.width,
-      height: widget.height,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: radius,
-        border: widget.borderColor == Colors.transparent
-            ? null
-            : Border.all(color: widget.borderColor),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: interactive
-            ? InkWell(
-                onTap: widget.onTap,
-                borderRadius: radius,
-                splashFactory: NoSplash.splashFactory,
-                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-                onHighlightChanged: (v) {
-                  if (_pressed != v) setState(() => _pressed = v);
-                },
-                onHover: (v) {
-                  if (_hovered != v) setState(() => _hovered = v);
-                },
-                child: Center(child: widget.child),
-              )
-            : Center(child: widget.child),
-      ),
+    return SizedBox(
+      width: width,
+      height: height,
+      child: tooltip == null
+          ? button
+          : Tooltip(message: tooltip!, child: button),
     );
-
-    if (widget.tooltip != null) {
-      btn = Tooltip(message: widget.tooltip!, child: btn);
-    }
-
-    return btn;
   }
 }

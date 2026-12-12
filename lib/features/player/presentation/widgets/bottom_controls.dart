@@ -20,9 +20,10 @@ import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
-import 'package:shonenx/shared/widgets/app_sheet_action.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
+
+enum _SubtitleAction { load, customize }
 
 class BottomControls extends ConsumerStatefulWidget {
   final bool showControls;
@@ -281,15 +282,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             tooltip: 'Subtitles',
             badge: subCount > 0 ? '$subCount' : null,
             onTap: () => _showSubtitleSelector(context),
-            onLongPress: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                constraints: const BoxConstraints(maxWidth: double.infinity),
-                builder: (context) => const SubtitleSettingsSheet(),
-              );
-            },
+            onLongPress: () => _showSubtitleSettings(context),
           ),
         if (actualAudioCount > 0)
           AppActionItem(
@@ -401,7 +394,17 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     );
   }
 
-  void _showSubtitleSelector(BuildContext context) {
+  void _showSubtitleSettings(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
+      builder: (_) => const SubtitleSettingsSheet(),
+    );
+  }
+
+  Future<void> _showSubtitleSelector(BuildContext context) async {
     final theme = Theme.of(context);
     final activeSub = widget.playerState.activeSubtitle;
 
@@ -416,41 +419,29 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
       groups.putIfAbsent(sub.language, () => []).add(sub);
     }
 
-    AppBottomSheet.show(
+    final action = await AppBottomSheet.show<_SubtitleAction>(
       context: context,
       title: 'Subtitles',
       actions: [
-        AppSheetAction(
-          tooltip: 'Load Local Subtitle',
-          icon: Icons.folder_open_rounded,
-          onTap: () async {
-            Navigator.of(context).pop();
-            final result = await FilePicker.platform.pickFiles(
-              type: FileType.custom,
-              allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
-            );
-            if (result != null && result.files.single.path != null) {
-              final path = result.files.single.path!;
-              final name = result.files.single.name;
-              widget.controller.loadLocalSubtitle(path, name);
-            }
-          },
-        ),
-        const SizedBox(width: 8),
-        AppSheetAction(
-          tooltip: 'Customize Subtitles',
-          isPrimary: true,
-          icon: Icons.tune_rounded,
-          onTap: () {
-            Navigator.of(context).pop();
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              constraints: const BoxConstraints(maxWidth: double.infinity),
-              builder: (context) => const SubtitleSettingsSheet(),
-            );
-          },
+        Builder(
+          builder: (sheetContext) => AppActionButtonGroup(
+            height: 36,
+            variant: AppActionGroupVariant.surface,
+            items: [
+              AppActionItem(
+                tooltip: 'Load Local Subtitle',
+                icon: Icons.folder_open_rounded,
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_SubtitleAction.load),
+              ),
+              AppActionItem(
+                tooltip: 'Customize Subtitles',
+                icon: Icons.tune_rounded,
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_SubtitleAction.customize),
+              ),
+            ],
+          ),
         ),
       ],
       child: SingleChildScrollView(
@@ -550,6 +541,22 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         ),
       ),
     );
+
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case _SubtitleAction.load:
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
+        );
+        final file = result?.files.single;
+        final path = file?.path;
+        if (mounted && file != null && path != null) {
+          widget.controller.loadLocalSubtitle(path, file.name);
+        }
+      case _SubtitleAction.customize:
+        _showSubtitleSettings(context);
+    }
   }
 
   String _formatSubtitleOrigin(SubtitleTrack sub) {

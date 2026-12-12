@@ -3,7 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
-enum AppCardPosition { single, first, middle, last }
+enum AppCardPosition {
+  single,
+  first,
+  middle,
+  last;
+
+  static AppCardPosition at(int index, int count) {
+    if (count == 1) return single;
+    if (index == 0) return first;
+    if (index == count - 1) return last;
+    return middle;
+  }
+}
 
 extension AppCardPositionRadius on AppCardPosition {
   BorderRadius get expressiveRadius => radiusFor();
@@ -109,13 +121,6 @@ class AppCardGroup extends ConsumerWidget {
     this.footer,
   });
 
-  AppCardPosition _positionOf(int index) {
-    if (children.length == 1) return AppCardPosition.single;
-    if (index == 0) return AppCardPosition.first;
-    if (index == children.length - 1) return AppCardPosition.last;
-    return AppCardPosition.middle;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (children.isEmpty) return const SizedBox.shrink();
@@ -147,7 +152,7 @@ class AppCardGroup extends ConsumerWidget {
                   : SizedBox(height: gap),
             AppCardScope(
               style: style,
-              position: _positionOf(i),
+              position: AppCardPosition.at(i, children.length),
               outerRadius: outerRadius,
               innerRadius: innerRadius,
               pressedRadius: pressedRadius,

@@ -750,50 +750,51 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
           ),
           const SizedBox(height: 16),
 
-          AppButtonGroup<String>(
-            expandSegments: true,
-            segmentFlex: const {'resume': 3, '1dm': 2, 'delete': 1},
-            height: 44,
-            selected: const {'resume'},
-            segments: [
-              const ButtonSegment<String>(
-                value: 'resume',
-                icon: Icon(Icons.refresh_rounded, size: 18),
-                label: Text('Resume'),
-              ),
-              if (Platform.isAndroid)
-                const ButtonSegment<String>(
-                  value: '1dm',
-                  icon: Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text('1DM'),
+          Builder(
+            builder: (sheetContext) => AppActionButtonGroup(
+              expandItems: true,
+              height: 44,
+              iconSize: 18,
+              itemPadding: const EdgeInsets.symmetric(horizontal: 8),
+              variant: AppActionGroupVariant.surface,
+              items: [
+                AppActionItem(
+                  icon: Icons.refresh_rounded,
+                  label: 'Resume',
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
+                  onTap: () {
+                    final notifier = ref.read(downloadManagerProvider.notifier);
+                    Navigator.of(sheetContext).pop();
+                    notifier.startDownload(task);
+                  },
                 ),
-              const ButtonSegment<String>(
-                value: 'delete',
-                icon: Icon(Icons.delete_outline_rounded, size: 18),
-                label: Text('Delete'),
-              ),
-            ],
-            onSelectionChanged: (selection) async {
-              final action = selection.firstOrNull;
-              if (action == null) return;
-              Navigator.of(context).pop();
-              switch (action) {
-                case 'resume':
-                  ref
-                      .read(downloadManagerProvider.notifier)
-                      .startDownload(task);
-                case '1dm':
-                  await OneDMService.instance.download(
-                    url: task.url,
-                    fileName: task.fileName,
-                    headers: task.headersMap,
-                  );
-                case 'delete':
-                  ref
-                      .read(downloadManagerProvider.notifier)
-                      .cancelDownload(task.id);
-              }
-            },
+                if (Platform.isAndroid)
+                  AppActionItem(
+                    icon: Icons.open_in_new_rounded,
+                    label: '1DM',
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await OneDMService.instance.download(
+                        url: task.url,
+                        fileName: task.fileName,
+                        headers: task.headersMap,
+                      );
+                    },
+                  ),
+                AppActionItem(
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Delete',
+                  tooltip: 'Delete',
+                  isDestructive: true,
+                  onTap: () {
+                    final notifier = ref.read(downloadManagerProvider.notifier);
+                    Navigator.of(sheetContext).pop();
+                    notifier.cancelDownload(task.id);
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
         ],

@@ -1,31 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-
-enum _SelectionPosition { single, first, middle, last }
-
-extension _SelectionPositionRadius on _SelectionPosition {
-  BorderRadius get radius {
-    const outer = Radius.circular(20);
-    const inner = Radius.circular(8);
-    return switch (this) {
-      _SelectionPosition.single => const BorderRadius.all(outer),
-      _SelectionPosition.first => const BorderRadius.vertical(
-        top: outer,
-        bottom: inner,
-      ),
-      _SelectionPosition.middle => const BorderRadius.all(inner),
-      _SelectionPosition.last => const BorderRadius.vertical(
-        top: inner,
-        bottom: outer,
-      ),
-    };
-  }
-}
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 class _SelectionGroupScope extends InheritedWidget {
   final SettingsStyle style;
-  final _SelectionPosition position;
+  final AppCardPosition position;
 
   const _SelectionGroupScope({
     required this.style,
@@ -58,13 +38,6 @@ class SelectionCardGroup extends ConsumerWidget {
     this.headerPadding = const EdgeInsets.only(left: 4, bottom: 10),
     this.trailingHeader,
   });
-
-  _SelectionPosition _positionOf(int index) {
-    if (children.length == 1) return _SelectionPosition.single;
-    if (index == 0) return _SelectionPosition.first;
-    if (index == children.length - 1) return _SelectionPosition.last;
-    return _SelectionPosition.middle;
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -132,7 +105,7 @@ class SelectionCardGroup extends ConsumerWidget {
                   for (var i = 0; i < children.length; i++)
                     _SelectionGroupScope(
                       style: style,
-                      position: _positionOf(i),
+                      position: AppCardPosition.at(i, children.length),
                       child: children[i],
                     ),
                 ],
@@ -147,7 +120,7 @@ class SelectionCardGroup extends ConsumerWidget {
                   if (i > 0) const SizedBox(height: 3),
                   _SelectionGroupScope(
                     style: style,
-                    position: _positionOf(i),
+                    position: AppCardPosition.at(i, children.length),
                     child: children[i],
                   ),
                 ],
@@ -188,7 +161,9 @@ class SelectionCardTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final scope = _SelectionGroupScope.maybeOf(context);
     final isClassic = scope?.style == SettingsStyle.classic;
-    final radius = (scope?.position ?? _SelectionPosition.single).radius;
+    final radius = (scope?.position ?? AppCardPosition.single).radiusFor(
+      outer: 20,
+    );
 
     final rowContent = Row(
       children: [

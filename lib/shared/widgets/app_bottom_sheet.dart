@@ -2,7 +2,6 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 class AppBottomSheet extends ConsumerWidget {
@@ -13,7 +12,6 @@ class AppBottomSheet extends ConsumerWidget {
   final EdgeInsetsGeometry headerPadding;
   final EdgeInsetsGeometry contentPadding;
   final EdgeInsetsGeometry footerPadding;
-  final List<AppActionItem>? actionItems;
   final List<Widget>? actions;
   final IconData? titleIcon;
   final TextStyle? titleStyle;
@@ -31,11 +29,6 @@ class AppBottomSheet extends ConsumerWidget {
   final BoxBorder? border;
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? margin;
-  final bool actionGroupOutlined;
-  final AppActionGroupVariant? actionGroupVariant;
-  final double actionGroupHeight;
-  final Color? actionGroupBackgroundColor;
-  final Color? actionGroupForegroundColor;
 
   const AppBottomSheet({
     super.key,
@@ -46,7 +39,6 @@ class AppBottomSheet extends ConsumerWidget {
     this.headerPadding = const EdgeInsets.symmetric(horizontal: 16),
     this.contentPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
     this.footerPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    this.actionItems,
     this.actions,
     this.titleIcon,
     this.titleStyle,
@@ -64,11 +56,6 @@ class AppBottomSheet extends ConsumerWidget {
     this.border,
     this.borderRadius,
     this.margin,
-    this.actionGroupOutlined = false,
-    this.actionGroupVariant,
-    this.actionGroupHeight = 36,
-    this.actionGroupBackgroundColor,
-    this.actionGroupForegroundColor,
   });
 
   static const AnimationStyle hammerAnimationStyle = AnimationStyle(
@@ -91,7 +78,6 @@ class AppBottomSheet extends ConsumerWidget {
     String? subtitle,
     required Widget child,
     Widget? footer,
-    List<AppActionItem>? actionItems,
     List<Widget>? actions,
     IconData? titleIcon,
     TextStyle? titleStyle,
@@ -127,11 +113,6 @@ class AppBottomSheet extends ConsumerWidget {
       16,
     ),
     EdgeInsetsGeometry footerPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    bool actionGroupOutlined = false,
-    AppActionGroupVariant? actionGroupVariant,
-    double actionGroupHeight = 36,
-    Color? actionGroupBackgroundColor,
-    Color? actionGroupForegroundColor,
   }) {
     AnimationStyle effectiveAnimationStyle;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -174,7 +155,6 @@ class AppBottomSheet extends ConsumerWidget {
           titleIcon: titleIcon,
           titleStyle: titleStyle,
           subtitleStyle: subtitleStyle,
-          actionItems: actionItems,
           actions: actions,
           footer: footer,
           headerPadding: headerPadding,
@@ -193,11 +173,6 @@ class AppBottomSheet extends ConsumerWidget {
           border: border,
           borderRadius: borderRadius,
           margin: margin,
-          actionGroupOutlined: actionGroupOutlined,
-          actionGroupVariant: actionGroupVariant,
-          actionGroupHeight: actionGroupHeight,
-          actionGroupBackgroundColor: actionGroupBackgroundColor,
-          actionGroupForegroundColor: actionGroupForegroundColor,
           child: child,
         );
       },
@@ -213,7 +188,6 @@ class AppBottomSheet extends ConsumerWidget {
     required String Function(T item) itemLabel,
     required void Function(T item) onChanged,
     T? selectedValue,
-    List<AppActionItem>? actionItems,
     List<Widget>? actions,
     Widget? footer,
     Widget? emptyState,
@@ -246,7 +220,6 @@ class AppBottomSheet extends ConsumerWidget {
       title: title,
       subtitle: subtitle,
       titleIcon: titleIcon,
-      actionItems: actionItems,
       actions: actions,
       footer: footer,
       isScrollControlled: isScrollControlled,
@@ -260,71 +233,18 @@ class AppBottomSheet extends ConsumerWidget {
       maxHeightFactor: maxHeightFactor,
       headerPadding: headerPadding,
       contentPadding: contentPadding,
-      child: Builder(
-        builder: (sheetContext) {
-          if (items.isEmpty) {
-            return emptyState ?? const SizedBox.shrink();
-          }
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SelectionCardGroup(
-              children: [
-                for (final item in items)
-                  _buildSelectorTile(
-                    sheetContext: sheetContext,
-                    item: item,
-                    selectedValue: selectedValue,
-                    itemLabel: itemLabel,
-                    subtitleBuilder: subtitleBuilder,
-                    leadingBuilder: leadingBuilder,
-                    trailingBuilder: trailingBuilder,
-                    badgeBuilder: badgeBuilder,
-                    onChanged: onChanged,
-                    closeOnSelect: closeOnSelect,
-                  ),
-              ],
-            ),
-          );
-        },
+      child: _SelectorBody<T>(
+        items: items,
+        itemLabel: itemLabel,
+        onChanged: onChanged,
+        selectedValue: selectedValue,
+        emptyState: emptyState,
+        badgeBuilder: badgeBuilder,
+        leadingBuilder: leadingBuilder,
+        trailingBuilder: trailingBuilder,
+        subtitleBuilder: subtitleBuilder,
+        closeOnSelect: closeOnSelect,
       ),
-    );
-  }
-
-  static Widget _buildSelectorTile<T>({
-    required BuildContext sheetContext,
-    required T item,
-    required T? selectedValue,
-    required String Function(T item) itemLabel,
-    required String? Function(T item)? subtitleBuilder,
-    required Widget? Function(T item, bool isSelected)? leadingBuilder,
-    required Widget? Function(T item, bool isSelected)? trailingBuilder,
-    required Widget? Function(T item)? badgeBuilder,
-    required void Function(T item) onChanged,
-    required bool closeOnSelect,
-  }) {
-    final isSelected = item == selectedValue;
-    final badge = badgeBuilder?.call(item);
-    final customTrailing = trailingBuilder?.call(item, isSelected);
-    final trailing = (badge != null && customTrailing != null)
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [badge, const SizedBox(width: 6), customTrailing],
-          )
-        : (customTrailing ?? badge);
-
-    return SelectionCardTile(
-      leading: leadingBuilder?.call(item, isSelected),
-      title: itemLabel(item),
-      subtitle: subtitleBuilder?.call(item),
-      trailing: trailing,
-      isSelected: isSelected,
-      onTap: () {
-        onChanged(item);
-        if (closeOnSelect) {
-          Navigator.of(sheetContext).pop(item);
-        }
-      },
     );
   }
 
@@ -376,18 +296,6 @@ class AppBottomSheet extends ConsumerWidget {
             : null);
 
     final effectiveBlur = blurSigma ?? (effectiveFloating ? 20.0 : null);
-
-    final groupedActions = <AppActionItem>[
-      ...?actionItems,
-      if (showCloseButton)
-        AppActionItem(
-          icon: Icons.close_rounded,
-          tooltip:
-              closeTooltip ??
-              MaterialLocalizations.of(context).closeButtonTooltip,
-          onTap: onClose ?? () => Navigator.of(context).maybePop(),
-        ),
-    ];
 
     final resolvedHeaderPadding = effectiveShowDragHandle
         ? headerPadding
@@ -475,18 +383,15 @@ class AppBottomSheet extends ConsumerWidget {
                 const SizedBox(width: 8),
                 ...actions!,
               ],
-              if (groupedActions.isNotEmpty) ...[
+              if (showCloseButton) ...[
                 const SizedBox(width: 8),
-                AppActionButtonGroup(
-                  items: groupedActions,
-                  outlined: actionGroupOutlined,
-                  variant: actionGroupVariant,
-                  height: actionGroupHeight,
-                  backgroundColor:
-                      actionGroupBackgroundColor ??
-                      cs.surfaceContainerHighest.withValues(alpha: 0.7),
-                  foregroundColor:
-                      actionGroupForegroundColor ?? cs.onSurfaceVariant,
+                IconButton.filledTonal(
+                  tooltip:
+                      closeTooltip ??
+                      MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: onClose ?? () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ],
@@ -510,49 +415,36 @@ class AppBottomSheet extends ConsumerWidget {
           ]
         : null;
 
-    Widget sheetContent;
+    Widget surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: effectiveBackgroundColor,
+        borderRadius: effectiveBorderRadius,
+        border: effectiveBorder,
+      ),
+      child: Material(type: MaterialType.transparency, child: innerContent),
+    );
     if (effectiveBlur != null && effectiveBlur > 0) {
-      sheetContent = RepaintBoundary(
-        child: Container(
-          margin: effectiveMargin,
-          decoration: BoxDecoration(
-            borderRadius: effectiveBorderRadius,
-            boxShadow: shadows,
-          ),
-          child: ClipRRect(
-            borderRadius: effectiveBorderRadius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: effectiveBlur,
-                sigmaY: effectiveBlur,
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: effectiveBackgroundColor,
-                  borderRadius: effectiveBorderRadius,
-                  border: effectiveBorder,
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: innerContent,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      sheetContent = Container(
-        margin: effectiveMargin,
-        decoration: BoxDecoration(
-          color: effectiveBackgroundColor,
+      surface = RepaintBoundary(
+        child: ClipRRect(
           borderRadius: effectiveBorderRadius,
-          border: effectiveBorder,
-          boxShadow: shadows,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: effectiveBlur,
+              sigmaY: effectiveBlur,
+            ),
+            child: surface,
+          ),
         ),
-        child: Material(type: MaterialType.transparency, child: innerContent),
       );
     }
+    Widget sheetContent = Container(
+      margin: effectiveMargin,
+      decoration: BoxDecoration(
+        borderRadius: effectiveBorderRadius,
+        boxShadow: shadows,
+      ),
+      child: surface,
+    );
 
     if (hasTilt) {
       sheetContent = RepaintBoundary(
@@ -586,6 +478,76 @@ class AppBottomSheet extends ConsumerWidget {
         bottom: bottomInset == 0,
         child: sheetContent,
       ),
+    );
+  }
+}
+
+class _SelectorBody<T> extends StatefulWidget {
+  final List<T> items;
+  final String Function(T) itemLabel;
+  final ValueChanged<T> onChanged;
+  final T? selectedValue;
+  final Widget? emptyState;
+  final Widget? Function(T)? badgeBuilder;
+  final Widget? Function(T, bool)? leadingBuilder;
+  final Widget? Function(T, bool)? trailingBuilder;
+  final String? Function(T)? subtitleBuilder;
+  final bool closeOnSelect;
+
+  const _SelectorBody({
+    required this.items,
+    required this.itemLabel,
+    required this.onChanged,
+    required this.selectedValue,
+    required this.emptyState,
+    required this.badgeBuilder,
+    required this.leadingBuilder,
+    required this.trailingBuilder,
+    required this.subtitleBuilder,
+    required this.closeOnSelect,
+  });
+
+  @override
+  State<_SelectorBody<T>> createState() => _SelectorBodyState<T>();
+}
+
+class _SelectorBodyState<T> extends State<_SelectorBody<T>> {
+  late T? _selectedValue = widget.selectedValue;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.items.isEmpty) {
+      return widget.emptyState ?? const SizedBox.shrink();
+    }
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SelectionCardGroup(
+        children: [for (final item in widget.items) _buildTile(item)],
+      ),
+    );
+  }
+
+  Widget _buildTile(T item) {
+    final isSelected = item == _selectedValue;
+    final badge = widget.badgeBuilder?.call(item);
+    final trailing = widget.trailingBuilder?.call(item, isSelected);
+    return SelectionCardTile(
+      leading: widget.leadingBuilder?.call(item, isSelected),
+      title: widget.itemLabel(item),
+      subtitle: widget.subtitleBuilder?.call(item),
+      trailing: badge != null && trailing != null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [badge, const SizedBox(width: 6), trailing],
+            )
+          : trailing ?? badge,
+      isSelected: isSelected,
+      onTap: () {
+        if (!widget.closeOnSelect) setState(() => _selectedValue = item);
+        widget.onChanged(item);
+        if (widget.closeOnSelect && mounted) Navigator.of(context).pop(item);
+      },
     );
   }
 }

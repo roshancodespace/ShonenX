@@ -441,6 +441,12 @@ jobs:
 
       - name: Setup Rust toolchain (Windows)
         uses: dtolnay/rust-toolchain@stable
+      
+      - name: Install unzip
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramData\chocolatey\bin"
 
       - uses: subosito/flutter-action@v2
         with:

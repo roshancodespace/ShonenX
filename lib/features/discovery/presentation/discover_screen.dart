@@ -400,19 +400,22 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   Widget build(BuildContext context) {
     final prefs = ref.watch(discoveryPrefsProvider);
     final isTrackerMode = prefs.mode == MetadataMode.tracker;
-    final filterGroups =
-        ref
-            .watch(
-              discoveryFiltersProvider((
-                type: _selectedType,
-                sourceId: _selectedSources.length == 1
-                    ? _selectedSources.first
-                    : null,
-              )),
-            )
-            .value
-            ?.groups ??
-        const [];
+    // The landing page does not need extension filter schemas. Only
+    // resolve them here when active filter chips need their labels.
+    final filterGroups = _hasActiveFilterChips
+        ? ref
+                  .watch(
+                    discoveryFiltersProvider((
+                      type: _selectedType,
+                      sourceId: _selectedSources.length == 1
+                          ? _selectedSources.first
+                          : null,
+                    )),
+                  )
+                  .value
+                  ?.groups ??
+              const []
+        : const [];
 
     final searchArgs = _currentSearchArgs;
     final searchState = searchArgs != null

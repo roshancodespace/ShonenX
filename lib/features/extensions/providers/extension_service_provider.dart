@@ -257,10 +257,20 @@ class ExtensionAdapter {
     }
   }
 
+  Future<List<fw.ExtensionSource>> getRepoDependents(
+    String url,
+    String engineId,
+  ) async {
+    final engine = _resolveManager(engineId);
+    if (engine == null) return const [];
+    return engine.getRepositoryDependents(url.trim());
+  }
+
   Future<bool> removeRepo(
     String url,
     String engineId, [
     fw.MediaType? type,
+    bool force = false,
   ]) async {
     final engine = _resolveManager(engineId);
     if (engine == null) {
@@ -270,22 +280,49 @@ class ExtensionAdapter {
 
     final cleanUrl = url.trim();
     try {
-      await engine.removeRepository(cleanUrl);
+      await engine.removeRepository(cleanUrl, force: force);
       return true;
+    } on fw.RepositoryInUseException {
+      rethrow;
     } catch (e, st) {
       _log.child('removeRepo').e('Failed to remove $url from $engineId', e, st);
       return false;
     }
   }
 
-  Future<void> clearAllRepos() async {
+  Future<void> clearAllRepos({bool force = false}) async {
     final fwInstance = _framework;
     if (fwInstance == null) return;
+    if (!force) {
+      final dependents = <fw.ExtensionSource>[];
+      String? blockedEngine;
+      String? blockedUrl;
+      for (final engine in fwInstance.engines.supported) {
+        final repos = await engine.getRepositories();
+        for (final r in repos) {
+          final deps = await engine.getRepositoryDependents(r.url);
+          if (deps.isNotEmpty) {
+            blockedEngine ??= engine.id;
+            blockedUrl ??= r.url;
+            dependents.addAll(deps);
+          }
+        }
+      }
+      if (dependents.isNotEmpty) {
+        throw fw.RepositoryInUseException(
+          engineId: blockedEngine!,
+          repositoryUrl: blockedUrl!,
+          dependentExtensions: dependents,
+          message:
+              'Cannot delete all repositories because ${dependents.length} installed extension(s) depend on repository bundles.',
+        );
+      }
+    }
     for (final engine in fwInstance.engines.supported) {
       final repos = await engine.getRepositories();
       for (final r in repos) {
         try {
-          await engine.removeRepository(r.url);
+          await engine.removeRepository(r.url, force: force);
         } catch (e) {
           _log.child('clearAllRepos').w('Failed to remove ${r.url}: $e');
         }

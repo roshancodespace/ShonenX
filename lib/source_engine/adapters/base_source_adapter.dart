@@ -349,7 +349,7 @@ abstract class BaseSourceAdapter implements MediaSource {
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] search failed', e, st);
       _lastHasNextPage = false;
-      return [];
+      rethrow;
     }
   }
 
@@ -384,7 +384,7 @@ abstract class BaseSourceAdapter implements MediaSource {
         return await search('', mediaType, page: page);
       } catch (_) {
         _lastHasNextPage = false;
-        return [];
+        rethrow;
       }
     }
   }
@@ -419,7 +419,7 @@ abstract class BaseSourceAdapter implements MediaSource {
       );
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] getDetails failed', e, st);
-      throw Exception('[${sourceInfo.name}] Failed to get details');
+      rethrow;
     }
   }
 }

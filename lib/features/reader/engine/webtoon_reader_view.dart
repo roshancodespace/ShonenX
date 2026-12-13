@@ -89,7 +89,7 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
   double _zoomAnimStartScale = 1.0;
   double _zoomAnimTargetScale = 1.0;
   Offset _zoomAnimFocal = Offset.zero;
-  TapDownDetails? _doubleTapDetails;
+  Offset? _pointerDownPos;
 
   int _lastReportedChapter = -1;
   int _lastReportedPage = -1;
@@ -430,10 +430,7 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
     _applyZoom(targetScale: nextScale, focalPoint: _zoomAnimFocal);
   }
 
-  void _handleDoubleTap() {
-    final focal =
-        _doubleTapDetails?.localPosition ??
-        Offset(_viewportSize.width / 2, _viewportSize.height / 2);
+  void _handleDoubleTap(Offset focal) {
     _zoomAnimStartScale = _zoom.scale;
     _zoomAnimTargetScale = _zoom.isZoomed ? 1.0 : _zoom.doubleTapScale;
     _zoomAnimFocal = focal;
@@ -630,11 +627,15 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
         final scale = _zoom.scale;
         final docWidth = _baseWidth * scale;
         final surfaceWidth = math.max(_viewportSize.width, docWidth);
-        final panX = ReaderZoomController.clampPanX(
-          panX: _zoom.pan.dx,
-          docWidth: docWidth,
-          viewportWidth: _viewportSize.width,
-        );
+        // When docWidth <= viewportWidth, scrollView spans the full viewportWidth and
+        // _buildDocumentItem centers each item via Align(topCenter), so panX must be 0.
+        final panX = docWidth <= _viewportSize.width
+            ? 0.0
+            : ReaderZoomController.clampPanX(
+                panX: _zoom.pan.dx,
+                docWidth: docWidth,
+                viewportWidth: _viewportSize.width,
+              );
 
         final scrollView = NotificationListener<ScrollNotification>(
           onNotification: _onScrollNotification,
@@ -659,24 +660,33 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
         );
 
         return Listener(
-          onPointerDown: (_) {
+          onPointerDown: (event) {
             _userTouching = true;
             _updatePointerCount(1);
+            _pointerDownPos = _pointerCount == 1 ? event.localPosition : null;
           },
           onPointerMove: _onPointerMove,
-          onPointerUp: (_) {
+          onPointerUp: (event) {
             _userTouching = false;
+            final downPos = _pointerDownPos;
+            final wasSingleTap =
+                _pointerCount == 1 &&
+                downPos != null &&
+                (event.localPosition - downPos).distance <= kTouchSlop;
+            _pointerDownPos = null;
             _updatePointerCount(-1);
+            if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
+              _handleDoubleTap(event.localPosition);
+            }
           },
           onPointerCancel: (_) {
             _userTouching = false;
+            _pointerDownPos = null;
             _updatePointerCount(-1);
           },
           onPointerSignal: _onPointerSignal,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onDoubleTapDown: (details) => _doubleTapDetails = details,
-            onDoubleTap: _handleDoubleTap,
             onScaleStart: _pointerCount >= 2 ? _onScaleStart : null,
             onScaleUpdate: _pointerCount >= 2 ? _onScaleUpdate : null,
             child: ClipRect(

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 
 /// Container-level zoom and pan state shared across reading modes.
@@ -13,6 +14,8 @@ class ReaderZoomController extends ChangeNotifier {
 
   double _scale = 1.0;
   Offset _pan = Offset.zero;
+  DateTime? _lastTapUpTime;
+  Offset? _lastTapUpPos;
 
   ReaderZoomController({
     this.minScale = 1.0,
@@ -43,6 +46,28 @@ class ReaderZoomController extends ChangeNotifier {
     _scale = 1.0;
     _pan = Offset.zero;
     notifyListeners();
+  }
+
+  /// Records a pointer-up tap at [localPosition] and returns `true` if it
+  /// completes a double-tap within [kDoubleTapTimeout] and [kDoubleTapSlop].
+  ///
+  /// Used instead of `GestureDetector.onDoubleTap` so `TapGestureRecognizer`
+  /// in parent widgets does not wait [kDoubleTapTimeout] before firing.
+  bool recordTapUp(Offset localPosition) {
+    final now = DateTime.now();
+    final prevTime = _lastTapUpTime;
+    final prevPos = _lastTapUpPos;
+    if (prevTime != null &&
+        prevPos != null &&
+        now.difference(prevTime) <= kDoubleTapTimeout &&
+        (localPosition - prevPos).distance <= kDoubleTapSlop) {
+      _lastTapUpTime = null;
+      _lastTapUpPos = null;
+      return true;
+    }
+    _lastTapUpTime = now;
+    _lastTapUpPos = localPosition;
+    return false;
   }
 
   /// Computes horizontal pan bounds for a document of [docWidth] inside [viewportWidth].

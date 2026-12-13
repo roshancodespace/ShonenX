@@ -37,7 +37,7 @@ class MangaSourceAdapter extends BaseSourceAdapter implements MangaSource {
           .toList();
     } catch (e, st) {
       methodLog.e('getChapters failed', e, st);
-      return [];
+      rethrow;
     }
   }
 
@@ -66,7 +66,7 @@ class MangaSourceAdapter extends BaseSourceAdapter implements MangaSource {
       }).toList();
     } catch (e, st) {
       methodLog.e('getPages failed', e, st);
-      return [];
+      rethrow;
     }
   }
 }

@@ -9,7 +9,7 @@ import 'package:shonenx/features/reader/domain/reader_document.dart';
 /// (pages, chapter transitions, loading placeholders).
 class WebtoonLayoutEngine {
   static const double defaultPageAspectRatio = 0.7;
-  static const double boundaryTransitionBaseHeight = 264.0;
+  static const double boundaryTransitionBaseHeight = 380.0;
   static const double loadedTransitionBaseHeight = 96.0;
   static const double loadingChapterBaseHeight = 160.0;
 

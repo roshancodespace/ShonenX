@@ -204,17 +204,67 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     }
   }
 
-  Future<void> _removeRepo(String url, String managerId) async {
+  Future<bool> _confirmForceRemoveBlockedRepo(
+    fw.RepositoryInUseException err, {
+    required String actionLabel,
+  }) async {
+    final names = err.dependentExtensions.take(8).map((e) => e.name).toList();
+    final remaining = err.dependentExtensions.length - names.length;
+    final listText = names.map((n) => '• $n').join('\n') +
+        (remaining > 0 ? '\n• ...and $remaining more' : '');
+
+    final confirmed = await AppDialog.show<bool>(
+      context: context,
+      title: 'Repository In Use',
+      icon: Icon(
+        Icons.warning_amber_rounded,
+        color: Theme.of(context).colorScheme.error,
+      ),
+      child: Text(
+        'Removing this repository will delete its shared parser bundle (plugin.jar) and break '
+        '${err.dependentExtensions.length} installed extension(s):\n\n$listText\n\n'
+        'To continue, those extensions will be uninstalled.',
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      actions: [
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        AppButton(
+          label: actionLabel,
+          variant: AppButtonVariant.destructive,
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _removeRepo(
+    String url,
+    String managerId, {
+    bool force = false,
+  }) async {
     setState(() => _isLoading = true);
     try {
       final adapter = ref.read(extensionAdapterProvider);
-      final removed = await adapter.removeRepo(url, managerId);
+      final removed = await adapter.removeRepo(url, managerId, null, force);
       if (!mounted) return;
 
       if (removed) {
+        final engineId = managerId.replaceAll('-desktop', '');
         await ShonenXExtensionService.instance?.refreshAvailableSources(
-          engineId: managerId.replaceAll('-desktop', ''),
+          engineId: engineId,
           forceRefresh: true,
+        );
+        await ShonenXExtensionService.instance?.refreshInstalledSources(
+          engineId: engineId,
         );
         if (!mounted) return;
         ref.invalidate(activeExtReposProvider);
@@ -222,6 +272,16 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         _showSnackBar('Repository removed.', isSuccess: true);
       } else {
         _showSnackBar('Failed to remove repository.', isError: true);
+      }
+    } on fw.RepositoryInUseException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      final confirmForce = await _confirmForceRemoveBlockedRepo(
+        e,
+        actionLabel: 'Uninstall & Remove',
+      );
+      if (confirmForce && mounted) {
+        await _removeRepo(url, managerId, force: true);
       }
     } catch (e) {
       if (mounted) {
@@ -266,10 +326,34 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
       setState(() => _isLoading = true);
       try {
         await ref.read(extensionAdapterProvider).clearAllRepos();
+        await ShonenXExtensionService.instance?.refreshAvailableSources(
+          forceRefresh: true,
+        );
+        await ShonenXExtensionService.instance?.refreshInstalledSources();
         ref.invalidate(activeExtReposProvider);
         ref.invalidateAllSources();
         if (mounted) {
           _showSnackBar('All repositories deleted.', isSuccess: true);
+        }
+      } on fw.RepositoryInUseException catch (e) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        final confirmForce = await _confirmForceRemoveBlockedRepo(
+          e,
+          actionLabel: 'Uninstall All & Delete',
+        );
+        if (confirmForce && mounted) {
+          setState(() => _isLoading = true);
+          await ref.read(extensionAdapterProvider).clearAllRepos(force: true);
+          await ShonenXExtensionService.instance?.refreshAvailableSources(
+            forceRefresh: true,
+          );
+          await ShonenXExtensionService.instance?.refreshInstalledSources();
+          ref.invalidate(activeExtReposProvider);
+          ref.invalidateAllSources();
+          if (mounted) {
+            _showSnackBar('All repositories deleted.', isSuccess: true);
+          }
         }
       } catch (e) {
         if (mounted) {

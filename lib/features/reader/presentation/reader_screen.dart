@@ -51,6 +51,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _autoScrollEnabled = false;
   bool _autoScrollPaused = false;
   Timer? _pagedAutoScrollTimer;
+  bool _appImmersive = false;
+  bool _replacingWithReader = false;
 
   ReaderModeOnline? get _onlineMode =>
       widget.mode is ReaderModeOnline ? widget.mode as ReaderModeOnline : null;
@@ -58,6 +60,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _enableImmersiveMode();
     _tryEnableWakelock();
 
@@ -91,7 +94,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _pagedAutoScrollTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _focusNode.dispose();
-    _disableImmersiveMode();
+    if (!_replacingWithReader) {
+      _disableImmersiveMode();
+    }
     if (_onlineMode != null) {
       try {
         ref
@@ -128,8 +133,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _disableImmersiveMode() {
-    final appImmersive = ref.read(uiPrefsProvider).immersiveMode;
-    applyAppImmersiveMode(appImmersive);
+    applyAppImmersiveMode(_appImmersive);
   }
 
   void _tryEnableWakelock() {
@@ -170,13 +174,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     if (prefs.direction == ReaderDirection.webtoon) return;
 
     final intervalMs = (4000 / prefs.autoScrollSpeed).round().clamp(800, 16000);
-    _pagedAutoScrollTimer = Timer.periodic(
-      Duration(milliseconds: intervalMs),
-      (_) {
-        if (!mounted || !_autoScrollEnabled || _autoScrollPaused) return;
-        _pageViewKey.currentState?.nextSpread();
-      },
-    );
+    _pagedAutoScrollTimer = Timer.periodic(Duration(milliseconds: intervalMs), (
+      _,
+    ) {
+      if (!mounted || !_autoScrollEnabled || _autoScrollPaused) return;
+      _pageViewKey.currentState?.nextSpread();
+    });
   }
 
   void _toggleOverlay() {
@@ -217,8 +220,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         _webtoonKey.currentState?.scrollBy(vh * 0.35);
         return true;
       }
-      if (key == LogicalKeyboardKey.arrowUp ||
-          key == LogicalKeyboardKey.keyW) {
+      if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
         _webtoonKey.currentState?.scrollBy(-vh * 0.35);
         return true;
       }
@@ -344,6 +346,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   void _navigateToEpisode(UnifiedEpisode ep, SourceInfo sourceInfo) {
     final online = _onlineMode;
     if (online == null) return;
+    _replacingWithReader = true;
     context.replace(
       '/reader',
       extra: ReaderModeOnline(
@@ -381,10 +384,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 chapter: ep,
                 sourceInfo: episodesState.source,
               );
-          AppSnackbar.info(
-            context,
-            'Queued Chapter ${ep.number} for download',
-          );
+          AppSnackbar.info(context, 'Queued Chapter ${ep.number} for download');
         },
       ),
     );
@@ -474,7 +474,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       media.title.getPreferedTitle,
                     ReaderModeOffline(:final title) => title ?? 'Offline Manga',
                   },
-                  episodeNumber: state.activeEpisode?.number ?? _onlineMode?.episode.number,
+                  episodeNumber:
+                      state.activeEpisode?.number ??
+                      _onlineMode?.episode.number,
                   chapterLabel: switch (widget.mode) {
                     ReaderModeOnline() => null,
                     ReaderModeOffline(:final chapterTitle) => chapterTitle,
@@ -676,7 +678,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       imageQuality: prefs.imageQuality,
       showLoadingProgress: prefs.showPageLoadingProgress,
       preloadPagesCount: prefs.preloadPagesCount,
-      seamlessTransition: prefs.seamlessChapterTransition && _onlineMode != null,
+      seamlessTransition:
+          prefs.seamlessChapterTransition && _onlineMode != null,
       textColor: themeInfo.textColor,
       surfaceColor: themeInfo.appBarBg,
       prevChapterLabel: prevLabel,
@@ -723,11 +726,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
-  void _handleTap(
-    Offset position,
-    ReaderPrefState prefs,
-    ReaderState state,
-  ) {
+  void _handleTap(Offset position, ReaderPrefState prefs, ReaderState state) {
     final width = MediaQuery.of(context).size.width;
 
     if (prefs.tapToTurnPage && !state.showOverlay) {

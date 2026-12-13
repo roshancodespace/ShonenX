@@ -129,7 +129,7 @@ class PagedReaderViewState extends State<PagedReaderView>
   Offset _lastFocalPoint = Offset.zero;
   double _edgeOverswipe = 0.0;
   bool _edgeTriggered = false;
-  TapDownDetails? _doubleTapDetails;
+  Offset? _pointerDownPos;
 
   double _animStartScale = 1.0;
   double _animTargetScale = 1.0;
@@ -390,11 +390,10 @@ class PagedReaderViewState extends State<PagedReaderView>
     _zoomAnimController.forward(from: 0);
   }
 
-  void _handleDoubleTap() {
+  void _handleDoubleTap(Offset pos) {
     if (_zoom.isZoomed) {
       _animateZoomTo(1.0, Offset.zero);
     } else {
-      final pos = _doubleTapDetails?.localPosition ?? Offset.zero;
       final s = _zoom.doubleTapScale;
       _animateZoomTo(s, Offset(-pos.dx * (s - 1.0), -pos.dy * (s - 1.0)));
     }
@@ -551,14 +550,30 @@ class PagedReaderViewState extends State<PagedReaderView>
             final isGestureActive = _pointerCount >= 2 || isZoomed;
 
             return Listener(
-              onPointerDown: (_) => _updatePointerCount(1),
-              onPointerUp: (_) => _updatePointerCount(-1),
-              onPointerCancel: (_) => _updatePointerCount(-1),
+              onPointerDown: (event) {
+                _updatePointerCount(1);
+                _pointerDownPos =
+                    _pointerCount == 1 ? event.localPosition : null;
+              },
+              onPointerUp: (event) {
+                final downPos = _pointerDownPos;
+                final wasSingleTap =
+                    _pointerCount == 1 &&
+                    downPos != null &&
+                    (event.localPosition - downPos).distance <= kTouchSlop;
+                _pointerDownPos = null;
+                _updatePointerCount(-1);
+                if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
+                  _handleDoubleTap(event.localPosition);
+                }
+              },
+              onPointerCancel: (_) {
+                _pointerDownPos = null;
+                _updatePointerCount(-1);
+              },
               onPointerSignal: _onPointerSignal,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onDoubleTapDown: (d) => _doubleTapDetails = d,
-                onDoubleTap: _handleDoubleTap,
                 onScaleStart: isGestureActive ? _onScaleStart : null,
                 onScaleUpdate: isGestureActive
                     ? (d) => _onScaleUpdate(d, isRtl)

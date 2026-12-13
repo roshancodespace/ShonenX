@@ -28,7 +28,7 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       return detail.episodes.map(_mapToUnifiedEpisode).toList();
     } catch (e, st) {
       methodLog.e('getEpisodes failed', e, st);
-      return [];
+      rethrow;
     }
   }
 
@@ -149,7 +149,7 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       }).toList();
     } catch (e, st) {
       methodLog.e('getSources failed', e, st);
-      return [];
+      rethrow;
     }
   }
 }

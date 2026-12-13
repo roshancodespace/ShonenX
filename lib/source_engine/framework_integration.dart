@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -55,7 +56,7 @@ class ShonenXExtensionService {
           CloudStreamEngine(),
           SoraEngine(),
         ],
-        logLevel: LogLevel.warning,
+        logLevel: kDebugMode ? LogLevel.debug : LogLevel.warning,
         onLog: (record) {
           switch (record.level) {
             case LogLevel.debug:

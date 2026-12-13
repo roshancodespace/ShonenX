@@ -3,6 +3,7 @@ set -euo pipefail
 
 DEFAULT_REPO="${SHONENX_REPO:-roshancodespace/ShonenX}"
 EXE_NAME="shonenx"
+FLATPAK_APP_ID="com.roshancodespace.shonenx"
 DEFAULT_ICON_URL="https://raw.githubusercontent.com/roshancodespace/shonenx/main/assets/images/app_icon.png"
 
 # Temporary directory handling with safe cleanup
@@ -16,6 +17,7 @@ trap 'cleanup; echo -e "\n\033[31m[!] Operation aborted.\033[0m"; exit 130' INT 
 
 IS_TERMUX=false
 IS_IMMUTABLE=false
+IS_NIXOS=false
 SUDO="sudo"
 
 if [ -n "${TERMUX_VERSION:-}" ]; then
@@ -90,6 +92,9 @@ detect_immutable_os() {
 
 if detect_immutable_os; then
     IS_IMMUTABLE=true
+fi
+if grep -qiE "^ID=['\"]?nixos['\"]?$" /etc/os-release 2>/dev/null; then
+    IS_NIXOS=true
 fi
 
 # Locate existing cache file across potential case variations and locations
@@ -464,6 +469,7 @@ find_release_assets() {
     local json="$1"
     APPIMAGE_URL=""
     ZIP_URL=""
+    FLATPAK_URL=""
 
     local all_urls
     all_urls=$(echo "$json" | grep -o '"browser_download_url": "[^"]*' | sed 's/"browser_download_url": "//' || true)
@@ -497,6 +503,17 @@ find_release_assets() {
             fi
         fi
     done <<< "$all_urls"
+
+    # 3. Search for a Flatpak bundle matching the host architecture
+    while read -r url; do
+        local bundle_name="${url##*/}"
+        bundle_name="${bundle_name,,}"
+        if [[ "$bundle_name" == *.flatpak ]] &&
+            [[ "$bundle_name" == *"$SYSTEM_ARCH"* || ( -n "$ALT_ARCH" && "$bundle_name" == *"$ALT_ARCH"* ) ]]; then
+            FLATPAK_URL="$url"
+            break
+        fi
+    done <<< "$all_urls"
 }
 
 check_fuse_capability() {
@@ -519,39 +536,95 @@ check_fuse_capability() {
 }
 
 choose_release_format() {
-    local choice prompt_fd=0
-    CHOSEN_FORMAT="appimage"
-    if [ -z "$APPIMAGE_URL" ]; then
-        CHOSEN_FORMAT="zip"
+    local choice prompt_fd=0 default_choice="" result=1 i
+    local formats=(appimage flatpak zip)
+    local labels=("AppImage · Recommended" "Flatpak · Sandboxed" "ZIP · Smaller download")
+    local notes=(
+        "Best compatibility across distributions."
+        "Uses a shared runtime. The first install may download it."
+        "Uses system libraries. If it fails to start, try AppImage."
+    )
+    local unavailable=("" "" "")
+    local preference_order=(0 1 2)
+    [ -n "$APPIMAGE_URL" ] || unavailable[0]="no AppImage for this release"
+    if [ -z "$FLATPAK_URL" ]; then
+        unavailable[1]="no Flatpak for this release"
+    elif ! command -v flatpak >/dev/null 2>&1; then
+        unavailable[1]="Flatpak is not installed"
     fi
-    case "$PREFERRED_FORMAT" in
-        appimage) [ -z "$APPIMAGE_URL" ] || CHOSEN_FORMAT="appimage"; return 0 ;;
-        zip) [ -z "$ZIP_URL" ] || CHOSEN_FORMAT="zip"; return 0 ;;
-    esac
+    [ -n "$ZIP_URL" ] || unavailable[2]="no ZIP for this release"
+
+    if [ "$IS_IMMUTABLE" = true ] && [ "$IS_NIXOS" = false ]; then
+        if [ -z "${unavailable[1]}" ]; then
+            preference_order=(1 0 2)
+            labels[0]="AppImage · Standalone"
+            labels[1]="Flatpak · Recommended"
+        fi
+        if [ -z "${unavailable[2]}" ] && [ "$DEV_MODE" = false ] && [ "$PREFERRED_FORMAT" != zip ]; then
+            unavailable[2]="system libraries may be missing; opt in with --prefer-zip or --dev"
+        fi
+    fi
+
+    for i in "${preference_order[@]}"; do
+        if [ -z "${unavailable[$i]}" ]; then
+            if [ -z "$default_choice" ]; then
+                default_choice=$((i + 1))
+                CHOSEN_FORMAT="${formats[$i]}"
+            fi
+            if [ "$PREFERRED_FORMAT" = "${formats[$i]}" ]; then
+                CHOSEN_FORMAT="${formats[$i]}"
+                return 0
+            fi
+        fi
+    done
+    if [ "$PREFERRED_FORMAT" = flatpak ]; then
+        err "Flatpak unavailable: ${unavailable[1]}."
+        return 1
+    fi
+    if [ -z "$default_choice" ]; then
+        err "no usable Linux package for $SYSTEM_ARCH."
+        printf '  AppImage: %s\n  Flatpak: %s\n  ZIP: %s\n' "${unavailable[@]}"
+        return 1
+    fi
+    [ -z "$PREFERRED_FORMAT" ] || return 0
 
     if [ ! -t 0 ] && ! { exec {prompt_fd}</dev/tty; } 2>/dev/null; then
         return 0
     fi
 
-    echo
-    echo "Choose an installation format:"
-    local appimage_note="" zip_note=""
-    [ -n "$APPIMAGE_URL" ] || appimage_note=" [unavailable]"
-    [ -n "$ZIP_URL" ] || zip_note=" [unavailable]"
-    echo "  [1] AppImage (recommended for compatibility)$appimage_note"
-    echo "  [2] ZIP (smaller download)$zip_note"
-    echo "      The ZIP depends on system libraries and may fail to start. If it does, reinstall using the AppImage."
-    local default_choice=1 result=1
-    [ "$CHOSEN_FORMAT" = appimage ] || default_choice=2
-    while read -ru "$prompt_fd" -p "  Select a format [$default_choice]: " choice; do
-        case "${choice:-$default_choice}" in
-            1) if [ -n "$APPIMAGE_URL" ]; then CHOSEN_FORMAT="appimage"; result=0; break; fi ;;
-            2) if [ -n "$ZIP_URL" ]; then CHOSEN_FORMAT="zip"; result=0; break; fi ;;
-        esac
-        warn "Choose an available format."
+    printf '\n\033[35m\033[1m  Choose a ShonenX package\033[0m\n\n'
+    for i in "${!formats[@]}"; do
+        if [ -n "${unavailable[$i]}" ]; then
+            printf '  \033[90m[%s] %s — %s\033[0m\n\n' "$((i + 1))" "${labels[$i]}" "${unavailable[$i]}"
+        else
+            printf '  \033[1m[%s] %s\033[0m\n      %s\n\n' "$((i + 1))" "${labels[$i]}" "${notes[$i]}"
+        fi
+    done
+    while read -ru "$prompt_fd" -p "  Package [$default_choice]: " choice; do
+        choice="${choice:-$default_choice}"
+        if [[ "$choice" =~ ^[1-3]$ ]] && [ -z "${unavailable[choice - 1]}" ]; then
+            CHOSEN_FORMAT="${formats[choice - 1]}"
+            result=0
+            break
+        fi
+        warn "Choose an available package."
     done
     [ "$prompt_fd" -eq 0 ] || exec {prompt_fd}<&-
     return "$result"
+}
+
+install_flatpak_bundle() {
+    local artifact="$1"
+    if [ -z "$LOCAL_FILE" ]; then
+        log "setting up Flathub for Flatpak runtimes..."
+        flatpak remote-add --user --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo || return 1
+    fi
+    if ! flatpak install --user --bundle --or-update --assumeyes "$artifact"; then
+        err "Flatpak installation failed. If a runtime is missing, enable Flathub for your user and retry."
+        return 1
+    fi
+    ok "Flatpak installed. Run 'flatpak run $FLATPAK_APP_ID' to start ShonenX."
 }
 
 core_install() {
@@ -576,8 +649,9 @@ core_install() {
         fi
         case "${LOCAL_FILE,,}" in
             *.appimage) CHOSEN_FORMAT="appimage" ;;
+            *.flatpak) CHOSEN_FORMAT="flatpak" ;;
             *.zip) CHOSEN_FORMAT="zip" ;;
-            *) err "choose a local .zip or .AppImage file."; return 1 ;;
+            *) err "choose a local .AppImage, .flatpak, or .zip file."; return 1 ;;
         esac
     else
         log "fetching release info for $REPO ($SYSTEM_ARCH)..."
@@ -604,17 +678,21 @@ core_install() {
 
         find_release_assets "$release_json"
 
-        if [ -z "$APPIMAGE_URL" ] && [ -z "$ZIP_URL" ]; then
+        if [ -z "$APPIMAGE_URL" ] && [ -z "$ZIP_URL" ] && [ -z "$FLATPAK_URL" ]; then
             err "no compatible Linux artifact found for architecture '$SYSTEM_ARCH' in release $version."
             return 1
         fi
         choose_release_format || return 1
-        if [ "$CHOSEN_FORMAT" = appimage ]; then
-            source_url="$APPIMAGE_URL"
-        else
-            source_url="$ZIP_URL"
-        fi
-        check_dependencies || return 1
+        case "$CHOSEN_FORMAT" in
+            appimage) source_url="$APPIMAGE_URL" ;;
+            flatpak) source_url="$FLATPAK_URL" ;;
+            zip) source_url="$ZIP_URL" ;;
+        esac
+        [ "$CHOSEN_FORMAT" = flatpak ] || check_dependencies || return 1
+    fi
+    if [ "$CHOSEN_FORMAT" = flatpak ] && ! command -v flatpak >/dev/null 2>&1; then
+        err "install Flatpak first or choose AppImage or ZIP."
+        return 1
     fi
 
     TMP_DIR="$(mktemp -d -t shonenx-install.XXXXXX)" || return 1
@@ -631,7 +709,10 @@ core_install() {
         return 1
     fi
 
-    if [ "$CHOSEN_FORMAT" = appimage ]; then
+    if [ "$CHOSEN_FORMAT" = flatpak ]; then
+        install_flatpak_bundle "$artifact"
+        return $?
+    elif [ "$CHOSEN_FORMAT" = appimage ]; then
         bundle_dir="$TMP_DIR/bundle"
         entry="shonenx.AppImage"
         mkdir "$bundle_dir" || return 1
@@ -905,7 +986,7 @@ custom_install() {
     local input
     clear
     echo -e "\033[35m--- Custom Install ---\033[0m\n"
-    read -rp "Local ZIP or AppImage path (Enter for GitHub): " LOCAL_FILE || return 1
+    read -rp "Local AppImage, Flatpak, or ZIP path (Enter for GitHub): " LOCAL_FILE || return 1
     if [ -z "$LOCAL_FILE" ]; then
         read -rp "Repo [$REPO]: " input || return 1
         REPO="${input:-$REPO}"
@@ -1033,6 +1114,7 @@ while [[ $# -gt 0 ]]; do
         --skip-deps|--no-deps) SKIP_DEPS=true ;;
         --prefer-zip)       PREFERRED_FORMAT="zip" ;;
         --prefer-appimage)  PREFERRED_FORMAT="appimage" ;;
+        --prefer-flatpak)   PREFERRED_FORMAT="flatpak" ;;
         --uninstall)        ACTION="uninstall" ;;
         --purge)            ACTION="uninstall"; UNINSTALL_MODE="purge" ;;
         --keep-downloads)   UNINSTALL_MODE="keep-downloads" ;;
@@ -1049,7 +1131,7 @@ while [[ $# -gt 0 ]]; do
         --icon=*)           ICON_INPUT="${1#*=}"; CUSTOM_OPTIONS=true ;;
         --local-file)
             if [ "$#" -lt 2 ] || [ -z "$2" ]; then
-                err "--local-file requires a ZIP or AppImage path."
+                err "--local-file requires an AppImage, Flatpak, or ZIP path."
                 exit 1
             fi
             LOCAL_FILE="$2"; CUSTOM_OPTIONS=true; shift ;;
@@ -1071,13 +1153,14 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Install Options:"
             echo "  --install           Run installation (default)"
-            echo "  --prefer-zip        Prefer standalone Linux ZIP package over AppImage"
+            echo "  --prefer-zip        Prefer ZIP and enable it on immutable desktops"
             echo "  --prefer-appimage   Prefer AppImage package over ZIP package"
             echo "  --skip-deps         Skip dependency checking and installation"
             echo "  --repo <user/repo>  Specify custom GitHub repository (current: $REPO)"
             echo "  --tag <tag>         Specify release tag (default: latest)"
+            echo "  --prefer-flatpak    Install the Flatpak bundle for the current user"
             echo "  --dev               Enable Custom Install and developer options"
-            echo "  --local-file <path> Install a local ZIP or AppImage (requires --dev)"
+            echo "  --local-file <path> Install a local AppImage, Flatpak, or ZIP (requires --dev)"
             echo "  --dir <path>        Specify custom installation directory (requires --dev)"
             echo "  --icon <path|url>   Specify custom icon for desktop entry (requires --dev)"
             echo ""

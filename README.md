@@ -174,7 +174,7 @@ Download the `Windows-Portable.zip` or the `.exe` installer from the [Releases](
 
 ### 🐧 Linux
 
-#### Option 1: Flatpak (Recommended — Sandboxed & Universal)
+#### Option 1: Flatpak (Sandboxed)
 Download the `ShonenX-linux-x86_64.flatpak` bundle from the [Releases](https://github.com/roshancodespace/ShonenX/releases) page and install:
 ```bash
 flatpak install --user ShonenX-linux-x86_64.flatpak
@@ -183,18 +183,20 @@ Run with:
 ```bash
 flatpak run com.roshancodespace.shonenx
 ```
-*(Flatpak bundles all native multimedia dependencies such as `libmpv` in an isolated sandbox, ensuring seamless playback across any distribution, including Steam Deck / SteamOS, Fedora Silverblue, Arch, and Ubuntu).*
+Flatpak runs ShonenX in a sandbox and uses a shared runtime. The first install may need to download that runtime from Flathub.
 
 #### Option 2: Universal Install Script
-We provide an interactive shell installation script for Linux. It fetches the latest release, configures desktop shortcuts, registers URL protocol handlers, and sets up your PATH automatically:
+The interactive Linux installer downloads packages from GitHub Releases:
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/roshancodespace/ShonenX/main/install.sh)"
 ```
-*Note: You can run this same command again to update or uninstall ShonenX safely!*
+**AppImage** is the recommended default. **Flatpak** installs for the current user and requires Flatpak on your system. **ZIP** is a smaller download that uses more of your system's libraries. If the ZIP fails to start, run the installer again and choose AppImage.
 
-The installer asks which package to use. **AppImage** is recommended for compatibility. **ZIP** is a smaller download that uses more of your system's libraries. If the ZIP fails to start, run the installer again and choose AppImage.
+On immutable desktops such as Bazzite, Silverblue, and SteamOS, the installer recommends Flatpak when available and keeps AppImage as an alternative. To try the ZIP there, use `--prefer-zip` or `--dev`. NixOS keeps the regular package choices.
 
-For custom installs, run `bash install.sh --dev` and choose **Custom Install**. You can use a GitHub release or a local ZIP or AppImage. To install a local file directly:
+Run the installer again and choose the same package format to update. To remove a Flatpak installation, run `flatpak uninstall --user com.roshancodespace.shonenx`.
+
+For custom installs, run `bash install.sh --dev` and choose **Custom Install**. You can use a GitHub release or a local AppImage, Flatpak, or ZIP. To install a local file directly:
 
 ```bash
 bash install.sh --dev --local-file "/path/to/ShonenX-linux.zip"

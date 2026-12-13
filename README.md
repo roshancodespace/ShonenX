@@ -192,6 +192,14 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/roshancodespace/ShonenX/
 ```
 *Note: You can run this same command again to update or uninstall ShonenX safely!*
 
+The installer asks which package to use. **AppImage** is recommended for compatibility. **ZIP** is a smaller download that uses more of your system's libraries. If the ZIP fails to start, run the installer again and choose AppImage.
+
+For custom installs, run `bash install.sh --dev` and choose **Custom Install**. You can use a GitHub release or a local ZIP or AppImage. To install a local file directly:
+
+```bash
+bash install.sh --dev --local-file "/path/to/ShonenX-linux.zip"
+```
+
 #### Option 3: AppImage & Portable Zip
 Download `ShonenX-linux-x86_64.AppImage` or `ShonenX-linux.zip` directly from [GitHub Releases](https://github.com/roshancodespace/ShonenX/releases).
 

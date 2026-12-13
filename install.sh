@@ -130,14 +130,18 @@ ACTION=""
 DRY_RUN=false
 UNINSTALL_MODE="purge"
 SKIP_DEPS=false
-PREFER_ZIP=false
-PREFER_APPIMAGE=false
 
 # Source cached values if available
 if [ -f "$CACHE_FILE" ]; then
     # shellcheck disable=SC1090
     source "$CACHE_FILE" 2>/dev/null || true
 fi
+
+# These options apply to the current invocation only.
+PREFERRED_FORMAT=""
+DEV_MODE=false
+LOCAL_FILE=""
+CUSTOM_OPTIONS=false
 
 # Explicit environment override takes precedence over cache
 [ -n "${SHONENX_REPO:-}" ] && REPO="$SHONENX_REPO"
@@ -173,10 +177,9 @@ detect_system_arch() {
 save_cache() {
     mkdir -p "$CACHE_DIR" 2>/dev/null || true
     {
-        echo "REPO=\"$REPO\""
-        echo "ICON_INPUT=\"$ICON_INPUT\""
-        echo "INSTALL_DIR=\"$INSTALL_DIR\""
-        echo "PREFER_ZIP=\"$PREFER_ZIP\""
+        printf 'REPO=%q\n' "$REPO"
+        printf 'ICON_INPUT=%q\n' "$ICON_INPUT"
+        printf 'INSTALL_DIR=%q\n' "$INSTALL_DIR"
     } > "$CACHE_FILE" 2>/dev/null || true
     # Sync with both casing directories if they exist
     if [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/ShonenX" ] && [ "$CACHE_FILE" != "${XDG_CONFIG_HOME:-$HOME/.config}/ShonenX/installer.cache" ]; then
@@ -508,11 +511,47 @@ check_fuse_capability() {
     fi
 
     # Also test /dev/fuse accessibility if present
-    if [ ! -e /dev/fuse ]; then
+    if [ ! -r /dev/fuse ] || [ ! -w /dev/fuse ]; then
         return 1
     fi
 
     return 0
+}
+
+choose_release_format() {
+    local choice prompt_fd=0
+    CHOSEN_FORMAT="appimage"
+    if [ -z "$APPIMAGE_URL" ]; then
+        CHOSEN_FORMAT="zip"
+    fi
+    case "$PREFERRED_FORMAT" in
+        appimage) [ -z "$APPIMAGE_URL" ] || CHOSEN_FORMAT="appimage"; return 0 ;;
+        zip) [ -z "$ZIP_URL" ] || CHOSEN_FORMAT="zip"; return 0 ;;
+    esac
+
+    if [ ! -t 0 ] && ! { exec {prompt_fd}</dev/tty; } 2>/dev/null; then
+        return 0
+    fi
+
+    echo
+    echo "Choose an installation format:"
+    local appimage_note="" zip_note=""
+    [ -n "$APPIMAGE_URL" ] || appimage_note=" [unavailable]"
+    [ -n "$ZIP_URL" ] || zip_note=" [unavailable]"
+    echo "  [1] AppImage (recommended for compatibility)$appimage_note"
+    echo "  [2] ZIP (smaller download)$zip_note"
+    echo "      The ZIP depends on system libraries and may fail to start. If it does, reinstall using the AppImage."
+    local default_choice=1 result=1
+    [ "$CHOSEN_FORMAT" = appimage ] || default_choice=2
+    while read -ru "$prompt_fd" -p "  Select a format [$default_choice]: " choice; do
+        case "${choice:-$default_choice}" in
+            1) if [ -n "$APPIMAGE_URL" ]; then CHOSEN_FORMAT="appimage"; result=0; break; fi ;;
+            2) if [ -n "$ZIP_URL" ]; then CHOSEN_FORMAT="zip"; result=0; break; fi ;;
+        esac
+        warn "Choose an available format."
+    done
+    [ "$prompt_fd" -eq 0 ] || exec {prompt_fd}<&-
+    return "$result"
 }
 
 core_install() {
@@ -527,183 +566,143 @@ core_install() {
             ;;
     esac
 
-    check_dependencies
-
-    save_cache
-    log "fetching release info for $REPO ($SYSTEM_ARCH)..."
-    local release_json=""
-    if [ "$SELECTED_TAG" != "latest" ]; then
-        release_json=$(curl -sL "https://api.github.com/repos/$REPO/releases/tags/$SELECTED_TAG")
-    else
-        release_json=$(curl -sL "https://api.github.com/repos/$REPO/releases/latest")
-        if echo "$release_json" | grep -q '"message": "Not Found"'; then
-            local fallback_json
-            fallback_json=$(curl -sL "https://api.github.com/repos/$REPO/releases?per_page=1")
-            if echo "$fallback_json" | grep -q '"tag_name":'; then
-                release_json="$fallback_json"
-            fi
-        fi
-    fi
-
-    if echo "$release_json" | grep -q '"message": "Not Found"'; then
-        err "repo or release not found: $REPO ($SELECTED_TAG)"
-        return 1
-    fi
-
-    local version
-    version=$(echo "$release_json" | grep -o '"tag_name": "[^"]*' | sed 's/"tag_name": "//' | head -n 1)
-
-    find_release_assets "$release_json"
-
-    if [ -z "$APPIMAGE_URL" ] && [ -z "$ZIP_URL" ]; then
-        err "no compatible Linux artifact found for architecture '$SYSTEM_ARCH' in release $version."
-        return 1
-    fi
-
-    # Determine candidate format
-    local chosen_format=""
-    if [ "$PREFER_ZIP" = true ] && [ -n "$ZIP_URL" ]; then
-        chosen_format="zip"
-    elif [ "$PREFER_APPIMAGE" = true ] && [ -n "$APPIMAGE_URL" ]; then
-        chosen_format="appimage"
-    elif [ -n "$APPIMAGE_URL" ]; then
-        chosen_format="appimage"
-    else
-        chosen_format="zip"
-    fi
-
-    # Create safe temporary staging directory
-    TMP_DIR="$(mktemp -d -t shonenx-install.XXXXXX 2>/dev/null || mktemp -d)"
-
-    local installed_target_bin=""
-    local install_success=false
-
-    # Attempt AppImage flow
-    if [ "$chosen_format" = "appimage" ]; then
-        log "downloading AppImage ($version, $SYSTEM_ARCH)..."
-        local tmp_appimage="$TMP_DIR/shonenx.AppImage"
-        if ! curl -# -L "$APPIMAGE_URL" -o "$tmp_appimage"; then
-            err "failed to download AppImage."
+    local version="local build" source_url="" artifact bundle_dir entry
+    local CHOSEN_FORMAT
+    if [ -n "$LOCAL_FILE" ]; then
+        LOCAL_FILE="${LOCAL_FILE/#\~/$HOME}"
+        if [ ! -f "$LOCAL_FILE" ] || [ ! -r "$LOCAL_FILE" ]; then
+            err "cannot read local file: $LOCAL_FILE"
             return 1
         fi
-
-        if [ ! -s "$tmp_appimage" ]; then
-            err "downloaded AppImage is empty."
-            return 1
-        fi
-
-        chmod +x "$tmp_appimage"
-
-        log "verifying AppImage runtime & FUSE compatibility..."
-        if ! check_fuse_capability "$tmp_appimage"; then
-            warn "AppImage execution failed: FUSE (libfuse.so.2) is not available on this system."
-            
-            if [ -n "$ZIP_URL" ]; then
-                log "automatically falling back to standalone Linux ZIP archive..."
-                chosen_format="zip"
-            else
-                log "no Linux ZIP release found; attempting FUSE-less AppImage extraction..."
-                local extract_dir="$TMP_DIR/extracted"
-                mkdir -p "$extract_dir"
-                if (cd "$extract_dir" && "$tmp_appimage" --appimage-extract >/dev/null 2>&1); then
-                    ok "extracted AppImage contents successfully without FUSE."
-                    local extracted_root="$extract_dir/squashfs-root"
-                    mkdir -p "$INSTALL_DIR"
-                    rm -rf "$INSTALL_DIR"/*
-                    cp -r "$extracted_root"/* "$INSTALL_DIR"/
-                    local found_bin
-                    found_bin=$(find "$INSTALL_DIR" -maxdepth 2 -type f \( -name "$EXE_NAME" -o -name "ShonenX" -o -name "AppRun" \) -executable 2>/dev/null | head -n 1)
-                    [ -z "$found_bin" ] && found_bin="$INSTALL_DIR/AppRun"
-                    chmod +x "$found_bin"
-                    installed_target_bin="$found_bin"
-                    install_success=true
-                else
-                    err "AppImage requires FUSE (libfuse.so.2) to run."
-                    err "Please install fuse2/libfuse2 on your host, or install using a standalone ZIP archive."
-                    return 1
+        case "${LOCAL_FILE,,}" in
+            *.appimage) CHOSEN_FORMAT="appimage" ;;
+            *.zip) CHOSEN_FORMAT="zip" ;;
+            *) err "choose a local .zip or .AppImage file."; return 1 ;;
+        esac
+    else
+        log "fetching release info for $REPO ($SYSTEM_ARCH)..."
+        local release_json=""
+        if [ "$SELECTED_TAG" != "latest" ]; then
+            release_json=$(curl -sL "https://api.github.com/repos/$REPO/releases/tags/$SELECTED_TAG")
+        else
+            release_json=$(curl -sL "https://api.github.com/repos/$REPO/releases/latest")
+            if echo "$release_json" | grep -q '"message": "Not Found"'; then
+                local fallback_json
+                fallback_json=$(curl -sL "https://api.github.com/repos/$REPO/releases?per_page=1")
+                if echo "$fallback_json" | grep -q '"tag_name":'; then
+                    release_json="$fallback_json"
                 fi
             fi
+        fi
+
+        if echo "$release_json" | grep -q '"message": "Not Found"'; then
+            err "repo or release not found: $REPO ($SELECTED_TAG)"
+            return 1
+        fi
+
+        version=$(echo "$release_json" | grep -o '"tag_name": "[^"]*' | sed 's/"tag_name": "//' | head -n 1)
+
+        find_release_assets "$release_json"
+
+        if [ -z "$APPIMAGE_URL" ] && [ -z "$ZIP_URL" ]; then
+            err "no compatible Linux artifact found for architecture '$SYSTEM_ARCH' in release $version."
+            return 1
+        fi
+        choose_release_format || return 1
+        if [ "$CHOSEN_FORMAT" = appimage ]; then
+            source_url="$APPIMAGE_URL"
         else
-            mkdir -p "$INSTALL_DIR"
-            # Remove any prior bundle files while preserving directory
-            rm -rf "$INSTALL_DIR"/*
-            cp -f "$tmp_appimage" "$INSTALL_DIR/$EXE_NAME.AppImage"
-            chmod +x "$INSTALL_DIR/$EXE_NAME.AppImage"
-            installed_target_bin="$INSTALL_DIR/$EXE_NAME.AppImage"
-            install_success=true
-            ok "AppImage installed to $INSTALL_DIR/$EXE_NAME.AppImage"
+            source_url="$ZIP_URL"
         fi
+        check_dependencies || return 1
     fi
 
-    # Fallback or primary ZIP flow
-    if [ "$chosen_format" = "zip" ] && [ "$install_success" = false ]; then
-        if [ -z "$ZIP_URL" ]; then
-            err "no Linux ZIP archive available for $SYSTEM_ARCH."
-            return 1
-        fi
-
-        log "downloading standalone Linux bundle ($version, $SYSTEM_ARCH)..."
-        local tmp_zip="$TMP_DIR/shonenx.zip"
-        if ! curl -# -L "$ZIP_URL" -o "$tmp_zip"; then
-            err "failed to download Linux ZIP archive."
-            return 1
-        fi
-
-        if [ ! -s "$tmp_zip" ]; then
-            err "downloaded ZIP is empty."
-            return 1
-        fi
-
-        log "verifying ZIP archive integrity..."
-        if ! unzip -tq "$tmp_zip" >/dev/null 2>&1; then
-            err "downloaded archive is corrupt or incomplete."
-            return 1
-        fi
-
-        local extract_dir="$TMP_DIR/extracted"
-        mkdir -p "$extract_dir"
-        unzip -q -o "$tmp_zip" -d "$extract_dir"
-
-        local exe_candidate
-        exe_candidate=$(find "$extract_dir" -maxdepth 3 -type f \( -name "$EXE_NAME" -o -name "ShonenX" \) -executable 2>/dev/null | head -n 1)
-        if [ -z "$exe_candidate" ]; then
-            exe_candidate=$(find "$extract_dir" -maxdepth 3 -type f \( -name "$EXE_NAME" -o -name "ShonenX" \) 2>/dev/null | head -n 1)
-        fi
-
-        if [ -z "$exe_candidate" ]; then
-            err "could not locate '$EXE_NAME' binary inside extracted archive."
-            return 1
-        fi
-
-        local bundle_root
-        bundle_root="$(dirname "$exe_candidate")"
-
-        mkdir -p "$INSTALL_DIR"
-        rm -rf "$INSTALL_DIR"/*
-        cp -r "$bundle_root"/* "$INSTALL_DIR"/
-
-        local target_bin="$INSTALL_DIR/$(basename "$exe_candidate")"
-        chmod +x "$target_bin"
-        installed_target_bin="$target_bin"
-        install_success=true
-        ok "standalone bundle installed to $INSTALL_DIR"
+    TMP_DIR="$(mktemp -d -t shonenx-install.XXXXXX)" || return 1
+    artifact="$TMP_DIR/shonenx.$CHOSEN_FORMAT"
+    if [ -n "$LOCAL_FILE" ]; then
+        cp -- "$LOCAL_FILE" "$artifact" || return 1
+        log "installing from $LOCAL_FILE"
+    else
+        log "downloading $CHOSEN_FORMAT ($version, $SYSTEM_ARCH)..."
+        curl -f#L "$source_url" -o "$artifact" || return 1
     fi
-
-    if [ "$install_success" = false ] || [ -z "$installed_target_bin" ]; then
-        err "installation failed to produce an executable binary."
+    if [ ! -s "$artifact" ]; then
+        err "the installation file is empty."
         return 1
     fi
 
+    if [ "$CHOSEN_FORMAT" = appimage ]; then
+        bundle_dir="$TMP_DIR/bundle"
+        entry="shonenx.AppImage"
+        mkdir "$bundle_dir" || return 1
+        mv -- "$artifact" "$bundle_dir/$entry" || return 1
+        chmod +x "$bundle_dir/$entry" || return 1
+        if ! check_fuse_capability "$bundle_dir/$entry"; then
+            log "FUSE is unavailable. Extracting the AppImage so it can run without FUSE..."
+            if ! (cd "$TMP_DIR" && "$bundle_dir/$entry" --appimage-extract >/dev/null); then
+                err "could not extract the AppImage. Install FUSE or try the ZIP."
+                return 1
+            fi
+            bundle_dir="$TMP_DIR/squashfs-root"
+            entry="AppRun"
+        fi
+    else
+        if ! command -v unzip >/dev/null 2>&1; then
+            err "unzip is required to install a ZIP. Install unzip or choose the AppImage."
+            return 1
+        fi
+        local extract_dir="$TMP_DIR/extracted" exe_candidate
+        if ! unzip -q "$artifact" -d "$extract_dir"; then
+            err "could not extract the ZIP archive."
+            return 1
+        fi
+        exe_candidate=$(find "$extract_dir" -maxdepth 3 -type f \
+            \( -name "$EXE_NAME" -o -name "ShonenX" \) -print -quit)
+        if [ -z "$exe_candidate" ]; then
+            err "could not locate '$EXE_NAME' inside the ZIP archive."
+            return 1
+        fi
+        bundle_dir="$(dirname "$exe_candidate")"
+        entry="$(basename "$exe_candidate")"
+        warn "If the ZIP fails to start, rerun the installer and choose the AppImage."
+    fi
+
+    if [ ! -f "$bundle_dir/$entry" ] || ! chmod +x "$bundle_dir/$entry"; then
+        err "the bundle did not contain a usable $entry."
+        return 1
+    fi
+
+    INSTALL_DIR="${INSTALL_DIR/#\~/$HOME}"
+    if [ -z "$INSTALL_DIR" ]; then
+        err "the installation directory cannot be empty."
+        return 1
+    fi
+    mkdir -p -- "$INSTALL_DIR" || return 1
+    INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd -P)" || return 1
+    if [ -n "$(find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ] &&
+        [ ! -f "$INSTALL_DIR/.shonenx-install" ] &&
+        [ ! -f "$INSTALL_DIR/installer.cache" ] &&
+        [ ! -f "$INSTALL_DIR/.installer.cache" ]; then
+        err "choose an empty installation directory or an existing ShonenX installer directory: $INSTALL_DIR"
+        return 1
+    fi
+    rm -rf -- "$INSTALL_DIR"/* || return 1
+    cp -a -- "$bundle_dir/." "$INSTALL_DIR/" || return 1
+    touch "$INSTALL_DIR/.shonenx-install" || return 1
+    local installed_target_bin="$INSTALL_DIR/$entry"
+
     # Create launcher script in ~/.local/bin
-    mkdir -p "$BIN_DIR"
-    cat > "$BIN_DIR/$EXE_NAME" <<EOF
+    mkdir -p "$BIN_DIR" || return 1
+    local launcher_target
+    printf -v launcher_target '%q' "$installed_target_bin"
+    cat > "$BIN_DIR/$EXE_NAME" <<EOF || return 1
 #!/usr/bin/env bash
 # ShonenX launcher
 # Workaround for WebKitGTK DMA-BUF issue with NVIDIA/Wayland
 export WEBKIT_DISABLE_DMABUF_RENDERER="\${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
-exec "$installed_target_bin" "\$@"
+exec $launcher_target "\$@"
 EOF
-    chmod +x "$BIN_DIR/$EXE_NAME"
+    chmod +x "$BIN_DIR/$EXE_NAME" || return 1
     ok "configured launcher at $BIN_DIR/$EXE_NAME"
 
     # Desktop shortcut & icon integration
@@ -718,7 +717,9 @@ EOF
         if [ -n "$local_icon" ] && [ -f "$local_icon" ]; then
             cp -f "$local_icon" "$ICON_DIR/shonenx.png"
         elif [[ "$ICON_INPUT" =~ ^https?:// ]]; then
-            curl -sL "$ICON_INPUT" -o "$ICON_DIR/shonenx.png" 2>/dev/null || true
+            if [ -z "$LOCAL_FILE" ]; then
+                curl -sL "$ICON_INPUT" -o "$ICON_DIR/shonenx.png" 2>/dev/null || true
+            fi
         else
             cp -f "${ICON_INPUT/#\~/$HOME}" "$ICON_DIR/shonenx.png" 2>/dev/null || true
         fi
@@ -888,8 +889,6 @@ draw_menu() {
     echo -e "  +---------------------------------------+\033[0m"
     echo -e "  \033[90mRepo: \033[36m$REPO\033[0m \033[90m| Path: \033[36m$INSTALL_DIR\033[0m\n"
 
-    local opts=("Quick Install (Latest)" "Rollback / Select Version" "Custom Setup (Repo/Path)" "System Status" "Uninstall" "Exit")
-    
     for i in "${!opts[@]}"; do
         if [ "$i" -eq "$sel" ]; then
             echo -e "    \033[45m\033[37m\033[1m > ${opts[$i]} \033[0m"
@@ -901,16 +900,39 @@ draw_menu() {
     echo -e "\n  \033[90mUse Up/Down arrows to navigate, Enter to select. Press Ctrl+C to exit.\033[0m"
 }
 
+custom_install() {
+    local LOCAL_FILE="" REPO="$REPO" INSTALL_DIR="$INSTALL_DIR" ICON_INPUT="$ICON_INPUT" SELECTED_TAG="$SELECTED_TAG"
+    local input
+    clear
+    echo -e "\033[35m--- Custom Install ---\033[0m\n"
+    read -rp "Local ZIP or AppImage path (Enter for GitHub): " LOCAL_FILE || return 1
+    if [ -z "$LOCAL_FILE" ]; then
+        read -rp "Repo [$REPO]: " input || return 1
+        REPO="${input:-$REPO}"
+        fetch_and_select_tag
+    fi
+    read -rp "Install Path [$INSTALL_DIR]: " input || return 1
+    INSTALL_DIR="${input:-$INSTALL_DIR}"
+    read -rp "Icon URL/Path [$ICON_INPUT]: " input || return 1
+    ICON_INPUT="${input:-$ICON_INPUT}"
+    core_install
+}
+
 run_tui() {
     local selected=0
-    local opt_count=6
+    local opts=("Quick Install (Latest)" "Rollback / Select Version" "System Status" "Uninstall")
+    if [ "$DEV_MODE" = true ]; then
+        opts+=("Custom Install (GitHub / Local File)")
+    fi
+    opts+=("Exit")
+    local opt_count="${#opts[@]}"
 
     tput civis 2>/dev/null || true
 
     while true; do
         draw_menu "$selected"
         
-        read -rsn1 key || true
+        read -rsn1 key || return 0
         
         if [[ $key == $'\x1b' ]]; then
             read -rsn2 -t 0.1 seq || true
@@ -925,27 +947,18 @@ run_tui() {
         elif [[ $key == "" ]]; then
             tput cnorm 2>/dev/null || true 
             
-            case $selected in
-                0) 
+            case "${opts[$selected]}" in
+                "Quick Install (Latest)")
                    SELECTED_TAG="latest"
-                   core_install 
+                   core_install || true
                    ;;
-                1) 
+                "Rollback / Select Version")
                    fetch_and_select_tag
-                   core_install
+                   core_install || true
                    ;;
-                2) 
-                   clear
-                   echo -e "\033[35m--- Custom Setup ---\033[0m\n"
-                   read -rp "Repo [$REPO]: " r; [ -n "$r" ] && REPO="$r"
-                   read -rp "Install Path [$INSTALL_DIR]: " d; [ -n "$d" ] && INSTALL_DIR="$d"
-                   read -rp "Icon URL/Path [$ICON_INPUT]: " i; [ -n "$i" ] && ICON_INPUT="$i"
-                   save_cache
-                   fetch_and_select_tag
-                   core_install 
-                   ;;
-                3) core_status ;;
-                4) 
+                "Custom Install (GitHub / Local File)") custom_install || true ;;
+                "System Status") core_status ;;
+                "Uninstall")
                    clear
                    echo -e "\033[35m\033[1m--- Uninstall ShonenX ---\033[0m\n"
                    echo "Choose uninstallation mode:"
@@ -988,9 +1001,11 @@ run_tui() {
                            ;;
                    esac
                    ;;
-                5) clear; exit 0 ;;
+                "Exit") clear; exit 0 ;;
             esac
             
+            cleanup
+            TMP_DIR=""
             echo -e "\n\033[90mPress any key to return to menu...\033[0m"
             read -rsn1 || true
             tput civis 2>/dev/null || true
@@ -1006,13 +1021,18 @@ elif [[ "${0:-}" == -* ]]; then
 fi
 
 while [[ $# -gt 0 ]]; do
+    if [ "$1" = "--dev" ]; then
+        DEV_MODE=true
+        shift
+        continue
+    fi
     CLI_MODE=true
     case "$1" in
         --)                 shift; continue ;;
         --install)          ACTION="install" ;;
         --skip-deps|--no-deps) SKIP_DEPS=true ;;
-        --prefer-zip)       PREFER_ZIP=true ;;
-        --prefer-appimage)  PREFER_APPIMAGE=true ;;
+        --prefer-zip)       PREFERRED_FORMAT="zip" ;;
+        --prefer-appimage)  PREFERRED_FORMAT="appimage" ;;
         --uninstall)        ACTION="uninstall" ;;
         --purge)            ACTION="uninstall"; UNINSTALL_MODE="purge" ;;
         --keep-downloads)   UNINSTALL_MODE="keep-downloads" ;;
@@ -1023,10 +1043,16 @@ while [[ $# -gt 0 ]]; do
         --repo=*)           REPO="${1#*=}" ;;
         -t|--tag)           SELECTED_TAG="$2"; shift ;;
         --tag=*)            SELECTED_TAG="${1#*=}" ;;
-        -d|--dir)           INSTALL_DIR="$2"; shift ;;
-        --dir=*)            INSTALL_DIR="${1#*=}" ;;
-        -i|--icon)          ICON_INPUT="$2"; shift ;;
-        --icon=*)           ICON_INPUT="${1#*=}" ;;
+        -d|--dir)           INSTALL_DIR="$2"; CUSTOM_OPTIONS=true; shift ;;
+        --dir=*)            INSTALL_DIR="${1#*=}"; CUSTOM_OPTIONS=true ;;
+        -i|--icon)          ICON_INPUT="$2"; CUSTOM_OPTIONS=true; shift ;;
+        --icon=*)           ICON_INPUT="${1#*=}"; CUSTOM_OPTIONS=true ;;
+        --local-file)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                err "--local-file requires a ZIP or AppImage path."
+                exit 1
+            fi
+            LOCAL_FILE="$2"; CUSTOM_OPTIONS=true; shift ;;
         --clear-cache) 
             rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/ShonenX/installer.cache" \
                   "${XDG_CONFIG_HOME:-$HOME/.config}/shonenx/installer.cache" \
@@ -1050,8 +1076,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --skip-deps         Skip dependency checking and installation"
             echo "  --repo <user/repo>  Specify custom GitHub repository (current: $REPO)"
             echo "  --tag <tag>         Specify release tag (default: latest)"
-            echo "  --dir <path>        Specify custom installation directory"
-            echo "  --icon <path|url>   Specify custom icon for desktop entry"
+            echo "  --dev               Enable Custom Install and developer options"
+            echo "  --local-file <path> Install a local ZIP or AppImage (requires --dev)"
+            echo "  --dir <path>        Specify custom installation directory (requires --dev)"
+            echo "  --icon <path|url>   Specify custom icon for desktop entry (requires --dev)"
             echo ""
             echo "Uninstall & Cleanup Options:"
             echo "  --uninstall         Remove application, residual data, caches, and Documents/ShonenX"
@@ -1071,8 +1099,12 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
+if [ "$CUSTOM_OPTIONS" = true ] && [ "$DEV_MODE" = false ]; then
+    err "--local-file, --dir, and --icon require --dev."
+    exit 1
+fi
+
 if [ "$CLI_MODE" = true ] || [ ! -t 0 ]; then
-    save_cache
     [ -z "$ACTION" ] && ACTION="install"
     case "$ACTION" in
         install) core_install ;;

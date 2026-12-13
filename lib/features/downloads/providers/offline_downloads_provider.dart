@@ -191,8 +191,24 @@ Future<List<OfflineItem>> _readEntry(
       (item.mediaType == OfflineMediaType.anime ? anime : manga).add(item);
     }
 
+int naturalCompare(String a, String b) {
+  final reg = RegExp(r'(\d+|\D+)');
+  final aParts = reg.allMatches(a).map((m) => m.group(0)!).toList();
+  final bParts = reg.allMatches(b).map((m) => m.group(0)!).toList();
+  final len = aParts.length < bParts.length ? aParts.length : bParts.length;
+  for (var i = 0; i < len; i++) {
+    final ap = aParts[i];
+    final bp = bParts[i];
+    final an = int.tryParse(ap);
+    final bn = int.tryParse(bp);
+    final cmp = (an != null && bn != null) ? an.compareTo(bn) : ap.compareTo(bp);
+    if (cmp != 0) return cmp;
+  }
+  return aParts.length.compareTo(bParts.length);
+}
+
     for (final files in [anime, manga]) {
-      files.sort((a, b) => a.name.compareTo(b.name));
+      files.sort((a, b) => naturalCompare(a.name, b.name));
     }
     return [
       if (anime.isNotEmpty)

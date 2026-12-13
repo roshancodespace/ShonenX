@@ -11,6 +11,11 @@ on:
         type: boolean
         default: true
       build_linux:
+        description: "Build Linux ZIP and Flatpak"
+        type: boolean
+        default: true
+      build_appimage:
+        description: "Build Linux AppImage"
         type: boolean
         default: true
       build_windows:
@@ -237,11 +242,13 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Init specific submodules
+      - &linux-submodules
+        name: Init specific submodules
         run: |
           git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
 
-      - name: Override pubspec.yaml version
+      - &linux-version
+        name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
@@ -259,7 +266,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.1 
+          flutter-version: &linux-flutter-version 3.50.1
           cache: true
 
       - uses: Swatinem/rust-cache@v2
@@ -286,7 +293,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pub-
 
-      - name: Create env file
+      - &linux-env
+        name: Create env file
         run: |
           cat > keys.json <<EOF
           {
@@ -302,19 +310,105 @@ jobs:
           }
           EOF
 
-      - name: Enable Linux config
+      - &linux-enable
+        name: Enable Linux config
         run: flutter config --enable-linux-desktop
 
-      - name: Get Dependencies
+      - &linux-dependencies
+        name: Get Dependencies
         run: flutter pub get
 
-      - name: Build Linux app
+      - &linux-build
+        name: Build Linux app
         run: flutter build linux --release --dart-define-from-file=keys.json
 
       - name: Zip Linux bundle
         run: |
           cd build/linux/x64/release/bundle
           zip -r ../../../../../ShonenX-linux.zip .
+
+      - name: Build Flatpak
+        run: |
+          rm -rf flatpak/bundle
+          mkdir -p flatpak/bundle
+          cp -r build/linux/x64/release/bundle/* flatpak/bundle/
+
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//47 org.gnome.Sdk//47
+
+          flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --repo=repo build-dir flatpak/com.roshancodespace.shonenx.yml
+          flatpak build-bundle repo ShonenX-linux-x86_64.flatpak com.roshancodespace.shonenx
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            ShonenX-linux.zip
+            ShonenX-linux-x86_64.flatpak
+
+  build-appimage:
+    needs: resolve-release-tag
+    if: github.event_name == 'push' || github.event.inputs.build_appimage == 'true'
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install Ubuntu 22.04 build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential ca-certificates clang cmake curl git jq libclang-dev \
+            meson ninja-build pkg-config unzip xz-utils \
+            libgtk-3-dev libepoxy-dev liblzma-dev libsecret-1-dev \
+            libwebkit2gtk-4.1-dev libasound2-dev libssl-dev \
+            libass-dev libavcodec-dev libavfilter-dev libavformat-dev \
+            libavutil-dev libswresample-dev libswscale-dev libpulse-dev \
+            libdrm-dev libegl-dev libva-dev libvdpau-dev \
+            desktop-file-utils file patchelf
+
+      - uses: actions/checkout@v4
+
+      - name: Trust the mounted checkout in the AppImage container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - *linux-submodules
+      - *linux-version
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: *linux-flutter-version
+
+      - *linux-env
+      - *linux-enable
+      - *linux-dependencies
+      - *linux-build
+
+      - name: Rebuild bundled Isar and libmpv for Ubuntu 22.04
+        run: |
+          BUNDLE_LIB="$PWD/build/linux/x64/release/bundle/lib"
+
+          ISAR_VERSION=$(awk '$1 == "isar_community_flutter_libs:" {print $2}' pubspec.yaml)
+          git clone --depth 1 --branch "$ISAR_VERSION" \
+            https://github.com/isar-community/isar-community.git "$RUNNER_TEMP/isar"
+          ISAR_VERSION="$ISAR_VERSION" cargo build --release \
+            --manifest-path "$RUNNER_TEMP/isar/Cargo.toml" -p isar
+          install -m 755 "$RUNNER_TEMP/isar/target/release/libisar.so" "$BUNDLE_LIB/libisar.so"
+
+          # mpv 0.35.1 provides libmpv.so.2 and builds against Jammy's FFmpeg.
+          git clone --depth 1 --branch v0.35.1 \
+            https://github.com/mpv-player/mpv.git "$RUNNER_TEMP/mpv"
+          meson setup "$RUNNER_TEMP/mpv/build" "$RUNNER_TEMP/mpv" \
+            --buildtype=release -Dlibmpv=true -Dcplayer=false -Dplain-gl=enabled
+          meson compile -C "$RUNNER_TEMP/mpv/build"
+          install -m 755 "$RUNNER_TEMP/mpv/build/libmpv.so.2" "$BUNDLE_LIB/libmpv.so.2"
 
       - name: Create Linux AppImage
         run: |
@@ -346,7 +440,7 @@ jobs:
             echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" | base64 -d > $APPDIR/$EXE_NAME.png
           fi
 
-          curl -sLO https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSLO https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
           chmod +x linuxdeploy-x86_64.AppImage
 
           ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
@@ -376,40 +470,30 @@ jobs:
           EOF
           chmod +x $APPDIR/AppRun
 
-          curl -sLO https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSLO https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
 
           ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run $APPDIR ShonenX-x86_64.AppImage
 
-          # Verify no missing shared libraries inside the built AppImage
-          rm -rf squashfs-root
+      - name: Verify AppImage library compatibility on Ubuntu 22.04
+        run: |
           ./ShonenX-x86_64.AppImage --appimage-extract >/dev/null
-          if LD_LIBRARY_PATH="squashfs-root/lib:squashfs-root/usr/lib" ldd "squashfs-root/$EXE_NAME" squashfs-root/lib/*.so | grep -q "not found"; then
-            LD_LIBRARY_PATH="squashfs-root/lib:squashfs-root/usr/lib" ldd "squashfs-root/$EXE_NAME" squashfs-root/lib/*.so | grep "not found"
+          export LD_LIBRARY_PATH="$PWD/squashfs-root/lib:$PWD/squashfs-root/usr/lib"
+          mapfile -d '' -t libraries < <(
+            find squashfs-root/lib squashfs-root/usr/lib -type f -name '*.so*' -print0
+          )
+          if ! ldd squashfs-root/shonenx "${libraries[@]}" > appimage-ldd.log 2>&1 || \
+            grep -qF 'not found' appimage-ldd.log; then
+            cat appimage-ldd.log
             exit 1
           fi
-          rm -rf squashfs-root
 
-      - name: Build Flatpak
-        run: |
-          rm -rf flatpak/bundle
-          mkdir -p flatpak/bundle
-          cp -r build/linux/x64/release/bundle/* flatpak/bundle/
-
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.gnome.Platform//47 org.gnome.Sdk//47
-
-          flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --repo=repo build-dir flatpak/com.roshancodespace.shonenx.yml
-          flatpak build-bundle repo ShonenX-linux-x86_64.flatpak com.roshancodespace.shonenx
-
-      - name: Upload Linux Artifacts
+      - name: Upload AppImage Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: linux-artifacts
-          path: |
-            ShonenX-linux.zip
-            ShonenX-x86_64.AppImage
-            ShonenX-linux-x86_64.flatpak
+          name: linux-appimage
+          path: ShonenX-x86_64.AppImage
+          if-no-files-found: error
 
   build-windows:
     needs: resolve-release-tag
@@ -737,6 +821,7 @@ jobs:
         resolve-release-tag,
         build-android,
         build-linux,
+        build-appimage,
         build-windows,
         build-macos,
         build-ios,

@@ -1,20 +1,21 @@
 import 'dart:ui';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/reader/domain/reader_document.dart';
+import 'package:shonenx/features/reader/engine/reader_image_view.dart';
+import 'package:shonenx/features/reader/engine/reader_zoom_controller.dart';
+import 'package:shonenx/features/reader/presentation/widgets/chapter_transition_card.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
-import 'package:shonenx/features/reader/providers/reader_provider.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 
-import 'chapter_transition_card.dart';
-import 'reader_image.dart';
-import 'reader_zoom_container.dart';
-
-sealed class _PageEntry {
-  const _PageEntry();
+sealed class _PagedEntry {
+  const _PagedEntry();
 }
 
-class _SpreadEntry extends _PageEntry {
+class _SpreadEntry extends _PagedEntry {
   final int chapterIndex;
   final String chapterKeyId;
   final int startPageIndex;
@@ -28,7 +29,7 @@ class _SpreadEntry extends _PageEntry {
   });
 }
 
-class _TransitionEntry extends _PageEntry {
+class _TransitionEntry extends _PagedEntry {
   final bool isPrevious;
   final String currentLabel;
   final String? targetLabel;
@@ -46,18 +47,21 @@ class _TransitionEntry extends _PageEntry {
   });
 }
 
-class _LoadingChapterEntry extends _PageEntry {
+class _LoadingChapterEntry extends _PagedEntry {
   final String label;
   const _LoadingChapterEntry(this.label);
 }
 
-class ReaderPageView extends StatefulWidget {
+/// Horizontal paged (LTR / RTL, single / double-page) reader with
+/// container-level zoom on the reading surface.
+class PagedReaderView extends StatefulWidget {
   final List<ChapterSegment> chapters;
   final int activeChapterIndex;
   final int currentPage;
   final ReaderDirection direction;
   final ReaderScaleType scaleType;
   final ReaderPageLayout pageLayout;
+  final ReaderTransition transition;
   final bool doublePageShift;
   final double doublePageGap;
   final ReaderImageQuality imageQuality;
@@ -76,7 +80,7 @@ class ReaderPageView extends StatefulWidget {
   final VoidCallback? onRequestNextChapter;
   final void Function(int chapterIndex, int pageIndex) onChapterPageChanged;
 
-  const ReaderPageView({
+  const PagedReaderView({
     super.key,
     required this.chapters,
     required this.activeChapterIndex,
@@ -84,6 +88,7 @@ class ReaderPageView extends StatefulWidget {
     required this.direction,
     required this.scaleType,
     required this.pageLayout,
+    this.transition = ReaderTransition.slide,
     required this.doublePageShift,
     required this.doublePageGap,
     required this.imageQuality,
@@ -104,24 +109,47 @@ class ReaderPageView extends StatefulWidget {
   });
 
   @override
-  State<ReaderPageView> createState() => ReaderPageViewState();
+  State<PagedReaderView> createState() => PagedReaderViewState();
 }
 
-class ReaderPageViewState extends State<ReaderPageView> {
-  final GlobalKey<ReaderZoomContainerState> _zoomKey = GlobalKey();
-  late PageController _pageController;
-  List<_PageEntry> _entries = const [];
+class PagedReaderViewState extends State<PagedReaderView>
+    with SingleTickerProviderStateMixin {
+  final ReaderZoomController _zoom = ReaderZoomController();
+  late final PageController _pageController;
+  late final AnimationController _zoomAnimController;
+
+  List<_PagedEntry> _entries = const [];
   int _lastSpreadIndex = 0;
   bool _programmaticJump = false;
+  bool _initialSynced = false;
+
+  Size _viewportSize = Size.zero;
+  int _pointerCount = 0;
+  double _baseScale = 1.0;
+  Offset _lastFocalPoint = Offset.zero;
+  double _edgeOverswipe = 0.0;
+  bool _edgeTriggered = false;
+  TapDownDetails? _doubleTapDetails;
+
+  double _animStartScale = 1.0;
+  double _animTargetScale = 1.0;
+  Offset _animStartPan = Offset.zero;
+  Offset _animTargetPan = Offset.zero;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _zoomAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(_onZoomAnimTick);
   }
 
   @override
   void dispose() {
+    _zoomAnimController.dispose();
+    _zoom.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -138,8 +166,8 @@ class ReaderPageViewState extends State<ReaderPageView> {
     }
   }
 
-  List<_PageEntry> _buildEntries(bool isDouble) {
-    final list = <_PageEntry>[];
+  List<_PagedEntry> _buildEntries(bool isDouble) {
+    final list = <_PagedEntry>[];
     if (widget.chapters.isEmpty) return list;
 
     if (widget.seamlessTransition) {
@@ -260,7 +288,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
       _lastSpreadIndex = targetSpread;
       _programmaticJump = false;
     }
-    _zoomKey.currentState?.resetZoom(animate: false);
+    _zoom.reset();
     _prefetchFrom(cIdx, page);
   }
 
@@ -270,7 +298,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
     if (current + 1 < _entries.length) {
       _pageController.animateToPage(
         current + 1,
-        duration: const Duration(milliseconds: 240),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
       );
     } else {
@@ -284,7 +312,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
     if (current - 1 >= 0) {
       _pageController.animateToPage(
         current - 1,
-        duration: const Duration(milliseconds: 240),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
       );
     } else {
@@ -298,7 +326,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
         chapterIndex >= widget.chapters.length) {
       return;
     }
-    ReaderImage.prefetchPages(
+    ReaderImageView.prefetchPages(
       context,
       widget.chapters[chapterIndex].pages,
       pageIndex,
@@ -309,7 +337,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
 
   void _onPageChanged(int spreadIndex) {
     _lastSpreadIndex = spreadIndex;
-    _zoomKey.currentState?.resetZoom(animate: false);
+    _zoom.reset();
     if (_programmaticJump) return;
     if (spreadIndex < 0 || spreadIndex >= _entries.length) return;
 
@@ -341,29 +369,166 @@ class ReaderPageViewState extends State<ReaderPageView> {
     return false;
   }
 
+  // ── Container-level Zoom ──
+
+  void _onZoomAnimTick() {
+    final t = Curves.easeOutCubic.transform(_zoomAnimController.value);
+    final s = _animStartScale + (_animTargetScale - _animStartScale) * t;
+    final p = Offset.lerp(_animStartPan, _animTargetPan, t) ?? Offset.zero;
+    _zoom.setZoom(scale: s, pan: p);
+  }
+
+  void _animateZoomTo(double targetScale, Offset targetPan) {
+    _animStartScale = _zoom.scale;
+    _animTargetScale = targetScale.clamp(_zoom.minScale, _zoom.maxScale);
+    _animStartPan = _zoom.pan;
+    _animTargetPan = ReaderZoomController.clampPagedPan(
+      pan: targetPan,
+      scale: _animTargetScale,
+      viewportSize: _viewportSize,
+    );
+    _zoomAnimController.forward(from: 0);
+  }
+
+  void _handleDoubleTap() {
+    if (_zoom.isZoomed) {
+      _animateZoomTo(1.0, Offset.zero);
+    } else {
+      final pos = _doubleTapDetails?.localPosition ?? Offset.zero;
+      final s = _zoom.doubleTapScale;
+      _animateZoomTo(s, Offset(-pos.dx * (s - 1.0), -pos.dy * (s - 1.0)));
+    }
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final isCtrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    if (!isCtrl) return;
+
+    final factor = event.scrollDelta.dy < 0 ? 1.15 : 0.87;
+    final nextScale = (_zoom.scale * factor).clamp(
+      _zoom.minScale,
+      _zoom.maxScale,
+    );
+    if (nextScale == _zoom.scale) return;
+
+    final focal = event.localPosition;
+    final contentPoint = (focal - _zoom.pan) / _zoom.scale;
+    final nextPan = ReaderZoomController.clampPagedPan(
+      pan: focal - contentPoint * nextScale,
+      scale: nextScale,
+      viewportSize: _viewportSize,
+    );
+    _zoom.setZoom(scale: nextScale, pan: nextPan);
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _zoomAnimController.stop();
+    _baseScale = _zoom.scale;
+    _lastFocalPoint = details.localFocalPoint;
+    _edgeOverswipe = 0.0;
+    _edgeTriggered = false;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details, bool isRtl) {
+    final nextScale = (_baseScale * details.scale).clamp(
+      _zoom.minScale,
+      _zoom.maxScale,
+    );
+    final focal = details.localFocalPoint;
+    final delta = focal - _lastFocalPoint;
+    _lastFocalPoint = focal;
+
+    if (details.scale != 1.0 && nextScale != _zoom.scale) {
+      final contentPoint = (focal - _zoom.pan) / _zoom.scale;
+      final nextPan = ReaderZoomController.clampPagedPan(
+        pan: focal - contentPoint * nextScale,
+        scale: nextScale,
+        viewportSize: _viewportSize,
+      );
+      _zoom.setZoom(scale: nextScale, pan: nextPan);
+      return;
+    }
+
+    if (!_zoom.isZoomed) return;
+
+    final minX = -(_viewportSize.width * (_zoom.scale - 1.0));
+    final minY = -(_viewportSize.height * (_zoom.scale - 1.0));
+    final rawX = _zoom.pan.dx + delta.dx;
+    final clampedX = rawX.clamp(minX, 0.0);
+    final excessX = rawX - clampedX;
+
+    if (excessX.abs() > 0 && !_edgeTriggered && _pointerCount == 1) {
+      _edgeOverswipe += excessX;
+      if (_edgeOverswipe > 56.0) {
+        _edgeTriggered = true;
+        _zoom.reset();
+        isRtl ? nextSpread() : prevSpread();
+        return;
+      } else if (_edgeOverswipe < -56.0) {
+        _edgeTriggered = true;
+        _zoom.reset();
+        isRtl ? prevSpread() : nextSpread();
+        return;
+      }
+    } else if (excessX == 0) {
+      _edgeOverswipe = 0.0;
+    }
+
+    final clampedY = (_zoom.pan.dy + delta.dy).clamp(minY, 0.0);
+    _zoom.setPan(Offset(clampedX, clampedY));
+  }
+
+  void _onScaleEnd(ScaleEndDetails details) {
+    if (!_zoom.isZoomed && (_zoom.scale != 1.0 || _zoom.pan != Offset.zero)) {
+      _animateZoomTo(1.0, Offset.zero);
+    }
+  }
+
+  void _updatePointerCount(int delta) {
+    final next = (_pointerCount + delta).clamp(0, 10);
+    if (next != _pointerCount) {
+      final wasMulti = _pointerCount >= 2;
+      final isMulti = next >= 2;
+      _pointerCount = next;
+      if (wasMulti != isMulti && mounted) {
+        setState(() {});
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDouble = _resolveDoublePage(context);
-    final newEntries = _buildEntries(isDouble);
     final oldTarget = _findSpreadIndexFor(
       widget.activeChapterIndex,
       widget.currentPage,
     );
-
-    _entries = newEntries;
-
+    _entries = _buildEntries(isDouble);
     final desiredSpread = _findSpreadIndexFor(
       widget.activeChapterIndex,
       widget.currentPage,
     );
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_pageController.hasClients) return;
       final current = _pageController.page?.round();
+      if (!_initialSynced) {
+        _initialSynced = true;
+        if (current != desiredSpread) {
+          _programmaticJump = true;
+          _pageController.jumpToPage(desiredSpread);
+          _lastSpreadIndex = desiredSpread;
+          _programmaticJump = false;
+        }
+        return;
+      }
       final currentEntry =
           current != null && current >= 0 && current < _entries.length
               ? _entries[current]
               : null;
-      // Only sync controller if we're not sitting on a transition card
       if (currentEntry is! _TransitionEntry &&
           current != desiredSpread &&
           oldTarget == desiredSpread) {
@@ -376,70 +541,104 @@ class ReaderPageViewState extends State<ReaderPageView> {
 
     final isRtl = widget.direction == ReaderDirection.rtl;
 
-    return ReaderZoomContainer(
-      key: _zoomKey,
-      onSwipeLeftEdge: isRtl ? nextSpread : prevSpread,
-      onSwipeRightEdge: isRtl ? prevSpread : nextSpread,
-      builder: (context, isZoomed) => NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
-        child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(
-            dragDevices: {
-              PointerDeviceKind.touch,
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.trackpad,
-            },
-          ),
-          child: PageView.builder(
-            physics: isZoomed
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(),
-            controller: _pageController,
-            reverse: isRtl,
-            allowImplicitScrolling: true,
-            itemCount: _entries.length,
-            onPageChanged: _onPageChanged,
-            itemBuilder: (context, index) {
-              final entry = _entries[index];
-              return switch (entry) {
-                _SpreadEntry() => _buildSpread(entry, isRtl),
-                _TransitionEntry() => ChapterTransitionCard(
-                  isPrevious: entry.isPrevious,
-                  isHorizontal: true,
-                  isRtl: isRtl,
-                  currentLabel: entry.currentLabel,
-                  targetLabel: entry.targetLabel,
-                  targetTitle: entry.targetTitle,
-                  isLoading: entry.isLoading,
-                  isLoaded: entry.isLoaded,
-                  textColor: widget.textColor,
-                  surfaceColor: widget.surfaceColor,
-                  onTrigger: entry.isPrevious
-                      ? widget.onRequestPrevChapter
-                      : widget.onRequestNextChapter,
-                ),
-                _LoadingChapterEntry() => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const AppProgressIndicator(type: AppProgressType.circular),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Loading ${entry.label}...',
-                        style: TextStyle(
-                          color: widget.textColor.withValues(alpha: 0.7),
-                          fontWeight: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewportSize = constraints.biggest;
+        return ListenableBuilder(
+          listenable: _zoom,
+          builder: (context, child) {
+            final isZoomed = _zoom.isZoomed;
+            final isGestureActive = _pointerCount >= 2 || isZoomed;
+
+            return Listener(
+              onPointerDown: (_) => _updatePointerCount(1),
+              onPointerUp: (_) => _updatePointerCount(-1),
+              onPointerCancel: (_) => _updatePointerCount(-1),
+              onPointerSignal: _onPointerSignal,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onDoubleTapDown: (d) => _doubleTapDetails = d,
+                onDoubleTap: _handleDoubleTap,
+                onScaleStart: isGestureActive ? _onScaleStart : null,
+                onScaleUpdate: isGestureActive
+                    ? (d) => _onScaleUpdate(d, isRtl)
+                    : null,
+                onScaleEnd: isGestureActive ? _onScaleEnd : null,
+                child: ClipRect(
+                  child: Transform(
+                    alignment: Alignment.topLeft,
+                    transform: Matrix4.identity()
+                      ..translateByDouble(_zoom.pan.dx, _zoom.pan.dy, 0, 1)
+                      ..scaleByDouble(_zoom.scale, _zoom.scale, 1, 1),
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: _onScrollNotification,
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(context).copyWith(
+                          dragDevices: {
+                            PointerDeviceKind.touch,
+                            PointerDeviceKind.mouse,
+                            PointerDeviceKind.trackpad,
+                          },
+                        ),
+                        child: PageView.builder(
+                          physics: isZoomed
+                              ? const NeverScrollableScrollPhysics()
+                              : const BouncingScrollPhysics(),
+                          controller: _pageController,
+                          reverse: isRtl,
+                          allowImplicitScrolling: true,
+                          itemCount: _entries.length,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (context, index) =>
+                              _buildEntryItem(_entries[index], isRtl),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              };
-            },
-          ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildEntryItem(_PagedEntry entry, bool isRtl) {
+    return switch (entry) {
+      _SpreadEntry() => _buildSpread(entry, isRtl),
+      _TransitionEntry() => ChapterTransitionCard(
+        isPrevious: entry.isPrevious,
+        isHorizontal: true,
+        isRtl: isRtl,
+        currentLabel: entry.currentLabel,
+        targetLabel: entry.targetLabel,
+        targetTitle: entry.targetTitle,
+        isLoading: entry.isLoading,
+        isLoaded: entry.isLoaded,
+        textColor: widget.textColor,
+        surfaceColor: widget.surfaceColor,
+        onTrigger: entry.isPrevious
+            ? widget.onRequestPrevChapter
+            : widget.onRequestNextChapter,
+      ),
+      _LoadingChapterEntry() => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppProgressIndicator(type: AppProgressType.circular),
+            const SizedBox(height: 12),
+            Text(
+              'Loading ${entry.label}...',
+              style: TextStyle(
+                color: widget.textColor.withValues(alpha: 0.7),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
-    );
+    };
   }
 
   Widget _buildSpread(_SpreadEntry entry, bool isRtl) {
@@ -449,7 +648,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
     if (entry.pages.length == 1) {
       final page = entry.pages.first;
       return Center(
-        child: ReaderImage(
+        child: ReaderImageView(
           key: ValueKey('${entry.chapterKeyId}_${page.url}'),
           url: page.url,
           headers: page.headers ?? const {},
@@ -477,7 +676,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
         Expanded(
           child: Align(
             alignment: Alignment.centerRight,
-            child: ReaderImage(
+            child: ReaderImageView(
               key: ValueKey('${entry.chapterKeyId}_${leftPage.url}'),
               url: leftPage.url,
               headers: leftPage.headers ?? const {},
@@ -495,7 +694,7 @@ class ReaderPageViewState extends State<ReaderPageView> {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: ReaderImage(
+            child: ReaderImageView(
               key: ValueKey('${entry.chapterKeyId}_${rightPage.url}'),
               url: rightPage.url,
               headers: rightPage.headers ?? const {},

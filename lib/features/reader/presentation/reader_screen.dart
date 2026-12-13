@@ -21,12 +21,12 @@ import 'package:shonenx/source_engine/models/chapter_page.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
+import 'package:shonenx/features/reader/engine/paged_reader_view.dart';
+import 'package:shonenx/features/reader/engine/webtoon_reader_view.dart';
 import 'widgets/chapters_bottom_sheet.dart';
 import 'widgets/reader_app_bar.dart';
 import 'widgets/reader_bottom_overlay.dart';
-import 'widgets/reader_page_view.dart';
 import 'widgets/reader_theme_info.dart';
-import 'widgets/reader_webtoon_view.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -45,8 +45,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   late final FocusNode _focusNode;
   MediaArgs? _matchArgs;
-  GlobalKey<ReaderWebtoonViewState> _webtoonKey = GlobalKey();
-  GlobalKey<ReaderPageViewState> _pageViewKey = GlobalKey();
+  GlobalKey<WebtoonReaderViewState> _webtoonKey = GlobalKey();
+  GlobalKey<PagedReaderViewState> _pageViewKey = GlobalKey();
 
   bool _autoScrollEnabled = false;
   bool _autoScrollPaused = false;
@@ -81,8 +81,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       ReaderModeOffline(:final filePath) => filePath,
     };
     if (oldKey != newKey) {
-      _webtoonKey = GlobalKey<ReaderWebtoonViewState>();
-      _pageViewKey = GlobalKey<ReaderPageViewState>();
+      _webtoonKey = GlobalKey<WebtoonReaderViewState>();
+      _pageViewKey = GlobalKey<PagedReaderViewState>();
     }
   }
 
@@ -627,7 +627,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         state.chapters.isNotEmpty && state.chapters.last.isLoading;
 
     if (prefs.direction == ReaderDirection.webtoon) {
-      return ReaderWebtoonView(
+      return WebtoonReaderView(
         key: _webtoonKey,
         chapters: state.chapters,
         activeChapterIndex: state.activeChapterIndex,
@@ -662,7 +662,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       );
     }
 
-    return ReaderPageView(
+    return PagedReaderView(
       key: _pageViewKey,
       chapters: state.chapters,
       activeChapterIndex: state.activeChapterIndex,
@@ -670,6 +670,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       direction: prefs.direction,
       scaleType: prefs.scaleType,
       pageLayout: prefs.pageLayout,
+      transition: prefs.transition,
       doublePageShift: prefs.doublePageShift,
       doublePageGap: prefs.doublePageGap,
       imageQuality: prefs.imageQuality,

@@ -8,7 +8,9 @@ import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 
-class ReaderImage extends StatefulWidget {
+/// Renders a single manga page image and optionally reports its resolved
+/// intrinsic aspect ratio (`width / height`) to the layout engine.
+class ReaderImageView extends StatefulWidget {
   final String url;
   final Map<String, String>? headers;
   final Uint8List? bytes;
@@ -20,8 +22,9 @@ class ReaderImage extends StatefulWidget {
   final BoxFit? overrideFit;
   final double? width;
   final double? height;
+  final void Function(double aspectRatio)? onAspectRatioResolved;
 
-  const ReaderImage({
+  const ReaderImageView({
     super.key,
     required this.url,
     required this.index,
@@ -34,6 +37,7 @@ class ReaderImage extends StatefulWidget {
     this.overrideFit,
     this.width,
     this.height,
+    this.onAspectRatioResolved,
   });
 
   static void prefetchPages(
@@ -63,35 +67,39 @@ class ReaderImage extends StatefulWidget {
   }
 
   @override
-  State<ReaderImage> createState() => _ReaderImageState();
+  State<ReaderImageView> createState() => _ReaderImageViewState();
 }
 
-class _ReaderImageState extends State<ReaderImage> {
+class _ReaderImageViewState extends State<ReaderImageView> {
   int _retryKey = 0;
+
+  BoxFit _resolveFit() {
+    if (widget.overrideFit != null) return widget.overrideFit!;
+    switch (widget.scaleType) {
+      case ReaderScaleType.fitWidth:
+        return BoxFit.fitWidth;
+      case ReaderScaleType.fitHeight:
+        return BoxFit.fitHeight;
+      case ReaderScaleType.original:
+        return BoxFit.contain;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    BoxFit fit = widget.overrideFit ?? BoxFit.fitWidth;
-    if (widget.overrideFit == null) {
-      if (widget.scaleType == ReaderScaleType.fitHeight) {
-        fit = BoxFit.fitHeight;
-      } else if (widget.scaleType == ReaderScaleType.original) {
-        fit = BoxFit.contain;
-      }
-    }
-
+    final fit = _resolveFit();
     final filterQuality = widget.imageQuality == ReaderImageQuality.high
         ? FilterQuality.medium
         : FilterQuality.low;
 
     if (widget.bytes != null) {
-      return Image.memory(
-        widget.bytes!,
-        fit: fit,
+      return _AspectRatioImage(
+        imageProvider: MemoryImage(widget.bytes!),
         width: widget.width ?? double.infinity,
         height: widget.height,
+        fit: fit,
         filterQuality: filterQuality,
-        gaplessPlayback: true,
+        onAspectRatioResolved: widget.onAspectRatioResolved,
         errorBuilder: (context, error, stackTrace) => _buildError(context),
       );
     }
@@ -106,6 +114,18 @@ class _ReaderImageState extends State<ReaderImage> {
       filterQuality: filterQuality,
       memCacheWidth: widget.imageQuality.memCacheWidth,
       maxWidthDiskCache: widget.imageQuality.maxWidthDiskCache,
+      imageBuilder: widget.onAspectRatioResolved == null
+          ? null
+          : (context, imageProvider) => _AspectRatioImage(
+              imageProvider: imageProvider,
+              width: widget.width ?? double.infinity,
+              height: widget.height,
+              fit: fit,
+              filterQuality: filterQuality,
+              onAspectRatioResolved: widget.onAspectRatioResolved,
+              errorBuilder: (context, error, stackTrace) =>
+                  _buildError(context),
+            ),
       progressIndicatorBuilder: (context, url, progress) => SizedBox(
         height: widget.height ?? MediaQuery.of(context).size.height * 0.55,
         child: Center(
@@ -154,6 +174,100 @@ class _ReaderImageState extends State<ReaderImage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AspectRatioImage extends StatefulWidget {
+  final ImageProvider imageProvider;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+  final void Function(double aspectRatio)? onAspectRatioResolved;
+  final ImageErrorWidgetBuilder? errorBuilder;
+
+  const _AspectRatioImage({
+    required this.imageProvider,
+    this.width,
+    this.height,
+    required this.fit,
+    required this.filterQuality,
+    this.onAspectRatioResolved,
+    this.errorBuilder,
+  });
+
+  @override
+  State<_AspectRatioImage> createState() => _AspectRatioImageState();
+}
+
+class _AspectRatioImageState extends State<_AspectRatioImage> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  double? _reportedRatio;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AspectRatioImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageProvider != widget.imageProvider) {
+      _unresolve();
+      _reportedRatio = null;
+      _resolve();
+    }
+  }
+
+  @override
+  void dispose() {
+    _unresolve();
+    super.dispose();
+  }
+
+  void _resolve() {
+    if (widget.onAspectRatioResolved == null) return;
+    final stream = widget.imageProvider.resolve(ImageConfiguration.empty);
+    _stream = stream;
+    _listener = ImageStreamListener((info, _) {
+      final w = info.image.width;
+      final h = info.image.height;
+      if (w > 0 && h > 0) {
+        final ratio = w / h;
+        if (_reportedRatio == null || (ratio - _reportedRatio!).abs() > 0.002) {
+          _reportedRatio = ratio;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              widget.onAspectRatioResolved?.call(ratio);
+            }
+          });
+        }
+      }
+    }, onError: (_, _) {});
+    stream.addListener(_listener!);
+  }
+
+  void _unresolve() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+    _stream = null;
+    _listener = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: widget.imageProvider,
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit,
+      filterQuality: widget.filterQuality,
+      gaplessPlayback: true,
+      errorBuilder: widget.errorBuilder,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/reader/domain/reader_document.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -15,44 +16,8 @@ import 'package:shonenx/shared/providers/security_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
-class ChapterSegment {
-  final UnifiedEpisode? episode;
-  final String label;
-  final List<ChapterPage> pages;
-  final bool isLoading;
-  final String? error;
-  final bool isInitial;
-
-  const ChapterSegment({
-    this.episode,
-    required this.label,
-    this.pages = const [],
-    this.isLoading = false,
-    this.error,
-    this.isInitial = false,
-  });
-
-  String get keyId => episode?.id ?? label;
-
-  ChapterSegment copyWith({
-    UnifiedEpisode? episode,
-    String? label,
-    List<ChapterPage>? pages,
-    bool? isLoading,
-    String? error,
-    bool clearError = false,
-    bool? isInitial,
-  }) {
-    return ChapterSegment(
-      episode: episode ?? this.episode,
-      label: label ?? this.label,
-      pages: pages ?? this.pages,
-      isLoading: isLoading ?? this.isLoading,
-      error: clearError ? null : (error ?? this.error),
-      isInitial: isInitial ?? this.isInitial,
-    );
-  }
-}
+export 'package:shonenx/features/reader/domain/reader_document.dart'
+    show ChapterSegment;
 
 class ReaderState {
   final ReaderMode mode;

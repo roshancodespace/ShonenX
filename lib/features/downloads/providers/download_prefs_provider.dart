@@ -63,7 +63,7 @@ enum MangaDownloadFormat {
   factory MangaDownloadFormat.fromString(String? value) {
     return MangaDownloadFormat.values.firstWhere(
       (e) => e.name == value,
-      orElse: () => MangaDownloadFormat.folder,
+      orElse: () => MangaDownloadFormat.cbz,
     );
   }
 }
@@ -104,7 +104,7 @@ class DownloadPrefs {
     this.concurrentDownloads = 2,
     this.concurrentSegments = 4,
     this.remuxerPreference = RemuxerPreference.builtin,
-    this.mangaFormat = MangaDownloadFormat.folder,
+    this.mangaFormat = MangaDownloadFormat.cbz,
     this.concurrentMangaPages = 4,
     this.offlinePlaybackMode = OfflinePlaybackMode.ask,
   });

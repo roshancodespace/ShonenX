@@ -101,6 +101,11 @@ class UpdateService {
 
   HTTP get _client => _ref.read(httpClientProvider);
 
+  static bool get isNixManaged =>
+      Platform.isLinux &&
+      (Platform.environment['SHONENX_NIX_MANAGED'] == '1' ||
+          Platform.resolvedExecutable.startsWith('/nix/store/'));
+
   static String resolveRepo() {
     final envRepo = Env.RELEASE_REPO.trim();
     if (envRepo.isNotEmpty) return envRepo;
@@ -175,7 +180,13 @@ class UpdateService {
           .map((item) => GitHubRelease.fromJson(item as Map<String, dynamic>))
           .where((r) => !r.draft)
           .where((r) => prefs.includePrerelease || !r.prerelease)
-          .where((r) => r.hasCompatibleAsset)
+          .where(
+            (r) => isNixManaged
+                ? r.assets.any(
+                    (a) => a.name.toLowerCase() == 'shonenx-linux.zip',
+                  )
+                : r.hasCompatibleAsset,
+          )
           .toList();
 
       if (releases.isEmpty) {

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:shonenx/features/updates/models/github_release.dart';
+import 'package:shonenx/features/updates/services/update_service.dart';
 import 'package:shonenx/features/updates/ui/android_update_widget.dart';
 import 'package:shonenx/features/updates/ui/linux_update_widget.dart';
 import 'package:shonenx/features/updates/ui/windows_update_widget.dart';
@@ -142,6 +143,13 @@ class UpdateUI {
             ),
           ),
           const SizedBox(height: 20),
+          if (UpdateService.isNixManaged) ...[
+            const Text(
+              'Managed by Nix. Update ShonenX through your Nix profile, '
+              'Home Manager, or NixOS configuration.',
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,
@@ -167,7 +175,7 @@ class UpdateUI {
                   }
                 },
               ),
-              if (Platform.isLinux) ...[
+              if (Platform.isLinux && !UpdateService.isNixManaged) ...[
                 AppButton(
                   label: 'Terminal Command',
                   icon: Icons.terminal_rounded,
@@ -224,8 +232,9 @@ class UpdateUI {
                     );
                   },
                 ),
-              ] else if (release.downloadUrl != null ||
-                  release.htmlUrl.isNotEmpty) ...[
+              ] else if (!UpdateService.isNixManaged &&
+                  (release.downloadUrl != null ||
+                      release.htmlUrl.isNotEmpty)) ...[
                 AppButton(
                   label: 'Download',
                   icon: Icons.download_rounded,

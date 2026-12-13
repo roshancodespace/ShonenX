@@ -48,11 +48,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "shonenx";
-  version = "2.1.5";
+  version = "2.1.7";
 
   src = fetchurl {
-    url = "https://github.com/roshancodespace/ShonenX/releases/download/v${finalAttrs.version}/ShonenX-Linux.zip";
-    hash = "sha256-llwV7tKMTviC0q+pdrsaJXvIXblyISHZwnE/tOzr+Ww=";
+    url = "https://github.com/roshancodespace/ShonenX/releases/download/v${finalAttrs.version}/ShonenX-linux.zip";
+    hash = "sha256-cflBsVWiPhAXnJ56A20faTv6Kz7EfEibIoNx9ROQvNY=";
   };
 
   nativeBuildInputs = [
@@ -127,6 +127,7 @@ stdenv.mkDerivation (finalAttrs: {
   postFixup = ''
     makeWrapper $out/lib/shonenx/shonenx $out/bin/shonenx \
       "''${gappsWrapperArgs[@]}" \
+      --set SHONENX_NIX_MANAGED 1 \
       --prefix PATH : ${lib.makeBinPath [xdg-user-dirs xdg-utils]} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [libglvnd]}:$out/lib/shonenx/lib:/run/opengl-driver/lib
   '';

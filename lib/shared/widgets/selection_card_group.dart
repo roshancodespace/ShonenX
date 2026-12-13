@@ -159,10 +159,15 @@ class SelectionCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final scope = _SelectionGroupScope.maybeOf(context);
-    final isClassic = scope?.style == SettingsStyle.classic;
-    final radius = (scope?.position ?? AppCardPosition.single).radiusFor(
-      outer: 20,
+    final selectionScope = _SelectionGroupScope.maybeOf(context);
+    final cardScope = AppCardScope.maybeOf(context);
+    final isClassic =
+        (selectionScope?.style ?? cardScope?.style) == SettingsStyle.classic;
+    final position =
+        selectionScope?.position ?? cardScope?.position ?? AppCardPosition.single;
+    final radius = position.radiusFor(
+      outer: cardScope?.outerRadius ?? 20,
+      inner: cardScope?.innerRadius ?? 8,
     );
 
     final rowContent = Row(

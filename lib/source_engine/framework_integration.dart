@@ -158,12 +158,47 @@ class ShonenXExtensionService {
   /// Returns cached installed sources for [mediaType], loading once if not yet populated.
   Future<List<ExtensionSource>> getInstalledSources({
     MediaType? mediaType,
+    bool includeDisabled = true,
   }) async {
     if (!_hasLoadedInstalled) {
       await refreshInstalledSources();
     }
-    if (mediaType == null) return _installedCache;
-    return _installedCache.where((s) => s.mediaType == mediaType).toList();
+    Iterable<ExtensionSource> result = _installedCache;
+    if (mediaType != null) {
+      result = result.where((s) => s.mediaType == mediaType);
+    }
+    if (!includeDisabled) {
+      result = result.where((s) => s.isEnabled);
+    }
+    return result.toList();
+  }
+
+  /// Enables or disables an installed source variant via [ExtensionFramework]
+  /// and updates [_installedCache] in place.
+  Future<void> setSourceEnabled(
+    String sourceId,
+    bool enabled, {
+    String? engineId,
+  }) async {
+    final match = _installedCache
+        .where(
+          (s) =>
+              s.id == sourceId && (engineId == null || s.engineId == engineId),
+        )
+        .firstOrNull;
+    if (match != null) {
+      await framework.setSourceEnabled(match, enabled);
+    } else {
+      final key = engineId != null ? '$engineId:$sourceId' : sourceId;
+      await framework.setSourceEnabledByKey(key, enabled);
+    }
+    _installedCache = [
+      for (final s in _installedCache)
+        if (s.id == sourceId && (engineId == null || s.engineId == engineId))
+          s.copyWith(isEnabled: enabled)
+        else
+          s,
+    ];
   }
 
   /// Looks up a cached installed source by [id] or [name] and optional [mediaType].

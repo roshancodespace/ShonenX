@@ -8,7 +8,9 @@ import 'package:shonenx/features/discovery/providers/media_preference_provider.d
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -89,19 +91,7 @@ class _TvSourceSelector extends ConsumerWidget {
           );
         }
 
-        final Map<String, List<SourceInfo>> groupedSources = {};
-        for (final source in sources) {
-          groupedSources.putIfAbsent(source.name, () => []).add(source);
-        }
-
-        for (final name in groupedSources.keys) {
-          if (groupedSources[name]!.length > 1) {
-            groupedSources[name]!.removeWhere(
-              (s) => s.lang?.toLowerCase() == 'all',
-            );
-          }
-        }
-        final groupList = groupedSources.values.toList();
+        final groupList = groupSourcesByPackage(sources);
 
         return ListView.separated(
           shrinkWrap: true,
@@ -300,7 +290,7 @@ class _SourceCard extends StatelessWidget {
   }
 }
 
-class _TvSourceGroupCard extends StatefulWidget {
+class _TvSourceGroupCard extends StatelessWidget {
   final List<SourceInfo> sources;
   final SourceInfo? currentSource;
   final double radius;
@@ -316,311 +306,274 @@ class _TvSourceGroupCard extends StatefulWidget {
   });
 
   @override
-  State<_TvSourceGroupCard> createState() => _TvSourceGroupCardState();
-}
-
-class _TvSourceGroupCardState extends State<_TvSourceGroupCard> {
-  bool _isExpanded = false;
-
-  @override
   Widget build(BuildContext context) {
-    final hasSelected = widget.sources.any(
-      (s) => s.id == widget.currentSource?.id,
-    );
-    final defaultVariant = widget.sources.firstWhere(
+    final hasSelected = sources.any((s) => s.id == currentSource?.id);
+    final defaultVariant = sources.firstWhere(
       (s) =>
           s.lang?.toLowerCase() == 'en' || s.lang?.toLowerCase() == 'english',
-      orElse: () => widget.sources.first,
+      orElse: () => sources.first,
     );
-    final activeVariant = hasSelected ? widget.currentSource! : defaultVariant;
-    final isSelected = widget.currentSource?.id == activeVariant.id;
+    final activeVariant = hasSelected ? currentSource! : defaultVariant;
+    final isSelected = currentSource?.id == activeVariant.id;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: AppFocusHover(
-                onTap: () => widget.onSelectSource(activeVariant),
-                scaleFactor: 1.02,
-                builder: (context, isFocused, isHovered) {
-                  final active = isFocused || isHovered;
+    return AppExpandable(
+      flat: true,
+      wrapChildrenInGroup: false,
+      childrenPadding: EdgeInsets.zero,
+      headerBuilder: (context, isExpanded, toggle) => Row(
+        children: [
+          Expanded(
+            child: AppFocusHover(
+              onTap: () => onSelectSource(activeVariant),
+              scaleFactor: 1.02,
+              builder: (context, isFocused, isHovered) {
+                final active = isFocused || isHovered;
 
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Colors.white
+                        : isSelected
+                        ? cs.primary.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(
                       color: active
                           ? Colors.white
                           : isSelected
-                          ? widget.cs.primary.withValues(alpha: 0.14)
-                          : Colors.white.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(widget.radius),
-                      border: Border.all(
-                        color: active
-                            ? Colors.white
-                            : isSelected
-                            ? widget.cs.primary.withValues(alpha: 0.45)
-                            : Colors.white.withValues(alpha: 0.08),
-                        width: active ? 1.8 : 1.0,
-                      ),
+                          ? cs.primary.withValues(alpha: 0.45)
+                          : Colors.white.withValues(alpha: 0.08),
+                      width: active ? 1.8 : 1.0,
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? Colors.black.withValues(alpha: 0.08)
-                                : isSelected
-                                ? widget.cs.primary.withValues(alpha: 0.2)
-                                : Colors.white.withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(
-                              (widget.radius * 0.6).clamp(0.0, double.infinity),
-                            ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? Colors.black.withValues(alpha: 0.08)
+                              : isSelected
+                              ? cs.primary.withValues(alpha: 0.2)
+                              : Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(
+                            (radius * 0.6).clamp(0.0, double.infinity),
                           ),
-                          child:
-                              activeVariant.iconUrl != null &&
-                                  activeVariant.iconUrl!.isNotEmpty
-                              ? SmartImage(
-                                  imageUrl: activeVariant.iconUrl!,
-                                  fit: BoxFit.contain,
-                                  errorWidget: (_, __, ___) => Icon(
-                                    Icons.extension_rounded,
-                                    size: 18,
-                                    color: active
-                                        ? Colors.black
-                                        : (isSelected
-                                              ? widget.cs.primary
-                                              : Colors.white70),
-                                  ),
-                                )
-                              : Icon(
+                        ),
+                        child:
+                            activeVariant.iconUrl != null &&
+                                activeVariant.iconUrl!.isNotEmpty
+                            ? SmartImage(
+                                imageUrl: activeVariant.iconUrl!,
+                                fit: BoxFit.contain,
+                                errorWidget: (_, __, ___) => Icon(
                                   Icons.extension_rounded,
                                   size: 18,
                                   color: active
                                       ? Colors.black
                                       : (isSelected
-                                            ? widget.cs.primary
+                                            ? cs.primary
                                             : Colors.white70),
                                 ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                activeVariant.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              )
+                            : Icon(
+                                Icons.extension_rounded,
+                                size: 18,
+                                color: active
+                                    ? Colors.black
+                                    : (isSelected
+                                          ? cs.primary
+                                          : Colors.white70),
+                              ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              activeVariant.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: active ? Colors.black : Colors.white,
+                                fontWeight: isSelected || active
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? Colors.black.withValues(alpha: 0.1)
+                                    : Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(
+                                  (radius * 0.4).clamp(0.0, double.infinity),
+                                ),
+                              ),
+                              child: Text(
+                                '${sources.length} LANGUAGES • ${activeVariant.displayLang}',
                                 style: TextStyle(
-                                  color: active ? Colors.black : Colors.white,
-                                  fontWeight: isSelected || active
-                                      ? FontWeight.bold
-                                      : FontWeight.w600,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
                                   color: active
-                                      ? Colors.black.withValues(alpha: 0.1)
-                                      : Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(
-                                    (widget.radius * 0.4).clamp(
-                                      0.0,
-                                      double.infinity,
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  '${widget.sources.length} VARIANTS • ${(activeVariant.lang ?? activeVariant.type.name).toUpperCase()}',
-                                  style: TextStyle(
-                                    color: active
-                                        ? Colors.black87
-                                        : Colors.white60,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                      ? Colors.black87
+                                      : Colors.white60,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isSelected)
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: active ? Colors.black : cs.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 13,
+                            color: active ? Colors.white : Colors.black,
                           ),
                         ),
-                        if (isSelected)
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: active ? Colors.black : widget.cs.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.check_rounded,
-                              size: 13,
-                              color: active ? Colors.white : Colors.black,
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            AppFocusHover(
-              onTap: () {
-                setState(() {
-                  _isExpanded = !_isExpanded;
-                });
-              },
-              scaleFactor: 1.05,
-              builder: (context, isArrowFocused, isArrowHovered) {
-                final arrowActive = isArrowFocused || isArrowHovered;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: arrowActive
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(widget.radius),
-                    border: Border.all(
-                      color: arrowActive
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.1),
-                      width: arrowActive ? 1.8 : 1.0,
-                    ),
-                  ),
-                  child: AnimatedRotation(
-                    turns: _isExpanded ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 180),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 22,
-                      color: arrowActive ? Colors.black : Colors.white70,
-                    ),
+                    ],
                   ),
                 );
               },
             ),
-          ],
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _isExpanded
-              ? Padding(
-                  padding: const EdgeInsets.only(left: 20, top: 6, bottom: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: widget.sources.map((variant) {
-                      final isVariantSelected =
-                          widget.currentSource?.id == variant.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: AppFocusHover(
-                          onTap: () => widget.onSelectSource(variant),
-                          scaleFactor: 1.02,
-                          builder: (context, isSubFocused, isSubHovered) {
-                            final subActive = isSubFocused || isSubHovered;
-                            return AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: subActive
-                                    ? Colors.white
-                                    : isVariantSelected
-                                    ? widget.cs.primary.withValues(alpha: 0.14)
-                                    : Colors.white.withValues(alpha: 0.03),
-                                borderRadius: BorderRadius.circular(
-                                  widget.radius * 0.8,
-                                ),
-                                border: Border.all(
-                                  color: subActive
-                                      ? Colors.white
-                                      : isVariantSelected
-                                      ? widget.cs.primary.withValues(alpha: 0.4)
-                                      : Colors.white.withValues(alpha: 0.06),
-                                  width: subActive ? 1.5 : 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.subdirectory_arrow_right_rounded,
-                                    size: 16,
-                                    color: subActive
-                                        ? Colors.black54
-                                        : Colors.white.withValues(alpha: 0.4),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      (variant.lang ?? variant.type.name)
-                                          .toUpperCase(),
-                                      style: TextStyle(
-                                        color: subActive
-                                            ? Colors.black
-                                            : Colors.white,
-                                        fontWeight:
-                                            isVariantSelected || subActive
-                                            ? FontWeight.bold
-                                            : FontWeight.w600,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isVariantSelected)
-                                    Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(
-                                        color: subActive
-                                            ? Colors.black
-                                            : widget.cs.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        Icons.check_rounded,
-                                        size: 11,
-                                        color: subActive
-                                            ? Colors.white
-                                            : Colors.black,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    }).toList(),
+          ),
+          const SizedBox(width: 8),
+          AppFocusHover(
+            onTap: toggle,
+            scaleFactor: 1.05,
+            builder: (context, isArrowFocused, isArrowHovered) {
+              final arrowActive = isArrowFocused || isArrowHovered;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: arrowActive
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(
+                    color: arrowActive
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.1),
+                    width: arrowActive ? 1.8 : 1.0,
                   ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
+                ),
+                child: AnimatedRotation(
+                  turns: isExpanded ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 22,
+                    color: arrowActive ? Colors.black : Colors.white70,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      bodyPadding: const EdgeInsets.only(left: 20, top: 6, bottom: 4),
+      bodyBuilder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: sources.map((variant) {
+          final isVariantSelected = currentSource?.id == variant.id;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: AppFocusHover(
+              onTap: () => onSelectSource(variant),
+              scaleFactor: 1.02,
+              builder: (context, isSubFocused, isSubHovered) {
+                final subActive = isSubFocused || isSubHovered;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: subActive
+                        ? Colors.white
+                        : isVariantSelected
+                        ? cs.primary.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(radius * 0.8),
+                    border: Border.all(
+                      color: subActive
+                          ? Colors.white
+                          : isVariantSelected
+                          ? cs.primary.withValues(alpha: 0.4)
+                          : Colors.white.withValues(alpha: 0.06),
+                      width: subActive ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.subdirectory_arrow_right_rounded,
+                        size: 16,
+                        color: subActive
+                            ? Colors.black54
+                            : Colors.white.withValues(alpha: 0.4),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          variant.displayLang,
+                          style: TextStyle(
+                            color: subActive ? Colors.black : Colors.white,
+                            fontWeight: isVariantSelected || subActive
+                                ? FontWeight.bold
+                                : FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (isVariantSelected)
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: subActive ? Colors.black : cs.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 11,
+                            color: subActive ? Colors.white : Colors.black,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }

@@ -116,6 +116,78 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   }
 }
 
+final disabledSourcesProvider =
+    NotifierProvider<DisabledSourcesNotifier, Set<String>>(
+      DisabledSourcesNotifier.new,
+      name: 'disabledSourcesProvider',
+    );
+
+class DisabledSourcesNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return const {};
+    Future.microtask(() async {
+      final keys = await service.framework.getDisabledSourceKeys();
+      if (ref.mounted && keys.isNotEmpty) {
+        state = {...state, ...keys};
+      }
+    });
+    return {
+      for (final s in service.installedSources)
+        if (!s.isEnabled) s.uniqueKey,
+    };
+  }
+
+  Future<void> setEnabled(
+    String sourceId,
+    bool enabled, {
+    String? engineId,
+  }) async {
+    final service = ShonenXExtensionService.instance;
+    final key = engineId != null ? '$engineId:$sourceId' : sourceId;
+    final next = Set<String>.from(state);
+    if (enabled) {
+      next.remove(key);
+      next.remove(sourceId);
+      final suffix = ':$sourceId';
+      next.removeWhere((k) => k.endsWith(suffix));
+    } else {
+      next.add(key);
+    }
+    state = next;
+    await service?.setSourceEnabled(sourceId, enabled, engineId: engineId);
+  }
+
+  Future<void> toggle(String sourceId, {String? engineId}) {
+    final key = engineId != null ? '$engineId:$sourceId' : sourceId;
+    final isDisabled = state.contains(key) || state.contains(sourceId);
+    return setEnabled(sourceId, isDisabled, engineId: engineId);
+  }
+}
+
+/// Groups [sources] by their owning extension package (`SourceInfo.groupKey`)
+/// and orders variants consistently (`en`, `all`/`multi`, then alphabetical).
+List<List<SourceInfo>> groupSourcesByPackage(List<SourceInfo> sources) {
+  final grouped = <String, List<SourceInfo>>{};
+  for (final source in sources) {
+    grouped.putIfAbsent(source.groupKey, () => []).add(source);
+  }
+  for (final variants in grouped.values) {
+    if (variants.length > 1) {
+      variants.sort((a, b) => _langRank(a.lang).compareTo(_langRank(b.lang)));
+    }
+  }
+  return grouped.values.toList();
+}
+
+int _langRank(String? lang) {
+  final l = (lang ?? '').toLowerCase();
+  if (l == 'all' || l == 'multi') return 0;
+  if (l == 'en' || l == 'english') return 1;
+  return 2;
+}
+
 Future<List<SourceInfo>> _buildSourcesList(
   Ref ref, {
   required List<SourceInfo> inbuilt,
@@ -142,6 +214,10 @@ Future<List<SourceInfo>> _buildSourcesList(
             baseUrl: ext.baseUrl,
             lang: ext.lang,
             isNsfw: ext.isNsfw,
+            pkgName:
+                ext.metadata['pkgName']?.toString() ??
+                ext.metadata['jarName']?.toString(),
+            engineId: ext.engineId,
           ),
         )
         .toList();
@@ -165,7 +241,16 @@ Future<List<SourceInfo>> _buildSourcesList(
   }
 }
 
-final availableAnimeSourcesProvider =
+List<SourceInfo> _filterEnabled(List<SourceInfo> sources, Set<String> disabled) {
+  if (disabled.isEmpty) return sources;
+  return sources.where((s) {
+    if (s.type == SourceType.inbuilt) return true;
+    final uniqueKey = s.engineId != null ? '${s.engineId}:${s.id}' : s.id;
+    return !disabled.contains(uniqueKey) && !disabled.contains(s.id);
+  }).toList();
+}
+
+final installedAnimeSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
@@ -190,10 +275,21 @@ final availableAnimeSourcesProvider =
           orderPrefKey: 'source_order_ANIME',
         );
       },
+      name: 'installedAnimeSourcesProvider',
+    );
+
+final availableAnimeSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sources = await ref.watch(installedAnimeSourcesProvider.future);
+        final disabled = ref.watch(disabledSourcesProvider);
+        return _filterEnabled(sources, disabled);
+      },
       name: 'availableAnimeSourcesProvider',
     );
 
-final availableMangaSourcesProvider =
+final installedMangaSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
@@ -217,10 +313,21 @@ final availableMangaSourcesProvider =
           orderPrefKey: 'source_order_MANGA',
         );
       },
+      name: 'installedMangaSourcesProvider',
+    );
+
+final availableMangaSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sources = await ref.watch(installedMangaSourcesProvider.future);
+        final disabled = ref.watch(disabledSourcesProvider);
+        return _filterEnabled(sources, disabled);
+      },
       name: 'availableMangaSourcesProvider',
     );
 
-final availableNovelSourcesProvider =
+final installedNovelSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
@@ -232,10 +339,21 @@ final availableNovelSourcesProvider =
           orderPrefKey: 'source_order_NOVEL',
         );
       },
+      name: 'installedNovelSourcesProvider',
+    );
+
+final availableNovelSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sources = await ref.watch(installedNovelSourcesProvider.future);
+        final disabled = ref.watch(disabledSourcesProvider);
+        return _filterEnabled(sources, disabled);
+      },
       name: 'availableNovelSourcesProvider',
     );
 
-final availableVideoSourcesProvider =
+final installedVideoSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
@@ -247,24 +365,48 @@ final availableVideoSourcesProvider =
           orderPrefKey: 'source_order_VIDEO',
         );
       },
+      name: 'installedVideoSourcesProvider',
+    );
+
+final availableVideoSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sources = await ref.watch(installedVideoSourcesProvider.future);
+        final disabled = ref.watch(disabledSourcesProvider);
+        return _filterEnabled(sources, disabled);
+      },
       name: 'availableVideoSourcesProvider',
     );
 
-final availableVideoAndAnimeSourcesProvider =
+final installedVideoAndAnimeSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
         final videoSources = await ref.watch(
-          availableVideoSourcesProvider.future,
+          installedVideoSourcesProvider.future,
         );
         final animeSources = await ref.watch(
-          availableAnimeSourcesProvider.future,
+          installedAnimeSourcesProvider.future,
         );
         final seen = <String>{};
         return [
           for (final s in [...videoSources, ...animeSources])
             if (seen.add(s.id)) s,
         ];
+      },
+      name: 'installedVideoAndAnimeSourcesProvider',
+    );
+
+final availableVideoAndAnimeSourcesProvider =
+    FutureProvider.autoDispose<List<SourceInfo>>(
+      retry: (retryCount, error) => null,
+      (ref) async {
+        final sources = await ref.watch(
+          installedVideoAndAnimeSourcesProvider.future,
+        );
+        final disabled = ref.watch(disabledSourcesProvider);
+        return _filterEnabled(sources, disabled);
       },
       name: 'availableVideoAndAnimeSourcesProvider',
     );

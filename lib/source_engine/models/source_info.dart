@@ -11,6 +11,8 @@ class SourceInfo {
   final String? baseUrl;
   final String? lang;
   final bool isNsfw;
+  final String? pkgName;
+  final String? engineId;
 
   const SourceInfo({
     required this.id,
@@ -21,7 +23,21 @@ class SourceInfo {
     this.baseUrl,
     this.lang,
     this.isNsfw = false,
+    this.pkgName,
+    this.engineId,
   });
+
+  /// Stable key identifying the owning extension package (or inbuilt source).
+  String get groupKey {
+    if (type == SourceType.inbuilt) return 'inbuilt:$id';
+    final pkg = (pkgName != null && pkgName!.isNotEmpty) ? pkgName! : name;
+    return '${engineId ?? ''}:$pkg';
+  }
+
+  String get displayLang {
+    if (lang != null && lang!.isNotEmpty) return lang!.toUpperCase();
+    return type == SourceType.inbuilt ? 'INBUILT' : 'ALL';
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -40,8 +56,11 @@ class SourceInfo {
     'type': type.name,
     'mediaType': mediaType.name,
     'iconUrl': iconUrl,
+    'baseUrl': baseUrl,
     'lang': lang,
     'isNsfw': isNsfw,
+    'pkgName': pkgName,
+    'engineId': engineId,
   };
 
   factory SourceInfo.fromMap(Map<String, dynamic> map) {
@@ -54,8 +73,11 @@ class SourceInfo {
         orElse: () => MediaType.ANIME,
       ),
       iconUrl: map['iconUrl'],
+      baseUrl: map['baseUrl'],
       lang: map['lang'],
       isNsfw: map['isNsfw'] ?? false,
+      pkgName: map['pkgName'],
+      engineId: map['engineId'],
     );
   }
 }

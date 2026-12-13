@@ -7,6 +7,7 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -1242,111 +1243,103 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
                     final result = _results[source.id];
                     final isSelected = _selectedSourceIds.contains(source.id);
 
-                    return Theme(
-                      data: theme.copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        tilePadding: const EdgeInsets.symmetric(
-                          horizontal: 10.0,
-                        ),
-                        leading: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Checkbox(
-                              value: isSelected,
-                              onChanged: _isTesting
-                                  ? null
-                                  : (value) {
-                                      setState(() {
-                                        if (value == true) {
-                                          _selectedSourceIds.add(source.id);
-                                        } else {
-                                          _selectedSourceIds.remove(source.id);
-                                        }
-                                      });
-                                    },
-                            ),
-                            const SizedBox(width: 8),
-                            SmartImage(
-                              imageUrl: source.iconUrl ?? '',
-                              width: 36,
-                              height: 36,
-                              fit: BoxFit.cover,
-                              errorWidget: (context, url, error) =>
-                                  const Icon(Icons.extension, size: 36),
-                            ),
-                          ],
-                        ),
-                        title: Text(
-                          source.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Row(
-                          children: [
-                            Text(source.id, style: theme.textTheme.bodySmall),
-                            if (result != null) ...[
-                              Text(' • ', style: theme.textTheme.bodySmall),
-                              Text(
-                                result.status == TestStatus.passed
-                                    ? 'Passed (${result.totalLatency.inMilliseconds}ms)'
-                                    : (result.status == TestStatus.running
-                                          ? 'Running...'
-                                          : (result.status == TestStatus.failed
-                                                ? 'Failed'
-                                                : 'Pending')),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: _getStatusColor(
-                                    result.status,
-                                    colorScheme,
-                                  ),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                    return AppExpandable(
+                      headerPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      bodyPadding: const EdgeInsets.only(
+                        left: 58.0,
+                        right: 16.0,
+                        bottom: 16.0,
+                      ),
+                      leading: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 58.0,
-                              right: 16.0,
-                              bottom: 16.0,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (result == null)
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 8),
-                                    child: Text('No test run yet.'),
-                                  )
-                                else ...[
-                                  const SizedBox(height: 4),
-                                  ...List.generate(result.steps.length, (
-                                    index,
-                                  ) {
-                                    final step = result.steps[index];
-                                    final previousStep = index > 0
-                                        ? result.steps[index - 1]
-                                        : null;
-                                    return _buildTimelineStep(
-                                      title: step.name,
-                                      status: step.status,
-                                      previousStatus: previousStep?.status,
-                                      latency: step.latency,
-                                      error: step.error,
-                                      detail: step.detail,
-                                      isFirst: index == 0,
-                                      isLast: index == result.steps.length - 1,
-                                      theme: theme,
-                                      colorScheme: colorScheme,
-                                    );
-                                  }),
-                                ],
-                              ],
-                            ),
+                          Checkbox(
+                            value: isSelected,
+                            onChanged: _isTesting
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      if (value == true) {
+                                        _selectedSourceIds.add(source.id);
+                                      } else {
+                                        _selectedSourceIds.remove(source.id);
+                                      }
+                                    });
+                                  },
                           ),
+                          const SizedBox(width: 8),
+                          SmartImage(
+                            imageUrl: source.iconUrl ?? '',
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            errorWidget: (context, url, error) =>
+                                const Icon(Icons.extension, size: 36),
+                          ),
+                        ],
+                      ),
+                      titleWidget: Text(
+                        source.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitleWidget: Row(
+                        children: [
+                          Text(source.id, style: theme.textTheme.bodySmall),
+                          if (result != null) ...[
+                            Text(' • ', style: theme.textTheme.bodySmall),
+                            Text(
+                              result.status == TestStatus.passed
+                                  ? 'Passed (${result.totalLatency.inMilliseconds}ms)'
+                                  : (result.status == TestStatus.running
+                                        ? 'Running...'
+                                        : (result.status == TestStatus.failed
+                                              ? 'Failed'
+                                              : 'Pending')),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: _getStatusColor(
+                                  result.status,
+                                  colorScheme,
+                                ),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      bodyBuilder: (context) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (result == null)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text('No test run yet.'),
+                            )
+                          else ...[
+                            const SizedBox(height: 4),
+                            ...List.generate(result.steps.length, (index) {
+                              final step = result.steps[index];
+                              final previousStep = index > 0
+                                  ? result.steps[index - 1]
+                                  : null;
+                              return _buildTimelineStep(
+                                title: step.name,
+                                status: step.status,
+                                previousStatus: previousStep?.status,
+                                latency: step.latency,
+                                error: step.error,
+                                detail: step.detail,
+                                isFirst: index == 0,
+                                isLast: index == result.steps.length - 1,
+                                theme: theme,
+                                colorScheme: colorScheme,
+                              );
+                            }),
+                          ],
                         ],
                       ),
                     );

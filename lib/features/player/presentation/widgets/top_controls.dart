@@ -15,6 +15,7 @@ import 'package:shonenx/features/settings/presentation/widgets/subtitle_translat
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 
 class TopControls extends ConsumerWidget {
   final bool showControls;
@@ -458,11 +459,15 @@ class TopControls extends ConsumerWidget {
               ],
             ),
             if (hasEngineSettings)
-              Theme(
-                data: theme.copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 10),
-                  title: Text(
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: AppExpandable(
+                  flat: true,
+                  headerPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  titleWidget: Text(
                     'ADVANCED ENGINE',
                     style: TextStyle(
                       fontSize: 12,
@@ -471,7 +476,7 @@ class TopControls extends ConsumerWidget {
                       color: theme.colorScheme.primary,
                     ),
                   ),
-                  children: [engineSettingsView],
+                  child: engineSettingsView,
                 ),
               ),
             if (isCompact &&

@@ -1,496 +1,21 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
-import 'package:shonenx/features/settings/presentation/source_settings_sheet.dart';
-import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
-import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
-import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/models/source_setting.dart';
-import 'package:shonenx/source_engine/providers/media_source.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 import 'extension_beginner_sheet.dart';
+import 'extension_section.dart';
+import 'extension_tile.dart';
 import 'runtime_setup_sheet.dart';
-
-class _LangHeaderTile extends StatelessWidget {
-  final String lang;
-  final int count;
-  final bool isExpanded;
-  final VoidCallback onTap;
-
-  const _LangHeaderTile(this.lang, this.count, this.isExpanded, this.onTap);
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return ListTile(
-      title: Text(
-        lang,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: cs.primary,
-        ),
-      ),
-      subtitle: Text(
-        '$count extensions',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: cs.onSurfaceVariant.withValues(alpha: 0.8),
-        ),
-      ),
-      trailing: AnimatedRotation(
-        turns: isExpanded ? 0.5 : 0.0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOutCubic,
-        child: Icon(Icons.expand_more, color: cs.onSurfaceVariant),
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
-class _SourceSettingsButton extends ConsumerWidget {
-  final SourceInfo sourceInfo;
-  final fw.MediaType type;
-  final double iconSize;
-
-  const _SourceSettingsButton({
-    required this.sourceInfo,
-    required this.type,
-    this.iconSize = 20,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isWatchType =
-        type == fw.MediaType.anime || type == fw.MediaType.video;
-    final sourceImpl = isWatchType
-        ? ref.read(animeSourceProvider(sourceInfo)) as MediaSource
-        : ref.read(mangaSourceProvider(sourceInfo)) as MediaSource;
-
-    return FutureBuilder<List<SourceSetting>>(
-      future: sourceImpl.getSettingsSchema(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return AppIconButton(
-          icon: Icon(Icons.settings_outlined, size: iconSize),
-          tooltip: 'Source Settings',
-          size: iconSize <= 16 ? 32 : 38,
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => SourceSettingsSheet(
-                source: sourceInfo,
-                schema: snapshot.data!,
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _GroupHeaderTile extends ConsumerWidget {
-  final String name;
-  final List<UnifiedSource> groupSources;
-  final bool isExpanded;
-  final VoidCallback onTap;
-  final bool isInstalled;
-  final fw.MediaType type;
-
-  const _GroupHeaderTile({
-    required this.name,
-    required this.groupSources,
-    required this.isExpanded,
-    required this.onTap,
-    required this.isInstalled,
-    required this.type,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isGroupProcessing = ref
-        .watch(extensionsControllerProvider)
-        .contains(name);
-    final isNsfw = groupSources.any((s) => s.effectiveNsfw);
-    final controller = ref.read(extensionsControllerProvider.notifier);
-    final availableList = switch (type) {
-      fw.MediaType.anime || fw.MediaType.video =>
-        ref.watch(availableVideoAndAnimeSourcesProvider).value,
-      fw.MediaType.manga => ref.watch(availableMangaSourcesProvider).value,
-      fw.MediaType.novel => ref.watch(availableNovelSourcesProvider).value,
-    };
-
-    return SettingsCustomTile(
-      padding: EdgeInsets.zero,
-      color: isNsfw ? Colors.red.withValues(alpha: 0.05) : null,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-            leading: SmartImage(
-              imageUrl: groupSources.first.iconUrl ?? '',
-              width: 40,
-              height: 40,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => const Icon(Icons.extension, size: 40),
-            ),
-            title: Text(
-              name,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-            subtitle: Text(
-              isNsfw
-                  ? '18+ • ${groupSources.length} variants'
-                  : '${groupSources.length} variants',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: isNsfw
-                    ? Colors.red.shade400
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                fontWeight: isNsfw ? FontWeight.w600 : null,
-              ),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isInstalled && isGroupProcessing)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: AppProgressIndicator(
-                        type: AppProgressType.circular,
-                        strokeWidth: 2,
-                      ),
-                    ),
-                  )
-                else if (isInstalled) ...[
-                  if (groupSources.any((s) => s.hasUpdate))
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: AppButton(
-                        label: 'Update',
-                        icon: Icons.arrow_upward_rounded,
-                        variant: AppButtonVariant.tonal,
-                        size: AppButtonSize.small,
-                        onPressed: () =>
-                            controller.updateVariantGroup(context, name, type),
-                      ),
-                    ),
-                  AppIconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Uninstall all variants',
-                    size: 38,
-                    onPressed: () => controller.uninstallVariantGroup(
-                      context,
-                      name,
-                      groupSources,
-                      type,
-                    ),
-                  ),
-                ] else ...[
-                  if (isGroupProcessing)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: AppProgressIndicator(
-                          type: AppProgressType.circular,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: AppButton(
-                        label: 'Install All',
-                        icon: Icons.download_rounded,
-                        variant: AppButtonVariant.tonal,
-                        size: AppButtonSize.small,
-                        onPressed: () => controller.installVariantGroup(
-                          context,
-                          name,
-                          groupSources,
-                        ),
-                      ),
-                    ),
-                ],
-                AnimatedRotation(
-                  turns: isExpanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOutCubic,
-                  child: Icon(
-                    Icons.expand_more,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            onTap: onTap,
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.fastOutSlowIn,
-            alignment: Alignment.topCenter,
-            child: isExpanded
-                ? Padding(
-                    padding: const EdgeInsets.only(
-                      left: 24,
-                      right: 10,
-                      top: 2,
-                      bottom: 10,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.only(left: 10),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: theme.colorScheme.primary.withValues(
-                              alpha: 0.4,
-                            ),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: groupSources.map((source) {
-                          return _buildVariantSubItem(
-                            context,
-                            source,
-                            controller,
-                            availableList,
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVariantSubItem(
-    BuildContext context,
-    UnifiedSource source,
-    ExtensionsController controller,
-    List<SourceInfo>? availableList,
-  ) {
-    final theme = Theme.of(context);
-    final isDefault = controller.isDefaultSource(source, type, availableList);
-    final langStr =
-        (source.lang ??
-                (source.sourceInfo?.type == SourceType.inbuilt
-                    ? 'inbuilt'
-                    : 'all'))
-            .toUpperCase();
-    final versionStr = source.version ?? source.versionLast;
-
-    final engineStr = source.isInbuilt
-        ? 'INBUILT'
-        : (source.bridgeSource != null
-              ? ExtensionAdapter.engineDisplayName(
-                  source.bridgeSource!.engineId,
-                ).toUpperCase()
-              : null);
-
-    final infoParts = [langStr];
-    if (versionStr != null && versionStr.isNotEmpty) {
-      infoParts.add(
-        source.hasUpdate &&
-                source.versionLast != null &&
-                source.version != null &&
-                source.version != source.versionLast
-            ? 'v${source.version} → v${source.versionLast}'
-            : 'v$versionStr',
-      );
-    }
-    if (engineStr != null) {
-      infoParts.add(engineStr);
-    }
-    final titleText = infoParts.join(' • ');
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDefault
-            ? theme.colorScheme.primaryContainer
-            : (isInstalled
-                  ? theme.colorScheme.secondaryContainer
-                  : Colors.transparent),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: (isDefault || isInstalled)
-              ? Colors.transparent
-              : theme.colorScheme.outlineVariant,
-          width: 1.0,
-        ),
-      ),
-      padding: const EdgeInsets.only(left: 12, right: 4, top: 4, bottom: 4),
-      child: IconTheme(
-        data: IconThemeData(
-          color: isDefault
-              ? theme.colorScheme.onPrimaryContainer
-              : (isInstalled
-                    ? theme.colorScheme.onSecondaryContainer.withValues(
-                        alpha: 0.8,
-                      )
-                    : theme.colorScheme.primary),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              titleText,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isInstalled ? FontWeight.w600 : FontWeight.w500,
-                color: isDefault
-                    ? theme.colorScheme.onPrimaryContainer
-                    : (isInstalled
-                          ? theme.colorScheme.onSecondaryContainer
-                          : theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (isInstalled && source.sourceInfo != null) ...[
-              AppIconButton(
-                icon: Icon(
-                  isDefault ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                  size: 16,
-                ),
-                tooltip: isDefault
-                    ? 'Pinned as Default Source'
-                    : 'Pin as Default Source',
-                size: 32,
-                onPressed: () => controller.setDefaultSource(source, type),
-              ),
-              _SourceSettingsButton(
-                sourceInfo: source.sourceInfo!,
-                type: type,
-                iconSize: 16,
-              ),
-            ] else if (!isInstalled) ...[
-              Consumer(
-                builder: (context, ref, _) {
-                  final isProcessing = ref
-                      .watch(extensionsControllerProvider)
-                      .contains(source.id);
-                  return isProcessing
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 6),
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: AppProgressIndicator(
-                              type: AppProgressType.circular,
-                              strokeWidth: 2,
-                            ),
-                          ),
-                        )
-                      : AppIconButton(
-                          icon: const Icon(Icons.download_rounded, size: 18),
-                          tooltip: 'Install',
-                          size: 32,
-                          onPressed: () {
-                            if (Platform.isAndroid &&
-                                source.bridgeSource?.engineId == 'aniyomi') {
-                              showInstallMethodSheet(
-                                context,
-                                source,
-                                controller,
-                              );
-                            } else {
-                              controller.installSource(context, source);
-                            }
-                          },
-                        );
-                },
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _UpdatesHeaderTile extends ConsumerWidget {
-  final List<UnifiedSource> outdatedSources;
-  final bool isExpanded;
-  final VoidCallback onTap;
-
-  const _UpdatesHeaderTile(this.outdatedSources, this.isExpanded, this.onTap);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListTile(
-      title: Row(
-        children: [
-          Icon(
-            Icons.system_update_rounded,
-            color: Theme.of(context).colorScheme.primary,
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Updates (${outdatedSources.length})',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-          AppButton(
-            label: 'Update All',
-            icon: Icons.update_rounded,
-            variant: AppButtonVariant.text,
-            size: AppButtonSize.small,
-            onPressed: () => ref
-                .read(extensionsControllerProvider.notifier)
-                .updateAllSources(context),
-          ),
-        ],
-      ),
-      trailing: Icon(isExpanded ? Icons.expand_less : Icons.expand_more),
-      onTap: onTap,
-    );
-  }
-}
 
 class SourcesTab extends ConsumerStatefulWidget {
   final String engineFilter;
@@ -550,18 +75,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final animeSources = ref.watch(availableAnimeSourcesProvider).value ?? [];
-    final mangaSources = ref.watch(availableMangaSourcesProvider).value ?? [];
-    final novelSources = ref.watch(availableNovelSourcesProvider).value ?? [];
-    final videoSources = ref.watch(availableVideoSourcesProvider).value ?? [];
+    final animeSources = ref.watch(installedAnimeSourcesProvider).value ?? [];
+    final mangaSources = ref.watch(installedMangaSourcesProvider).value ?? [];
+    final novelSources = ref.watch(installedNovelSourcesProvider).value ?? [];
+    final videoSources = ref.watch(installedVideoSourcesProvider).value ?? [];
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
 
     if (widget.isInstalled) {
       final sourcesAsync = switch (widget.type) {
         fw.MediaType.anime || fw.MediaType.video =>
-          ref.watch(availableVideoAndAnimeSourcesProvider),
-        fw.MediaType.manga => ref.watch(availableMangaSourcesProvider),
-        fw.MediaType.novel => ref.watch(availableNovelSourcesProvider),
+          ref.watch(installedVideoAndAnimeSourcesProvider),
+        fw.MediaType.manga => ref.watch(installedMangaSourcesProvider),
+        fw.MediaType.novel => ref.watch(installedNovelSourcesProvider),
       };
 
       return sourcesAsync.when(
@@ -773,18 +298,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       outdatedGroups.putIfAbsent(s.name, () => []).add(s);
     }
 
-    final sectionWidgets = <Widget>[];
-
-    if (widget.isInstalled && outdatedSources.isNotEmpty) {
-      sectionWidgets.add(
+    final sectionWidgets = <Widget>[
+      if (widget.isInstalled && outdatedSources.isNotEmpty)
         _buildUpdatesSection(context, outdatedSources, outdatedGroups),
-      );
-    }
-
-    for (final lang in sortedLangs) {
-      final nameGroups = groupedByLang[lang]!;
-      sectionWidgets.add(_buildLanguageSection(context, lang, nameGroups));
-    }
+      for (final lang in sortedLangs)
+        _buildLanguageSection(lang, groupedByLang[lang]!),
+    ];
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -811,378 +330,86 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     List<UnifiedSource> outdatedSources,
     Map<String, List<UnifiedSource>> outdatedGroups,
   ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return ExtensionSection(
+      title: 'Updates',
+      count: outdatedSources.length,
+      icon: Icons.system_update_rounded,
+      expanded: _isUpdatesExpanded,
+      onExpansionChanged: (val) => setState(() => _isUpdatesExpanded = val),
+      trailing: AppButton(
+        label: 'Update All',
+        icon: Icons.update_rounded,
+        variant: AppButtonVariant.text,
+        size: AppButtonSize.small,
+        onPressed: () => ref
+            .read(extensionsControllerProvider.notifier)
+            .updateAllSources(context),
+      ),
       children: [
-        _UpdatesHeaderTile(outdatedSources, _isUpdatesExpanded, () {
-          setState(() {
-            _isUpdatesExpanded = !_isUpdatesExpanded;
-          });
-        }),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.fastOutSlowIn,
-          alignment: Alignment.topCenter,
-          child: _isUpdatesExpanded
-              ? SettingsGroup(
-                  padding: EdgeInsets.zero,
-                  children: outdatedGroups.keys.map((name) {
-                    final groupSources = outdatedGroups[name]!;
-                    if (groupSources.length == 1) {
-                      return _buildItem(context, groupSources.first, false);
-                    }
-                    final groupKey = '__UPDATE_GROUP__$name';
-                    final isGroupExpanded = _expandedGroups.contains(groupKey);
-                    return _GroupHeaderTile(
-                      name: name,
-                      groupSources: groupSources,
-                      isExpanded: isGroupExpanded,
-                      onTap: () {
-                        setState(() {
-                          if (isGroupExpanded) {
-                            _expandedGroups.remove(groupKey);
-                          } else {
-                            _expandedGroups.add(groupKey);
-                          }
-                        });
-                      },
-                      isInstalled: widget.isInstalled,
-                      type: widget.type,
-                    );
-                  }).toList(),
-                )
-              : const SizedBox.shrink(),
-        ),
+        for (final entry in outdatedGroups.entries)
+          _buildSourceEntry(
+            '__UPDATE_GROUP__${entry.key}',
+            entry.key,
+            entry.value,
+          ),
       ],
     );
   }
 
   Widget _buildLanguageSection(
-    BuildContext context,
     String lang,
     Map<String, List<UnifiedSource>> nameGroups,
   ) {
     final isLangExpanded = _expandedLangs.contains(lang);
-    final sortedNames = nameGroups.keys.toList();
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return ExtensionSection(
+      title: lang,
+      count: nameGroups.length,
+      expanded: isLangExpanded,
+      onExpansionChanged: (val) {
+        setState(() {
+          if (val) {
+            _expandedLangs.add(lang);
+          } else {
+            _expandedLangs.remove(lang);
+          }
+        });
+      },
       children: [
-        _LangHeaderTile(lang, nameGroups.length, isLangExpanded, () {
-          setState(() {
-            if (isLangExpanded) {
-              _expandedLangs.remove(lang);
-            } else {
-              _expandedLangs.add(lang);
-            }
-          });
-        }),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.fastOutSlowIn,
-          alignment: Alignment.topCenter,
-          child: isLangExpanded
-              ? SettingsGroup(
-                  padding: EdgeInsets.zero,
-                  children: sortedNames.map((name) {
-                    final groupSources = nameGroups[name]!;
-                    if (groupSources.length == 1) {
-                      return _buildItem(context, groupSources.first, false);
-                    }
-                    final groupKey = '${lang}_$name';
-                    final isGroupExpanded = _expandedGroups.contains(groupKey);
-                    return _GroupHeaderTile(
-                      name: name,
-                      groupSources: groupSources,
-                      isExpanded: isGroupExpanded,
-                      onTap: () {
-                        setState(() {
-                          if (isGroupExpanded) {
-                            _expandedGroups.remove(groupKey);
-                          } else {
-                            _expandedGroups.add(groupKey);
-                          }
-                        });
-                      },
-                      isInstalled: widget.isInstalled,
-                      type: widget.type,
-                    );
-                  }).toList(),
-                )
-              : const SizedBox.shrink(),
-        ),
+        for (final entry in nameGroups.entries)
+          _buildSourceEntry('${lang}_${entry.key}', entry.key, entry.value),
       ],
     );
   }
 
-  Widget _buildItem(
-    BuildContext context,
-    UnifiedSource source,
-    bool isSubItem,
+  Widget _buildSourceEntry(
+    String groupKey,
+    String name,
+    List<UnifiedSource> groupSources,
   ) {
-    final isProcessing = ref
-        .watch(extensionsControllerProvider)
-        .contains(source.id);
-    final controller = ref.read(extensionsControllerProvider.notifier);
-    final versionStr = source.version ?? source.versionLast;
-
-    final engineStr = source.isInbuilt
-        ? 'INBUILT'
-        : (source.bridgeSource != null
-              ? ExtensionAdapter.engineDisplayName(
-                  source.bridgeSource!.engineId,
-                ).toUpperCase()
-              : null);
-
-    final subtitleParts = <String>[];
-    if (source.effectiveNsfw) subtitleParts.add('18+');
-    if (source.lang != null &&
-        source.lang!.toLowerCase() != 'all' &&
-        source.lang!.toLowerCase() != 'multi') {
-      subtitleParts.add(source.lang!.toUpperCase());
+    if (groupSources.length == 1) {
+      return ExtensionTile(
+        source: groupSources.first,
+        type: widget.type,
+        isInstalled: widget.isInstalled,
+      );
     }
-    if (source.hasUpdate &&
-        source.versionLast != null &&
-        source.version != null &&
-        source.version != source.versionLast) {
-      subtitleParts.add('v${source.version} → v${source.versionLast}');
-    } else if (versionStr != null && versionStr.isNotEmpty) {
-      subtitleParts.add('v$versionStr');
-    }
-    if (engineStr != null) {
-      subtitleParts.add(engineStr);
-    }
-    final subtitleText = subtitleParts.isNotEmpty
-        ? subtitleParts.join(' • ')
-        : null;
 
-    return SettingsActionTile(
-      title: isSubItem
-          ? (source.lang ??
-                    (source.sourceInfo?.type == SourceType.inbuilt
-                        ? 'inbuilt'
-                        : 'all'))
-                .toUpperCase()
-          : source.name,
-      subtitle: subtitleText,
-      subtitleMaxLines: 1,
-      subtitleOverflow: TextOverflow.ellipsis,
-      tileColor: source.isInbuilt
-          ? Theme.of(context).colorScheme.secondaryContainer
-          : (source.effectiveNsfw ? Colors.red.withValues(alpha: 0.06) : null),
-      foregroundColor: source.isInbuilt
-          ? Theme.of(context).colorScheme.onSecondaryContainer
-          : null,
-      leading: isSubItem
-          ? const SizedBox(width: 40)
-          : SmartImage(
-              imageUrl: source.iconUrl ?? '',
-              width: 40,
-              height: 40,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) =>
-                  const Icon(Icons.extension, size: 40),
-            ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.isInstalled && source.sourceInfo != null) ...[
-            Builder(
-              builder: (context) {
-                final availableList = switch (widget.type) {
-                  fw.MediaType.anime || fw.MediaType.video =>
-                    ref.watch(availableVideoAndAnimeSourcesProvider).value,
-                  fw.MediaType.manga =>
-                    ref.watch(availableMangaSourcesProvider).value,
-                  fw.MediaType.novel =>
-                    ref.watch(availableNovelSourcesProvider).value,
-                };
-                final isDefault = controller.isDefaultSource(
-                  source,
-                  widget.type,
-                  availableList,
-                );
-
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isDefault)
-                      Container(
-                        margin: const EdgeInsets.only(right: 4),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'DEFAULT',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        ),
-                      ),
-                    AppIconButton(
-                      icon: Icon(
-                        isDefault
-                            ? Icons.push_pin_rounded
-                            : Icons.push_pin_outlined,
-                        size: 20,
-                        color: isDefault
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.6),
-                      ),
-                      tooltip: isDefault
-                          ? 'Pinned as Default Source'
-                          : 'Pin as Default Source',
-                      size: 36,
-                      onPressed: () =>
-                          controller.setDefaultSource(source, widget.type),
-                    ),
-                  ],
-                );
-              },
-            ),
-            _SourceSettingsButton(
-              sourceInfo: source.sourceInfo!,
-              type: widget.type,
-            ),
-            if (source.isInbuilt)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'INBUILT',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                ),
-              )
-            else if (isProcessing)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: AppProgressIndicator(
-                    type: AppProgressType.circular,
-                    strokeWidth: 2,
-                  ),
-                ),
-              )
-            else ...[
-              if (source.hasUpdate)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: AppButton(
-                    label: 'Update',
-                    icon: Icons.arrow_upward_rounded,
-                    variant: AppButtonVariant.tonal,
-                    size: AppButtonSize.small,
-                    onPressed: () =>
-                        controller.updateSource(context, source, widget.type),
-                  ),
-                ),
-              if (!isSubItem)
-                AppIconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Uninstall ${source.name}',
-                  size: 38,
-                  onPressed: () =>
-                      controller.uninstallSource(context, source, widget.type),
-                ),
-            ],
-          ] else if (!widget.isInstalled) ...[
-            isProcessing
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: AppProgressIndicator(
-                        type: AppProgressType.circular,
-                        strokeWidth: 2,
-                      ),
-                    ),
-                  )
-                : AppButton(
-                    label: 'Install',
-                    icon: Icons.download_rounded,
-                    variant: AppButtonVariant.tonal,
-                    size: AppButtonSize.small,
-                    onPressed: () {
-                      if (Platform.isAndroid &&
-                          source.bridgeSource?.engineId == 'aniyomi') {
-                        showInstallMethodSheet(context, source, controller);
-                      } else {
-                        controller.installSource(context, source);
-                      }
-                    },
-                  ),
-          ],
-        ],
-      ),
+    return ExtensionGroupTile(
+      name: name,
+      groupSources: groupSources,
+      isExpanded: _expandedGroups.contains(groupKey),
+      onTap: () {
+        setState(() {
+          if (_expandedGroups.contains(groupKey)) {
+            _expandedGroups.remove(groupKey);
+          } else {
+            _expandedGroups.add(groupKey);
+          }
+        });
+      },
+      isInstalled: widget.isInstalled,
+      type: widget.type,
     );
   }
-}
-
-void showInstallMethodSheet(
-  BuildContext context,
-  UnifiedSource source,
-  ExtensionsController controller,
-) {
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    builder: (context) {
-      return AppBottomSheet(
-        title: 'Install ${source.name}',
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'How would you like to install this extension?',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            SettingsGroup(
-              padding: EdgeInsets.zero,
-              children: [
-                SettingsActionTile(
-                  icon: Icons.apps_rounded,
-                  title: 'App (Normal)',
-                  subtitle: 'Installs as a standard Android app.',
-                  onTap: () {
-                    Navigator.pop(context);
-                    controller.installSource(context, source);
-                  },
-                ),
-                SettingsActionTile(
-                  icon: Icons.security_rounded,
-                  title: 'Private / Internal',
-                  subtitle:
-                      'Installs internally. Does not show up in device settings or launcher.',
-                  onTap: () {
-                    Navigator.pop(context);
-                    controller.installSource(context, source);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    },
-  );
 }

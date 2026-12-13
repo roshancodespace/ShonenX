@@ -23,6 +23,7 @@ import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -1359,64 +1360,45 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
         ? 'chapters'
         : 'episodes';
 
-    return AppCardSurface(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Theme(
-          data: theme.copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            key: _itemKey(item),
-            leading: Icon(
-              item.mediaType == OfflineMediaType.manga
-                  ? Icons.menu_book_rounded
-                  : Icons.folder_open_rounded,
-              color: colors.primary,
-              size: 26,
+    return AppExpandable(
+      key: _itemKey(item),
+      leading: Icon(
+        item.mediaType == OfflineMediaType.manga
+            ? Icons.menu_book_rounded
+            : Icons.folder_open_rounded,
+        color: colors.primary,
+        size: 26,
+      ),
+      title: item.name,
+      subtitle: '${item.files.length} $unit · $size MB',
+      footer: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: AppButton(
+            label: 'Delete Folder',
+            icon: Icons.delete_outline_rounded,
+            variant: AppButtonVariant.destructive,
+            size: AppButtonSize.small,
+            onPressed: () => _confirmDelete(
+              item,
+              title: 'Delete Folder?',
+              message:
+                  'This will permanently remove the folder ${item.name} and all of its files.',
             ),
-            title: Text(
-              item.name,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              '${item.files.length} $unit · $size MB',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            childrenPadding: const EdgeInsets.only(left: 12),
-            children: [
-              for (final file in item.files)
-                _buildFileTile(
-                  context,
-                  file,
-                  theme,
-                  colors,
-                  siblings: item.files,
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 12, 12),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: AppButton(
-                    label: 'Delete Folder',
-                    icon: Icons.delete_outline_rounded,
-                    variant: AppButtonVariant.destructive,
-                    size: AppButtonSize.small,
-                    onPressed: () => _confirmDelete(
-                      item,
-                      title: 'Delete Folder?',
-                      message:
-                          'This will permanently remove the folder ${item.name} and all of its files.',
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),
+      children: [
+        for (final file in item.files)
+          _buildFileTile(
+            context,
+            file,
+            theme,
+            colors,
+            siblings: item.files,
+          ),
+      ],
     );
   }
 

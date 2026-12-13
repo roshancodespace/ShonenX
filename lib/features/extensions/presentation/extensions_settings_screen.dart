@@ -206,10 +206,10 @@ class _ExtensionsSettingsScreenState
   }
 
   PreferredSizeWidget _buildBarBottom() {
-    final animeSources = ref.watch(availableAnimeSourcesProvider).value ?? [];
-    final mangaSources = ref.watch(availableMangaSourcesProvider).value ?? [];
-    final novelSources = ref.watch(availableNovelSourcesProvider).value ?? [];
-    final videoSources = ref.watch(availableVideoSourcesProvider).value ?? [];
+    final animeSources = ref.watch(installedAnimeSourcesProvider).value ?? [];
+    final mangaSources = ref.watch(installedMangaSourcesProvider).value ?? [];
+    final novelSources = ref.watch(installedNovelSourcesProvider).value ?? [];
+    final videoSources = ref.watch(installedVideoSourcesProvider).value ?? [];
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
 
     final installedCount = ExtensionsService.getSourcesTabCount(

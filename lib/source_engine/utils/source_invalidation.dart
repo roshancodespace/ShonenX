@@ -5,6 +5,11 @@ extension SourceInvalidation on Ref {
   void invalidateAllSources() {
     read(extensionCatalogVersionProvider.notifier).bump();
     invalidate(extensionManagerProvider);
+    invalidate(installedAnimeSourcesProvider);
+    invalidate(installedMangaSourcesProvider);
+    invalidate(installedNovelSourcesProvider);
+    invalidate(installedVideoSourcesProvider);
+    invalidate(installedVideoAndAnimeSourcesProvider);
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);
     invalidate(availableNovelSourcesProvider);
@@ -18,6 +23,11 @@ extension WidgetSourceInvalidation on WidgetRef {
   void invalidateAllSources() {
     read(extensionCatalogVersionProvider.notifier).bump();
     invalidate(extensionManagerProvider);
+    invalidate(installedAnimeSourcesProvider);
+    invalidate(installedMangaSourcesProvider);
+    invalidate(installedNovelSourcesProvider);
+    invalidate(installedVideoSourcesProvider);
+    invalidate(installedVideoAndAnimeSourcesProvider);
     invalidate(availableAnimeSourcesProvider);
     invalidate(availableMangaSourcesProvider);
     invalidate(availableNovelSourcesProvider);

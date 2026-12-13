@@ -12,6 +12,7 @@ import 'package:shonenx/shared/widgets/app_slider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 const _compactBreakpoint = 400.0;
 const _narrowTileWidth = 360.0;
@@ -226,16 +227,27 @@ class _TileState extends ConsumerState<_Tile> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final cardScope = AppCardScope.maybeOf(context);
     final style =
         _SettingsStyleScope.maybeOf(context) ??
+        cardScope?.style ??
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
+    final hasGroupPosition =
+        context.dependOnInheritedWidgetOfExactType<_GroupPosition>() != null;
     final customRadius = _GroupPosition.customRadiusOf(context);
     final radius = isClassic
         ? BorderRadius.circular(10)
         : (_pressed
               ? BorderRadius.circular(_outerRadius)
-              : (customRadius ?? _GroupPosition.of(context).radius));
+              : (customRadius ??
+                    (hasGroupPosition
+                        ? _GroupPosition.of(context).radius
+                        : (cardScope?.position.radiusFor(
+                                outer: cardScope.outerRadius,
+                                inner: cardScope.innerRadius,
+                              ) ??
+                              BorderRadius.circular(_outerRadius)))));
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);

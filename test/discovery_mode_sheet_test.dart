@@ -96,4 +96,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DiscoveryModeSheet), findsNothing);
   });
+
+  testWidgets('Multi-language package groups expand and toggle variants cleanly', (
+    tester,
+  ) async {
+    const pkgAll = SourceInfo(
+      id: 'fx_all',
+      name: 'Manga18fx',
+      type: SourceType.extension,
+      mediaType: MediaType.MANGA,
+      lang: 'all',
+      pkgName: 'eu.kanade.tachiyomi.extension.all.manga18fx',
+      engineId: 'aniyomi',
+      baseUrl: 'https://manga18fx.com',
+    );
+    const pkgEn = SourceInfo(
+      id: 'fx_en',
+      name: 'Manga18fx',
+      type: SourceType.extension,
+      mediaType: MediaType.MANGA,
+      lang: 'en',
+      pkgName: 'eu.kanade.tachiyomi.extension.all.manga18fx',
+      engineId: 'aniyomi',
+      baseUrl: 'https://manga18fx.com',
+    );
+    SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        availableAnimeSourcesProvider.overrideWith((ref) async => []),
+        availableMangaSourcesProvider.overrideWith((ref) async => [pkgAll, pkgEn]),
+        availableNovelSourcesProvider.overrideWith((ref) async => []),
+        availableVideoSourcesProvider.overrideWith((ref) async => []),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => DiscoveryModeSheet.show(context),
+                child: const Text('Open discovery mode'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open discovery mode'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Manga sources'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Manga18fx'), findsOneWidget);
+    expect(find.text('Aniyomi • 2 languages'), findsOneWidget);
+
+    await tester.tap(find.text('Manga18fx'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ALL'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('manga18fx.com'), findsNWidgets(2));
+
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+
+    expect(preferences.getStringList('discovery_active_sources'), ['fx_en']);
+    expect(find.text('1/2'), findsNWidgets(2));
+  });
 }

@@ -82,6 +82,10 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
       mediaType: MediaType.ANIME,
       iconUrl: ext.iconUrl,
       baseUrl: ext.baseUrl,
+      pkgName:
+          ext.metadata['pkgName']?.toString() ??
+          ext.metadata['jarName']?.toString(),
+      engineId: ext.engineId,
     ),
     source: ext,
     session: service.framework.openSession(ext),
@@ -130,6 +134,10 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
           : MediaType.MANGA,
       iconUrl: ext.iconUrl,
       baseUrl: ext.baseUrl,
+      pkgName:
+          ext.metadata['pkgName']?.toString() ??
+          ext.metadata['jarName']?.toString(),
+      engineId: ext.engineId,
     ),
     source: ext,
     session: service.framework.openSession(ext),

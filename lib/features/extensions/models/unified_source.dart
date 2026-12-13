@@ -32,6 +32,16 @@ class UnifiedSource {
   bool get hasUpdate => bridgeSource?.hasUpdate ?? false;
   String? get version => bridgeSource?.version;
   String? get versionLast => bridgeSource?.latestVersion;
+  String? get pkgName =>
+      bridgeSource?.metadata['pkgName']?.toString() ??
+      bridgeSource?.metadata['jarName']?.toString() ??
+      sourceInfo?.pkgName;
+  String? get engineId => bridgeSource?.engineId ?? sourceInfo?.engineId;
+  String get extensionGroupKey {
+    if (isInbuilt) return 'inbuilt:$id';
+    final pkg = (pkgName != null && pkgName!.isNotEmpty) ? pkgName! : name;
+    return '${engineId ?? ''}:$pkg';
+  }
 
   bool get effectiveNsfw {
     if (isNsfw) return true;

@@ -19,6 +19,7 @@ import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -442,41 +443,35 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             for (final entry in groups.entries)
               if (entry.value.length > 1) ...[
                 const SizedBox(height: 8),
-                Theme(
-                  data: Theme.of(
-                    context,
-                  ).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    initiallyExpanded: entry.value.any(
-                      (sub) => activeSub == sub,
+                AppExpandable(
+                  initiallyExpanded: entry.value.any((sub) => activeSub == sub),
+                  titleWidget: Text(
+                    entry.key,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: entry.value.any((sub) => activeSub == sub)
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
                     ),
-                    title: Text(
-                      entry.key,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: entry.value.any((sub) => activeSub == sub)
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    childrenPadding: const EdgeInsets.only(left: 12, bottom: 4),
-                    children: [
-                      SelectionCardGroup(
-                        children: [
-                          for (int i = 0; i < entry.value.length; i++)
-                            _buildSubtitleTile(
-                              entry.value[i],
-                              activeSub == entry.value[i],
-                              title: _resolveSubtitleItemTitle(
-                                entry.value[i],
-                                i,
-                                entry.value,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
                   ),
+                  wrapChildrenInGroup: false,
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 10, 8),
+                  children: [
+                    SelectionCardGroup(
+                      children: [
+                        for (int i = 0; i < entry.value.length; i++)
+                          _buildSubtitleTile(
+                            entry.value[i],
+                            activeSub == entry.value[i],
+                            title: _resolveSubtitleItemTitle(
+                              entry.value[i],
+                              i,
+                              entry.value,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
           ],

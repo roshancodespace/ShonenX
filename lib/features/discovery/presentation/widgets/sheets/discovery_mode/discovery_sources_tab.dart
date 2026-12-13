@@ -1,14 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/widgets/app_collapsible_section.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
-import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+
+import 'discovery_source_tile.dart';
 
 class DiscoverySourcesTab extends ConsumerStatefulWidget {
   const DiscoverySourcesTab({super.key});
@@ -87,6 +88,18 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
   }
 }
 
+class _CategoryEntry {
+  final String title;
+  final IconData icon;
+  final List<SourceInfo> sources;
+
+  const _CategoryEntry({
+    required this.title,
+    required this.icon,
+    required this.sources,
+  });
+}
+
 class _SourceGroups extends StatelessWidget {
   const _SourceGroups({
     required this.sources,
@@ -100,38 +113,52 @@ class _SourceGroups extends StatelessWidget {
   final Set<String> activeIds;
   final ValueChanged<String> onToggle;
 
+  static (String, IconData) _categoryMeta(MediaType type) => switch (type) {
+    MediaType.ANIME => ('Anime sources', Icons.movie_outlined),
+    MediaType.MANGA => ('Manga sources', Icons.menu_book_outlined),
+    MediaType.NOVEL => ('Novel sources', Icons.auto_stories_outlined),
+    MediaType.TV || MediaType.MOVIE => ('Video sources', Icons.live_tv_outlined),
+  };
+
   @override
   Widget build(BuildContext context) {
     final search = query.toLowerCase();
-    final groups = <String, List<SourceInfo>>{};
+    final categories = <String, _CategoryEntry>{};
+
     for (final source in sources) {
-      if (!source.name.toLowerCase().contains(search)) continue;
-      final title = switch (source.mediaType) {
-        MediaType.ANIME => 'Anime sources',
-        MediaType.MANGA => 'Manga sources',
-        MediaType.NOVEL => 'Novel sources',
-        MediaType.TV || MediaType.MOVIE => 'Video sources',
-      };
-      (groups[title] ??= []).add(source);
+      final matchesSearch =
+          search.isEmpty ||
+          source.name.toLowerCase().contains(search) ||
+          (source.lang?.toLowerCase().contains(search) ?? false) ||
+          (source.engineId?.toLowerCase().contains(search) ?? false);
+      if (!matchesSearch) continue;
+
+      final (title, icon) = _categoryMeta(source.mediaType);
+      final entry = categories.putIfAbsent(
+        title,
+        () => _CategoryEntry(title: title, icon: icon, sources: []),
+      );
+      entry.sources.add(source);
     }
 
-    if (groups.isEmpty) {
+    if (categories.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text(
-          'No sources matching "$query"',
-          textAlign: TextAlign.center,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'No sources matching "$query"',
+          subtitle: 'Try searching by source name, language, or engine.',
         ),
       );
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final entry in groups.entries)
-          _SourceGroup(
-            key: ValueKey(entry.key),
-            title: entry.key,
-            sources: entry.value,
+        for (final entry in categories.values)
+          _SourceCategorySection(
+            key: ValueKey(entry.title),
+            entry: entry,
             forceExpanded: query.isNotEmpty,
             activeIds: activeIds,
             onToggle: onToggle,
@@ -141,73 +168,63 @@ class _SourceGroups extends StatelessWidget {
   }
 }
 
-class _SourceGroup extends StatefulWidget {
-  const _SourceGroup({
+class _SourceCategorySection extends StatefulWidget {
+  const _SourceCategorySection({
     super.key,
-    required this.title,
-    required this.sources,
+    required this.entry,
     required this.forceExpanded,
     required this.activeIds,
     required this.onToggle,
   });
 
-  final String title;
-  final List<SourceInfo> sources;
+  final _CategoryEntry entry;
   final bool forceExpanded;
   final Set<String> activeIds;
   final ValueChanged<String> onToggle;
 
   @override
-  State<_SourceGroup> createState() => _SourceGroupState();
+  State<_SourceCategorySection> createState() => _SourceCategorySectionState();
 }
 
-class _SourceGroupState extends State<_SourceGroup> {
+class _SourceCategorySectionState extends State<_SourceCategorySection> {
   bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final expanded = widget.forceExpanded || _expanded;
-    final activeCount = widget.sources
+    final packageGroups = groupSourcesByPackage(widget.entry.sources);
+    final activeCount = widget.entry.sources
         .where((source) => widget.activeIds.contains(source.id))
         .length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppCollapsibleSection(
+      title: widget.entry.title,
+      uppercaseTitle: false,
+      icon: widget.entry.icon,
+      countLabel: activeCount > 0
+          ? '$activeCount/${widget.entry.sources.length}'
+          : '${widget.entry.sources.length}',
+      highlightCount: activeCount > 0,
+      expanded: expanded,
+      onExpansionChanged: widget.forceExpanded
+          ? null
+          : (val) => setState(() => _expanded = val),
       children: [
-        Semantics(
-          expanded: expanded,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            title: Text(widget.title),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$activeCount/${widget.sources.length}'),
-                const SizedBox(width: 8),
-                Icon(expanded ? Icons.expand_less : Icons.expand_more),
-              ],
+        for (final group in packageGroups)
+          if (group.length == 1)
+            DiscoverySourceTile(
+              key: ValueKey(group.first.groupKey),
+              source: group.first,
+              isSelected: widget.activeIds.contains(group.first.id),
+              onTap: () => widget.onToggle(group.first.id),
+            )
+          else
+            DiscoveryPackageGroupTile(
+              key: ValueKey(group.first.groupKey),
+              variants: group,
+              activeIds: widget.activeIds,
+              onToggle: widget.onToggle,
             ),
-            onTap: widget.forceExpanded
-                ? null
-                : () => setState(() => _expanded = !_expanded),
-          ),
-        ),
-        if (expanded)
-          SelectionCardGroup(
-            children: [
-              for (final (index, source) in widget.sources.indexed)
-                SelectionCardTile(
-                  isSelected: widget.activeIds.contains(source.id),
-                  title: source.name,
-                  subtitle: source.type == SourceType.inbuilt
-                      ? 'Built-in source'
-                      : 'Extension',
-                  leading: SourceAvatarIcon(source: source, size: 28),
-                  showDivider: index < widget.sources.length - 1,
-                  onTap: () => widget.onToggle(source.id),
-                ),
-            ],
-          ),
       ],
     );
   }

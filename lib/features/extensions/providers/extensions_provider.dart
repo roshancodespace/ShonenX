@@ -125,7 +125,9 @@ class ExtensionsController extends Notifier<Set<String>> {
         if (service == null) return;
         state = {...state, name};
         try {
+          final seenPackages = <String>{};
           for (final s in groupSources) {
+            if (!seenPackages.add(s.extensionGroupKey)) continue;
             if (s.bridgeSource != null) {
               await service.framework.uninstall(s.bridgeSource!);
             }
@@ -222,7 +224,11 @@ class ExtensionsController extends Notifier<Set<String>> {
     if (service == null) return;
     state = {...state, name};
     try {
+      final seenPackages = <String>{};
       for (final s in service.installedSources.where((e) => e.name == name)) {
+        final pkgKey =
+            '${s.engineId}:${s.metadata['pkgName'] ?? s.metadata['jarName'] ?? s.id}';
+        if (!seenPackages.add(pkgKey)) continue;
         await service.framework.engines.require(s.engineId).update(s);
       }
       await service.refreshInstalledSources();
@@ -512,19 +518,33 @@ class ExtensionsService {
       final sources = extensionGroupedByName[name]!;
       var groupLang = 'All';
       if (sources.length > 1) {
-        final allVariant = sources
-            .where(
-              (s) =>
-                  s.lang?.toLowerCase() == 'all' ||
-                  s.lang?.toLowerCase() == 'multi',
-            )
-            .firstOrNull;
-        if (allVariant != null) groupLang = allVariant.lang!;
-        sources.removeWhere(
-          (s) =>
-              s.lang?.toLowerCase() == 'all' ||
-              s.lang?.toLowerCase() == 'multi',
-        );
+        sources.sort((a, b) {
+          int rank(String? lang) {
+            final l = (lang ?? '').toLowerCase();
+            if (l == 'all' || l == 'multi') return 0;
+            if (l == 'en' || l == 'english') return 1;
+            return 2;
+          }
+
+          final r = rank(a.lang).compareTo(rank(b.lang));
+          if (r != 0) return r;
+          return (a.lang ?? '').compareTo(b.lang ?? '');
+        });
+        final distinctLangs = sources
+            .map((s) => (s.lang ?? 'all').toLowerCase())
+            .toSet();
+        if (distinctLangs.length == 1) {
+          groupLang = sources.first.lang ?? 'All';
+        } else {
+          final allVariant = sources
+              .where(
+                (s) =>
+                    s.lang?.toLowerCase() == 'all' ||
+                    s.lang?.toLowerCase() == 'multi',
+              )
+              .firstOrNull;
+          groupLang = allVariant?.lang ?? 'All';
+        }
       } else {
         groupLang = sources.first.lang ?? 'All';
       }

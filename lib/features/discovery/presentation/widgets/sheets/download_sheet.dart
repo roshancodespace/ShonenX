@@ -28,6 +28,7 @@ import 'package:shonenx/shared/widgets/permission_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
@@ -876,48 +877,26 @@ class _ServerTile extends StatelessWidget {
         ? '${streams!.length} streams'
         : 'Tap to load streams';
 
-    return Material(
+    return AppExpandable(
       color: cs.surfaceContainerLow,
-      borderRadius: AppCardScope.radiusOf(context),
-      clipBehavior: Clip.antiAlias,
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-          childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          onExpansionChanged: (expanded) {
-            if (expanded) onExpand();
-          },
-          leading: CircleAvatar(
-            radius: 20,
-            backgroundColor: cs.secondaryContainer,
-            child: Icon(
-              Icons.play_circle_outline_rounded,
-              size: 20,
-              color: cs.onSecondaryContainer,
-            ),
-          ),
-          title: Text(
-            '${server.id.length <= 12 ? '[${server.id}] ' : ''}${server.name}',
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ServerTypeBadge(type: server.type),
-              const SizedBox(width: 8),
-            ],
-          ),
-          children: [_buildContent(context, cs)],
+      headerPadding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      bodyPadding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+      onExpansionChanged: (expanded) {
+        if (expanded) onExpand();
+      },
+      leading: CircleAvatar(
+        radius: 20,
+        backgroundColor: cs.secondaryContainer,
+        child: Icon(
+          Icons.play_circle_outline_rounded,
+          size: 20,
+          color: cs.onSecondaryContainer,
         ),
       ),
+      title: '${server.id.length <= 12 ? '[${server.id}] ' : ''}${server.name}',
+      subtitle: subtitle,
+      trailing: _ServerTypeBadge(type: server.type),
+      bodyBuilder: (context) => _buildContent(context, cs),
     );
   }
 

@@ -1,13 +1,16 @@
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/settings/presentation/source_settings_sheet.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 class SourceSelectorList extends ConsumerWidget {
@@ -45,20 +48,7 @@ class SourceSelectorList extends ConsumerWidget {
       );
     }
 
-    final Map<String, List<SourceInfo>> groupedSources = {};
-    for (final source in availableSources) {
-      groupedSources.putIfAbsent(source.name, () => []).add(source);
-    }
-
-    for (final name in groupedSources.keys) {
-      if (groupedSources[name]!.length > 1) {
-        groupedSources[name]!.removeWhere(
-          (s) => s.lang?.toLowerCase() == 'all',
-        );
-      }
-    }
-
-    final groupedNames = groupedSources.keys.toList();
+    final groupedList = groupSourcesByPackage(availableSources);
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -66,27 +56,44 @@ class SourceSelectorList extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SelectionCardGroup(
-            title: 'Available Sources',
-            subtitle:
-                'Select an extension for media playback and chapter reading.',
-            children: groupedNames.asMap().entries.map((entry) {
-              final groupIndex = entry.key;
-              final sourceName = entry.value;
-              final sources = groupedSources[sourceName]!;
-              final isLastGroup = groupIndex == groupedNames.length - 1;
-
-              return _SourceGroupCardTile(
-                key: ValueKey(sourceName),
-                sourceName: sourceName,
-                sources: sources,
-                currentSource: currentSource,
-                mediaType: mediaType,
-                isLastGroup: isLastGroup,
-                onSourceSelected: onSourceSelected,
-                onSettingsClosed: onSettingsClosed,
-              );
-            }).toList(),
+          AppCardGroup(
+            padding: EdgeInsets.zero,
+            dividerIndent: 52,
+            header: Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'AVAILABLE SOURCES',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: cs.primary,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Select an extension for media playback and chapter reading.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            children: [
+              for (final (index, sources) in groupedList.indexed)
+                _SourceGroupCardTile(
+                  key: ValueKey(sources.first.groupKey),
+                  sources: sources,
+                  currentSource: currentSource,
+                  mediaType: mediaType,
+                  isLastGroup: index == groupedList.length - 1,
+                  onSourceSelected: onSourceSelected,
+                  onSettingsClosed: onSettingsClosed,
+                ),
+            ],
           ),
           if (showDoneButton) ...[
             const SizedBox(height: 16),
@@ -113,8 +120,7 @@ class SourceSelectorList extends ConsumerWidget {
   }
 }
 
-class _SourceGroupCardTile extends ConsumerStatefulWidget {
-  final String sourceName;
+class _SourceGroupCardTile extends ConsumerWidget {
   final List<SourceInfo> sources;
   final SourceInfo? currentSource;
   final MediaType mediaType;
@@ -124,7 +130,6 @@ class _SourceGroupCardTile extends ConsumerStatefulWidget {
 
   const _SourceGroupCardTile({
     super.key,
-    required this.sourceName,
     required this.sources,
     required this.currentSource,
     required this.mediaType,
@@ -134,109 +139,128 @@ class _SourceGroupCardTile extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_SourceGroupCardTile> createState() =>
-      _SourceGroupCardTileState();
-}
-
-class _SourceGroupCardTileState extends ConsumerState<_SourceGroupCardTile> {
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
 
-    if (widget.sources.length == 1) {
+    if (sources.length == 1) {
       return _buildTile(
         context: context,
-        sourceInfo: widget.sources.first,
+        ref: ref,
+        sourceInfo: sources.first,
         isSubItem: false,
-        parentIconUrl: widget.sources.first.iconUrl,
-        showDivider: !widget.isLastGroup,
+        parentIconUrl: sources.first.iconUrl,
+        showDivider: !isLastGroup,
       );
     }
 
-    final hasSelectedVariant = widget.sources.any(
-      (s) => s.id == widget.currentSource?.id,
-    );
-    final defaultVariant = widget.sources.firstWhere((s) {
+    final hasSelectedVariant = sources.any((s) => s.id == currentSource?.id);
+    final defaultVariant = sources.firstWhere((s) {
       final l = s.lang?.toLowerCase();
       return l == 'en' || l == 'english';
-    }, orElse: () => widget.sources.first);
+    }, orElse: () => sources.first);
+    final activeVariant = hasSelectedVariant ? currentSource! : defaultVariant;
 
-    final activeVariant = hasSelectedVariant
-        ? widget.currentSource!
-        : defaultVariant;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return AppExpandable(
+      selected: hasSelectedVariant,
+      onHeaderTap: () => onSourceSelected(context, activeVariant),
+      expandTooltip: 'Expand languages',
+      collapseTooltip: 'Collapse languages',
+      leading: _buildIcon(
+        cs,
+        activeVariant.iconUrl?.isNotEmpty == true
+            ? activeVariant.iconUrl
+            : sources.first.iconUrl,
+        size: 24,
+      ),
+      title: activeVariant.name,
+      subtitle: '${sources.length} languages • ${activeVariant.displayLang}',
+      trailing: _buildSettingsButton(context, ref, activeVariant),
+      headerPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      childrenPadding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
       children: [
-        _buildTile(
-          context: context,
-          sourceInfo: activeVariant,
-          isSubItem: false,
-          parentIconUrl: widget.sources.first.iconUrl,
-          showDivider: _isExpanded || !widget.isLastGroup,
-          expandAction: IconButton(
-            icon: AnimatedRotation(
-              turns: _isExpanded ? 0.5 : 0.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOutCubic,
-              child: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: cs.onSurfaceVariant,
-                size: 20,
-              ),
-            ),
-            visualDensity: VisualDensity.compact,
-            tooltip: _isExpanded ? 'Collapse variants' : 'Expand variants',
-            onPressed: () {
-              setState(() {
-                _isExpanded = !_isExpanded;
-              });
-            },
+        for (final (vIdx, s) in sources.indexed)
+          _buildTile(
+            context: context,
+            ref: ref,
+            sourceInfo: s,
+            isSubItem: true,
+            parentIconUrl: sources.first.iconUrl,
+            showDivider: vIdx < sources.length - 1,
           ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.fastOutSlowIn,
-          alignment: Alignment.topCenter,
-          child: _isExpanded
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: widget.sources.asMap().entries.map((vEntry) {
-                    final vIdx = vEntry.key;
-                    final s = vEntry.value;
-                    final isLastVariant = vIdx == widget.sources.length - 1;
-
-                    return _buildTile(
-                      context: context,
-                      sourceInfo: s,
-                      isSubItem: true,
-                      parentIconUrl: widget.sources.first.iconUrl,
-                      showDivider: !widget.isLastGroup || !isLastVariant,
-                    );
-                  }).toList(),
-                )
-              : const SizedBox.shrink(),
-        ),
       ],
+    );
+  }
+
+  Widget _buildIcon(ColorScheme cs, String? iconUrl, {required double size}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: (iconUrl != null && iconUrl.isNotEmpty)
+          ? SmartImage(
+              imageUrl: iconUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => Icon(
+                Icons.extension_rounded,
+                size: size,
+                color: cs.onSurfaceVariant,
+              ),
+            )
+          : Icon(
+              Icons.extension_rounded,
+              size: size,
+              color: cs.onSurfaceVariant,
+            ),
+    );
+  }
+
+  Widget _buildSettingsButton(
+    BuildContext context,
+    WidgetRef ref,
+    SourceInfo sourceInfo,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final sourceImpl = mediaType.usesAnimeSources
+        ? ref.read(animeSourceProvider(sourceInfo))
+        : ref.read(mangaSourceProvider(sourceInfo));
+
+    return FutureBuilder<List<SourceSetting>>(
+      future: sourceImpl.getSettingsSchema(),
+      builder: (context, snapshot) {
+        final hasSettings = snapshot.hasData && snapshot.data!.isNotEmpty;
+        if (!hasSettings) return const SizedBox.shrink();
+
+        return IconButton(
+          icon: const Icon(Icons.settings_outlined, size: 18),
+          color: cs.onSurfaceVariant,
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Source Settings',
+          onPressed: () {
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (context) => SourceSettingsSheet(
+                source: sourceInfo,
+                schema: snapshot.data!,
+              ),
+            ).then((_) => onSettingsClosed?.call());
+          },
+        );
+      },
     );
   }
 
   Widget _buildTile({
     required BuildContext context,
+    required WidgetRef ref,
     required SourceInfo sourceInfo,
     required bool isSubItem,
     required String? parentIconUrl,
-    Widget? expandAction,
     bool showDivider = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final selected = widget.currentSource?.id == sourceInfo.id;
-    final sourceImpl = widget.mediaType.usesAnimeSources
-        ? ref.read(animeSourceProvider(sourceInfo))
-        : ref.read(mangaSourceProvider(sourceInfo));
-
+    final selected = currentSource?.id == sourceInfo.id;
     final iconUrlToUse = sourceInfo.iconUrl?.isNotEmpty == true
         ? sourceInfo.iconUrl
         : parentIconUrl;
@@ -245,68 +269,11 @@ class _SourceGroupCardTileState extends ConsumerState<_SourceGroupCardTile> {
       isSubItem: isSubItem,
       isSelected: selected,
       showDivider: showDivider,
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: (iconUrlToUse != null && iconUrlToUse.isNotEmpty)
-            ? SmartImage(
-                imageUrl: iconUrlToUse,
-                width: isSubItem ? 20 : 24,
-                height: isSubItem ? 20 : 24,
-                fit: BoxFit.cover,
-                errorWidget: (context, url, error) => Icon(
-                  Icons.extension_rounded,
-                  size: isSubItem ? 20 : 24,
-                  color: cs.onSurfaceVariant,
-                ),
-              )
-            : Icon(
-                Icons.extension_rounded,
-                size: isSubItem ? 20 : 24,
-                color: cs.onSurfaceVariant,
-              ),
-      ),
-      title: isSubItem
-          ? (sourceInfo.lang ?? sourceInfo.type.name).toUpperCase()
-          : sourceInfo.name,
-      subtitle: isSubItem
-          ? null
-          : '${widget.sources.length} ${widget.sources.length == 1 ? 'variant' : 'variants'} • ${(sourceInfo.lang ?? sourceInfo.type.name).toUpperCase()}',
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FutureBuilder<List<SourceSetting>>(
-            future: sourceImpl.getSettingsSchema(),
-            builder: (context, snapshot) {
-              final hasSettings = snapshot.hasData && snapshot.data!.isNotEmpty;
-              if (!hasSettings) return const SizedBox.shrink();
-
-              return IconButton(
-                icon: const Icon(Icons.settings_outlined, size: 18),
-                color: cs.onSurfaceVariant,
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Source Settings',
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => SourceSettingsSheet(
-                      source: sourceInfo,
-                      schema: snapshot.data!,
-                    ),
-                  ).then((_) {
-                    if (widget.onSettingsClosed != null) {
-                      widget.onSettingsClosed!();
-                    }
-                  });
-                },
-              );
-            },
-          ),
-          if (expandAction != null) expandAction,
-        ],
-      ),
-      onTap: () => widget.onSourceSelected(context, sourceInfo),
+      leading: _buildIcon(cs, iconUrlToUse, size: isSubItem ? 20 : 24),
+      title: isSubItem ? sourceInfo.displayLang : sourceInfo.name,
+      subtitle: isSubItem ? null : sourceInfo.displayLang,
+      trailing: _buildSettingsButton(context, ref, sourceInfo),
+      onTap: () => onSourceSelected(context, sourceInfo),
     );
   }
 }

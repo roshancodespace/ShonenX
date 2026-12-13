@@ -386,6 +386,12 @@ jobs:
         with:
           flutter-version: *linux-flutter-version
 
+      - name: Trust the Flutter SDK in the AppImage container
+        run: |
+          flutter_bin=$(readlink -f "$(command -v flutter)")
+          flutter_sdk=$(dirname "$(dirname "$flutter_bin")")
+          git config --global --add safe.directory "$flutter_sdk"
+
       - *linux-env
       - *linux-enable
       - *linux-dependencies
@@ -452,6 +458,8 @@ jobs:
           #!/bin/sh
           HERE="\$(dirname "\$(readlink -f "\${0}")")"
           export LD_LIBRARY_PATH="\${HERE}/lib:\${HERE}/usr/lib:\${LD_LIBRARY_PATH}"
+          # Keep GCC-built plugins on one unwinder when Flutter exports its own.
+          export LD_PRELOAD="libgcc_s.so.1\${LD_PRELOAD:+:\${LD_PRELOAD}}"
 
           if [ -z "\${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ] && [ -z "\${__GLX_VENDOR_LIBRARY_NAME:-}" ] && [ -z "\${DRI_PRIME:-}" ]; then
             DEFAULT_DRIVER="\$(basename "\$(readlink -f /sys/class/drm/renderD128/device/driver 2>/dev/null)" 2>/dev/null)"
@@ -473,7 +481,12 @@ jobs:
           curl -fsSLO https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
 
-          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run $APPDIR ShonenX-x86_64.AppImage
+          UPDATE_INFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|ShonenX-x86_64.AppImage.zsync"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            -u "$UPDATE_INFO" "$APPDIR" ShonenX-x86_64.AppImage
+
+          test "$(./ShonenX-x86_64.AppImage --appimage-updateinformation)" = "$UPDATE_INFO"
+          test -s ShonenX-x86_64.AppImage.zsync
 
       - name: Verify AppImage library compatibility on Ubuntu 22.04
         run: |
@@ -492,7 +505,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: ShonenX-x86_64.AppImage
+          path: |
+            ShonenX-x86_64.AppImage
+            ShonenX-x86_64.AppImage.zsync
           if-no-files-found: error
 
   build-windows:
@@ -982,7 +997,7 @@ jobs:
           LINKS=""
           cd release-artifacts
           for f in *; do
-            if [ -f "$f" ]; then
+            if [ -f "$f" ] && [[ "$f" != *.zsync ]]; then
               LINKS="${LINKS}• [${f}](${RELEASE_DL_URL}/${f})"$'\n'
             fi
           done

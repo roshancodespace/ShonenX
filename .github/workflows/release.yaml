@@ -458,6 +458,8 @@ jobs:
           #!/bin/sh
           HERE="\$(dirname "\$(readlink -f "\${0}")")"
           export LD_LIBRARY_PATH="\${HERE}/lib:\${HERE}/usr/lib:\${LD_LIBRARY_PATH}"
+          # Keep GCC-built plugins on one unwinder when Flutter exports its own.
+          export LD_PRELOAD="libgcc_s.so.1\${LD_PRELOAD:+:\${LD_PRELOAD}}"
 
           if [ -z "\${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ] && [ -z "\${__GLX_VENDOR_LIBRARY_NAME:-}" ] && [ -z "\${DRI_PRIME:-}" ]; then
             DEFAULT_DRIVER="\$(basename "\$(readlink -f /sys/class/drm/renderD128/device/driver 2>/dev/null)" 2>/dev/null)"

@@ -14,13 +14,13 @@ class OnboardingNotifier extends Notifier<bool> {
   Future<void> completeOnboarding() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_key, true);
-    state = true;
+    if (ref.mounted) state = true;
   }
 
   Future<void> resetOnboarding() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_key, false);
-    state = false;
+    if (ref.mounted) state = false;
   }
 }
 
@@ -83,7 +83,7 @@ class PrivacyPolicyNotifier extends Notifier<bool> {
           final acceptedDate = prefs.getString(_acceptedDateKey);
           if ((prefs.getBool(_key) ?? false) && acceptedDate != remoteDate) {
             await prefs.setBool(_key, false);
-            state = false;
+            if (ref.mounted) state = false;
           }
         }
         return md;
@@ -99,14 +99,14 @@ class PrivacyPolicyNotifier extends Notifier<bool> {
       await prefs.setString(_acceptedDateKey, dateToSave);
     }
     await prefs.setBool(_key, true);
-    state = true;
+    if (ref.mounted) state = true;
   }
 
   Future<void> reset() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_key, false);
     await prefs.remove(_acceptedDateKey);
-    state = false;
+    if (ref.mounted) state = false;
   }
 }
 

@@ -241,8 +241,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       category: _category,
       type: _selectedType,
       source: _selectedSources.length == 1 ? _selectedSources.first : null,
-      sources: _selectedSources,
-      filters: _filters,
+      sources: List<String>.unmodifiable(_selectedSources),
+      filters: _cloneFilters(_filters),
       browseAll: _browseAll,
     );
   }
@@ -310,6 +310,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _onScroll({bool isAutomatic = false}) {
     if (!_scrollController.hasClients || _isLoadingMore) return;
     final pos = _scrollController.position;
+    if (!pos.hasContentDimensions || !pos.isScrollingNotifier.value && !isAutomatic) return;
     if (pos.pixels >= pos.maxScrollExtent - 250) {
       _loadNextPage(isAutomatic: isAutomatic);
     }
@@ -325,7 +326,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       if (isAutomatic) {
         await Future.delayed(const Duration(milliseconds: 600));
       }
-      if (!mounted) return;
+      if (!mounted || _currentSearchArgs != args) return;
       await ref.read(searchProvider(args).notifier).loadNextPage();
     } finally {
       if (mounted) setState(() => _isLoadingMore = false);
@@ -439,7 +440,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       ref.listen(searchProvider(searchArgs), (_, next) {
         if (!next.isLoading && next.hasValue) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _onScroll(isAutomatic: true);
+            if (mounted && isTrackerMode && _currentSearchArgs == searchArgs) {
+              _onScroll(isAutomatic: true);
+            }
           });
         }
       });

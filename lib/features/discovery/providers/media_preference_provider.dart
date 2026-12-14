@@ -141,6 +141,10 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
   @override
   Future<MediaPreferenceState> build() async {
     final log = _log.child('build');
+    final buildRef = ref;
+    final availableSourcesFuture = buildRef.read(
+      args.type.availableSourcesProvider.future,
+    );
 
     try {
       final rawPref = await _isar.mediaPreferences.getByMediaTitle(
@@ -151,9 +155,8 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
           ? null
           : await _migrateLegacyPreferences(rawPref);
 
-      final availableSources = await ref.read(
-        args.type.availableSourcesProvider.future,
-      );
+      final availableSources = await availableSourcesFuture;
+      if (!buildRef.mounted) throw StateError('Preference request superseded');
 
       if (availableSources.isEmpty) {
         throw StateError('no-sources');
@@ -388,8 +391,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
       log.s('Cleared saved preferences for "${args.mediaTitle}"');
 
-      state = const AsyncLoading();
-      state = await AsyncValue.guard(() => build());
+      if (ref.mounted) ref.invalidateSelf();
     } catch (e, st) {
       log.e('Failed to clear preferences', e, st);
     }

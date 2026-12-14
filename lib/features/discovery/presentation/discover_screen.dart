@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/active_filter_bar.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_results_grid.dart';
@@ -400,9 +401,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   Widget build(BuildContext context) {
     final prefs = ref.watch(discoveryPrefsProvider);
     final isTrackerMode = prefs.mode == MetadataMode.tracker;
-    // The landing page does not need extension filter schemas. Only
-    // resolve them here when active filter chips need their labels.
-    final filterGroups = _hasActiveFilterChips
+    final List<FilterGroup> filterGroups = _hasActiveFilterChips
         ? ref
                   .watch(
                     discoveryFiltersProvider((
@@ -414,8 +413,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   )
                   .value
                   ?.groups ??
-              const []
-        : const [];
+              const <FilterGroup>[]
+        : const <FilterGroup>[];
 
     final searchArgs = _currentSearchArgs;
     final searchState = searchArgs != null

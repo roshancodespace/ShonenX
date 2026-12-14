@@ -205,6 +205,8 @@ Future<List<SourceInfo>> _buildSourcesList(
 }) async {
   try {
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final order = prefs.getStringList(orderPrefKey) ?? [];
     final service = await ref.watch(shonenXExtensionServiceProvider.future);
     final installed = await service.getInstalledSources(
       mediaType: frameworkType,
@@ -232,8 +234,6 @@ Future<List<SourceInfo>> _buildSourcesList(
 
     final allSources = [...inbuilt, ...extensions];
     try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      final order = prefs.getStringList(orderPrefKey) ?? [];
       if (order.isNotEmpty) {
         final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
         allSources.sort((a, b) {
@@ -293,8 +293,8 @@ final availableAnimeSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
-        final sources = await ref.watch(installedAnimeSourcesProvider.future);
         final disabled = ref.watch(disabledSourcesProvider);
+        final sources = await ref.watch(installedAnimeSourcesProvider.future);
         return _filterEnabled(sources, disabled);
       },
       name: 'availableAnimeSourcesProvider',
@@ -331,8 +331,8 @@ final availableMangaSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
-        final sources = await ref.watch(installedMangaSourcesProvider.future);
         final disabled = ref.watch(disabledSourcesProvider);
+        final sources = await ref.watch(installedMangaSourcesProvider.future);
         return _filterEnabled(sources, disabled);
       },
       name: 'availableMangaSourcesProvider',
@@ -357,8 +357,8 @@ final availableNovelSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
-        final sources = await ref.watch(installedNovelSourcesProvider.future);
         final disabled = ref.watch(disabledSourcesProvider);
+        final sources = await ref.watch(installedNovelSourcesProvider.future);
         return _filterEnabled(sources, disabled);
       },
       name: 'availableNovelSourcesProvider',
@@ -383,8 +383,8 @@ final availableVideoSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
-        final sources = await ref.watch(installedVideoSourcesProvider.future);
         final disabled = ref.watch(disabledSourcesProvider);
+        final sources = await ref.watch(installedVideoSourcesProvider.future);
         return _filterEnabled(sources, disabled);
       },
       name: 'availableVideoSourcesProvider',
@@ -394,12 +394,11 @@ final installedVideoAndAnimeSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
-        final videoSources = await ref.watch(
-          installedVideoSourcesProvider.future,
-        );
-        final animeSources = await ref.watch(
-          installedAnimeSourcesProvider.future,
-        );
+        final videoFuture = ref.watch(installedVideoSourcesProvider.future);
+        final animeFuture = ref.watch(installedAnimeSourcesProvider.future);
+        final results = await Future.wait([videoFuture, animeFuture]);
+        final videoSources = results[0];
+        final animeSources = results[1];
         final seen = <String>{};
         return [
           for (final s in [...videoSources, ...animeSources])
@@ -413,10 +412,10 @@ final availableVideoAndAnimeSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
+        final disabled = ref.watch(disabledSourcesProvider);
         final sources = await ref.watch(
           installedVideoAndAnimeSourcesProvider.future,
         );
-        final disabled = ref.watch(disabledSourcesProvider);
         return _filterEnabled(sources, disabled);
       },
       name: 'availableVideoAndAnimeSourcesProvider',
@@ -424,22 +423,12 @@ final availableVideoAndAnimeSourcesProvider =
 
 final allAvailableSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>((ref) async {
-      final animeSources = await ref.watch(
-        availableAnimeSourcesProvider.future,
-      );
-      final mangaSources = await ref.watch(
-        availableMangaSourcesProvider.future,
-      );
-      final novelSources = await ref.watch(
-        availableNovelSourcesProvider.future,
-      );
-      final videoSources = await ref.watch(
-        availableVideoSourcesProvider.future,
-      );
-      return [
-        ...animeSources,
-        ...mangaSources,
-        ...novelSources,
-        ...videoSources,
+      final futures = [
+        ref.watch(availableAnimeSourcesProvider.future),
+        ref.watch(availableMangaSourcesProvider.future),
+        ref.watch(availableNovelSourcesProvider.future),
+        ref.watch(availableVideoSourcesProvider.future),
       ];
+      final results = await Future.wait(futures);
+      return [for (final sources in results) ...sources];
     }, name: 'allAvailableSourcesProvider');

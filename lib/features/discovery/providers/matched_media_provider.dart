@@ -70,17 +70,16 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
   @override
   Future<MatchedMediaState> build() async {
-    final prefs = await ref.watch(mediaPreferenceProvider(args).future);
-
-    state = AsyncData(
-      MatchedMediaState(sourceInfo: prefs.sourceInfo, isLoading: true),
-    );
+    final buildRef = ref;
+    final prefs = await buildRef.watch(mediaPreferenceProvider(args).future);
+    if (!buildRef.mounted) throw StateError('Match request superseded');
 
     if (args.sourceId != null && args.providerId != null) {
-      final availableSources = await ref.read(
+      final availableSources = await buildRef.read(
         args.type.availableSourcesProvider.future,
       );
 
+      if (!buildRef.mounted) throw StateError('Match request superseded');
       final sourceInfo =
           availableSources.firstWhereOrNull((s) => s.id == args.sourceId) ??
           prefs.sourceInfo;
@@ -89,7 +88,8 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
           prefs.matchedMediaId != args.providerId ||
           prefs.matchedMediaTitle != args.mediaTitle) {
         Future.microtask(() {
-          ref
+          if (!buildRef.mounted) return;
+          buildRef
               .read(mediaPreferenceProvider(args).notifier)
               .syncDirectMatchToDb(
                 sourceInfo,
@@ -127,14 +127,15 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
     _log.i('Searching match on ${prefs.sourceInfo.name}...');
     final sourceImpl = args.type.usesAnimeSources
-        ? ref.read(animeSourceProvider(prefs.sourceInfo))
-        : ref.read(mangaSourceProvider(prefs.sourceInfo));
+        ? buildRef.read(animeSourceProvider(prefs.sourceInfo))
+        : buildRef.read(mangaSourceProvider(prefs.sourceInfo));
 
     final result = await MediaMatchService(
       sourceImpl,
       args.type,
     ).findBestMatch(args.toMedia().title);
 
+    if (!buildRef.mounted) throw StateError('Match request superseded');
     if (result == null) {
       _log.w('No match found on ${prefs.sourceInfo.name}');
       return MatchedMediaState(sourceInfo: prefs.sourceInfo);
@@ -146,7 +147,8 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
     // Cache the match in Isar DB to bypass matchmaker on next launch
     Future.microtask(() {
-      ref
+      if (!buildRef.mounted) return;
+      buildRef
           .read(mediaPreferenceProvider(args).notifier)
           .saveAutoMatch(result.id, result.title.getPreferedTitle);
     });

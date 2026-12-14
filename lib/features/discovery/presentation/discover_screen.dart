@@ -479,7 +479,15 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       ref.listen(searchProvider(searchArgs), (_, next) {
         if (!next.isLoading && next.hasValue) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && isTrackerMode && _currentSearchArgs == searchArgs) {
+            if (!mounted ||
+                _currentSearchArgs != searchArgs ||
+                !_scrollController.hasClients) {
+              return;
+            }
+            final position = _scrollController.position;
+            if (isTrackerMode ||
+                (position.hasContentDimensions &&
+                    position.maxScrollExtent <= 0)) {
               _onScroll(isAutomatic: true);
             }
           });

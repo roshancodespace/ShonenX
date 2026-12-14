@@ -113,6 +113,7 @@ class _ReaderImageViewState extends State<ReaderImageView> {
       height: widget.height,
       filterQuality: filterQuality,
       memCacheWidth: widget.imageQuality.memCacheWidth,
+      preserveAspectRatio: widget.onAspectRatioResolved != null,
       maxWidthDiskCache: widget.imageQuality.maxWidthDiskCache,
       imageBuilder: widget.onAspectRatioResolved == null
           ? null
@@ -237,7 +238,7 @@ class _AspectRatioImageState extends State<_AspectRatioImage> {
       final h = info.image.height;
       if (w > 0 && h > 0) {
         final ratio = w / h;
-        if (_reportedRatio == null || (ratio - _reportedRatio!).abs() > 0.002) {
+        if (_reportedRatio == null || (ratio - _reportedRatio!).abs() / _reportedRatio! >= 0.002) {
           _reportedRatio = ratio;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {

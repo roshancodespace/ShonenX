@@ -5,6 +5,7 @@ class VideoStream {
   final Map<String, String>? headers;
   final String quality;
   final List<SubtitleTrack> subtitles;
+  final List<ExternalAudioTrack> externalAudio;
   final String? size;
   final bool requiresProxy;
 
@@ -13,6 +14,7 @@ class VideoStream {
     this.headers,
     this.quality = 'Auto',
     this.subtitles = const [],
+    this.externalAudio = const [],
     this.size,
     this.requiresProxy = false,
   });
@@ -39,6 +41,7 @@ class VideoStream {
     Map<String, String>? headers,
     String? quality,
     List<SubtitleTrack>? subtitles,
+    List<ExternalAudioTrack>? externalAudio,
     String? size,
     bool? requiresProxy,
   }) {
@@ -47,10 +50,18 @@ class VideoStream {
       headers: headers ?? this.headers,
       quality: quality ?? this.quality,
       subtitles: subtitles ?? this.subtitles,
+      externalAudio: externalAudio ?? this.externalAudio,
       size: size ?? this.size,
       requiresProxy: requiresProxy ?? this.requiresProxy,
     );
   }
+}
+
+class ExternalAudioTrack {
+  final String url;
+  final String label;
+
+  const ExternalAudioTrack({required this.url, required this.label});
 }
 
 class SubtitleTrack {

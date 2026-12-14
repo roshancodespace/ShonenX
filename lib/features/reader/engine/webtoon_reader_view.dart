@@ -515,7 +515,7 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
           width: docWidth,
           height: imgHeight,
           scaleType: widget.scaleType,
-          overrideFit: BoxFit.fill,
+          overrideFit: BoxFit.contain,
           imageQuality: widget.imageQuality,
           showLoadingProgress: widget.showLoadingProgress,
           textColor: widget.textColor,

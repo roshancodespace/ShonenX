@@ -70,14 +70,21 @@ class ContinueHistoryResolver {
     }
 
     // 3. Fetch episodes/chapters
-    final episodesState = await ref.read(
-      sourceEpisodesProvider((
-        providerId: providerId,
-        sourceId: sourceInfo.id,
-        sourceType: sourceInfo.type,
-        type: mediaType,
-      )).future,
-    );
+    final episodesProvider = sourceEpisodesProvider((
+      providerId: providerId,
+      sourceId: sourceInfo.id,
+      sourceType: sourceInfo.type,
+      type: mediaType,
+    ));
+    // Continue cards make a one-shot request outside the episode screen.
+    // Keep the auto-dispose provider observed until the request finishes.
+    final subscription = ref.listen(episodesProvider, (_, _) {});
+    final EpisodesListState episodesState;
+    try {
+      episodesState = await ref.read(episodesProvider.future);
+    } finally {
+      subscription.close();
+    }
 
     // 4. Apply saved season & scanlator filters before matching episode/chapter
     var filtered = List<UnifiedEpisode>.from(episodesState.episodes);

@@ -19,6 +19,27 @@ List<ChapterPage> _makePages(String prefix, int count) {
 
 void main() {
   group('WebtoonLayoutEngine', () {
+    test('accepts very tall pages and updates their scroll extents', () {
+      final engine = WebtoonLayoutEngine();
+      engine.rebuildDocument(
+        chapters: [
+          ChapterSegment(label: 'Ch. 1', pages: _makePages('long', 2)),
+        ],
+        seamlessTransition: false,
+        baseWidth: 400,
+        pageGap: 0,
+        scale: 1.0,
+      );
+      final page = engine.items.first as PageDocumentItem;
+      expect(engine.setAspectRatio(page.cacheKey, 0.025), isTrue);
+      expect(engine.extentAt(0), closeTo(16000, 0.01));
+      expect(engine.offsetOf(1), closeTo(16000, 0.01));
+      expect(engine.setAspectRatio(page.cacheKey, 0.024), isTrue);
+      expect(engine.extentAt(0), closeTo(400 / 0.024, 0.01));
+      expect(engine.setAspectRatio(page.cacheKey, 0), isFalse);
+      expect(engine.setAspectRatio(page.cacheKey, double.nan), isFalse);
+    });
+
     test('handles 250+ pages with deterministic O(1) offsets and O(log N) lookup', () {
       final engine = WebtoonLayoutEngine();
       final chapters = [

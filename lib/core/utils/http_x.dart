@@ -58,6 +58,25 @@ extension HttpX on HTTP {
         return [];
       }
 
+      // A variant with an AUDIO group or explicitly video-only CODECS
+      // cannot safely be opened without its master playlist.
+      final hasDependentVariant = lines.any((raw) {
+        final line = raw.trim();
+        if (!line.startsWith('#EXT-X-STREAM-INF:')) return false;
+        if (RegExp(r'(?:^|[:,])\s*AUDIO\s*=', caseSensitive: false)
+            .hasMatch(line)) {
+          return true;
+        }
+        final codecs = _extract(line, r'CODECS\s*=\s*"([^"]+)"');
+        if (codecs == null) return false;
+        final entries = codecs.split(',').map((c) => c.trim().toLowerCase());
+        return entries.isNotEmpty &&
+            entries.every((c) => RegExp(
+              r'^(avc[13]|hev1|hvc1|vp0[89]|av01|dvhe|dvh1|mp4v)(\.|$)',
+            ).hasMatch(c));
+      });
+      if (hasDependentVariant) return [];
+
       return _parseQualities(lines, uri);
     } catch (_) {
       return [];

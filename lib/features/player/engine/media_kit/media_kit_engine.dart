@@ -324,9 +324,19 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
     await player.open(media, play: true);
     if (_disposed || !identical(player, _player)) return;
-    if (subtitle == null && startAt == null) return;
+    if (videoStream.externalAudio.isEmpty && subtitle == null && startAt == null) return;
     if (!await _waitUntilReady(player) || _disposed) return;
-    if (subtitle != null) await setSubtitle(subtitle);
+    if (!identical(player, _player)) return;
+    if (videoStream.externalAudio.isNotEmpty) {
+      final audio = videoStream.externalAudio.first;
+      try {
+        await player.setAudioTrack(AudioTrack.uri(audio.url, title: audio.label));
+        _log.d('Selected extension-provided external audio');
+      } catch (e) {
+        _log.w('Failed to select extension-provided external audio: $e');
+      }
+    }
+    if (subtitle != null && !_disposed) await setSubtitle(subtitle);
     if (startAt != null && !_disposed && identical(player, _player)) {
       await player.seek(startAt);
     }

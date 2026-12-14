@@ -224,6 +224,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
           try {
             items = await source.getTrending(page: page);
           } catch (_) {}
+          if (!ref.mounted) return const PaginatedResult(items: [], hasNextPage: false);
           if (items.isEmpty) {
             items = await source.search('', arg.type, page: page);
           }
@@ -236,7 +237,8 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         }
       }
 
-      final futures = targetSources.map((info) async {
+      final results = await mapWithConcurrency(targetSources, _maxConcurrentSourceQueries, (info) async {
+        if (!ref.mounted) return <UnifiedMedia>[];
         try {
           final source = arg.type.usesAnimeSources
               ? ref.read(animeSourceProvider(info))
@@ -246,8 +248,6 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
           return <UnifiedMedia>[];
         }
       });
-
-      final results = await Future.wait(futures);
       final merged = results.expand((list) => list).toList();
 
       return PaginatedResult(
@@ -293,6 +293,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         targetSources,
         _maxConcurrentSourceQueries,
         (info) async {
+          if (!ref.mounted) return <UnifiedMedia>[];
           try {
             final source = arg.type.usesAnimeSources
                 ? ref.read(animeSourceProvider(info))
@@ -301,6 +302,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
             try {
               items = await source.getTrending(page: page);
             } catch (_) {}
+            if (!ref.mounted) return <UnifiedMedia>[];
             if (items.isEmpty) {
               items = await source.search('', arg.type, page: page);
             }
@@ -328,6 +330,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       targetSources,
       _maxConcurrentSourceQueries,
       (info) async {
+        if (!ref.mounted) return <UnifiedMedia>[];
         try {
           final source = arg.type.usesAnimeSources
               ? ref.read(animeSourceProvider(info))

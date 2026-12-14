@@ -189,10 +189,15 @@ class SmartImage extends StatelessWidget {
       final base64String = raw.contains(',') ? raw.split(',').last.trim() : raw;
       final bytes = base64Decode(base64String);
 
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       final img = Image.memory(
         bytes,
         width: safeWidth,
         height: safeHeight,
+        cacheWidth: memCacheWidth ??
+            (safeWidth != null ? (safeWidth * dpr).round().clamp(1, 4096).toInt() : null),
+        cacheHeight: memCacheHeight ??
+            (safeHeight != null ? (safeHeight * dpr).round().clamp(1, 4096).toInt() : null),
         fit: fit,
         alignment: alignment,
         gaplessPlayback: true,

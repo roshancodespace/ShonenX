@@ -153,11 +153,11 @@ class WebtoonLayoutEngine {
   /// Records the resolved intrinsic aspect ratio (width / height) for a page.
   /// Returns true if the stored ratio changed and offsets were recomputed.
   bool setAspectRatio(String cacheKey, double aspectRatio) {
-    if (!aspectRatio.isFinite || aspectRatio <= 0.05 || aspectRatio > 20.0) {
+    if (!aspectRatio.isFinite || aspectRatio <= 0 || !(_baseWidth / aspectRatio).isFinite) {
       return false;
     }
     final prev = _aspectRatios[cacheKey];
-    if (prev != null && (prev - aspectRatio).abs() < 0.002) {
+    if (prev != null && (prev - aspectRatio).abs() / prev < 0.002) {
       return false;
     }
     _aspectRatios[cacheKey] = aspectRatio;

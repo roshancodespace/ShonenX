@@ -35,6 +35,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
   Future<EpisodesListState> build() async {
     final log = AppLogger.scope('EpisodesListProvider').child('fetch');
     final title = arg.mediaTitle;
+    final buildRef = ref;
 
     ref.watch(mediaPreferenceProvider(arg));
     final contentPrefs = ref.watch(contentPrefsProvider);
@@ -43,6 +44,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
     try {
       final matchState = await ref.watch(matchedMediaProvider(arg).future);
 
+      if (!buildRef.mounted) throw StateError('Episode request superseded');
       if (matchState.matchedMedia == null) {
         return EpisodesListState(
           source: matchState.sourceInfo,
@@ -50,7 +52,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         );
       }
 
-      final sourceEpisodesState = await ref.watch(
+      final sourceEpisodesState = await buildRef.watch(
         sourceEpisodesProvider((
           providerId: matchState.matchedMedia!.id,
           sourceId: matchState.sourceInfo.id,
@@ -59,6 +61,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         )).future,
       );
 
+      if (!buildRef.mounted) throw StateError('Episode request superseded');
       if (!arg.type.usesAnimeSources || sourceEpisodesState.episodes.isEmpty) {
         return sourceEpisodesState;
       }
@@ -89,7 +92,9 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
   }
 
   Future<void> refreshEpisodes() async {
-    final matchState = await ref.read(matchedMediaProvider(arg).future);
+    final requestRef = ref;
+    final matchState = await requestRef.read(matchedMediaProvider(arg).future);
+    if (!requestRef.mounted) return;
     if (matchState.matchedMedia != null) {
       ref
           .read(
@@ -119,19 +124,17 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
   @override
   Future<EpisodesListState> build() async {
     final log = AppLogger.scope('SourceEpisodesProvider').child('fetch');
+    final buildRef = ref;
     final force = _forceRefresh;
     _forceRefresh = false;
 
     ref.watch(sourceSettingsProvider(arg.sourceId));
 
     try {
-      final List<SourceInfo> allSources;
-      final sourcesValue = ref.watch(arg.type.availableSourcesProvider).value;
-      if (sourcesValue != null) {
-        allSources = sourcesValue;
-      } else {
-        allSources = await ref.watch(arg.type.availableSourcesProvider.future);
-      }
+      final allSources = await buildRef.watch(
+        arg.type.availableSourcesProvider.future,
+      );
+      if (!buildRef.mounted) throw StateError('Source request superseded');
 
       final sourceInfo = allSources
           .where(
@@ -148,14 +151,14 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
       List<UnifiedEpisode> episodes = [];
 
       if (arg.type.usesAnimeSources) {
-        final animeSource = ref.watch(animeSourceProvider(sourceInfo));
+        final animeSource = buildRef.watch(animeSourceProvider(sourceInfo));
         log.i('Fetching episodes directly from ${sourceInfo.name}');
         episodes = await animeSource.getEpisodes(
           arg.providerId,
           forceRefresh: force,
         );
       } else {
-        final mangaSource = ref.watch(mangaSourceProvider(sourceInfo));
+        final mangaSource = buildRef.watch(mangaSourceProvider(sourceInfo));
         log.i('Fetching chapters directly from ${sourceInfo.name}');
         final chapters = await mangaSource.getChapters(
           arg.providerId,
@@ -164,7 +167,8 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
         episodes = chapters.map((c) => UnifiedEpisode.fromChapter(c)).toList();
       }
 
-      episodes.sort((a, b) => a.number.compareTo(b.number));
+      if (!buildRef.mounted) throw StateError('Source request superseded');
+      episodes = [...episodes]..sort((a, b) => a.number.compareTo(b.number));
 
       log.s(
         'Fetched ${episodes.length} episodes/chapters from ${sourceInfo.name}',

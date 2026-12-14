@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 class AppBottomSheet extends ConsumerWidget {
@@ -13,6 +14,7 @@ class AppBottomSheet extends ConsumerWidget {
   final EdgeInsetsGeometry contentPadding;
   final EdgeInsetsGeometry footerPadding;
   final List<Widget>? actions;
+  final List<AppActionItem>? actionItems;
   final IconData? titleIcon;
   final TextStyle? titleStyle;
   final TextStyle? subtitleStyle;
@@ -40,6 +42,7 @@ class AppBottomSheet extends ConsumerWidget {
     this.contentPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
     this.footerPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
     this.actions,
+    this.actionItems,
     this.titleIcon,
     this.titleStyle,
     this.subtitleStyle,
@@ -79,6 +82,7 @@ class AppBottomSheet extends ConsumerWidget {
     required Widget child,
     Widget? footer,
     List<Widget>? actions,
+    List<AppActionItem>? actionItems,
     IconData? titleIcon,
     TextStyle? titleStyle,
     TextStyle? subtitleStyle,
@@ -156,6 +160,7 @@ class AppBottomSheet extends ConsumerWidget {
           titleStyle: titleStyle,
           subtitleStyle: subtitleStyle,
           actions: actions,
+          actionItems: actionItems,
           footer: footer,
           headerPadding: headerPadding,
           contentPadding: contentPadding,
@@ -189,6 +194,7 @@ class AppBottomSheet extends ConsumerWidget {
     required void Function(T item) onChanged,
     T? selectedValue,
     List<Widget>? actions,
+    List<AppActionItem>? actionItems,
     Widget? footer,
     Widget? emptyState,
     Widget? Function(T item)? badgeBuilder,
@@ -221,6 +227,7 @@ class AppBottomSheet extends ConsumerWidget {
       subtitle: subtitle,
       titleIcon: titleIcon,
       actions: actions,
+      actionItems: actionItems,
       footer: footer,
       isScrollControlled: isScrollControlled,
       useRootNavigator: useRootNavigator,
@@ -383,15 +390,27 @@ class AppBottomSheet extends ConsumerWidget {
                 const SizedBox(width: 8),
                 ...actions!,
               ],
-              if (showCloseButton) ...[
+              if ((actionItems != null && actionItems!.isNotEmpty) ||
+                  showCloseButton) ...[
                 const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip:
-                      closeTooltip ??
-                      MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: onClose ?? () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  visualDensity: VisualDensity.compact,
+                AppActionButtonGroup(
+                  variant: AppActionGroupVariant.surface,
+                  height: 36,
+                  iconSize: 18,
+                  items: [
+                    ...?actionItems,
+                    if (showCloseButton)
+                      AppActionItem(
+                        icon: Icons.close_rounded,
+                        tooltip:
+                            closeTooltip ??
+                            MaterialLocalizations.of(
+                              context,
+                            ).closeButtonTooltip,
+                        onTap:
+                            onClose ?? () => Navigator.of(context).maybePop(),
+                      ),
+                  ],
                 ),
               ],
             ],

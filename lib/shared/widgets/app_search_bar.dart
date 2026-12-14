@@ -377,7 +377,9 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                             widget.onFilterPressed!();
                           },
                           child: Badge(
-                            label: Text(widget.filterBadge ?? ''),
+                            label: widget.filterBadge != null
+                                ? Text(widget.filterBadge!)
+                                : null,
                             isLabelVisible:
                                 widget.filterBadge != null || widget.hasFilters,
                             smallSize: widget.filterBadge == null ? 8 : null,

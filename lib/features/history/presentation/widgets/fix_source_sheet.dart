@@ -6,6 +6,7 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/manual_match_list.dart';
 import 'package:shonenx/shared/widgets/source_selector_list.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -124,7 +125,9 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
     return sourcesAsync.when(
       loading: () => const Padding(
         padding: EdgeInsets.all(32.0),
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       ),
       error: (e, _) => Padding(
         padding: const EdgeInsets.all(16.0),
@@ -179,7 +182,10 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
                           child: SizedBox(
                             width: 20,
                             height: 20,
-                            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              strokeWidth: 2,
+                            ),
                           ),
                         )
                       : IconButton(
@@ -228,12 +234,12 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
       title: _currentStep == _FixStep.selectSource
           ? 'Fix Source: Select Extension (1/2)'
           : 'Fix Source: Match Media (2/2)',
-      actions: _currentStep == _FixStep.searchMatch
+      actionItems: _currentStep == _FixStep.searchMatch
           ? [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_outlined),
+              AppActionItem(
+                icon: Icons.arrow_back_ios_new_outlined,
                 tooltip: 'Change Source',
-                onPressed: () =>
+                onTap: () =>
                     setState(() => _currentStep = _FixStep.selectSource),
               ),
             ]

@@ -1,3 +1,4 @@
+import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/core/shell/app_shell.dart';
 import 'dart:async';
 
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/active_filter_bar.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_grouped_results.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_results_grid.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/advanced_search_sheet.dart';
@@ -17,9 +19,12 @@ import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
-final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((ref) {
+final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
+  ref,
+) {
   final mode = ref.watch(discoveryPrefsProvider.select((prefs) => prefs.mode));
   return mode == MetadataMode.source
       ? MediaType.values
@@ -104,7 +109,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     final hasInitialSearch =
         widget.initialQuery != null ||
         widget.initialFilters.values.any((v) => v.isNotEmpty) ||
-        widget.category != null;
+        widget.category != null ||
+        widget.source != null;
 
     if (_wasBranchActive == null) {
       _wasBranchActive = isBranchActive;
@@ -218,6 +224,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   bool get _hasActiveFilters =>
       _hasActiveFilterChips || _selectedSources.isNotEmpty;
 
+  int get _activeFilterCount =>
+      _filters.values.fold<int>(0, (sum, list) => sum + list.length) +
+      ((_category != null && _category!.isNotEmpty) ? 1 : 0) +
+      _selectedSources.length;
+
   bool get _hasLocalChanges =>
       _browseAll ||
       _query.trim() != (widget.initialQuery?.trim() ?? '') ||
@@ -310,13 +321,19 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _onScroll({bool isAutomatic = false}) {
     if (!_scrollController.hasClients || _isLoadingMore) return;
     final pos = _scrollController.position;
-    if (!pos.hasContentDimensions || !pos.isScrollingNotifier.value && !isAutomatic) return;
+    if (!pos.hasContentDimensions ||
+        (!pos.isScrollingNotifier.value && !isAutomatic)) {
+      return;
+    }
     if (pos.pixels >= pos.maxScrollExtent - 250) {
       _loadNextPage(isAutomatic: isAutomatic);
     }
   }
 
   Future<void> _loadNextPage({bool isAutomatic = false}) async {
+    final isTrackerMode =
+        ref.read(discoveryPrefsProvider).mode == MetadataMode.tracker;
+    if (!isTrackerMode && _selectedSources.length != 1) return;
     final args = _currentSearchArgs;
     if (args == null || !_scrollController.hasClients || _isLoadingMore) return;
     if (ref.read(searchProvider(args)).value?.hasNextPage != true) return;
@@ -389,6 +406,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _resetScroll();
   }
 
+  void _openSourceResults(SourceInfo source, SearchArgs args) {
+    final title = source.type == SourceType.inbuilt
+        ? source.name
+        : '${source.name} (${source.displayLang})';
+    context.pushDiscover(
+      query: args.query.isNotEmpty ? args.query : null,
+      source: source.id,
+      type: args.type,
+      genres: args.genres,
+      tags: args.tags,
+      category: args.category,
+      title: title,
+      sort: args.sort,
+      status: args.status,
+      format: args.format,
+    );
+  }
+
   void _handleBack() {
     if (_hasLocalChanges) {
       _clearSearch();
@@ -402,6 +437,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   Widget build(BuildContext context) {
     final prefs = ref.watch(discoveryPrefsProvider);
     final isTrackerMode = prefs.mode == MetadataMode.tracker;
+    final isMultiSourceView = !isTrackerMode && _selectedSources.length != 1;
     final List<FilterGroup> filterGroups = _hasActiveFilterChips
         ? ref
                   .watch(
@@ -418,8 +454,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : const <FilterGroup>[];
 
     final searchArgs = _currentSearchArgs;
-    final searchState = searchArgs != null
+    final searchState = (searchArgs != null && !isMultiSourceView)
         ? ref.watch(searchProvider(searchArgs))
+        : null;
+    final multiSourceState = (searchArgs != null && isMultiSourceView)
+        ? ref.watch(multiSourceSearchProvider(searchArgs))
         : null;
     final canPop = Navigator.of(context).canPop();
 
@@ -436,7 +475,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       }
     });
 
-    if (searchArgs != null) {
+    if (searchArgs != null && !isMultiSourceView) {
       ref.listen(searchProvider(searchArgs), (_, next) {
         if (!next.isLoading && next.hasValue) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -478,6 +517,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     ? 'Search in ${widget.customTitle}...'
                     : 'Search ${_selectedType.displayName.toLowerCase()}...',
                 hasFilters: _hasActiveFilters,
+                filterBadge: _activeFilterCount > 0
+                    ? '$_activeFilterCount'
+                    : null,
                 onBackPressed: _handleBack,
                 onClearPressed: _clearSearch,
                 onSubmitted: _onSearchSubmitted,
@@ -514,7 +556,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 ),
               ),
             Expanded(
-              child: searchState == null
+              child: searchArgs == null
                   ? DiscoverLandingView(
                       selectedType: _selectedType,
                       selectedSources: _selectedSources,
@@ -532,19 +574,34 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                       },
                       onToggleSource: _toggleSource,
                     )
+                  : isMultiSourceView
+                  ? DiscoverGroupedResults(
+                      state: multiSourceState!,
+                      query: _query,
+                      hasActiveFilters: _hasActiveFilters,
+                      scrollController: _scrollController,
+                      onOpenSource: (source) =>
+                          _openSourceResults(source, searchArgs),
+                      onRetry: () =>
+                          ref.invalidate(multiSourceSearchProvider(searchArgs)),
+                      onResetAll: () {
+                        _clearSearch();
+                        _clearAllFilters();
+                      },
+                    )
                   : DiscoverResultsGrid(
-                      items: searchState.value?.items ?? const [],
-                      hasNextPage: searchState.value?.hasNextPage ?? false,
-                      isLoading: searchState.isLoading,
+                      items: searchState?.value?.items ?? const [],
+                      hasNextPage: searchState?.value?.hasNextPage ?? false,
+                      isLoading: searchState?.isLoading ?? false,
                       isLoadingMore: _isLoadingMore,
-                      error: searchState.hasError ? searchState.error : null,
+                      error: searchState != null && searchState.hasError
+                          ? searchState.error
+                          : null,
                       query: _query,
                       hasActiveFilters: _hasActiveFilters,
                       scrollController: _scrollController,
                       onRetry: () {
-                        if (searchArgs != null) {
-                          ref.invalidate(searchProvider(searchArgs));
-                        }
+                        ref.invalidate(searchProvider(searchArgs));
                       },
                       onResetAll: () {
                         _clearSearch();

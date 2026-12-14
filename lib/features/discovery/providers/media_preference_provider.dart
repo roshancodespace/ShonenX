@@ -151,7 +151,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
           ? null
           : await _migrateLegacyPreferences(rawPref);
 
-      final availableSources = await ref.watch(
+      final availableSources = await ref.read(
         args.type.availableSourcesProvider.future,
       );
 

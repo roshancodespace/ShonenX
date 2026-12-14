@@ -143,26 +143,20 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     return AppBottomSheet(
       title: context.l10n.playerSubtitlePreferences,
       contentPadding: EdgeInsets.zero,
-      actions: [
-        AppActionButtonGroup(
-          variant: AppActionGroupVariant.surface,
-          height: 36,
-          items: [
-            AppActionItem(
-              icon: _showLivePreview
-                  ? Icons.visibility_rounded
-                  : Icons.visibility_off_rounded,
-              isSelected: _showLivePreview,
-              tooltip: 'Toggle Preview',
-              onTap: () => setState(() => _showLivePreview = !_showLivePreview),
-            ),
-            AppActionItem(
-              icon: Icons.refresh_rounded,
-              isDestructive: true,
-              tooltip: 'Reset',
-              onTap: () => notifier.updatePrefs(const SubtitlePrefs()),
-            ),
-          ],
+      actionItems: [
+        AppActionItem(
+          icon: _showLivePreview
+              ? Icons.visibility_rounded
+              : Icons.visibility_off_rounded,
+          isSelected: _showLivePreview,
+          tooltip: 'Toggle Preview',
+          onTap: () => setState(() => _showLivePreview = !_showLivePreview),
+        ),
+        AppActionItem(
+          icon: Icons.refresh_rounded,
+          isDestructive: true,
+          tooltip: 'Reset',
+          onTap: () => notifier.updatePrefs(const SubtitlePrefs()),
         ),
       ],
       child: Column(

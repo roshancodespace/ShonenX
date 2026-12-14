@@ -17,6 +17,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
@@ -516,11 +517,12 @@ class _TrackerProfileSheetState extends ConsumerState<TrackerProfileSheet> {
 
     return AppBottomSheet(
       title: _activeTracker.displayName,
-      actions: [
-        AppIconButton(
-          icon: Icon(Icons.info_outline_rounded, color: cs.primary, size: 22),
+      actionItems: [
+        AppActionItem(
+          icon: Icons.info_outline_rounded,
+          foregroundColor: cs.primary,
           tooltip: 'Rankings & Telemetry Info',
-          onPressed: () => TrackerProfileSheet.showRankInfoDialog(context),
+          onTap: () => TrackerProfileSheet.showRankInfoDialog(context),
         ),
       ],
       child: content,

@@ -4,14 +4,18 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
+import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -274,6 +278,9 @@ class _SourceLandingView extends ConsumerWidget {
           );
         }
 
+        final packageGroups = groupSourcesByPackage(sources);
+        final duplicateNames = _findDuplicatePackageNames(packageGroups);
+
         return CustomScrollView(
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -285,17 +292,15 @@ class _SourceLandingView extends ConsumerWidget {
                   title: 'Sources',
                   spacing: 8,
                   runSpacing: 8,
-                  children: sources.map((source) {
-                    final isSelected = selectedSources.contains(source.id);
-                    return AppChip(
-                      showBorder: false,
-                      label: source.name,
-                      selected: isSelected,
-                      showCheckmark: false,
-                      avatar: SourceAvatarIcon(source: source, size: 16),
-                      onSelected: (_) => onToggleSource(source.id),
-                    );
-                  }).toList(),
+                  children: [
+                    for (final variants in packageGroups)
+                      _SourcePackageChip(
+                        variants: variants,
+                        duplicateNames: duplicateNames,
+                        selectedSources: selectedSources,
+                        onToggleSource: onToggleSource,
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -361,6 +366,9 @@ class SourceFilterBar extends ConsumerWidget {
           );
         }
 
+        final packageGroups = groupSourcesByPackage(sources);
+        final duplicateNames = _findDuplicatePackageNames(packageGroups);
+
         return SizedBox(
           height: 38,
           child: ListView(
@@ -381,22 +389,134 @@ class SourceFilterBar extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              for (final source in sources) ...[
+              for (final variants in packageGroups) ...[
                 Center(
-                  child: AppChip(
-                    showBorder: false,
-                    label: source.name,
-                    selected: selectedSources.contains(source.id),
-                    avatar: selectedSources.contains(source.id)
-                        ? null
-                        : SourceAvatarIcon(source: source, size: 15),
-                    onSelected: (_) => onToggleSource(source.id),
+                  child: _SourcePackageChip(
+                    variants: variants,
+                    duplicateNames: duplicateNames,
+                    selectedSources: selectedSources,
+                    onToggleSource: onToggleSource,
+                    avatarSize: 15,
+                    hideAvatarWhenSelected: true,
+                    showCheckmark: true,
                   ),
                 ),
                 const SizedBox(width: 8),
               ],
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+Set<String> _findDuplicatePackageNames(List<List<SourceInfo>> packageGroups) {
+  final counts = <String, int>{};
+  for (final group in packageGroups) {
+    final key = group.first.name.trim().toLowerCase();
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return {
+    for (final e in counts.entries)
+      if (e.value > 1) e.key,
+  };
+}
+
+String? _formatVariantHost(SourceInfo source) {
+  final raw = source.baseUrl?.trim();
+  if (raw == null || raw.isEmpty) return null;
+  final uri = Uri.tryParse(raw);
+  if (uri != null && uri.host.isNotEmpty) return uri.host;
+  return raw;
+}
+
+class _SourcePackageChip extends StatelessWidget {
+  final List<SourceInfo> variants;
+  final Set<String> duplicateNames;
+  final List<String> selectedSources;
+  final ValueChanged<String> onToggleSource;
+  final double avatarSize;
+  final bool hideAvatarWhenSelected;
+  final bool showCheckmark;
+
+  const _SourcePackageChip({
+    required this.variants,
+    required this.duplicateNames,
+    required this.selectedSources,
+    required this.onToggleSource,
+    this.avatarSize = 16,
+    this.hideAvatarWhenSelected = false,
+    this.showCheckmark = false,
+  });
+
+  String _baseLabel(SourceInfo source) {
+    final hasDuplicateName = duplicateNames.contains(
+      source.name.trim().toLowerCase(),
+    );
+    if (hasDuplicateName &&
+        source.engineId != null &&
+        source.engineId!.isNotEmpty) {
+      return '${source.name} · ${ExtensionAdapter.engineDisplayName(source.engineId!)}';
+    }
+    return source.name;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final first = variants.first;
+    final base = _baseLabel(first);
+
+    if (variants.length == 1) {
+      final isSelected = selectedSources.contains(first.id);
+      return AppChip(
+        showBorder: false,
+        label: base,
+        selected: isSelected,
+        showCheckmark: showCheckmark,
+        avatar: (hideAvatarWhenSelected && isSelected)
+            ? null
+            : SourceAvatarIcon(source: first, size: avatarSize),
+        onSelected: (_) => onToggleSource(first.id),
+      );
+    }
+
+    final selectedInGroup = variants
+        .where((s) => selectedSources.contains(s.id))
+        .toList();
+    final isSelected = selectedInGroup.isNotEmpty;
+    final label = switch (selectedInGroup.length) {
+      0 => '$base (${variants.length})',
+      1 => '$base · ${selectedInGroup.first.displayLang}',
+      _ => '$base (${selectedInGroup.length}/${variants.length})',
+    };
+
+    return AppChip(
+      showBorder: false,
+      label: label,
+      selected: isSelected,
+      showCheckmark: showCheckmark && isSelected,
+      avatar: (hideAvatarWhenSelected && isSelected)
+          ? null
+          : SourceAvatarIcon(source: first, size: avatarSize),
+      onSelected: (_) {
+        final cs = Theme.of(context).colorScheme;
+        AppBottomSheet.showSelector<SourceInfo>(
+          context: context,
+          title: base,
+          subtitle: '${variants.length} variants',
+          titleIcon: Icons.translate_rounded,
+          items: variants,
+          selectedValue: selectedInGroup.firstOrNull,
+          itemLabel: (v) => v.name != first.name
+              ? '${v.name} · ${v.displayLang}'
+              : v.displayLang,
+          subtitleBuilder: _formatVariantHost,
+          leadingBuilder: (v, _) => SourceAvatarIcon(source: v, size: 22),
+          trailingBuilder: (v, _) => selectedSources.contains(v.id)
+              ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
+              : null,
+          onChanged: (v) => onToggleSource(v.id),
         );
       },
     );

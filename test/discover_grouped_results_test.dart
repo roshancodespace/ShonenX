@@ -1,0 +1,270 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_grouped_results.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
+import 'package:shonenx/features/discovery/providers/search_provider.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/providers/manga_source.dart';
+import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
+
+class _DelayedMangaSource extends Fake implements MangaSource {
+  final Future<List<UnifiedMedia>> Function() handler;
+
+  _DelayedMangaSource(this.handler);
+
+  @override
+  Future<List<UnifiedMedia>> search(
+    String query,
+    MediaType type, {
+    int page = 1,
+    bool isAdult = false,
+    List<String> sort = const ['SEARCH_MATCH'],
+    List<String> genres = const [],
+    List<String> tags = const [],
+    bool forceRefresh = false,
+  }) => handler();
+}
+
+void main() {
+  testWidgets(
+    'multiSourceSearchProvider streams results progressively and DiscoverGroupedResults shows variant lang and arrow callback',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const sourceEn = SourceInfo(
+        id: 'md_en',
+        name: 'MangaDex',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'en',
+        engineId: 'aniyomi',
+      );
+      const sourceEs = SourceInfo(
+        id: 'md_es',
+        name: 'MangaDex',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'es',
+        engineId: 'aniyomi',
+      );
+      const sourceEmpty = SourceInfo(
+        id: 'empty_src',
+        name: 'EmptySource',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'en',
+      );
+
+      final esCompleter = Completer<List<UnifiedMedia>>();
+      final emptyCompleter = Completer<List<UnifiedMedia>>();
+
+      SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+      final preferences = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          availableMangaSourcesProvider.overrideWith(
+            (ref) async => [sourceEn, sourceEs, sourceEmpty],
+          ),
+          mangaSourceProvider(sourceEn).overrideWith(
+            (ref) => _DelayedMangaSource(
+              () async => [
+                UnifiedMedia(
+                  id: '1',
+                  type: MediaType.MANGA,
+                  title: const MediaTitle(english: 'One Piece EN'),
+                ),
+              ],
+            ),
+          ),
+          mangaSourceProvider(sourceEs).overrideWith(
+            (ref) => _DelayedMangaSource(() => esCompleter.future),
+          ),
+          mangaSourceProvider(sourceEmpty).overrideWith(
+            (ref) => _DelayedMangaSource(() => emptyCompleter.future),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const args = SearchArgs(query: 'one piece', type: MediaType.MANGA);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      SourceInfo? openedSource;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  final state = ref.watch(multiSourceSearchProvider(args));
+                  return DiscoverGroupedResults(
+                    state: state,
+                    query: args.query,
+                    hasActiveFilters: false,
+                    scrollController: scrollController,
+                    onOpenSource: (source) => openedSource = source,
+                    onRetry: () {},
+                    onResetAll: () {},
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('One Piece EN'), findsOneWidget);
+      expect(find.text('EN'), findsWidgets);
+      expect(find.text('ES'), findsOneWidget);
+      expect(find.byType(HorizontalSection<UnifiedMedia>), findsNWidgets(3));
+
+      emptyCompleter.complete(const []);
+      await tester.pump();
+      expect(find.text('EmptySource'), findsNothing);
+      expect(find.byType(HorizontalSection<UnifiedMedia>), findsNWidgets(2));
+
+      esCompleter.complete([
+        UnifiedMedia(
+          id: '2',
+          type: MediaType.MANGA,
+          title: const MediaTitle(english: 'One Piece ES'),
+        ),
+      ]);
+      await tester.pump();
+
+      expect(find.text('One Piece ES'), findsOneWidget);
+      expect(container.read(multiSourceSearchProvider(args)).isDone, isTrue);
+
+      await tester.tap(find.byIcon(Icons.arrow_forward_ios).first);
+      expect(openedSource?.id, sourceEn.id);
+    },
+  );
+
+  testWidgets(
+    'DiscoverLandingView groups multi-variant packages into one chip with variant selector and AppSearchBar renders filterBadge text',
+    (tester) async {
+      const pAll = SourceInfo(
+        id: 'pururin_all',
+        name: 'Pururin',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'all',
+        pkgName: 'eu.kanade.tachiyomi.extension.all.pururin',
+        engineId: 'aniyomi',
+      );
+      const pEn = SourceInfo(
+        id: 'pururin_en',
+        name: 'Pururin',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'en',
+        pkgName: 'eu.kanade.tachiyomi.extension.all.pururin',
+        engineId: 'aniyomi',
+      );
+      const pJa = SourceInfo(
+        id: 'pururin_ja',
+        name: 'Pururin',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'ja',
+        pkgName: 'eu.kanade.tachiyomi.extension.all.pururin',
+        engineId: 'aniyomi',
+      );
+      const single = SourceInfo(
+        id: 'h2r',
+        name: 'Hentai2Read',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        lang: 'en',
+        pkgName: 'eu.kanade.tachiyomi.extension.en.hentai2read',
+        engineId: 'aniyomi',
+      );
+
+      SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+      final preferences = await SharedPreferences.getInstance();
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          availableMangaSourcesProvider.overrideWith(
+            (ref) async => [pAll, pEn, pJa, single],
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final searchController = TextEditingController();
+      addTearDown(searchController.dispose);
+      String? toggledId;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  AppSearchBar(
+                    controller: searchController,
+                    hasFilters: true,
+                    filterBadge: '2',
+                    onBackPressed: () {},
+                    onClearPressed: () {},
+                    onFilterPressed: () {},
+                  ),
+                  Expanded(
+                    child: DiscoverLandingView(
+                      selectedType: MediaType.MANGA,
+                      selectedSources: const [],
+                      onQuickFilterTap: (_, __) {},
+                      onCategoryTap: (_) {},
+                      onToggleSource: (id) => toggledId = id,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Pururin (3)'), findsOneWidget);
+      expect(find.text('Hentai2Read'), findsOneWidget);
+      expect(find.text('Pururin'), findsNothing);
+
+      await tester.tap(find.text('Pururin (3)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 variants'), findsOneWidget);
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('JA'), findsOneWidget);
+
+      await tester.tap(find.text('EN'));
+      await tester.pumpAndSettle();
+
+      expect(toggledId, 'pururin_en');
+    },
+  );
+}

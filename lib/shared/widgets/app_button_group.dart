@@ -143,7 +143,7 @@ class AppActionButtonGroup extends ConsumerWidget {
               : null,
           padding:
               itemPadding ??
-              EdgeInsets.symmetric(horizontal: item.label == null ? 11 : 14),
+              EdgeInsets.symmetric(horizontal: item.label == null ? 8 : 14),
           iconSize: item.iconSize ?? iconSize,
           icon: Badge(
             label: item.badge == null ? null : Text(item.badge!),
@@ -399,7 +399,7 @@ Widget _groupButton({
         disabledForegroundColor: disabledFg,
         shape: const RoundedRectangleBorder(),
         padding: padding,
-        minimumSize: Size(0, height),
+        minimumSize: Size(label == null ? height : 0, height),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         textStyle: textStyle,
@@ -430,7 +430,7 @@ Widget _groupButton({
     decoration: M3EButtonDecoration(
       padding: padding,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      minimumSize: Size(0, height),
+      minimumSize: Size(label == null ? height : 0, height),
       visualDensity: VisualDensity.standard,
       iconSize: iconSize,
       textStyle: textStyle,

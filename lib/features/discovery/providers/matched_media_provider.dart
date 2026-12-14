@@ -70,20 +70,14 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
   @override
   Future<MatchedMediaState> build() async {
-    final MediaPreferenceState prefs;
-    final prefValue = ref.watch(mediaPreferenceProvider(args)).value;
-    if (prefValue != null) {
-      prefs = prefValue;
-    } else {
-      prefs = await ref.watch(mediaPreferenceProvider(args).future);
-    }
+    final prefs = await ref.watch(mediaPreferenceProvider(args).future);
 
     state = AsyncData(
       MatchedMediaState(sourceInfo: prefs.sourceInfo, isLoading: true),
     );
 
     if (args.sourceId != null && args.providerId != null) {
-      final availableSources = await ref.watch(
+      final availableSources = await ref.read(
         args.type.availableSourcesProvider.future,
       );
 

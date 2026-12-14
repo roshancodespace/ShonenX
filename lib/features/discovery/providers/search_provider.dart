@@ -107,6 +107,310 @@ class SearchArgs {
   }
 }
 
+Future<List<SourceInfo>> _resolveTargetSources(
+  Ref ref,
+  SearchArgs arg,
+  DiscoveryPrefs prefs,
+) async {
+  final allSources = await ref.read(arg.type.availableSourcesProvider.future);
+  if (!ref.mounted) return const [];
+
+  if (arg.sources.isNotEmpty) {
+    return allSources.where((s) => arg.sources.contains(s.id)).toList();
+  }
+  if (arg.source != null) {
+    return allSources.where((s) => s.id == arg.source).toList();
+  }
+  final active = allSources
+      .where((s) => prefs.activeSources.contains(s.id))
+      .toList();
+  return active.isNotEmpty ? active : allSources;
+}
+
+Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
+  Ref ref,
+  SearchArgs arg,
+  SourceInfo info,
+  int page,
+) async {
+  final source = arg.type.usesAnimeSources
+      ? ref.read(animeSourceProvider(info))
+      : ref.read(mangaSourceProvider(info));
+
+  final category = arg.category;
+  if (category != null && category.isNotEmpty) {
+    final expectedTitle = '${info.name} (${arg.type.displayName})';
+    if (expectedTitle == category) {
+      List<UnifiedMedia> items = [];
+      try {
+        items = await source.getTrending(page: page);
+      } catch (_) {}
+      if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
+      if (items.isEmpty) {
+        items = await source.search('', arg.type, page: page);
+      }
+      final hasNext = source is BaseSourceAdapter
+          ? source.lastHasNextPage
+          : items.length >= 8;
+      return (items: items, hasNextPage: items.isNotEmpty && hasNext);
+    }
+    final items = await source.search(category, arg.type, page: page);
+    final hasNext = source is BaseSourceAdapter
+        ? source.lastHasNextPage
+        : items.length >= 8;
+    return (items: items, hasNextPage: items.isNotEmpty && hasNext);
+  }
+
+  final genres = arg.genres;
+  final tags = arg.tags;
+  if (arg.query.isEmpty &&
+      genres.isEmpty &&
+      tags.isEmpty &&
+      arg.filters.isEmpty) {
+    List<UnifiedMedia> items = [];
+    try {
+      items = await source.getTrending(page: page);
+    } catch (_) {}
+    if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
+    if (items.isEmpty) {
+      items = await source.search('', arg.type, page: page);
+    }
+    final hasNext = source is BaseSourceAdapter && source.lastHasNextPage;
+    return (items: _applySourceFilters(arg, items), hasNextPage: hasNext);
+  }
+
+  final allFilterValues = arg.filters.values.expand((v) => v).toList();
+  final items = await source.search(
+    arg.query,
+    arg.type,
+    page: page,
+    genres: [...genres, ...allFilterValues],
+    tags: tags,
+  );
+  final hasNext = source is BaseSourceAdapter && source.lastHasNextPage;
+  return (items: _applySourceFilters(arg, items), hasNextPage: hasNext);
+}
+
+List<UnifiedMedia> _applySourceFilters(
+  SearchArgs arg,
+  List<UnifiedMedia> items,
+) {
+  var filtered = List<UnifiedMedia>.from(items);
+  final status = arg.status;
+  final format = arg.format;
+  final sort = arg.sort;
+
+  if (status != SearchStatusFilter.all) {
+    filtered = filtered.where((item) {
+      final st = item.status?.toLowerCase() ?? '';
+      if (status == SearchStatusFilter.releasing) {
+        return st.contains('releasing') || st.contains('ongoing');
+      } else if (status == SearchStatusFilter.finished) {
+        return st.contains('finished') || st.contains('completed');
+      } else if (status == SearchStatusFilter.notYetReleased) {
+        return st.contains('not_yet_released') ||
+            st.contains('upcoming') ||
+            st.contains('unreleased');
+      }
+      return true;
+    }).toList();
+  }
+
+  if (format != SearchFormatFilter.all) {
+    filtered = filtered.where((item) {
+      final fmt = item.format?.toUpperCase() ?? '';
+      switch (format) {
+        case SearchFormatFilter.tv:
+          return fmt.contains('TV');
+        case SearchFormatFilter.movie:
+          return fmt.contains('MOVIE');
+        case SearchFormatFilter.ova:
+          return fmt.contains('OVA') ||
+              fmt.contains('ONA') ||
+              fmt.contains('SPECIAL');
+        case SearchFormatFilter.manga:
+          return fmt.contains('MANGA');
+        case SearchFormatFilter.oneShot:
+          return fmt.contains('ONE_SHOT') || fmt.contains('ONE SHOT');
+        case SearchFormatFilter.all:
+          return true;
+      }
+    }).toList();
+  }
+
+  switch (sort) {
+    case SearchSort.alphabeticalAZ:
+      filtered.sort(
+        (a, b) => a.title.getPreferedTitle.toLowerCase().compareTo(
+          b.title.getPreferedTitle.toLowerCase(),
+        ),
+      );
+      break;
+    case SearchSort.alphabeticalZA:
+      filtered.sort(
+        (a, b) => b.title.getPreferedTitle.toLowerCase().compareTo(
+          a.title.getPreferedTitle.toLowerCase(),
+        ),
+      );
+      break;
+    case SearchSort.newest:
+      filtered.sort((a, b) => (b.season ?? '').compareTo(a.season ?? ''));
+      break;
+    case SearchSort.oldest:
+      filtered.sort((a, b) => (a.season ?? '').compareTo(b.season ?? ''));
+      break;
+    case SearchSort.score:
+      filtered.sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
+      break;
+    case SearchSort.popularity:
+      break;
+  }
+
+  return filtered;
+}
+
+@immutable
+class SourceSearchSectionState {
+  final SourceInfo source;
+  final AsyncValue<List<UnifiedMedia>> items;
+
+  const SourceSearchSectionState({required this.source, required this.items});
+}
+
+@immutable
+class MultiSourceSearchState {
+  final bool isResolvingSources;
+  final List<SourceSearchSectionState> sections;
+  final int totalSources;
+  final int failedCount;
+  final Object? firstError;
+  final bool isDone;
+
+  const MultiSourceSearchState({
+    this.isResolvingSources = true,
+    this.sections = const [],
+    this.totalSources = 0,
+    this.failedCount = 0,
+    this.firstError,
+    this.isDone = false,
+  });
+}
+
+final multiSourceSearchProvider = NotifierProvider.autoDispose
+    .family<MultiSourceSearchNotifier, MultiSourceSearchState, SearchArgs>(
+      MultiSourceSearchNotifier.new,
+      name: 'multiSourceSearchProvider',
+    );
+
+class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
+  final SearchArgs arg;
+  int _runId = 0;
+
+  MultiSourceSearchNotifier(this.arg);
+
+  @override
+  MultiSourceSearchState build() {
+    if (arg.isEmpty) {
+      return const MultiSourceSearchState(
+        isResolvingSources: false,
+        isDone: true,
+      );
+    }
+
+    final prefs = arg.sources.isEmpty && arg.source == null
+        ? ref.watch(discoveryPrefsProvider)
+        : ref.read(discoveryPrefsProvider);
+    final runId = ++_runId;
+    Future.microtask(() => _run(runId, prefs));
+    return const MultiSourceSearchState(isResolvingSources: true);
+  }
+
+  Future<void> _run(int runId, DiscoveryPrefs prefs) async {
+    if (!ref.mounted || runId != _runId) return;
+
+    final List<SourceInfo> targetSources;
+    try {
+      targetSources = await _resolveTargetSources(ref, arg, prefs);
+    } catch (e) {
+      if (!ref.mounted || runId != _runId) return;
+      state = MultiSourceSearchState(
+        isResolvingSources: false,
+        totalSources: 1,
+        failedCount: 1,
+        firstError: e,
+        isDone: true,
+      );
+      return;
+    }
+
+    if (!ref.mounted || runId != _runId) return;
+    if (targetSources.isEmpty) {
+      state = const MultiSourceSearchState(
+        isResolvingSources: false,
+        isDone: true,
+      );
+      return;
+    }
+
+    final sourceById = <String, SourceInfo>{
+      for (final s in targetSources) s.id: s,
+    };
+    final statuses = <String, AsyncValue<List<UnifiedMedia>>>{
+      for (final s in targetSources) s.id: const AsyncLoading(),
+    };
+    final completedOrder = <String>[];
+    var finishedCount = 0;
+    var failedCount = 0;
+    Object? firstError;
+
+    void emit() {
+      if (!ref.mounted || runId != _runId) return;
+      final visible = <SourceSearchSectionState>[
+        for (final id in completedOrder)
+          SourceSearchSectionState(
+            source: sourceById[id]!,
+            items: statuses[id]!,
+          ),
+        for (final s in targetSources)
+          if (statuses[s.id] is AsyncLoading)
+            SourceSearchSectionState(source: s, items: statuses[s.id]!),
+      ];
+      state = MultiSourceSearchState(
+        isResolvingSources: false,
+        sections: visible,
+        totalSources: targetSources.length,
+        failedCount: failedCount,
+        firstError: firstError,
+        isDone: finishedCount == targetSources.length,
+      );
+    }
+
+    emit();
+
+    await mapWithConcurrency(targetSources, _maxConcurrentSourceQueries, (
+      info,
+    ) async {
+      if (!ref.mounted || runId != _runId) return;
+      try {
+        final res = await _fetchFromSource(ref, arg, info, 1);
+        if (!ref.mounted || runId != _runId) return;
+        statuses[info.id] = AsyncData(res.items);
+        if (res.items.isNotEmpty) {
+          completedOrder.add(info.id);
+        }
+      } catch (e, st) {
+        if (!ref.mounted || runId != _runId) return;
+        statuses[info.id] = AsyncError(e, st);
+        failedCount++;
+        firstError ??= e;
+      } finally {
+        finishedCount++;
+        emit();
+      }
+    });
+  }
+}
+
 final searchProvider = AsyncNotifierProvider.autoDispose
     .family<SearchNotifier, PaginatedResult<UnifiedMedia>?, SearchArgs>(
       SearchNotifier.new,
@@ -184,70 +488,40 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         );
       }
     } else {
-      final allSources = await ref.read(
-        arg.type.availableSourcesProvider.future,
-      );
-      if (!ref.mounted) {
-        return const PaginatedResult(items: [], hasNextPage: false);
-      }
-
-      final List<SourceInfo> targetSources;
-      if (arg.sources.isNotEmpty) {
-        targetSources = allSources
-            .where((s) => arg.sources.contains(s.id))
-            .toList();
-      } else if (arg.source != null) {
-        targetSources = allSources.where((s) => s.id == arg.source).toList();
-      } else {
-        final active = allSources
-            .where((s) => prefs.activeSources.contains(s.id))
-            .toList();
-        targetSources = active.isNotEmpty ? active : allSources;
-      }
-
+      final targetSources = await _resolveTargetSources(ref, arg, prefs);
       if (targetSources.isEmpty) {
         return const PaginatedResult(items: [], hasNextPage: false);
       }
 
       final mediaTypeName = arg.type.displayName;
-      final targetSourceInfo = targetSources.firstWhereOrNull((s) {
-        final expectedTitle = '${s.name} ($mediaTypeName)';
-        return expectedTitle == category;
-      });
+      final targetSourceInfo = targetSources.firstWhereOrNull(
+        (s) => '${s.name} ($mediaTypeName)' == category,
+      );
 
       if (targetSourceInfo != null) {
         try {
-          final source = arg.type.usesAnimeSources
-              ? ref.read(animeSourceProvider(targetSourceInfo))
-              : ref.read(mangaSourceProvider(targetSourceInfo));
-          List<UnifiedMedia> items = [];
-          try {
-            items = await source.getTrending(page: page);
-          } catch (_) {}
-          if (!ref.mounted) return const PaginatedResult(items: [], hasNextPage: false);
-          if (items.isEmpty) {
-            items = await source.search('', arg.type, page: page);
-          }
+          final res = await _fetchFromSource(ref, arg, targetSourceInfo, page);
           return PaginatedResult(
-            items: items,
-            hasNextPage: items.isNotEmpty && items.length >= 8,
+            items: res.items,
+            hasNextPage: res.items.isNotEmpty && res.items.length >= 8,
           );
         } catch (_) {
           return const PaginatedResult(items: [], hasNextPage: false);
         }
       }
 
-      final results = await mapWithConcurrency(targetSources, _maxConcurrentSourceQueries, (info) async {
-        if (!ref.mounted) return <UnifiedMedia>[];
-        try {
-          final source = arg.type.usesAnimeSources
-              ? ref.read(animeSourceProvider(info))
-              : ref.read(mangaSourceProvider(info));
-          return await source.search(category, arg.type, page: page);
-        } catch (_) {
-          return <UnifiedMedia>[];
-        }
-      });
+      final results = await mapWithConcurrency(
+        targetSources,
+        _maxConcurrentSourceQueries,
+        (info) async {
+          if (!ref.mounted) return <UnifiedMedia>[];
+          try {
+            return (await _fetchFromSource(ref, arg, info, page)).items;
+          } catch (_) {
+            return <UnifiedMedia>[];
+          }
+        },
+      );
       final merged = results.expand((list) => list).toList();
 
       return PaginatedResult(
@@ -261,68 +535,9 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
     int page,
     DiscoveryPrefs prefs,
   ) async {
-    final allSources = await ref.read(arg.type.availableSourcesProvider.future);
-    if (!ref.mounted) {
-      return const PaginatedResult(items: [], hasNextPage: false);
-    }
-
-    final List<SourceInfo> targetSources;
-    if (arg.sources.isNotEmpty) {
-      targetSources = allSources
-          .where((s) => arg.sources.contains(s.id))
-          .toList();
-    } else if (arg.source != null) {
-      targetSources = allSources.where((s) => s.id == arg.source).toList();
-    } else {
-      final active = allSources
-          .where((s) => prefs.activeSources.contains(s.id))
-          .toList();
-      targetSources = active.isNotEmpty ? active : allSources;
-    }
-
+    final targetSources = await _resolveTargetSources(ref, arg, prefs);
     if (targetSources.isEmpty) {
       return const PaginatedResult(items: [], hasNextPage: false);
-    }
-
-    final genres = arg.genres;
-    final tags = arg.tags;
-
-    if (arg.query.isEmpty && genres.isEmpty && tags.isEmpty && arg.filters.isEmpty) {
-      var anyHasNextPage = false;
-      final results = await mapWithConcurrency(
-        targetSources,
-        _maxConcurrentSourceQueries,
-        (info) async {
-          if (!ref.mounted) return <UnifiedMedia>[];
-          try {
-            final source = arg.type.usesAnimeSources
-                ? ref.read(animeSourceProvider(info))
-                : ref.read(mangaSourceProvider(info));
-            List<UnifiedMedia> items = [];
-            try {
-              items = await source.getTrending(page: page);
-            } catch (_) {}
-            if (!ref.mounted) return <UnifiedMedia>[];
-            if (items.isEmpty) {
-              items = await source.search('', arg.type, page: page);
-            }
-            if (source is BaseSourceAdapter && source.lastHasNextPage) {
-              anyHasNextPage = true;
-            }
-            return _applySourceFilters(items);
-          } catch (_) {
-            return <UnifiedMedia>[];
-          }
-        },
-      );
-
-      var merged = results.expand((list) => list).toList();
-      merged = _applySourceFilters(merged);
-
-      return PaginatedResult(
-        items: merged,
-        hasNextPage: merged.isNotEmpty && (anyHasNextPage || merged.length >= 8),
-      );
     }
 
     var anyHasNextPage = false;
@@ -332,109 +547,24 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       (info) async {
         if (!ref.mounted) return <UnifiedMedia>[];
         try {
-          final source = arg.type.usesAnimeSources
-              ? ref.read(animeSourceProvider(info))
-              : ref.read(mangaSourceProvider(info));
-          final allFilterValues = arg.filters.values.expand((v) => v).toList();
-          final items = await source.search(
-            arg.query,
-            arg.type,
-            page: page,
-            genres: [...genres, ...allFilterValues],
-            tags: tags,
-          );
-          if (source is BaseSourceAdapter && source.lastHasNextPage) {
-            anyHasNextPage = true;
-          }
-          return items;
+          final res = await _fetchFromSource(ref, arg, info, page);
+          if (res.hasNextPage) anyHasNextPage = true;
+          return res.items;
         } catch (_) {
           return <UnifiedMedia>[];
         }
       },
     );
 
-    var merged = results.expand((list) => list).toList();
-    merged = _applySourceFilters(merged);
+    final merged = _applySourceFilters(
+      arg,
+      results.expand((list) => list).toList(),
+    );
 
     return PaginatedResult(
       items: merged,
       hasNextPage: merged.isNotEmpty && (anyHasNextPage || merged.length >= 8),
     );
-  }
-
-  List<UnifiedMedia> _applySourceFilters(List<UnifiedMedia> items) {
-    var filtered = items;
-    final status = arg.status;
-    final format = arg.format;
-    final sort = arg.sort;
-
-    if (status != SearchStatusFilter.all) {
-      filtered = filtered.where((item) {
-        final st = item.status?.toLowerCase() ?? '';
-        if (status == SearchStatusFilter.releasing) {
-          return st.contains('releasing') || st.contains('ongoing');
-        } else if (status == SearchStatusFilter.finished) {
-          return st.contains('finished') || st.contains('completed');
-        } else if (status == SearchStatusFilter.notYetReleased) {
-          return st.contains('not_yet_released') ||
-              st.contains('upcoming') ||
-              st.contains('unreleased');
-        }
-        return true;
-      }).toList();
-    }
-
-    if (format != SearchFormatFilter.all) {
-      filtered = filtered.where((item) {
-        final fmt = item.format?.toUpperCase() ?? '';
-        switch (format) {
-          case SearchFormatFilter.tv:
-            return fmt.contains('TV');
-          case SearchFormatFilter.movie:
-            return fmt.contains('MOVIE');
-          case SearchFormatFilter.ova:
-            return fmt.contains('OVA') ||
-                fmt.contains('ONA') ||
-                fmt.contains('SPECIAL');
-          case SearchFormatFilter.manga:
-            return fmt.contains('MANGA');
-          case SearchFormatFilter.oneShot:
-            return fmt.contains('ONE_SHOT') || fmt.contains('ONE SHOT');
-          case SearchFormatFilter.all:
-            return true;
-        }
-      }).toList();
-    }
-
-    switch (sort) {
-      case SearchSort.alphabeticalAZ:
-        filtered.sort(
-          (a, b) => a.title.getPreferedTitle.toLowerCase().compareTo(
-            b.title.getPreferedTitle.toLowerCase(),
-          ),
-        );
-        break;
-      case SearchSort.alphabeticalZA:
-        filtered.sort(
-          (a, b) => b.title.getPreferedTitle.toLowerCase().compareTo(
-            a.title.getPreferedTitle.toLowerCase(),
-          ),
-        );
-        break;
-      case SearchSort.newest:
-        filtered.sort((a, b) => (b.season ?? '').compareTo(a.season ?? ''));
-        break;
-      case SearchSort.oldest:
-        filtered.sort((a, b) => (a.season ?? '').compareTo(b.season ?? ''));
-        break;
-      case SearchSort.score:
-        filtered.sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
-        break;
-      case SearchSort.popularity:
-        break;
-    }
-
-    return filtered;
   }
 
   Future<void> loadNextPage() async {

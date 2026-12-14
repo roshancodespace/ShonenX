@@ -129,7 +129,7 @@ class DisabledSourcesNotifier extends Notifier<Set<String>> {
     if (service == null) return const {};
     Future.microtask(() async {
       final keys = await service.framework.getDisabledSourceKeys();
-      if (ref.mounted && keys.isNotEmpty) {
+      if (ref.mounted && keys.any((k) => !state.contains(k))) {
         state = {...state, ...keys};
       }
     });
@@ -175,7 +175,15 @@ List<List<SourceInfo>> groupSourcesByPackage(List<SourceInfo> sources) {
   }
   for (final variants in grouped.values) {
     if (variants.length > 1) {
-      variants.sort((a, b) => _langRank(a.lang).compareTo(_langRank(b.lang)));
+      variants.sort((a, b) {
+        final rank = _langRank(a.lang).compareTo(_langRank(b.lang));
+        if (rank != 0) return rank;
+        final langCmp = (a.lang ?? '').toLowerCase().compareTo(
+          (b.lang ?? '').toLowerCase(),
+        );
+        if (langCmp != 0) return langCmp;
+        return a.name.compareTo(b.name);
+      });
     }
   }
   return grouped.values.toList();
@@ -241,7 +249,10 @@ Future<List<SourceInfo>> _buildSourcesList(
   }
 }
 
-List<SourceInfo> _filterEnabled(List<SourceInfo> sources, Set<String> disabled) {
+List<SourceInfo> _filterEnabled(
+  List<SourceInfo> sources,
+  Set<String> disabled,
+) {
   if (disabled.isEmpty) return sources;
   return sources.where((s) {
     if (s.type == SourceType.inbuilt) return true;

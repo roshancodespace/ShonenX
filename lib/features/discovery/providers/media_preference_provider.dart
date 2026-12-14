@@ -142,11 +142,11 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
   Future<MediaPreferenceState> build() async {
     final log = _log.child('build');
     final buildRef = ref;
-    final availableSourcesFuture = buildRef.read(
-      args.type.availableSourcesProvider.future,
-    );
-
     try {
+      final availableSources = await buildRef.watch(
+        args.type.availableSourcesProvider.future,
+      );
+      if (!buildRef.mounted) throw StateError('Preference request superseded');
       final rawPref = await _isar.mediaPreferences.getByMediaTitle(
         args.mediaTitle,
       );
@@ -155,7 +155,6 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
           ? null
           : await _migrateLegacyPreferences(rawPref);
 
-      final availableSources = await availableSourcesFuture;
       if (!buildRef.mounted) throw StateError('Preference request superseded');
 
       if (availableSources.isEmpty) {

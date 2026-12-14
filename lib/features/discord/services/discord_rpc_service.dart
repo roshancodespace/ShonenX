@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -10,6 +11,10 @@ import 'package:shonenx/shared/models/unified_media.dart';
 /// Manages Discord presence across Desktop IPC and Gateway WebSocket.
 class DiscordRpcService {
   static const String applicationId = '1519961030078234666';
+  static const String _socialSdkAppId = '1582044306318041210';
+  static const MethodChannel _androidSocialChannel = MethodChannel(
+    'com.roshancodespace.shonenx/discord_social_sdk',
+  );
   static const String _appIconUrl =
       'https://raw.githubusercontent.com/roshancodespace/ShonenX/refs/heads/main/assets/images/app_icon.png';
 
@@ -26,12 +31,27 @@ class DiscordRpcService {
   int? _browsingStartMs;
   int? _mediaStartMs;
   final Map<String, String> _imageAssetCache = {};
+  bool _androidSocialConnected = false;
+
+  void setAndroidSocialConnectedListener(Future<void> Function() onConnected) {
+    if (!_isAndroidPlatform) return;
+    _androidSocialChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onConnected') {
+        _androidSocialConnected = true;
+        await onConnected();
+      }
+    });
+  }
 
   bool get isDesktopPlatform =>
       !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);
 
+  bool get _isAndroidPlatform => !kIsWeb && Platform.isAndroid;
+
   bool get isConnected =>
-      _gateway.isConnected || (isDesktopPlatform && _desktop.isConnected);
+      _gateway.isConnected ||
+      _androidSocialConnected ||
+      (isDesktopPlatform && _desktop.isConnected);
 
   Map<String, dynamic>? get lastPresencePayload => _lastGatewayPayload;
 
@@ -54,12 +74,75 @@ class DiscordRpcService {
       }
     }
 
+    if (_isAndroidPlatform) {
+      try {
+        final restored =
+            await _androidSocialChannel.invokeMethod<bool>('restoreSession', {
+          'appId': _socialSdkAppId,
+        }) ??
+                false;
+        _androidSocialConnected = restored;
+      } catch (e) {
+        _androidSocialConnected = false;
+        _log.d('Android Social SDK restoreSession skipped: $e');
+      }
+    }
+
     if (_token != null && _token!.isNotEmpty) {
       try {
         await _gateway.connect();
       } catch (e) {
         _log.d('Gateway connect skipped: $e');
       }
+    }
+  }
+
+  Future<void> authorizeAndroidSocialSdk() async {
+    if (!_isAndroidPlatform) return;
+    await _androidSocialChannel.invokeMethod('authorize', {
+      'appId': _socialSdkAppId,
+    });
+    _androidSocialConnected = true;
+  }
+
+  Future<Map<String, String>?> getAndroidSocialUser() async {
+    if (!_isAndroidPlatform) return null;
+    try {
+      final raw = await _androidSocialChannel.invokeMethod<Map<Object?, Object?>>(
+        'getCurrentUser',
+      );
+      if (raw != null && (raw['username']?.toString().isNotEmpty ?? false)) {
+        return {
+          'username': raw['username']?.toString() ?? '',
+          'displayName': raw['displayName']?.toString() ?? '',
+          'avatarUrl': raw['avatarUrl']?.toString() ?? '',
+        };
+      }
+      final token = await _androidSocialChannel.invokeMethod<String>('getSavedToken');
+      if (token != null && token.isNotEmpty) {
+        final res = await http.get(
+          Uri.parse('https://discord.com/api/v10/users/@me'),
+          headers: {'Authorization': 'Bearer $token'},
+        );
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final id = data['id']?.toString() ?? '';
+          final username = data['username']?.toString() ?? '';
+          final globalName = data['global_name']?.toString() ?? '';
+          final avatar = data['avatar']?.toString() ?? '';
+          final avatarUrl = (id.isNotEmpty && avatar.isNotEmpty)
+              ? 'https://cdn.discordapp.com/avatars/$id/$avatar.png'
+              : '';
+          return {
+            'username': username,
+            'displayName': globalName.isNotEmpty ? globalName : username,
+            'avatarUrl': avatarUrl,
+          };
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -71,6 +154,12 @@ class DiscordRpcService {
     try {
       await _gateway.disconnect();
     } catch (_) {}
+    if (_androidSocialConnected) {
+      _androidSocialConnected = false;
+      try {
+        await _androidSocialChannel.invokeMethod('disconnect');
+      } catch (_) {}
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -347,6 +436,11 @@ class DiscordRpcService {
     try {
       _desktop.clearActivity();
     } catch (_) {}
+    if (_androidSocialConnected) {
+      try {
+        await _androidSocialChannel.invokeMethod('clearPresence');
+      } catch (_) {}
+    }
     if (_gateway.isConnected) {
       try {
         _gateway.sendPresenceUpdate({'activities': [], 'status': 'online'});
@@ -373,6 +467,24 @@ class DiscordRpcService {
     }
   }
 
+  Future<void> _sendAndroidSocialPresence(RPCActivity activity) async {
+    try {
+      await _androidSocialChannel.invokeMethod('updatePresence', {
+        'details': activity.details,
+        'state': activity.state,
+        'largeImage': activity.assets?.largeImage,
+        'largeText': activity.assets?.largeText,
+        'smallImage': activity.assets?.smallImage,
+        'smallText': activity.assets?.smallText,
+        'startTimestampSec': (activity.timestamps?.start ?? 0) ~/ 1000,
+        'endTimestampSec': (activity.timestamps?.end ?? 0) ~/ 1000,
+        'activityType': 3,
+      });
+    } catch (e) {
+      _log.d('Android Social SDK updatePresence failed: $e');
+    }
+  }
+
   void _onGatewayReady() {
     if (_lastGatewayPayload != null) {
       _gateway.send(_lastGatewayPayload!);
@@ -385,19 +497,25 @@ class DiscordRpcService {
     required RPCActivity desktop,
     required Future<Map<String, dynamic>> gateway,
   }) async {
-    // Deduplicate Desktop IPC updates
+    // Deduplicate Desktop IPC / Android Social SDK updates
+    final shouldSendActivity =
+        _lastDesktopActivity?.state != desktop.state ||
+        _lastDesktopActivity?.details != desktop.details ||
+        _lastDesktopActivity?.timestamps?.start != desktop.timestamps?.start ||
+        _lastDesktopActivity?.timestamps?.end != desktop.timestamps?.end ||
+        _lastDesktopActivity?.assets?.largeImage != desktop.assets?.largeImage;
+
     if (isDesktopPlatform && _desktop.isConnected) {
-      if (_lastDesktopActivity?.state != desktop.state ||
-          _lastDesktopActivity?.details != desktop.details ||
-          _lastDesktopActivity?.timestamps?.start !=
-              desktop.timestamps?.start ||
-          _lastDesktopActivity?.timestamps?.end != desktop.timestamps?.end ||
-          _lastDesktopActivity?.assets?.largeImage !=
-              desktop.assets?.largeImage) {
+      if (shouldSendActivity) {
         _lastDesktopActivity = desktop;
         try {
           _desktop.setActivity(desktop);
         } catch (_) {}
+      }
+    } else if (_androidSocialConnected) {
+      if (shouldSendActivity) {
+        _lastDesktopActivity = desktop;
+        await _sendAndroidSocialPresence(desktop);
       }
     } else {
       _lastDesktopActivity = desktop;

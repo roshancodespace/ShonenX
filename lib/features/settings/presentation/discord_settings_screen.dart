@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -269,6 +272,98 @@ class DiscordSettingsScreen extends ConsumerWidget {
                               ),
                             ],
                           )
+                        : (!kIsWeb &&
+                                Platform.isAndroid &&
+                                rpcState.isAuthorizingSocialSdk &&
+                                rpcState.socialUser == null)
+                        ? Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: cs.surfaceContainerHighest,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 120,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: cs.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      width: 80,
+                                      height: 11,
+                                      decoration: BoxDecoration(
+                                        color: cs.surfaceContainerHighest
+                                            .withValues(alpha: 0.7),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : (!kIsWeb && Platform.isAndroid && rpcState.socialUser != null)
+                        ? Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 22,
+                                backgroundColor: const Color(0xFF5865F2).withValues(alpha: 0.15),
+                                backgroundImage: (rpcState.socialUser?['avatarUrl']?.isNotEmpty ?? false)
+                                    ? NetworkImage(rpcState.socialUser!['avatarUrl']!)
+                                    : null,
+                                child: (rpcState.socialUser?['avatarUrl']?.isNotEmpty ?? false)
+                                    ? null
+                                    : const Icon(Icons.discord, color: Color(0xFF5865F2)),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (rpcState.socialUser?['displayName']?.isNotEmpty ?? false)
+                                          ? rpcState.socialUser!['displayName']!
+                                          : ((rpcState.socialUser?['username']?.isNotEmpty ?? false)
+                                              ? rpcState.socialUser!['username']!
+                                              : 'Discord Social SDK'),
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    if (rpcState.socialUser?['username']?.isNotEmpty ?? false)
+                                      Text(
+                                        '@${rpcState.socialUser!['username']}',
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.logout_rounded,
+                                  color: cs.error,
+                                ),
+                                tooltip: l10n.discordDisconnectAction,
+                                onPressed: () => ref
+                                    .read(discordRpcProvider.notifier)
+                                    .disconnectSocialSdk(),
+                              ),
+                            ],
+                          )
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -351,6 +446,57 @@ class DiscordSettingsScreen extends ConsumerWidget {
                                   },
                                 ),
                               ),
+                              if (!kIsWeb && Platform.isAndroid) ...[
+                                const SizedBox(height: 8),
+                                if (rpcState.isConnected)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          size: 16,
+                                          color: cs.primary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Connected via Discord Social SDK',
+                                          style: TextStyle(
+                                            color: cs.primary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.verified_user_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Authorize with Discord (Social SDK)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      ref
+                                          .read(discordRpcProvider.notifier)
+                                          .authorizeWithSocialSdk();
+                                    },
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                   ),

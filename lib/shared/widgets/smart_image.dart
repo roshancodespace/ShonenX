@@ -13,6 +13,7 @@ class SmartImage extends StatelessWidget {
   final Alignment alignment;
   final int? memCacheWidth;
   final int? memCacheHeight;
+  final bool preserveAspectRatio;
   final int maxWidthDiskCache;
   final PlaceholderWidgetBuilder? placeholder;
   final LoadingErrorWidgetBuilder? errorWidget;
@@ -43,6 +44,7 @@ class SmartImage extends StatelessWidget {
     this.alignment = Alignment.center,
     this.memCacheWidth,
     this.memCacheHeight,
+    this.preserveAspectRatio = false,
     this.maxWidthDiskCache = 800,
     this.placeholder,
     this.errorWidget,
@@ -111,9 +113,10 @@ class SmartImage extends StatelessWidget {
       final resolvedCacheW =
           memCacheWidth ??
           (safeWidth != null ? (safeWidth * dpr).round() : null);
-      final resolvedCacheH =
-          memCacheHeight ??
-          (safeHeight != null ? (safeHeight * dpr).round() : null);
+      final resolvedCacheH = preserveAspectRatio
+          ? null
+          : memCacheHeight ??
+              (safeHeight != null ? (safeHeight * dpr).round() : null);
       final img = Image.file(
         File(filePath),
         width: safeWidth,
@@ -196,8 +199,10 @@ class SmartImage extends StatelessWidget {
         height: safeHeight,
         cacheWidth: memCacheWidth ??
             (safeWidth != null ? (safeWidth * dpr).round().clamp(1, 4096).toInt() : null),
-        cacheHeight: memCacheHeight ??
-            (safeHeight != null ? (safeHeight * dpr).round().clamp(1, 4096).toInt() : null),
+        cacheHeight: preserveAspectRatio
+            ? null
+            : memCacheHeight ??
+                (safeHeight != null ? (safeHeight * dpr).round().clamp(1, 4096).toInt() : null),
         fit: fit,
         alignment: alignment,
         gaplessPlayback: true,

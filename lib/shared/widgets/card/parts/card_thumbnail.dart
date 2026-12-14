@@ -41,8 +41,15 @@ class CardThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     if (progress == null) {
-      return _buildImage(cs, w: width, h: height, borderRadius: borderRadius);
+      return _buildImage(
+        cs,
+        dpr: dpr,
+        w: width,
+        h: height,
+        borderRadius: borderRadius,
+      );
     }
 
     final strokeW = isActive ? 3.5 : 2.8;
@@ -52,6 +59,7 @@ class CardThumbnail extends StatelessWidget {
           padding: EdgeInsets.all(strokeW),
           child: _buildImage(
             cs,
+            dpr: dpr,
             w: width == double.maxFinite ? width : width - (strokeW * 2),
             h: height - (strokeW * 2),
             borderRadius: _insetBorderRadius(borderRadius, strokeW),
@@ -74,12 +82,16 @@ class CardThumbnail extends StatelessWidget {
 
   Widget _buildImage(
     ColorScheme cs, {
+    required double dpr,
     required double w,
     required double h,
     required BorderRadius borderRadius,
   }) {
     final finalW = (w.isFinite && w > 0) ? w : double.infinity;
     final finalH = (h.isFinite && h > 0) ? h : double.infinity;
+    final cacheW = (w.isFinite && w > 0)
+        ? (w * dpr).round().clamp(1, 1024)
+        : null;
 
     final url = imageUrl;
     if (url != null && url.isNotEmpty) {
@@ -87,6 +99,7 @@ class CardThumbnail extends StatelessWidget {
         imageUrl: url.trim(),
         width: finalW,
         height: finalH,
+        memCacheWidth: cacheW,
         fit: BoxFit.cover,
         alignment: alignment,
         fadeInDuration: const Duration(milliseconds: 220),

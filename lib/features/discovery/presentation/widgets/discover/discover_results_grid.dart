@@ -122,8 +122,11 @@ class DiscoverResultsGrid extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    child: const AppProgressIndicator(
-                      type: AppProgressType.circular,
+                    child: TickerMode(
+                      enabled: showBottomLoader,
+                      child: const AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
                     ),
                   ),
                 ),

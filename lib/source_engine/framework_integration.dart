@@ -18,6 +18,7 @@ class ShonenXExtensionService {
   );
 
   static ShonenXExtensionService? _instance;
+  static Future<ShonenXExtensionService>? _initFuture;
 
   /// Active initialized service instance when bootstrapped via [create] or [ensureInitialized].
   static ShonenXExtensionService? get instance => _instance;
@@ -93,11 +94,22 @@ class ShonenXExtensionService {
   /// Returns the shared [ShonenXExtensionService], initializing it once if needed.
   static Future<ShonenXExtensionService> ensureInitialized({
     CloudflareChallengeHandler? onSolveCloudflare,
-  }) async {
-    if (_instance != null) return _instance!;
-    final service = await create(onSolveCloudflare: onSolveCloudflare);
-    await service.refreshInstalledSources();
-    return service;
+  }) {
+    if (_instance != null) return Future.value(_instance!);
+    final pending = _initFuture;
+    if (pending != null) return pending;
+
+    final future = () async {
+      try {
+        final service = await create(onSolveCloudflare: onSolveCloudflare);
+        await service.refreshInstalledSources();
+        return service;
+      } finally {
+        _initFuture = null;
+      }
+    }();
+    _initFuture = future;
+    return future;
   }
 
   /// Refreshes the in-memory [installedSources] cache from all engines.
@@ -301,6 +313,7 @@ class ShonenXExtensionService {
   }
 
   Future<void> dispose() async {
+    _initFuture = null;
     if (identical(_instance, this)) {
       _instance = null;
     }

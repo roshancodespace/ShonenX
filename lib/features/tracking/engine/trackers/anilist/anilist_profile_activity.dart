@@ -79,25 +79,35 @@ mixin _AnilistActivity on ProfileAdapter implements _AnilistProfileApi {
     final message = row['__typename'] == 'MessageActivity';
     final owned =
         user?['id']?.toString() == subject.viewerId && subject.viewerId != null;
+    final listSummary = [
+      if (row['status'] is String)
+        (row['status'] as String).isEmpty
+            ? ''
+            : '${(row['status'] as String)[0].toUpperCase()}${(row['status'] as String).substring(1)}',
+      if (row['progress'] != null) '${row['progress']}',
+      if (media?.title.getPreferedTitle != null)
+        'of ${media!.title.getPreferedTitle}',
+    ].where((value) => value.isNotEmpty).join(' ');
+
     return ProfileItem(
-      title: user?['name'] as String? ?? 'AniList activity',
+      title: (media != null && body == null)
+          ? media.title.getPreferedTitle
+          : (user?['name'] as String? ?? 'AniList activity'),
       subtitle: [
         if (pinned) 'Pinned',
         if (row['isPrivate'] == true) 'Private',
         if (message && row['recipient']?['name'] != null)
           'To ${row['recipient']['name']}',
+        if (media != null && body == null && user?['name'] != null)
+          user!['name'] as String,
         _date(row['createdAt']),
-        '$likes likes',
-        '$replies replies',
+        if (likes > 0) '$likes likes',
+        if (replies > 0) '$replies replies',
       ].where((text) => text.isNotEmpty).join(' · '),
-      body:
-          body ??
-          [
-            row['status'],
-            row['progress'],
-            media?.title.getPreferedTitle,
-          ].whereType<String>().where((value) => value.isNotEmpty).join(' '),
-      image: user?['avatar']?['large'] as String?,
+      body: body ?? listSummary,
+      image: (media != null && body == null)
+          ? (media.cover ?? user?['avatar']?['large'] as String?)
+          : (user?['avatar']?['large'] as String?),
       userId: user?['id']?.toString(),
       media: media,
       url: row['siteUrl'] as String?,

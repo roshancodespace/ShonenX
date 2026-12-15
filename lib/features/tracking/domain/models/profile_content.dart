@@ -83,6 +83,10 @@ ProfileAction profileAction(
   List<ProfileField> fields = const [],
 ]) => (kind: kind, label: label, run: run, fields: fields);
 
+enum ProfileStatKind { summary, bars, columns }
+
+typedef ProfileStatEntry = ({String label, num value, String? meta});
+
 class ProfileItem {
   const ProfileItem({
     required this.title,
@@ -95,6 +99,8 @@ class ProfileItem {
     this.showSpoiler = false,
     this.detail,
     this.actions = const [],
+    this.statKind,
+    this.statEntries = const [],
   });
 
   final String title;
@@ -107,6 +113,8 @@ class ProfileItem {
   final bool showSpoiler;
   final Future<ProfilePage> Function(int page)? detail;
   final List<ProfileAction> actions;
+  final ProfileStatKind? statKind;
+  final List<ProfileStatEntry> statEntries;
 }
 
 class ProfilePage {

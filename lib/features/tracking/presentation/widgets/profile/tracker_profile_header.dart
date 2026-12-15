@@ -7,7 +7,6 @@ import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_p
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_bio_renderer.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
@@ -140,66 +139,45 @@ class TrackerProfileHeader extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.42),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                trackerType.getIconWidget(
-                                  size: 13,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  trackerType.displayName.toUpperCase(),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                if (isPrimary) ...[
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    Icons.verified_rounded,
-                                    size: 13,
-                                    color: cs.primaryFixed,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const Spacer(),
-                          if (onOpenWeb != null)
-                            AppIconButton(
-                              backgroundColor: Colors.black.withValues(
-                                alpha: 0.42,
+                      if (onOpenWeb != null ||
+                          (primaryActionLabel != null &&
+                              onPrimaryAction != null))
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (primaryActionLabel != null &&
+                                onPrimaryAction != null)
+                              AppButton(
+                                label: primaryActionLabel!,
+                                icon: primaryActionIcon,
+                                variant: AppButtonVariant.tonal,
+                                size: AppButtonSize.small,
+                                onPressed: onPrimaryAction,
                               ),
-                              foregroundColor: Colors.white,
-                              size: 32,
-                              radius: 999,
-                              icon: const Icon(
-                                Icons.open_in_new_rounded,
-                                size: 16,
+                            if (primaryActionLabel != null &&
+                                onPrimaryAction != null &&
+                                onOpenWeb != null)
+                              const SizedBox(width: 6),
+                            if (onOpenWeb != null)
+                              AppIconButton(
+                                backgroundColor: Colors.black.withValues(
+                                  alpha: 0.42,
+                                ),
+                                foregroundColor: Colors.white,
+                                size: 34,
+                                radius: 999,
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 16,
+                                ),
+                                tooltip: 'Open on ${trackerType.displayName}',
+                                onPressed: onOpenWeb,
                               ),
-                              tooltip: 'Open on ${trackerType.displayName}',
-                              onPressed: onOpenWeb,
-                            ),
-                        ],
-                      ),
+                          ],
+                        ),
                       const Spacer(),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           DecoratedBox(
                             decoration: BoxDecoration(
@@ -222,40 +200,60 @@ class TrackerProfileHeader extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  name,
-                                  style: theme.textTheme.headlineSmall?.copyWith(
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.4,
-                                    color: Colors.white,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        name,
+                                        style: theme.textTheme.titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: -0.3,
+                                              color: Colors.white,
+                                            ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (isPrimary) ...[
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.verified_rounded,
+                                        size: 16,
+                                        color: cs.primaryFixed,
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  metaParts.join(' · '),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.82),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    trackerType.getIconWidget(
+                                      size: 13,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.88,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        metaParts.join(' · '),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.85,
+                                              ),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                          if (primaryActionLabel != null &&
-                              onPrimaryAction != null) ...[
-                            const SizedBox(width: 10),
-                            AppButton(
-                              label: primaryActionLabel!,
-                              icon: primaryActionIcon,
-                              variant: AppButtonVariant.tonal,
-                              size: AppButtonSize.small,
-                              onPressed: onPrimaryAction,
-                            ),
-                          ],
                         ],
                       ),
                     ],
@@ -266,34 +264,18 @@ class TrackerProfileHeader extends StatelessWidget {
           ),
         ),
         if (profile?.bio?.trim().isNotEmpty == true) ...[
-          const SizedBox(height: 12),
-          AppCardGroup(
-            padding: EdgeInsets.zero,
-            children: [
-              AppCardSurface(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ABOUT',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TrackerBioRenderer(bio: profile!.bio!),
-                  ],
-                ),
-              ),
-            ],
+          const SizedBox(height: 16),
+          Text(
+            'ABOUT',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.0,
+              color: cs.onSurfaceVariant,
+            ),
           ),
+          const SizedBox(height: 6),
+          TrackerBioRenderer(bio: profile!.bio!),
         ],
       ],
     );

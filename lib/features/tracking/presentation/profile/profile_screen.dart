@@ -117,13 +117,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 840;
     void manage() => context.push('/settings/tracking');
 
+    final cs = Theme.of(context).colorScheme;
+
     return AppScaffold(
       title: _editing ? 'Edit profile' : 'Profile',
       actions: [
-        if (ownRoute)
+        if (ownRoute && available.length > 1)
           AppDropdown<TrackerType>(
             value: canAccess ? type : null,
             isExpanded: false,
+            compact: true,
             items: [
               for (final entry in available)
                 DropdownMenuItem(
@@ -131,8 +134,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      entry.getIconWidget(size: 16),
-                      const SizedBox(width: 8),
+                      entry.getIconWidget(size: 15, color: cs.onSurface),
+                      const SizedBox(width: 7),
                       Text(entry.displayName),
                     ],
                   ),
@@ -144,13 +147,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     if (value != null) _select(value);
                   },
           ),
-        if (ownRoute)
+        if (ownRoute) ...[
+          if (available.length > 1) const SizedBox(width: 8),
           AppIconButton(
+            size: 36,
+            radius: 18,
+            backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.72),
             tooltip: 'Manage trackers',
             onPressed: manage,
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_outlined, size: 18),
           ),
-        const SizedBox(width: 8),
+        ],
+        const SizedBox(width: 12),
       ],
       body: Padding(
         padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
@@ -523,8 +531,8 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
                         icon: _sectionIcon(entry),
                         label: entry.label,
                         active: section == entry,
-                        activeBg: cs.primary,
-                        activeFg: cs.onPrimary,
+                        activeBg: cs.primaryContainer,
+                        activeFg: cs.onPrimaryContainer,
                         iconSize: 18,
                         horizontalVPadding: 10,
                         onTap: () => widget.onSection(entry),

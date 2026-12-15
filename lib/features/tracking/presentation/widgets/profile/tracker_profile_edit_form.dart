@@ -4,10 +4,11 @@ import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_p
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_header.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
-import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TrackerProfileEditForm extends StatelessWidget {
   final TrackerType trackerType;
   final TextEditingController nameController;
@@ -42,94 +43,135 @@ class TrackerProfileEditForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final caps = TrackerProfileCapabilities.forType(trackerType);
+    final hasBanner = bannerPath?.trim().isNotEmpty == true;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
 
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.topCenter,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final heroPreview = ClipRRect(
+      borderRadius: BorderRadius.circular(
+        GlobalUI.uiRoundness.clamp(16.0, 26.0),
+      ),
+      child: SizedBox(
+        height: 200,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 112,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-                    child: TrackerBannerImage(url: bannerPath),
+            if (hasBanner)
+              TrackerBannerImage(url: bannerPath)
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      cs.primaryContainer.withValues(alpha: 0.75),
+                      cs.surfaceContainerHighest,
+                    ],
                   ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
+                ),
+              ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.14),
+                    Colors.black.withValues(alpha: 0.28),
+                    Colors.black.withValues(alpha: 0.8),
+                  ],
+                  stops: const [0.0, 0.45, 1.0],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.topRight,
                     child: _ImageMenuTrigger(
-                      hasImage: bannerPath != null,
+                      label: 'Banner',
+                      hasImage: hasBanner,
                       onPickFile: onPickBannerFile,
                       onPasteUrl: onPasteBannerUrl,
                       onRemove: onRemoveBanner,
                     ),
                   ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 56),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppTextField(
-                    controller: nameController,
-                    decoration: InputDecoration(
-                      labelText: 'Override Display Name',
-                      hintText: trackerType == TrackerType.local
-                          ? 'Guest'
-                          : trackerType.displayName,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      prefixIcon: const Icon(Icons.person_outline_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    controller: bioController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: caps.supportsRemoteBioSync
-                          ? 'About / Bio (Syncs with ${trackerType.displayName})'
-                          : 'About / Bio (Local Override)',
-                      hintText: caps.bioHint,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      prefixIcon: const Icon(Icons.info_outline_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
+                  const Spacer(),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(
-                        child: AppButton(
-                          label: 'Cancel',
-                          variant: AppButtonVariant.text,
-                          isExpanded: true,
-                          onPressed: onCancel,
-                        ),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                width: 2,
+                              ),
+                            ),
+                            child: ClipOval(
+                              child: TrackerAvatarWidget(
+                                imageUrl: avatarPath,
+                                size: 64,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -4,
+                            bottom: -4,
+                            child: _ImageMenuTrigger(
+                              hasImage: avatarPath != null,
+                              onPickFile: onPickAvatarFile,
+                              onPasteUrl: onPasteAvatarUrl,
+                              onRemove: onRemoveAvatar,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
-                        child: AppButton(
-                          label: 'Save',
-                          icon: Icons.check_rounded,
-                          variant: AppButtonVariant.primary,
-                          isExpanded: true,
-                          onPressed: onSave,
+                        child: ListenableBuilder(
+                          listenable: nameController,
+                          builder: (_, _) {
+                            final text = nameController.text.trim();
+                            final display = text.isEmpty
+                                ? (trackerType == TrackerType.local
+                                      ? 'Guest'
+                                      : trackerType.displayName)
+                                : text;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  display,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.3,
+                                    color: Colors.white,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  trackerType.displayName,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.82),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -139,45 +181,106 @@ class TrackerProfileEditForm extends StatelessWidget {
             ),
           ],
         ),
-        Positioned(
-          top: 112 + 6 - 42,
-          child: Stack(
-            clipBehavior: Clip.none,
+      ),
+    );
+
+    final formCard = AppCardGroup(
+      padding: EdgeInsets.zero,
+      children: [
+        AppCardSurface(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: cs.surfaceContainer, width: 4),
-                ),
-                child: ClipOval(
-                  child: TrackerAvatarWidget(imageUrl: avatarPath, size: 84),
+              Text(
+                'PROFILE DETAILS',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                  color: cs.onSurfaceVariant,
                 ),
               ),
-              Positioned(
-                right: -2,
-                bottom: -2,
-                child: _ImageMenuTrigger(
-                  hasImage: avatarPath != null,
-                  onPickFile: onPickAvatarFile,
-                  onPasteUrl: onPasteAvatarUrl,
-                  onRemove: onRemoveAvatar,
-                ),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: nameController,
+                labelText: trackerType == TrackerType.local
+                    ? 'Display name'
+                    : 'Override display name',
+                hintText: trackerType == TrackerType.local
+                    ? 'Guest'
+                    : trackerType.displayName,
+                prefixIcon: const Icon(Icons.person_outline_rounded),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: bioController,
+                minLines: 3,
+                maxLines: 5,
+                labelText: caps.supportsRemoteBioSync
+                    ? 'About / Bio (Syncs with ${trackerType.displayName})'
+                    : 'About / Bio',
+                hintText: caps.bioHint,
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  AppButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.text,
+                    onPressed: onCancel,
+                  ),
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: 'Save changes',
+                    icon: Icons.check_rounded,
+                    variant: AppButtonVariant.primary,
+                    onPressed: onSave,
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ],
     );
+
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 340, child: heroPreview),
+            const SizedBox(width: 28),
+            Expanded(child: formCard),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [heroPreview, const SizedBox(height: 14), formCard],
+      ),
+    );
   }
 }
 
 class _ImageMenuTrigger extends StatelessWidget {
+  final String? label;
   final bool hasImage;
   final VoidCallback onPickFile;
   final VoidCallback onPasteUrl;
   final VoidCallback onRemove;
 
   const _ImageMenuTrigger({
+    this.label,
     required this.hasImage,
     required this.onPickFile,
     required this.onPasteUrl,
@@ -191,12 +294,29 @@ class _ImageMenuTrigger extends StatelessWidget {
       value: null,
       isExpanded: false,
       customTrigger: Container(
-        padding: const EdgeInsets.all(7),
+        padding: label != null
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+            : const EdgeInsets.all(7),
         decoration: BoxDecoration(
           color: cs.primaryContainer,
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(999),
         ),
-        child: Icon(Icons.edit_rounded, size: 15, color: cs.onPrimaryContainer),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.edit_rounded, size: 14, color: cs.onPrimaryContainer),
+            if (label != null) ...[
+              const SizedBox(width: 5),
+              Text(
+                label!,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: cs.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
       onChanged: (val) {
         if (val == 0) onPickFile();

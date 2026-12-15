@@ -177,35 +177,7 @@ mixin _AnilistCommunity on _AnilistActivity implements _AnilistProfileApi {
     return ProfilePage(
       items: [
         for (final row in _maps(result['notifications']))
-          ProfileItem(
-            title: _label(
-              row['type'] ??
-                  (row['__typename'] as String).replaceAllMapped(
-                    RegExp(r'(?<=[a-z])([A-Z])'),
-                    (match) => '_${match[1]}',
-                  ),
-            ),
-            subtitle: [
-              row['user']?['name'],
-              _date(row['createdAt']),
-            ].whereType<String>().where((part) => part.isNotEmpty).join(' · '),
-            body:
-                row['deletedMediaTitle'] as String? ??
-                (row['episode'] == null ? null : 'Episode ${row['episode']}'),
-            image: row['user']?['avatar']?['large'] as String?,
-            userId: row['user']?['id']?.toString(),
-            media: _media(row['media']),
-            detail: row['activityId'] is int
-                ? (page) =>
-                      _activityDetail(row['activityId'] as int, subject, page)
-                : (row['thread']?['id'] is int
-                      ? (page) => _threadDetail(
-                          row['thread']?['id'] as int,
-                          subject,
-                          page,
-                        )
-                      : null),
-          ),
+          _notificationItem(row, subject),
       ],
       actions: [
         if (unread > 0)
@@ -218,6 +190,43 @@ mixin _AnilistCommunity on _AnilistActivity implements _AnilistProfileApi {
           ),
       ],
       hasNextPage: result['pageInfo']['hasNextPage'] == true,
+    );
+  }
+
+  ProfileItem _notificationItem(_Json row, ProfileSubject subject) {
+    final media = _media(row['media']);
+    final userName = row['user']?['name'] as String?;
+    final typeLabel = _label(
+      row['type'] ??
+          (row['__typename'] as String).replaceAllMapped(
+            RegExp(r'(?<=[a-z])([A-Z])'),
+            (match) => '_${match[1]}',
+          ),
+    );
+    final title =
+        media?.title.getPreferedTitle ??
+        row['deletedMediaTitle'] as String? ??
+        userName ??
+        typeLabel;
+    final subtitle = [
+      if (title != typeLabel) typeLabel,
+      if (row['episode'] != null) 'Episode ${row['episode']}',
+      if (userName != null && title != userName) userName,
+      _date(row['createdAt']),
+    ].where((part) => part.isNotEmpty).join(' · ');
+
+    return ProfileItem(
+      title: title,
+      subtitle: subtitle,
+      image: row['user']?['avatar']?['large'] as String? ?? media?.cover,
+      userId: row['user']?['id']?.toString(),
+      media: media,
+      detail: row['activityId'] is int
+          ? (page) => _activityDetail(row['activityId'] as int, subject, page)
+          : (row['thread']?['id'] is int
+                ? (page) =>
+                      _threadDetail(row['thread']?['id'] as int, subject, page)
+                : null),
     );
   }
 

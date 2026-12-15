@@ -225,9 +225,9 @@ mixin _AnilistMedia on ProfileAdapter implements _AnilistProfileApi {
           (_) => _toggleFavorite(field, row['id'] as int),
         ),
       if (editable && index > 0)
-        _reorderFavorite(field, edge, edges[index - 1], true),
+        _reorderFavorite(field, edges, index, index - 1, true),
       if (editable && index + 1 < edges.length)
-        _reorderFavorite(field, edge, edges[index + 1], false),
+        _reorderFavorite(field, edges, index, index + 1, false),
     ]);
   }
 
@@ -257,20 +257,26 @@ mixin _AnilistMedia on ProfileAdapter implements _AnilistProfileApi {
 
   ProfileAction _reorderFavorite(
     String field,
-    _Json first,
-    _Json second,
+    List<_Json> edges,
+    int fromIndex,
+    int toIndex,
     bool up,
   ) => profileAction(
     up ? ProfileActionKind.moveUp : ProfileActionKind.moveDown,
     up ? 'Move up' : 'Move down',
-    (_) => _request(
-      'mutation(\$ids:[Int!]!,\$order:[Int!]!){'
-      'UpdateFavouriteOrder(${field}Ids:\$ids,${field}Order:\$order){__typename}}',
-      {
-        'ids': [first['node']['id'], second['node']['id']],
-        'order': [second['favouriteOrder'], first['favouriteOrder']],
-      },
-    ),
+    (_) {
+      final reordered = [...edges];
+      final moved = reordered.removeAt(fromIndex);
+      reordered.insert(toIndex, moved);
+      return _request(
+        'mutation(\$ids:[Int!]!,\$order:[Int!]!){'
+        'UpdateFavouriteOrder(${field}Ids:\$ids,${field}Order:\$order){__typename}}',
+        {
+          'ids': [for (final edge in reordered) edge['node']['id']],
+          'order': [for (var i = 0; i < reordered.length; i++) i + 1],
+        },
+      );
+    },
   );
 
   Future<ProfilePage> loadStats(ProfileSubject subject, String? filter) async {
@@ -289,40 +295,127 @@ mixin _AnilistMedia on ProfileAdapter implements _AnilistProfileApi {
     );
     final stats = data['User']?['statistics']?[kind] as _Json?;
     if (stats == null) return const ProfilePage();
+    final hours = ((stats['minutesWatched'] as num? ?? 0) / 60).toStringAsFixed(
+      0,
+    );
+    List<ProfileStatEntry> entriesFor(
+      String key,
+      String field, {
+      required bool ascendingKey,
+      int limit = 5,
+    }) {
+      final rows = [..._maps(stats[key])];
+      if (rows.isEmpty) return const [];
+      if (ascendingKey) {
+        rows.sort(
+          (a, b) =>
+              ((a[field] as num?) ?? 0).compareTo((b[field] as num?) ?? 0),
+        );
+      } else {
+        rows.sort(
+          (a, b) =>
+              ((b['count'] as num?) ?? 0).compareTo((a['count'] as num?) ?? 0),
+        );
+      }
+      return [
+        for (final row in rows.take(limit))
+          (
+            label: _statName(row[field]),
+            value: (row['count'] as num?) ?? 0,
+            meta: row['meanScore'] == null ? null : '${row['meanScore']}★',
+          ),
+      ];
+    }
+
     return ProfilePage(
       items: [
         ProfileItem(
-          title: '${manga ? 'Manga' : 'Anime'} totals',
-          subtitle:
-              '${stats['count']} titles · ${stats['meanScore']} mean score',
-          body: manga
-              ? '${stats['chaptersRead']} chapters · ${stats['volumesRead']} volumes'
-              : '${stats['episodesWatched']} episodes · ${((stats['minutesWatched'] as num? ?? 0) / 60).toStringAsFixed(1)} hours',
+          title: '${manga ? 'Manga' : 'Anime'} overview',
+          statKind: ProfileStatKind.summary,
+          statEntries: [
+            (label: 'Titles', value: (stats['count'] as num?) ?? 0, meta: null),
+            (
+              label: 'Mean score',
+              value: (stats['meanScore'] as num?) ?? 0,
+              meta: 'score',
+            ),
+            if (manga) ...[
+              (
+                label: 'Chapters',
+                value: (stats['chaptersRead'] as num?) ?? 0,
+                meta: null,
+              ),
+              (
+                label: 'Volumes',
+                value: (stats['volumesRead'] as num?) ?? 0,
+                meta: null,
+              ),
+            ] else ...[
+              (
+                label: 'Episodes',
+                value: (stats['episodesWatched'] as num?) ?? 0,
+                meta: null,
+              ),
+              (
+                label: 'Hours',
+                value: num.tryParse(hours) ?? 0,
+                meta: '${hours}h',
+              ),
+            ],
+          ],
         ),
-        for (final (key, label, field) in const [
-          ('formats', 'Formats', 'format'),
-          ('statuses', 'List status', 'status'),
-          ('scores', 'Score distribution', 'score'),
-          ('releaseYears', 'Release years', 'releaseYear'),
-          ('genres', 'Genres', 'genre'),
-          ('tags', 'Tags', 'tag'),
-          ('staff', 'Staff', 'staff'),
-          ('studios', 'Studios', 'studio'),
-          ('voiceActors', 'Voice actors', 'voiceActor'),
+        for (final (key, label, field, isChart) in const [
+          ('scores', 'Score distribution', 'score', true),
+          ('releaseYears', 'Release years', 'releaseYear', true),
+          ('formats', 'Formats', 'format', false),
+          ('statuses', 'List status', 'status', false),
+          ('genres', 'Genres', 'genre', false),
+          ('tags', 'Tags', 'tag', false),
+          ('studios', 'Studios', 'studio', false),
+          ('staff', 'Staff', 'staff', false),
+          ('voiceActors', 'Voice actors', 'voiceActor', false),
         ])
           if (_maps(stats[key]).isNotEmpty)
             ProfileItem(
               title: label,
-              detail: (_) async => ProfilePage(
-                items: [
-                  for (final row in _maps(stats[key]))
-                    ProfileItem(
-                      title: _statName(row[field]),
-                      subtitle:
-                          '${row['count']} titles${row['meanScore'] == null ? '' : ' · ${row['meanScore']} mean score'}',
+              subtitle: isChart
+                  ? null
+                  : entriesFor(
+                      key,
+                      field,
+                      ascendingKey: false,
+                      limit: 2,
+                    ).map((e) => '${e.label} (${e.value})').join(' · '),
+              statKind: isChart ? ProfileStatKind.columns : null,
+              statEntries: isChart
+                  ? entriesFor(key, field, ascendingKey: true, limit: 10)
+                  : const [],
+              detail: (_) async {
+                final rows = [..._maps(stats[key])];
+                if (isChart) {
+                  rows.sort(
+                    (a, b) => ((b[field] as num?) ?? 0).compareTo(
+                      (a[field] as num?) ?? 0,
                     ),
-                ],
-              ),
+                  );
+                } else {
+                  rows.sort(
+                    (a, b) => ((b['count'] as num?) ?? 0).compareTo(
+                      (a['count'] as num?) ?? 0,
+                    ),
+                  );
+                }
+                return ProfilePage(
+                  items: [
+                    for (final row in rows)
+                      ProfileItem(
+                        title: _statName(row[field]),
+                        subtitle:
+                            '${row['count']} titles${row['meanScore'] == null ? '' : ' · ${row['meanScore']} mean score'}',
+                      ),
+                  ],
+                );
+              },
             ),
       ],
     );

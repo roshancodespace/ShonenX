@@ -4,7 +4,9 @@ Future<bool> runProfileAction(
   BuildContext context,
   ProfileAction action,
 ) async {
-  if (action.fields.isNotEmpty || action.kind == ProfileActionKind.delete) {
+  if (action.fields.isNotEmpty ||
+      action.kind == ProfileActionKind.delete ||
+      action.kind == ProfileActionKind.unfavorite) {
     return await AppDialog.show<bool>(
           context: context,
           title: action.label,
@@ -68,7 +70,9 @@ class _ProfileActionDialogContentState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDelete = widget.action.kind == ProfileActionKind.delete;
+    final isDelete =
+        widget.action.kind == ProfileActionKind.delete ||
+        widget.action.kind == ProfileActionKind.unfavorite;
 
     Widget buildField(ProfileField field) {
       final isBoolToggle =
@@ -171,7 +175,11 @@ class _ProfileActionDialogContentState
             child: AbsorbPointer(
               absorbing: _saving,
               child: isDelete
-                  ? const Text('Are you sure you want to delete this item?')
+                  ? Text(
+                      widget.action.kind == ProfileActionKind.unfavorite
+                          ? 'Are you sure you want to remove this from favorites?'
+                          : 'Are you sure you want to delete this item?',
+                    )
                   : Form(
                       key: _form,
                       child: LayoutBuilder(
@@ -219,7 +227,11 @@ class _ProfileActionDialogContentState
               ),
               const SizedBox(width: 8),
               AppButton(
-                label: _saving ? 'Saving…' : (isDelete ? 'Delete' : 'Save'),
+                label: _saving
+                    ? 'Saving…'
+                    : (widget.action.kind == ProfileActionKind.unfavorite
+                          ? 'Remove'
+                          : (isDelete ? 'Delete' : 'Save')),
                 variant: isDelete
                     ? AppButtonVariant.destructive
                     : AppButtonVariant.primary,

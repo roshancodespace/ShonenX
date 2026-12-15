@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
@@ -6,13 +7,13 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_bio_renderer.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
-import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
@@ -48,7 +49,7 @@ String profileError(Object error) {
   return 'The tracker could not complete the request. Try again.';
 }
 
-class ProfilePanel extends StatefulWidget {
+class ProfilePanel extends ConsumerStatefulWidget {
   const ProfilePanel({
     super.key,
     required this.type,
@@ -69,10 +70,10 @@ class ProfilePanel extends StatefulWidget {
   final bool scrollable;
 
   @override
-  State<ProfilePanel> createState() => _ProfilePanelState();
+  ConsumerState<ProfilePanel> createState() => _ProfilePanelState();
 }
 
-class _ProfilePanelState extends State<ProfilePanel> {
+class _ProfilePanelState extends ConsumerState<ProfilePanel> {
   final _query = TextEditingController();
   final _scroll = ScrollController();
   final _items = <ProfileItem>[];
@@ -170,67 +171,90 @@ class _ProfilePanelState extends State<ProfilePanel> {
       if (widget.filters.length > 1 || _hasSearch)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (widget.filters.length > 1 && widget.filters.length <= 6)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final filterWidget =
+                  widget.filters.length > 1 && widget.filters.length <= 6
+                  ? Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final filter in widget.filters)
+                          AppChip(
+                            label: filter,
+                            selected: _filter == filter,
+                            showBorder: false,
+                            showCheckmark: false,
+                            onSelected: (_) {
+                              if (filter == _filter) return;
+                              _query.clear();
+                              _submittedQuery = '';
+                              setState(() => _filter = filter);
+                              if (_scroll.hasClients) _scroll.jumpTo(0);
+                              _load(reset: true);
+                            },
+                          ),
+                      ],
+                    )
+                  : (widget.filters.length > 6
+                        ? AppDropdown<String>(
+                            value: _filter,
+                            isExpanded: false,
+                            items: [
+                              for (final filter in widget.filters)
+                                DropdownMenuItem(
+                                  value: filter,
+                                  child: Text(filter),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value == _filter) return;
+                              _query.clear();
+                              _submittedQuery = '';
+                              setState(() => _filter = value);
+                              if (_scroll.hasClients) _scroll.jumpTo(0);
+                              _load(reset: true);
+                            },
+                          )
+                        : null);
+
+              final searchWidget = _hasSearch
+                  ? AppSearchBar(
+                      controller: _query,
+                      autofocus: false,
+                      hintText: widget.searchLabel!,
+                      leading: const Icon(Icons.search_rounded),
+                      onBackPressed: () => FocusScope.of(context).unfocus(),
+                      onClearPressed: () {
+                        _query.clear();
+                        _search('');
+                      },
+                      onSubmitted: _search,
+                    )
+                  : null;
+
+              if (filterWidget != null &&
+                  searchWidget != null &&
+                  constraints.maxWidth >= 620) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    for (final filter in widget.filters)
-                      AppChip(
-                        label: filter,
-                        selected: _filter == filter,
-                        showBorder: false,
-                        showCheckmark: false,
-                        onSelected: (_) {
-                          if (filter == _filter) return;
-                          _query.clear();
-                          _submittedQuery = '';
-                          setState(() => _filter = filter);
-                          if (_scroll.hasClients) _scroll.jumpTo(0);
-                          _load(reset: true);
-                        },
-                      ),
+                    filterWidget,
+                    const SizedBox(width: 12),
+                    Expanded(child: searchWidget),
                   ],
-                )
-              else if (widget.filters.length > 6)
-                AppDropdown<String>(
-                  value: _filter,
-                  isExpanded: false,
-                  items: [
-                    for (final filter in widget.filters)
-                      DropdownMenuItem(value: filter, child: Text(filter)),
-                  ],
-                  onChanged: (value) {
-                    if (value == _filter) return;
-                    _query.clear();
-                    _submittedQuery = '';
-                    setState(() => _filter = value);
-                    if (_scroll.hasClients) _scroll.jumpTo(0);
-                    _load(reset: true);
-                  },
-                ),
-              if (_hasSearch)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: AppSearchBar(
-                    controller: _query,
-                    autofocus: false,
-                    hintText: widget.searchLabel!,
-                    leading: const Icon(Icons.search_rounded),
-                    onBackPressed: () => FocusScope.of(context).unfocus(),
-                    onClearPressed: () {
-                      _query.clear();
-                      _search('');
-                    },
-                    onSubmitted: _search,
-                  ),
-                ),
-            ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (filterWidget != null) filterWidget,
+                  if (filterWidget != null && searchWidget != null)
+                    const SizedBox(height: 10),
+                  if (searchWidget != null) searchWidget,
+                ],
+              );
+            },
           ),
         ),
       if (_actions.isNotEmpty)
@@ -279,6 +303,104 @@ class _ProfilePanelState extends State<ProfilePanel> {
       if (_items.isNotEmpty)
         LayoutBuilder(
           builder: (context, constraints) {
+            final chartItems = _items
+                .where(
+                  (item) =>
+                      item.statKind != null && item.statEntries.isNotEmpty,
+                )
+                .toList();
+            final regularItems = _items
+                .where(
+                  (item) => item.statKind == null || item.statEntries.isEmpty,
+                )
+                .toList();
+            if (chartItems.isNotEmpty) {
+              final chartCols = constraints.maxWidth >= 680 ? 2 : 1;
+              final listCols = constraints.maxWidth >= 920
+                  ? 3
+                  : (constraints.maxWidth >= 540 ? 2 : 1);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (chartCols == 1)
+                    AppCardGroup(
+                      padding: EdgeInsets.zero,
+                      gap: 4,
+                      children: [
+                        for (final item in chartItems)
+                          ProfileItemTile(
+                            item: item,
+                            type: widget.type,
+                            enabled: !_working,
+                            onAction: _run,
+                          ),
+                      ],
+                    )
+                  else
+                    AppCardGrid.count(
+                      crossAxisCount: chartCols,
+                      padding: EdgeInsets.zero,
+                      gap: 4,
+                      outerRadius: 20,
+                      innerRadius: 8,
+                      items: [
+                        for (final item in chartItems)
+                          AppCardGridItem(
+                            span: item.statKind == ProfileStatKind.summary
+                                ? chartCols
+                                : 1,
+                            padding: EdgeInsets.zero,
+                            child: ProfileItemTile(
+                              item: item,
+                              type: widget.type,
+                              enabled: !_working,
+                              inGrid: true,
+                              onAction: _run,
+                            ),
+                          ),
+                      ],
+                    ),
+                  if (regularItems.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    if (listCols == 1)
+                      AppCardGroup(
+                        padding: EdgeInsets.zero,
+                        gap: 4,
+                        children: [
+                          for (final item in regularItems)
+                            ProfileItemTile(
+                              item: item,
+                              type: widget.type,
+                              enabled: !_working,
+                              onAction: _run,
+                            ),
+                        ],
+                      )
+                    else
+                      AppCardGrid.count(
+                        crossAxisCount: listCols,
+                        padding: EdgeInsets.zero,
+                        gap: 4,
+                        outerRadius: 20,
+                        innerRadius: 8,
+                        items: [
+                          for (final item in regularItems)
+                            AppCardGridItem(
+                              padding: EdgeInsets.zero,
+                              child: ProfileItemTile(
+                                item: item,
+                                type: widget.type,
+                                enabled: !_working,
+                                inGrid: true,
+                                onAction: _run,
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ],
+              );
+            }
             final hasBodies = _items.any(
               (item) => item.body != null && item.body!.trim().isNotEmpty,
             );
@@ -315,6 +437,7 @@ class _ProfilePanelState extends State<ProfilePanel> {
               items: [
                 for (final item in _items)
                   AppCardGridItem(
+                    span: item.statKind == ProfileStatKind.summary ? cols : 1,
                     padding: EdgeInsets.zero,
                     child: ProfileItemTile(
                       item: item,

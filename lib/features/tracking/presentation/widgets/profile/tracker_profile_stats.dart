@@ -5,7 +5,6 @@ import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_p
 import 'package:shonenx/features/tracking/providers/shonenx_metrics_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class TrackerProfileStatsSection extends StatefulWidget {
@@ -64,19 +63,20 @@ class _TrackerProfileStatsSectionState
         final normalized = meanScore > 10 ? meanScore / 100 : meanScore / 10;
         return normalized.clamp(0.05, 1.0);
       }
-      if (stat.label == 'Days' && widget.profile.minutesWatched != null) {
-        return (widget.profile.minutesWatched! / (1440 * 30)).clamp(0.08, 1.0);
-      }
       return null;
     }
 
     IconData iconFor(String label) => switch (label) {
       'Score' => Icons.star_rounded,
-      'Episodes' => Icons.play_arrow_rounded,
-      'Chapters' => Icons.menu_book_rounded,
+      'Episodes' => Icons.play_circle_outline_rounded,
+      'Chapters' => Icons.auto_stories_outlined,
       'Days' => Icons.schedule_rounded,
-      _ => Icons.video_library_rounded,
+      'Manga' || 'Books' => Icons.menu_book_outlined,
+      _ => Icons.movie_outlined,
     };
+
+    String cleanValue(ProfileStat stat) =>
+        stat.label == 'Score' ? stat.value.replaceFirst('★ ', '') : stat.value;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -118,7 +118,7 @@ class _TrackerProfileStatsSectionState
                       ),
                       child: _BentoStatTile(
                         icon: iconFor(stat.label),
-                        value: stat.value,
+                        value: cleanValue(stat),
                         label: stat.label,
                         ringProgress: ringProgressFor(stat),
                       ),
@@ -129,22 +129,8 @@ class _TrackerProfileStatsSectionState
           ),
         ],
         if (hasDist) ...[
-          const SizedBox(height: 10),
-          AppCardGroup(
-            padding: EdgeInsets.zero,
-            children: [
-              AppCardSurface(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 14,
-                ),
-                child: _StatusDistribution(
-                  title: distTitle,
-                  counts: distCounts,
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 18),
+          _StatusDistribution(title: distTitle, counts: distCounts),
         ],
       ],
     );
@@ -254,50 +240,37 @@ class _BentoStatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (ringProgress != null)
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: ringProgress!),
-              duration: const Duration(milliseconds: 480),
-              curve: Curves.easeOutCubic,
-              builder: (_, value, _) => Stack(
-                alignment: Alignment.center,
-                children: [
-                  AppProgressIndicator(
-                    type: AppProgressType.circular,
-                    style: AppProgressStyle.classic,
-                    value: value,
-                    size: 36,
-                    strokeWidth: 3.5,
-                  ),
-                  Icon(icon, size: 15, color: cs.primary),
-                ],
+        Row(
+          children: [
+            Icon(icon, size: 15, color: cs.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label.toUpperCase(),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.9,
+                  color: cs.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          )
-        else
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 17, color: cs.primary),
-          ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
                 value,
-                style: theme.textTheme.titleLarge?.copyWith(
+                style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.5,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -305,19 +278,27 @@ class _BentoStatTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                label.toUpperCase(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
-                  color: cs.onSurfaceVariant,
+            ),
+            if (ringProgress != null) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: ringProgress!),
+                  duration: const Duration(milliseconds: 480),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, _) => AppProgressIndicator(
+                    type: AppProgressType.circular,
+                    style: AppProgressStyle.classic,
+                    value: v,
+                    size: 24,
+                    strokeWidth: 3.0,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
-          ),
+          ],
         ),
       ],
     );
@@ -389,45 +370,68 @@ class _StatusDistribution extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: SizedBox(
-            height: 8,
+            height: 10,
             child: Row(
               children: [
-                for (final e in counts.entries)
-                  if ((e.value * 100 ~/ total) > 0)
+                for (var i = 0; i < counts.entries.length; i++)
+                  if ((counts.entries.elementAt(i).value * 100 ~/ total) >
+                      0) ...[
+                    if (i > 0) const SizedBox(width: 3),
                     Expanded(
-                      flex: e.value * 100 ~/ total,
-                      child: Container(color: colorFor(e.key)),
+                      flex: counts.entries.elementAt(i).value * 100 ~/ total,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: colorFor(counts.entries.elementAt(i).key),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
                     ),
+                  ],
               ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 14,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final e in counts.entries)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: colorFor(e.key),
-                      shape: BoxShape.circle,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colorFor(e.key),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${labelFor(e.key)} (${e.value})',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: 6),
+                    Text(
+                      labelFor(e.key),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Text(
+                      '${e.value}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),

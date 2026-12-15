@@ -24,6 +24,7 @@ import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
@@ -104,72 +105,80 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           height: 40,
         ),
         const SizedBox(height: 10),
-        _buildActionChips(context),
+        _buildActionBar(context),
         const SizedBox(height: 10),
         _buildFormFactorFilterBar(),
         const SizedBox(height: 12),
         Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              if (_selectedSegment == 0)
-                _buildLocalPresetList(
-                  context,
-                  BuiltInPresets.all
-                      .where((p) => _matchesFilter(p.formFactor))
-                      .toList(),
-                  isCustom: false,
-                )
-              else if (_selectedSegment == 1)
-                _buildLocalPresetList(
-                  context,
-                  presetState.customPresets
-                      .where((p) => _matchesFilter(p.formFactor))
-                      .toList(),
-                  isCustom: true,
-                )
-              else
-                _buildCommunityRepoSection(context, repoState),
-            ],
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOutCubic,
+            child: ListView(
+              key: ValueKey((_selectedSegment, _formFactorFilter)),
+              shrinkWrap: true,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                if (_selectedSegment == 0)
+                  _buildLocalPresetList(
+                    context,
+                    BuiltInPresets.all
+                        .where((p) => _matchesFilter(p.formFactor))
+                        .toList(),
+                    isCustom: false,
+                  )
+                else if (_selectedSegment == 1)
+                  _buildLocalPresetList(
+                    context,
+                    presetState.customPresets
+                        .where((p) => _matchesFilter(p.formFactor))
+                        .toList(),
+                    isCustom: true,
+                  )
+                else
+                  _buildCommunityRepoSection(context, repoState),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildActionChips(BuildContext context) {
+  Widget _buildActionBar(BuildContext context) {
     final l10n = context.l10n;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          AppChip(
-            label: l10n.presetsSnapshotCurrent,
-            icon: Icons.camera_alt_outlined,
-            onTap: () => _showSnapshotDialog(context),
-          ),
-          const SizedBox(width: 8),
-          AppChip(
-            label: 'Import File',
-            icon: Icons.file_open_outlined,
-            onTap: () => _importFromFile(context),
-          ),
-          const SizedBox(width: 8),
-          AppChip(
-            label: l10n.presetsImportJson,
-            icon: Icons.data_object_rounded,
-            onTap: () => _showImportJsonDialog(context),
-          ),
-          const SizedBox(width: 8),
-          AppChip(
-            label: l10n.presetsExport,
-            icon: Icons.share_outlined,
-            onTap: () => _showExportDialog(context, null),
-          ),
-        ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: AppActionButtonGroup(
+          outlined: false,
+          variant: AppActionGroupVariant.surface,
+          height: 36,
+          items: [
+            AppActionItem(
+              icon: Icons.camera_alt_outlined,
+              label: l10n.presetsSnapshotCurrent,
+              onTap: () => _showSnapshotDialog(context),
+            ),
+            AppActionItem(
+              icon: Icons.file_open_outlined,
+              label: 'Import file',
+              onTap: () => _importFromFile(context),
+            ),
+            AppActionItem(
+              icon: Icons.data_object_rounded,
+              label: l10n.presetsImportJson,
+              onTap: () => _showImportJsonDialog(context),
+            ),
+            AppActionItem(
+              icon: Icons.share_outlined,
+              label: l10n.presetsExport,
+              onTap: () => _showExportDialog(context, null),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -183,6 +192,8 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           AppChip(
             label: 'All',
             selected: _formFactorFilter == null,
+            showBorder: false,
+            showCheckmark: false,
             onSelected: (_) => setState(() => _formFactorFilter = null),
           ),
           const SizedBox(width: 6),
@@ -193,6 +204,8 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 label: ff.label,
                 icon: _formFactorIcon(ff),
                 selected: _formFactorFilter == ff,
+                showBorder: false,
+                showCheckmark: false,
                 onSelected: (_) => setState(
                   () => _formFactorFilter = _formFactorFilter == ff ? null : ff,
                 ),
@@ -382,12 +395,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
   ) async {
     final applied = await PresetApplyDialog.show(context, preset);
     if (applied == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.presetsLoadedSnack(preset.name)),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackbar.success(context, context.l10n.presetsLoadedSnack(preset.name));
     }
   }
 
@@ -406,12 +414,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
     } catch (e) {
       if (!context.mounted) return;
       setState(() => _downloadingRemoteId = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to download preset: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackbar.error(context, 'Failed to download preset: $e');
     }
   }
 
@@ -1175,9 +1178,11 @@ class _PresetCard extends StatelessWidget {
                     )
                   else ...[
                     if (previewImageUrl != null && previewImageUrl!.isNotEmpty)
-                      IconButton(
+                      AppIconButton(
+                        size: 32,
+                        radius: 10,
                         tooltip: 'Preview screenshot',
-                        icon: const Icon(Icons.fullscreen_rounded, size: 19),
+                        icon: const Icon(Icons.fullscreen_rounded, size: 18),
                         onPressed: () => showDialog<void>(
                           context: context,
                           builder: (ctx) => Dialog(
@@ -1198,22 +1203,25 @@ class _PresetCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (isActive)
+                    if (isActive) ...[
+                      const SizedBox(width: 4),
                       Icon(Icons.check_circle_rounded, color: cs.primary),
+                    ],
                     if (onExport != null)
-                      IconButton(
+                      AppIconButton(
+                        size: 32,
+                        radius: 10,
                         tooltip: context.l10n.presetsExportShareTooltip,
-                        icon: const Icon(Icons.share_outlined, size: 19),
+                        icon: const Icon(Icons.share_outlined, size: 18),
                         onPressed: onExport,
                       ),
                     if (onDelete != null)
-                      IconButton(
+                      AppIconButton(
+                        size: 32,
+                        radius: 10,
+                        foregroundColor: cs.error,
                         tooltip: context.l10n.presetsDeleteTooltip,
-                        icon: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 19,
-                          color: cs.error,
-                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
                         onPressed: onDelete,
                       ),
                   ],

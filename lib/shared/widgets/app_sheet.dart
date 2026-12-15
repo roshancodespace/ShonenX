@@ -179,7 +179,10 @@ class AppSheet extends ConsumerWidget {
     final isLandscapePhoneLayout =
         size.width >= 600 && size.width > size.height;
     if (useSidePanel && (size.width >= 840 || isLandscapePhoneLayout)) {
-      final panelWidth = maxWidth.clamp(0.0, 416.0);
+      final cap = size.width >= 840
+          ? (size.width * 0.42).clamp(480.0, 580.0)
+          : (size.width * 0.62).clamp(360.0, 440.0);
+      final panelWidth = maxWidth.clamp(0.0, cap);
       final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
       final themes = InheritedTheme.capture(
         from: context,

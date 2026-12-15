@@ -25,10 +25,6 @@ class _Overview extends ConsumerWidget {
         profile.episodesWatched != null ||
         profile.minutesWatched != null;
     final favorites = [...?profile.favorites, ...?profile.mangaFavorites];
-    final hasShortcuts =
-        sections.contains(ProfileSection.people) ||
-        sections.contains(ProfileSection.reviews) ||
-        sections.contains(ProfileSection.discussions);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,80 +202,72 @@ class _Overview extends ConsumerWidget {
             ),
           ),
         ],
-        if (hasShortcuts) ...[
-          const SizedBox(height: 18),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppActionButtonGroup(
-              outlined: false,
-              variant: AppActionGroupVariant.surface,
-              items: [
-                if (sections.contains(ProfileSection.people))
-                  AppActionItem(
-                    icon: Icons.group_outlined,
-                    label: 'People',
-                    onTap: () => onSection(ProfileSection.people),
-                  ),
-                if (sections.contains(ProfileSection.reviews))
-                  AppActionItem(
-                    icon: Icons.rate_review_outlined,
-                    label: 'Reviews',
-                    onTap: () => onSection(ProfileSection.reviews),
-                  ),
-                if (sections.contains(ProfileSection.discussions))
-                  AppActionItem(
-                    icon: Icons.forum_outlined,
-                    label: 'Discussions',
-                    onTap: () => onSection(ProfileSection.discussions),
-                  ),
-              ],
-            ),
-          ),
-        ],
         if (sections.contains(ProfileSection.favorites) &&
             favorites.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'FAVORITES',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                    color: cs.onSurfaceVariant,
+          const SizedBox(height: 20),
+          StaggeredFadeIn(
+            index: 2,
+            delay: const Duration(milliseconds: 35),
+            duration: const Duration(milliseconds: 300),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'FAVORITES',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    AppButton(
+                      label: 'View all',
+                      variant: AppButtonVariant.text,
+                      size: AppButtonSize.small,
+                      onPressed: () => onSection(ProfileSection.favorites),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 118,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: favorites.take(10).length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (_, index) {
+                      final image = favorites[index];
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          (GlobalUI.uiRoundness * 0.55).clamp(6.0, 14.0),
+                        ),
+                        child: SizedBox(
+                          width: 78,
+                          height: 118,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              SmartImage(imageUrl: image, fit: BoxFit.cover),
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () =>
+                                      onSection(ProfileSection.favorites),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-              AppButton(
-                label: 'View all',
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                onPressed: () => onSection(ProfileSection.favorites),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 114,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: favorites.take(10).length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (_, index) {
-                final image = favorites[index];
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                    (GlobalUI.uiRoundness * 0.55).clamp(6.0, 14.0),
-                  ),
-                  child: SizedBox(
-                    width: 76,
-                    height: 114,
-                    child: SmartImage(imageUrl: image, fit: BoxFit.cover),
-                  ),
-                );
-              },
+              ],
             ),
           ),
         ],

@@ -115,6 +115,7 @@ class PagedReaderView extends StatefulWidget {
 class PagedReaderViewState extends State<PagedReaderView>
     with SingleTickerProviderStateMixin {
   final ReaderZoomController _zoom = ReaderZoomController();
+  final ReaderPinchTracker _pinch = ReaderPinchTracker();
   late final PageController _pageController;
   late final AnimationController _zoomAnimController;
 
@@ -124,9 +125,6 @@ class PagedReaderViewState extends State<PagedReaderView>
   bool _initialSynced = false;
 
   Size _viewportSize = Size.zero;
-  int _pointerCount = 0;
-  double _baseScale = 1.0;
-  Offset _lastFocalPoint = Offset.zero;
   double _edgeOverswipe = 0.0;
   bool _edgeTriggered = false;
   Offset? _pointerDownPos;
@@ -399,6 +397,21 @@ class PagedReaderViewState extends State<PagedReaderView>
     }
   }
 
+  void _applyZoom({
+    required double targetScale,
+    required Offset focalPoint,
+    Offset? prevFocalPoint,
+  }) {
+    if (_viewportSize == Size.zero) return;
+    final res = _zoom.computePagedZoom(
+      targetScale: targetScale,
+      focalPoint: focalPoint,
+      prevFocalPoint: prevFocalPoint,
+      viewportSize: _viewportSize,
+    );
+    _zoom.setZoom(scale: res.scale, pan: res.pan);
+  }
+
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     final isCtrl =
@@ -407,59 +420,37 @@ class PagedReaderViewState extends State<PagedReaderView>
     if (!isCtrl) return;
 
     final factor = event.scrollDelta.dy < 0 ? 1.15 : 0.87;
-    final nextScale = (_zoom.scale * factor).clamp(
-      _zoom.minScale,
-      _zoom.maxScale,
+    _applyZoom(
+      targetScale: _zoom.scale * factor,
+      focalPoint: event.localPosition,
     );
-    if (nextScale == _zoom.scale) return;
-
-    final focal = event.localPosition;
-    final contentPoint = (focal - _zoom.pan) / _zoom.scale;
-    final nextPan = ReaderZoomController.clampPagedPan(
-      pan: focal - contentPoint * nextScale,
-      scale: nextScale,
-      viewportSize: _viewportSize,
-    );
-    _zoom.setZoom(scale: nextScale, pan: nextPan);
   }
 
-  void _onScaleStart(ScaleStartDetails details) {
-    _zoomAnimController.stop();
-    _baseScale = _zoom.scale;
-    _lastFocalPoint = details.localFocalPoint;
-    _edgeOverswipe = 0.0;
-    _edgeTriggered = false;
-  }
-
-  void _onScaleUpdate(ScaleUpdateDetails details, bool isRtl) {
-    final nextScale = (_baseScale * details.scale).clamp(
-      _zoom.minScale,
-      _zoom.maxScale,
+  void _onPointerMove(PointerMoveEvent event, bool isRtl) {
+    final pinchUpdate = _pinch.onPointerMove(
+      event.pointer,
+      event.localPosition,
+      _zoom.scale,
     );
-    final focal = details.localFocalPoint;
-    final delta = focal - _lastFocalPoint;
-    _lastFocalPoint = focal;
-
-    if (details.scale != 1.0 && nextScale != _zoom.scale) {
-      final contentPoint = (focal - _zoom.pan) / _zoom.scale;
-      final nextPan = ReaderZoomController.clampPagedPan(
-        pan: focal - contentPoint * nextScale,
-        scale: nextScale,
-        viewportSize: _viewportSize,
+    if (pinchUpdate != null) {
+      _applyZoom(
+        targetScale: pinchUpdate.targetScale,
+        focalPoint: pinchUpdate.focalPoint,
+        prevFocalPoint: pinchUpdate.prevFocalPoint,
       );
-      _zoom.setZoom(scale: nextScale, pan: nextPan);
       return;
     }
 
-    if (!_zoom.isZoomed) return;
+    if (_pinch.pointerCount != 1 || !_zoom.isZoomed) return;
 
+    final delta = event.delta;
     final minX = -(_viewportSize.width * (_zoom.scale - 1.0));
     final minY = -(_viewportSize.height * (_zoom.scale - 1.0));
     final rawX = _zoom.pan.dx + delta.dx;
     final clampedX = rawX.clamp(minX, 0.0);
     final excessX = rawX - clampedX;
 
-    if (excessX.abs() > 0 && !_edgeTriggered && _pointerCount == 1) {
+    if (excessX.abs() > 0 && !_edgeTriggered) {
       _edgeOverswipe += excessX;
       if (_edgeOverswipe > 56.0) {
         _edgeTriggered = true;
@@ -480,21 +471,9 @@ class PagedReaderViewState extends State<PagedReaderView>
     _zoom.setPan(Offset(clampedX, clampedY));
   }
 
-  void _onScaleEnd(ScaleEndDetails details) {
+  void _onPinchEnd() {
     if (!_zoom.isZoomed && (_zoom.scale != 1.0 || _zoom.pan != Offset.zero)) {
       _animateZoomTo(1.0, Offset.zero);
-    }
-  }
-
-  void _updatePointerCount(int delta) {
-    final next = (_pointerCount + delta).clamp(0, 10);
-    if (next != _pointerCount) {
-      final wasMulti = _pointerCount >= 2;
-      final isMulti = next >= 2;
-      _pointerCount = next;
-      if (wasMulti != isMulti && mounted) {
-        setState(() {});
-      }
     }
   }
 
@@ -547,66 +526,109 @@ class PagedReaderViewState extends State<PagedReaderView>
           listenable: _zoom,
           builder: (context, child) {
             final isZoomed = _zoom.isZoomed;
-            final isGestureActive = _pointerCount >= 2 || isZoomed;
+            final disablePageScroll = isZoomed || _pinch.isPinching;
 
             return Listener(
               onPointerDown: (event) {
-                _updatePointerCount(1);
+                final pinchStarted = _pinch.onPointerDown(
+                  event.pointer,
+                  event.localPosition,
+                  _zoom.scale,
+                );
                 _pointerDownPos =
-                    _pointerCount == 1 ? event.localPosition : null;
+                    _pinch.pointerCount == 1 ? event.localPosition : null;
+                if (_pinch.pointerCount == 1) {
+                  _edgeOverswipe = 0.0;
+                  _edgeTriggered = false;
+                }
+                if (pinchStarted) {
+                  _zoomAnimController.stop();
+                  if (mounted) setState(() {});
+                }
               },
+              onPointerMove: (event) => _onPointerMove(event, isRtl),
               onPointerUp: (event) {
                 final downPos = _pointerDownPos;
                 final wasSingleTap =
-                    _pointerCount == 1 &&
+                    _pinch.pointerCount == 1 &&
                     downPos != null &&
                     (event.localPosition - downPos).distance <= kTouchSlop;
                 _pointerDownPos = null;
-                _updatePointerCount(-1);
+                final pinchEnded = _pinch.onPointerUpOrCancel(
+                  event.pointer,
+                  _zoom.scale,
+                );
+                if (pinchEnded) {
+                  _onPinchEnd();
+                  if (mounted) setState(() {});
+                }
                 if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
                   _handleDoubleTap(event.localPosition);
                 }
               },
-              onPointerCancel: (_) {
+              onPointerCancel: (event) {
                 _pointerDownPos = null;
-                _updatePointerCount(-1);
+                final pinchEnded = _pinch.onPointerUpOrCancel(
+                  event.pointer,
+                  _zoom.scale,
+                );
+                if (pinchEnded) {
+                  _onPinchEnd();
+                  if (mounted) setState(() {});
+                }
+              },
+              onPointerPanZoomStart: (event) {
+                if (_pinch.onPanZoomStart(event.localPosition, _zoom.scale)) {
+                  _zoomAnimController.stop();
+                  if (mounted) setState(() {});
+                }
+              },
+              onPointerPanZoomUpdate: (event) {
+                final u = _pinch.onPanZoomUpdate(
+                  event.scale,
+                  event.localPosition,
+                  event.panDelta,
+                );
+                _applyZoom(
+                  targetScale: u.targetScale,
+                  focalPoint: u.focalPoint,
+                  prevFocalPoint: u.prevFocalPoint,
+                );
+              },
+              onPointerPanZoomEnd: (_) {
+                if (_pinch.onPanZoomEnd()) {
+                  _onPinchEnd();
+                  if (mounted) setState(() {});
+                }
               },
               onPointerSignal: _onPointerSignal,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onScaleStart: isGestureActive ? _onScaleStart : null,
-                onScaleUpdate: isGestureActive
-                    ? (d) => _onScaleUpdate(d, isRtl)
-                    : null,
-                onScaleEnd: isGestureActive ? _onScaleEnd : null,
-                child: ClipRect(
-                  child: Transform(
-                    alignment: Alignment.topLeft,
-                    transform: Matrix4.identity()
-                      ..translateByDouble(_zoom.pan.dx, _zoom.pan.dy, 0, 1)
-                      ..scaleByDouble(_zoom.scale, _zoom.scale, 1, 1),
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: _onScrollNotification,
-                      child: ScrollConfiguration(
-                        behavior: ScrollConfiguration.of(context).copyWith(
-                          dragDevices: {
-                            PointerDeviceKind.touch,
-                            PointerDeviceKind.mouse,
-                            PointerDeviceKind.trackpad,
-                          },
-                        ),
-                        child: PageView.builder(
-                          physics: isZoomed
-                              ? const NeverScrollableScrollPhysics()
-                              : const BouncingScrollPhysics(),
-                          controller: _pageController,
-                          reverse: isRtl,
-                          allowImplicitScrolling: true,
-                          itemCount: _entries.length,
-                          onPageChanged: _onPageChanged,
-                          itemBuilder: (context, index) =>
-                              _buildEntryItem(_entries[index], isRtl),
-                        ),
+              child: ClipRect(
+                child: Transform(
+                  alignment: Alignment.topLeft,
+                  transform: Matrix4.identity()
+                    ..translateByDouble(_zoom.pan.dx, _zoom.pan.dy, 0, 1)
+                    ..scaleByDouble(_zoom.scale, _zoom.scale, 1, 1),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScrollNotification,
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        dragDevices: {
+                          PointerDeviceKind.touch,
+                          PointerDeviceKind.mouse,
+                          PointerDeviceKind.trackpad,
+                        },
+                      ),
+                      child: PageView.builder(
+                        physics: disablePageScroll
+                            ? const NeverScrollableScrollPhysics()
+                            : const BouncingScrollPhysics(),
+                        controller: _pageController,
+                        reverse: isRtl,
+                        allowImplicitScrolling: true,
+                        itemCount: _entries.length,
+                        onPageChanged: _onPageChanged,
+                        itemBuilder: (context, index) =>
+                            _buildEntryItem(_entries[index], isRtl),
                       ),
                     ),
                   ),

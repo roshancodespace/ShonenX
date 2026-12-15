@@ -272,4 +272,137 @@ void main() {
     expect(reportedPage, 1);
     expect(find.byType(ReaderImageView), findsNWidgets(2));
   });
+
+  testWidgets('WebtoonReaderView supports multi-touch pinch-to-zoom', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      wrapWithScope(
+        WebtoonReaderView(
+          chapters: [
+            ChapterSegment(
+              label: 'Ch. 1',
+              pages: _makePages('pinch', 3),
+              isInitial: true,
+            ),
+          ],
+          activeChapterIndex: 0,
+          initialPage: 0,
+          scaleType: ReaderScaleType.fitWidth,
+          imageQuality: ReaderImageQuality.balanced,
+          showLoadingProgress: false,
+          preloadPagesCount: 0,
+          pageGap: 0,
+          seamlessTransition: false,
+          textColor: Colors.white,
+          surfaceColor: Colors.black,
+          onChapterPageChanged: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final page0Finder = find.byKey(const ValueKey('Ch. 1_mem://pinch_0.png'));
+    expect(tester.getSize(page0Finder).width, closeTo(400.0, 0.1));
+
+    // Two-finger pinch out from 100px apart to 200px apart (2.0x zoom)
+    final g1 = await tester.startGesture(const Offset(200, 350));
+    final g2 = await tester.startGesture(const Offset(200, 450));
+    await tester.pump();
+
+    await g1.moveTo(const Offset(200, 300));
+    await g2.moveTo(const Offset(200, 500));
+    await tester.pump();
+
+    expect(tester.getSize(page0Finder).width, closeTo(800.0, 1.0));
+
+    // Pinch back in to 100px apart (1.0x zoom)
+    await g1.moveTo(const Offset(200, 350));
+    await g2.moveTo(const Offset(200, 450));
+    await tester.pump();
+
+    expect(tester.getSize(page0Finder).width, closeTo(400.0, 1.0));
+
+    await g1.up();
+    await g2.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('PagedReaderView supports multi-touch pinch-to-zoom and pan', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      wrapWithScope(
+        PagedReaderView(
+          chapters: [
+            ChapterSegment(
+              label: 'Ch. 1',
+              pages: _makePages('ppinch', 3),
+              isInitial: true,
+            ),
+          ],
+          activeChapterIndex: 0,
+          currentPage: 0,
+          direction: ReaderDirection.ltr,
+          scaleType: ReaderScaleType.fitWidth,
+          pageLayout: ReaderPageLayout.single,
+          doublePageShift: false,
+          doublePageGap: 0,
+          imageQuality: ReaderImageQuality.balanced,
+          showLoadingProgress: false,
+          preloadPagesCount: 0,
+          seamlessTransition: false,
+          textColor: Colors.white,
+          surfaceColor: Colors.black,
+          onChapterPageChanged: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final transformFinder = find.descendant(
+      of: find.byType(PagedReaderView),
+      matching: find.byType(Transform),
+    ).first;
+
+    double currentScale() =>
+        tester.widget<Transform>(transformFinder).transform.getMaxScaleOnAxis();
+
+    expect(currentScale(), closeTo(1.0, 0.01));
+
+    // Two-finger pinch out from 100px apart to 200px apart (2.0x zoom)
+    final g1 = await tester.startGesture(const Offset(200, 350));
+    final g2 = await tester.startGesture(const Offset(200, 450));
+    await tester.pump();
+
+    await g1.moveTo(const Offset(200, 300));
+    await g2.moveTo(const Offset(200, 500));
+    await tester.pump();
+
+    expect(currentScale(), closeTo(2.0, 0.05));
+
+    await g1.up();
+    await g2.up();
+    await tester.pumpAndSettle();
+
+    // Still zoomed at 2.0x after releasing
+    expect(currentScale(), closeTo(2.0, 0.05));
+
+    // Single-finger pan when zoomed
+    final translationBefore =
+        tester.widget<Transform>(transformFinder).transform.getTranslation();
+    final panGesture = await tester.startGesture(const Offset(200, 400));
+    await panGesture.moveBy(const Offset(20, 20));
+    await tester.pump();
+    final translationAfter =
+        tester.widget<Transform>(transformFinder).transform.getTranslation();
+    expect(translationAfter.x, closeTo(translationBefore.x + 20, 1.0));
+    expect(translationAfter.y, closeTo(translationBefore.y + 20, 1.0));
+    await panGesture.up();
+    await tester.pumpAndSettle();
+  });
 }

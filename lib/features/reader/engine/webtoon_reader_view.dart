@@ -76,16 +76,15 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
   final ScrollController _scrollController = ScrollController();
   final WebtoonLayoutEngine _layout = WebtoonLayoutEngine();
   final ReaderZoomController _zoom = ReaderZoomController();
+  final ReaderPinchTracker _pinch = ReaderPinchTracker();
 
   late final Ticker _autoScrollTicker;
   late final AnimationController _zoomAnimController;
 
   Duration _lastTickElapsed = Duration.zero;
   bool _userTouching = false;
-  int _pointerCount = 0;
 
   Size _viewportSize = Size.zero;
-  double _baseScale = 1.0;
   double _zoomAnimStartScale = 1.0;
   double _zoomAnimTargetScale = 1.0;
   Offset _zoomAnimFocal = Offset.zero;
@@ -392,7 +391,11 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
 
   // ── Container-level Zoom & Horizontal Pan ──
 
-  void _applyZoom({required double targetScale, required Offset focalPoint}) {
+  void _applyZoom({
+    required double targetScale,
+    required Offset focalPoint,
+    Offset? prevFocalPoint,
+  }) {
     if (_viewportSize == Size.zero) return;
     final currentScrollY = _scrollController.hasClients
         ? _scrollController.position.pixels
@@ -404,6 +407,7 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
     final res = _zoom.computeWebtoonZoom(
       targetScale: targetScale,
       focalPoint: focalPoint,
+      prevFocalPoint: prevFocalPoint,
       currentScrollY: currentScrollY,
       baseWidth: _baseWidth,
       unscaledTotalHeight: unscaledTotal,
@@ -452,7 +456,21 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (_pointerCount != 1) return;
+    final pinchUpdate = _pinch.onPointerMove(
+      event.pointer,
+      event.localPosition,
+      _zoom.scale,
+    );
+    if (pinchUpdate != null) {
+      _applyZoom(
+        targetScale: pinchUpdate.targetScale,
+        focalPoint: pinchUpdate.focalPoint,
+        prevFocalPoint: pinchUpdate.prevFocalPoint,
+      );
+      return;
+    }
+
+    if (_pinch.pointerCount != 1) return;
     final docWidth = _baseWidth * _zoom.scale;
     if (docWidth <= _viewportSize.width || event.delta.dx == 0) return;
 
@@ -464,31 +482,6 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
     if (nextPanX != _zoom.pan.dx) {
       _zoom.setPan(Offset(nextPanX, 0));
       setState(() {});
-    }
-  }
-
-  void _onScaleStart(ScaleStartDetails details) {
-    _zoomAnimController.stop();
-    _baseScale = _zoom.scale;
-  }
-
-  void _onScaleUpdate(ScaleUpdateDetails details) {
-    if (details.scale == 1.0) return;
-    _applyZoom(
-      targetScale: _baseScale * details.scale,
-      focalPoint: details.localFocalPoint,
-    );
-  }
-
-  void _updatePointerCount(int delta) {
-    final next = (_pointerCount + delta).clamp(0, 10);
-    if (next != _pointerCount) {
-      final wasMulti = _pointerCount >= 2;
-      final isMulti = next >= 2;
-      _pointerCount = next;
-      if (wasMulti != isMulti && mounted) {
-        setState(() {});
-      }
     }
   }
 
@@ -641,7 +634,7 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
           onNotification: _onScrollNotification,
           child: CustomScrollView(
             controller: _scrollController,
-            physics: _pointerCount >= 2
+            physics: _pinch.isPinching
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
@@ -662,47 +655,80 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
         return Listener(
           onPointerDown: (event) {
             _userTouching = true;
-            _updatePointerCount(1);
-            _pointerDownPos = _pointerCount == 1 ? event.localPosition : null;
+            final pinchStarted = _pinch.onPointerDown(
+              event.pointer,
+              event.localPosition,
+              _zoom.scale,
+            );
+            _pointerDownPos =
+                _pinch.pointerCount == 1 ? event.localPosition : null;
+            if (pinchStarted) {
+              _zoomAnimController.stop();
+              if (mounted) setState(() {});
+            }
           },
           onPointerMove: _onPointerMove,
           onPointerUp: (event) {
-            _userTouching = false;
             final downPos = _pointerDownPos;
             final wasSingleTap =
-                _pointerCount == 1 &&
+                _pinch.pointerCount == 1 &&
                 downPos != null &&
                 (event.localPosition - downPos).distance <= kTouchSlop;
             _pointerDownPos = null;
-            _updatePointerCount(-1);
+            final pinchEnded = _pinch.onPointerUpOrCancel(
+              event.pointer,
+              _zoom.scale,
+            );
+            _userTouching = _pinch.pointerCount > 0;
+            if (pinchEnded && mounted) setState(() {});
             if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
               _handleDoubleTap(event.localPosition);
             }
           },
-          onPointerCancel: (_) {
-            _userTouching = false;
+          onPointerCancel: (event) {
             _pointerDownPos = null;
-            _updatePointerCount(-1);
+            final pinchEnded = _pinch.onPointerUpOrCancel(
+              event.pointer,
+              _zoom.scale,
+            );
+            _userTouching = _pinch.pointerCount > 0;
+            if (pinchEnded && mounted) setState(() {});
+          },
+          onPointerPanZoomStart: (event) {
+            if (_pinch.onPanZoomStart(event.localPosition, _zoom.scale)) {
+              _zoomAnimController.stop();
+              if (mounted) setState(() {});
+            }
+          },
+          onPointerPanZoomUpdate: (event) {
+            final u = _pinch.onPanZoomUpdate(
+              event.scale,
+              event.localPosition,
+              event.panDelta,
+            );
+            _applyZoom(
+              targetScale: u.targetScale,
+              focalPoint: u.focalPoint,
+              prevFocalPoint: u.prevFocalPoint,
+            );
+          },
+          onPointerPanZoomEnd: (_) {
+            if (_pinch.onPanZoomEnd() && mounted) setState(() {});
           },
           onPointerSignal: _onPointerSignal,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onScaleStart: _pointerCount >= 2 ? _onScaleStart : null,
-            onScaleUpdate: _pointerCount >= 2 ? _onScaleUpdate : null,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: _viewportSize.width,
-                maxWidth: surfaceWidth,
-                minHeight: _viewportSize.height,
-                maxHeight: _viewportSize.height,
-                child: Transform.translate(
-                  offset: Offset(panX, 0),
-                  child: SizedBox(
-                    width: surfaceWidth,
-                    height: _viewportSize.height,
-                    child: scrollView,
-                  ),
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              minWidth: _viewportSize.width,
+              maxWidth: surfaceWidth,
+              minHeight: _viewportSize.height,
+              maxHeight: _viewportSize.height,
+              child: Transform.translate(
+                offset: Offset(panX, 0),
+                child: SizedBox(
+                  width: surfaceWidth,
+                  height: _viewportSize.height,
+                  child: scrollView,
                 ),
               ),
             ),

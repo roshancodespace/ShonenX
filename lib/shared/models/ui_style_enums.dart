@@ -163,6 +163,17 @@ enum MediaCardStyle {
       continueWatching: ComponentLayout(width: 214, height: 182),
       continueReading: ComponentLayout(width: 144, height: 240),
     ),
+  ),
+
+  plainCover(
+    'Plain Cover',
+    LayoutVariants(
+      normal: ComponentLayout(width: 140, height: 210),
+      wide: ComponentLayout(width: 240, height: 136),
+      wideContinue: ComponentLayout(width: 240, height: 136),
+      continueWatching: ComponentLayout(width: 220, height: 124),
+      continueReading: ComponentLayout(width: 140, height: 210),
+    ),
   );
 
   final String displayName;

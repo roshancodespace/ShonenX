@@ -250,6 +250,7 @@ IconData _cardStyleIcon(MediaCardStyle s) => switch (s) {
   MediaCardStyle.wideBanner => Icons.view_headline_rounded,
   MediaCardStyle.frosted => Icons.blur_on_rounded,
   MediaCardStyle.liquidGlass => Icons.water_drop_outlined,
+  MediaCardStyle.plainCover => Icons.image_outlined,
 };
 
 String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
@@ -267,5 +268,7 @@ String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
     MediaCardStyle.frosted => 'Frosted glass frame with blurred backdrop',
     MediaCardStyle.liquidGlass =>
       'Refractive liquid glass with specular rim lighting',
+    MediaCardStyle.plainCover =>
+      'Pure cover artwork with no text or overlays',
   };
 }

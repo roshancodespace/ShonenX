@@ -24,6 +24,8 @@ class ShellTheme {
   final ShellNavLabelMode navLabelMode;
   final ShellIndicatorStyle indicatorStyle;
   final bool useLiquidGlass;
+  final bool useFrostedSheen;
+  final BoxBorder? border;
 
   const ShellTheme({
     required this.barColor,
@@ -45,6 +47,8 @@ class ShellTheme {
     this.navLabelMode = ShellNavLabelMode.selected,
     this.indicatorStyle = ShellIndicatorStyle.pill,
     this.useLiquidGlass = false,
+    this.useFrostedSheen = false,
+    this.border,
   });
 
   factory ShellTheme.resolve(
@@ -123,18 +127,59 @@ class ShellTheme {
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
       ),
+      ShellStyle.expressive => ShellTheme(
+        barColor: surfaceBase,
+        blurSigma: null,
+        activeBg: cs.primary,
+        activeFg: cs.onPrimary,
+        inactiveFg: cs.onSurfaceVariant,
+        outerRadius: 28,
+        innerRadius: 18,
+        shadow: floatingShadow,
+        useNavigationRail: false,
+        compactSideRail: !isDocked,
+        showDotIndicator: false,
+        sideRailWidth: railW,
+        iconSize: iconSz + 1,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
+      ),
+      ShellStyle.tonal => ShellTheme(
+        barColor: Color.alphaBlend(
+          cs.primary.withValues(alpha: isDark ? 0.12 : 0.08),
+          surfaceBase,
+        ),
+        blurSigma: null,
+        activeBg: cs.primaryContainer,
+        activeFg: cs.onPrimaryContainer,
+        inactiveFg: cs.onSurfaceVariant,
+        outerRadius: roundness.clamp(16.0, 26.0),
+        innerRadius: innerRoundness,
+        shadow: floatingShadow,
+        useNavigationRail: false,
+        compactSideRail: !isDocked,
+        showDotIndicator: false,
+        sideRailWidth: railW - 2,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
+      ),
       ShellStyle.frosted => ShellTheme(
         barColor: isFloating
-            ? (isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : cs.surface.withValues(alpha: 0.55))
-            : cs.surfaceContainer.withValues(alpha: 0.78),
-        blurSigma: 24,
+            ? cs.surfaceContainerHighest.withValues(
+                alpha: isDark ? 0.52 : 0.68,
+              )
+            : cs.surfaceContainer.withValues(alpha: isDark ? 0.68 : 0.78),
+        blurSigma: 26,
         activeBg: isDark
-            ? Colors.white.withValues(alpha: 0.14)
+            ? Colors.white.withValues(alpha: 0.16)
             : cs.primary.withValues(alpha: 0.16),
         activeFg: isDark ? Colors.white : cs.primary,
-        inactiveFg: isDark ? Colors.white60 : cs.onSurfaceVariant,
+        inactiveFg: isDark ? Colors.white70 : cs.onSurfaceVariant,
         outerRadius: roundness,
         innerRadius: innerRoundness,
         shadow: floatingShadow,
@@ -147,6 +192,12 @@ class ShellTheme {
         horizontalNavBarHeight: navH,
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
+        useFrostedSheen: true,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.48),
+          width: 0.9,
+          strokeAlign: BorderSide.strokeAlignInside,
+        ),
       ),
       ShellStyle.liquidGlass => ShellTheme(
         barColor: isFloating
@@ -173,6 +224,30 @@ class ShellTheme {
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
         useLiquidGlass: true,
+      ),
+      ShellStyle.outlined => ShellTheme(
+        barColor: cs.surface.withValues(alpha: isFloating ? 0.78 : 0.92),
+        blurSigma: isFloating ? 14 : null,
+        activeBg: cs.primary.withValues(alpha: 0.14),
+        activeFg: cs.primary,
+        inactiveFg: cs.onSurfaceVariant,
+        outerRadius: roundness,
+        innerRadius: innerRoundness,
+        shadow: null,
+        useNavigationRail: false,
+        compactSideRail: !isDocked,
+        showDotIndicator: false,
+        sideRailWidth: railW - 2,
+        iconSize: iconSz,
+        horizontalItemVPadding: hItemVPad,
+        horizontalNavBarHeight: navH,
+        floatingEdgeMargin: edgeMargin,
+        navLabelMode: navLabelMode,
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.75),
+          width: 1.2,
+          strokeAlign: BorderSide.strokeAlignInside,
+        ),
       ),
       ShellStyle.minimal => ShellTheme(
         barColor: isFloating
@@ -240,6 +315,8 @@ class ShellTheme {
       navLabelMode: navLabelMode,
       indicatorStyle: indicatorStyle ?? this.indicatorStyle,
       useLiquidGlass: useLiquidGlass,
+      useFrostedSheen: useFrostedSheen,
+      border: border,
     );
   }
 

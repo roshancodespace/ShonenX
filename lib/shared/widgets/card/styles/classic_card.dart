@@ -29,22 +29,15 @@ class ClassicCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
-      padding: const EdgeInsets.all(UiSpace.xs),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        boxShadow: [
-          BoxShadow(
-            color: cs.shadow.withValues(alpha: UiAlpha.chip),
-            offset: const Offset(0, 3),
-            blurRadius: 7,
-          ),
-        ],
         borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        border: Border.all(
-          color: content.isActive ? cs.primary : cs.outlineVariant,
-          width: content.isActive ? 2.5 : 1.0,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
+        border: content.isActive
+            ? Border.all(
+                color: cs.primary,
+                width: 2.5,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,22 +117,15 @@ class ClassicCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
-      padding: const EdgeInsets.all(UiSpace.xs),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        boxShadow: [
-          BoxShadow(
-            color: cs.shadow.withValues(alpha: UiAlpha.chip),
-            offset: const Offset(0, 3),
-            blurRadius: 7,
-          ),
-        ],
         borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
-        border: Border.all(
-          color: content.isActive ? cs.primary : cs.outlineVariant,
-          width: content.isActive ? 2.5 : 1.0,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
+        border: content.isActive
+            ? Border.all(
+                color: cs.primary,
+                width: 2.5,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : null,
       ),
       child: Row(
         children: [

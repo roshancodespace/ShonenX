@@ -475,15 +475,22 @@ Widget _groupButton({
         if (states.contains(WidgetState.disabled)) return disabledFg;
         return foreground;
       }),
-      side: WidgetStateProperty.resolveWith(
-        (states) => border == null
-            ? BorderSide.none
-            : BorderSide(
-                color: states.contains(WidgetState.disabled)
-                    ? border.withValues(alpha: 0.25)
-                    : border,
-              ),
-      ),
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(
+            color: selected ? foreground : border ?? foreground,
+            width: 2,
+            strokeAlign: BorderSide.strokeAlignInside,
+          );
+        }
+        if (border == null) return BorderSide.none;
+        return BorderSide(
+          color: states.contains(WidgetState.disabled)
+              ? border.withValues(alpha: 0.25)
+              : border,
+          strokeAlign: BorderSide.strokeAlignInside,
+        );
+      }),
       borderRadius: connected
           ? null
           : (selected || index == 0 || index == count - 1

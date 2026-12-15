@@ -186,44 +186,42 @@ class CardProgress extends StatelessWidget {
     final activeColor = color ?? cs.primary;
     final progress = value;
     final progressText = label;
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        children: [
-          if (progress != null)
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(UiRadius.sm),
-                child: AppProgressIndicator(
-                  type: AppProgressType.linear,
-                  value: progress.clamp(0.0, 1.0),
-                  height: height,
-                  trackColor: cs.surfaceContainerHighest,
-                  color: activeColor,
-                ),
+
+    if (progress == null && progressText == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (progressText != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              progressText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: activeColor,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                fontSize: 10.5,
+                height: 1.1,
               ),
             ),
-          if (progress != null && progressText != null)
-            const SizedBox(width: 6),
-          if (progressText != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth * (progress == null ? 1 : 0.65),
-              ),
-              child: Text(
-                progressText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: activeColor,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  fontSize: 10.5,
-                  height: 1.1,
-                ),
-              ),
-            ),
-        ],
-      ),
+          ),
+        if (progress != null && progressText != null)
+          const SizedBox(height: 4),
+        if (progress != null)
+          AppProgressIndicator(
+            type: AppProgressType.linear,
+            value: progress.clamp(0.0, 1.0),
+            height: height.clamp(3.0, 4.5),
+            trackColor: cs.surfaceContainerHighest,
+            color: activeColor,
+          ),
+      ],
     );
   }
 }

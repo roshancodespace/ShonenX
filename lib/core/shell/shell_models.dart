@@ -14,8 +14,11 @@ enum ShellLayoutMode {
 enum ShellStyle {
   material('Material'),
   materialPill('Material Pill'),
+  expressive('Expressive'),
+  tonal('Tonal'),
   frosted('Frosted'),
   liquidGlass('Liquid Glass'),
+  outlined('Outlined'),
   minimal('Minimal'),
   classic('Classic');
 

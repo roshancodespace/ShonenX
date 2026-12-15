@@ -12,6 +12,7 @@ import 'styles/liquid_glass_card.dart';
 import 'styles/material_card.dart';
 import 'styles/minimal_card.dart';
 import 'styles/neon_card.dart';
+import 'styles/plain_cover_card.dart';
 import 'styles/wide_banner_card.dart';
 
 class CardRenderer extends StatelessWidget {
@@ -34,6 +35,7 @@ class CardRenderer extends StatelessWidget {
       MediaCardStyle.wideBanner => WideBannerCard(content: content),
       MediaCardStyle.frosted => FrostedCard(content: content),
       MediaCardStyle.liquidGlass => LiquidGlassCard(content: content),
+      MediaCardStyle.plainCover => PlainCoverCard(content: content),
     };
 
     return RepaintBoundary(

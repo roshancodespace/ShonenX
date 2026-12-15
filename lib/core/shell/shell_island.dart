@@ -4,6 +4,7 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
+import 'package:shonenx/shared/widgets/static_noise_overlay.dart';
 
 class ShellIsland extends StatelessWidget {
   final Widget child;
@@ -92,15 +93,57 @@ class ShellIsland extends StatelessWidget {
     }
 
     final radius = BorderRadius.circular(outerR);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return theme.wrapBlur(
       radius: radius,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: theme.barColor,
           borderRadius: radius,
+          border: theme.border,
           boxShadow: theme.shadow,
         ),
-        child: ClipRRect(borderRadius: radius, child: inner),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: theme.useFrostedSheen
+              ? Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: StaticNoiseOverlay(
+                          color: Colors.white,
+                          opacity: 0.04,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withValues(
+                                  alpha: isDark ? 0.11 : 0.34,
+                                ),
+                                Colors.transparent,
+                                Colors.white.withValues(
+                                  alpha: isDark ? 0.03 : 0.12,
+                                ),
+                              ],
+                              stops: const [0.0, 0.5, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    inner,
+                  ],
+                )
+              : inner,
+        ),
       ),
     );
   }

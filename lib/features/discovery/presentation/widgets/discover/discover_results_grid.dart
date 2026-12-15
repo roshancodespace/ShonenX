@@ -94,7 +94,7 @@ class DiscoverResultsGrid extends ConsumerWidget {
                 itemCount: items.length,
                 isLoading: false,
                 isLoadingMore: false,
-                padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 136),
+                padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 136),
                 scrollController: scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,

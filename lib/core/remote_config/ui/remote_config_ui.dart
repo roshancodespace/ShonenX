@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shonenx/core/remote_config/models/remote_config.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class RemoteConfigUI {
   static const String _releasesUrl =
@@ -14,7 +14,7 @@ class RemoteConfigUI {
     required VoidCallback onDownload,
   }) async {
     // This sheet is forced and cannot be dismissed
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: 'Update Required',
       enableDrag: false,
@@ -58,7 +58,7 @@ class RemoteConfigUI {
     BuildContext context, {
     required Announcement announcement,
   }) async {
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: announcement.title.isNotEmpty
           ? announcement.title
@@ -83,7 +83,7 @@ class RemoteConfigUI {
   }
 
   static Future<void> showApplicationDisabledSheet(BuildContext context) async {
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: 'Service Unavailable',
       enableDrag: false,

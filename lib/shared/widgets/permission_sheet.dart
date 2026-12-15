@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class PermissionSheet extends StatefulWidget {
@@ -26,7 +26,7 @@ class PermissionSheet extends StatefulWidget {
     required String description,
     required String rationale,
   }) async {
-    final result = await AppBottomSheet.show<bool>(
+    final result = await AppSheet.show<bool>(
       context: context,
       title: title,
       child: PermissionSheet(

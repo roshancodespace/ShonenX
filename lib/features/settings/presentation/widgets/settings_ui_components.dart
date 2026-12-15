@@ -15,7 +15,6 @@ import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 const _compactBreakpoint = 400.0;
-const _narrowTileWidth = 360.0;
 const _outerRadius = 18.0;
 const _innerRadius = 6.0;
 const _badgeRadius = 10.0;
@@ -48,12 +47,10 @@ extension _PositionRadius on _Position {
 class _GroupPosition extends InheritedWidget {
   final _Position position;
   final BorderRadius? customRadius;
-  final int columns;
 
   const _GroupPosition({
     required this.position,
     this.customRadius,
-    this.columns = 1,
     required super.child,
   });
 
@@ -65,15 +62,9 @@ class _GroupPosition extends InheritedWidget {
       .dependOnInheritedWidgetOfExactType<_GroupPosition>()
       ?.customRadius;
 
-  static int columnsOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GroupPosition>()?.columns ??
-      1;
-
   @override
   bool updateShouldNotify(_GroupPosition oldWidget) =>
-      position != oldWidget.position ||
-      customRadius != oldWidget.customRadius ||
-      columns != oldWidget.columns;
+      position != oldWidget.position || customRadius != oldWidget.customRadius;
 }
 
 Text _title(
@@ -196,8 +187,8 @@ class _Tile extends ConsumerStatefulWidget {
   final Widget? subtitle;
   final Widget? body;
   final Widget? footer;
-  final Widget Function(bool narrow)? control;
-  final bool stackWhenNarrow;
+  final Widget? control;
+  final bool adaptiveControl;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Color? color;
@@ -210,7 +201,7 @@ class _Tile extends ConsumerStatefulWidget {
     this.body,
     this.footer,
     this.control,
-    this.stackWhenNarrow = true,
+    this.adaptiveControl = true,
     this.onTap,
     this.onLongPress,
     this.color,
@@ -252,11 +243,56 @@ class _TileState extends ConsumerState<_Tile> {
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);
 
-    final cols = _GroupPosition.columnsOf(context);
-    final estimatedWidth = (MediaQuery.sizeOf(context).width - 32) / cols;
-    final narrow = estimatedWidth < _narrowTileWidth;
-    final control = widget.control?.call(narrow);
-    final stacked = narrow && widget.stackWhenNarrow && control != null;
+    final compact = context._isCompact;
+    final control = widget.control;
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.title != null) widget.title!,
+        if (widget.subtitle != null) ...[
+          const SizedBox(height: 2),
+          widget.subtitle!,
+        ],
+        if (widget.body != null) ...[
+          if (widget.title != null || widget.subtitle != null)
+            const SizedBox(height: 6),
+          SizedBox(width: double.infinity, child: widget.body!),
+        ],
+      ],
+    );
+    final leading = [
+      if (widget.leading != null) ...[
+        widget.leading!,
+        SizedBox(width: isClassic ? 14 : (compact ? 12 : 16)),
+      ],
+    ];
+    final Widget content;
+    if (widget.adaptiveControl && control != null) {
+      content = OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: 12,
+        overflowSpacing: 10,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ...leading,
+              Flexible(child: label),
+            ],
+          ),
+          control,
+        ],
+      );
+    } else {
+      content = Row(
+        children: [
+          ...leading,
+          Expanded(child: label),
+          if (control != null) ...[const SizedBox(width: 12), control],
+        ],
+      );
+    }
 
     return AppFocusHover(
       onTap: widget.onTap,
@@ -301,51 +337,14 @@ class _TileState extends ConsumerState<_Tile> {
                   (isClassic
                       ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
                       : EdgeInsets.symmetric(
-                          horizontal: narrow ? 12 : 16,
+                          horizontal: compact ? 12 : 16,
                           vertical: 12,
                         )),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      if (widget.leading != null) ...[
-                        widget.leading!,
-                        SizedBox(width: isClassic ? 14 : (narrow ? 12 : 16)),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.title != null) widget.title!,
-                            if (widget.subtitle != null) ...[
-                              const SizedBox(height: 2),
-                              widget.subtitle!,
-                            ],
-                            if (stacked) ...[
-                              const SizedBox(height: 10),
-                              SizedBox(width: double.infinity, child: control),
-                            ],
-                            if (widget.body != null) ...[
-                              if (widget.title != null ||
-                                  widget.subtitle != null)
-                                const SizedBox(height: 6),
-                              SizedBox(
-                                width: double.infinity,
-                                child: widget.body!,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (control != null && !stacked) ...[
-                        const SizedBox(width: 12),
-                        control,
-                      ],
-                    ],
-                  ),
+                  content,
                   if (widget.footer != null) ...[
                     const SizedBox(height: 10),
                     widget.footer!,
@@ -513,7 +512,6 @@ class SettingsGroup extends ConsumerWidget {
                       Expanded(
                         child: _GroupPosition(
                           position: _Position.single,
-                          columns: rows[r].length,
                           customRadius: _bentoRadius(
                             rowIndex: r,
                             rowCount: rows.length,
@@ -718,11 +716,11 @@ class SettingsNavTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return _Tile(
-      stackWhenNarrow: false,
+      adaptiveControl: false,
       leading: _leading(colors, icon, leading),
       title: _title(colors, title),
       subtitle: _subtitle(colors, subtitle),
-      control: (_) => Icon(
+      control: Icon(
         CupertinoIcons.chevron_forward,
         size: 18,
         color: colors.onSurfaceVariant,
@@ -777,11 +775,11 @@ class SettingsSwitchTile extends StatelessWidget {
         toggled: value,
         enabled: enabled,
         child: _Tile(
-          stackWhenNarrow: false,
+          adaptiveControl: false,
           leading: _leading(colors, icon, leading),
           title: _title(colors, title),
           subtitle: _subtitle(colors, subtitle),
-          control: (_) => Row(
+          control: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (onInfoCallback != null)
@@ -845,7 +843,7 @@ class SettingsActionTile extends StatelessWidget {
     final badgeColor = tint ?? accentColor;
 
     return _Tile(
-      stackWhenNarrow: false,
+      adaptiveControl: false,
       color: tileColor ?? (isDestructive ? colors.errorContainer : null),
       leading: _leading(
         colors,
@@ -868,7 +866,7 @@ class SettingsActionTile extends StatelessWidget {
         maxLines: subtitleMaxLines,
         overflow: subtitleOverflow,
       ),
-      control: trailing == null ? null : (_) => trailing!,
+      control: trailing,
       onTap: onTap,
     );
   }
@@ -896,7 +894,7 @@ class SettingsChoiceTile<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return _Tile(
-      stackWhenNarrow: false,
+      adaptiveControl: false,
       leading: _leading(colors, icon, null),
       title: _title(colors, title),
       subtitle: _subtitle(colors, subtitle),
@@ -976,12 +974,12 @@ class SettingsSegmentedTile<T> extends ConsumerWidget {
 
         return _Tile(
           padding: padding,
-          stackWhenNarrow: false,
+          adaptiveControl: false,
           title: title == null
               ? null
               : Text(title!, style: _sectionLabelStyle(colors)),
           body: stackControl ? buildButton(expanded: true) : null,
-          control: stackControl ? null : (_) => buildButton(expanded: false),
+          control: stackControl ? null : buildButton(expanded: false),
         );
       },
     );
@@ -1109,11 +1107,11 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
     final colors = Theme.of(context).colorScheme;
 
     return _Tile(
-      stackWhenNarrow: false,
+      adaptiveControl: false,
       leading: _leading(colors, widget.icon, null),
       title: _title(colors, widget.title),
       subtitle: _subtitle(colors, widget.subtitle),
-      control: (_) => SettingsValueChip(label: widget.label),
+      control: SettingsValueChip(label: widget.label),
       footer: AppSlider(
         focusNode: _effectiveFocusNode,
         value: widget.value,
@@ -1160,84 +1158,59 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
         ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
     final isClassic = style == SettingsStyle.classic;
 
+    final dropdown = isClassic
+        ? SizedBox(
+            width: 200,
+            child: Material(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<T>(
+                    value: value,
+                    items: items,
+                    onChanged: onChanged,
+                    isDense: true,
+                    isExpanded: true,
+                    focusColor: Colors.transparent,
+                    icon: const Icon(Icons.expand_more_rounded),
+                    dropdownColor: colors.surfaceContainerHigh,
+                    alignment: AlignmentDirectional.centerStart,
+                    borderRadius: BorderRadius.circular(16),
+                    selectedItemBuilder: selectedItemBuilder,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: AppDropdown<T>(
+              value: value,
+              items: items,
+              onChanged: onChanged,
+              selectedItemBuilder: selectedItemBuilder,
+            ),
+          );
+
     return _Tile(
       leading: _leading(colors, icon, null),
       title: _title(colors, title),
       subtitle: _subtitle(colors, subtitle),
-      control: (narrow) {
-        final info = onInfoCallback == null
-            ? null
-            : _InfoButton(
-                onPressed: onInfoCallback!,
-                tooltip: context.l10n.settingsInfo,
-              );
-
-        Widget classicDropdown() => Material(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: value,
-                items: items,
-                onChanged: onChanged,
-                isDense: true,
-                isExpanded: true,
-                focusColor: Colors.transparent,
-                icon: const Icon(Icons.expand_more_rounded),
-                dropdownColor: colors.surfaceContainerHigh,
-                alignment: AlignmentDirectional.centerStart,
-                borderRadius: BorderRadius.circular(16),
-                selectedItemBuilder: selectedItemBuilder,
-              ),
-            ),
-          ),
-        );
-
-        Widget appDropdown({required bool expanded}) => AppDropdown<T>(
-          value: value,
-          items: items,
-          onChanged: onChanged,
-          selectedItemBuilder: selectedItemBuilder,
-          isExpanded: expanded,
-        );
-
-        if (narrow) {
-          return Row(
-            children: [
-              Expanded(
-                child: isClassic
-                    ? classicDropdown()
-                    : appDropdown(expanded: true),
-              ),
-              if (info != null) info,
-            ],
-          );
-        }
-
-        final maxWidth = (context._width * 0.4).clamp(140.0, 280.0);
-
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (info != null) info,
-            if (isClassic)
-              SizedBox(
-                width: (context._width * 0.3).clamp(110.0, 200.0),
-                child: classicDropdown(),
-              )
-            else
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: appDropdown(expanded: false),
+      control: onInfoCallback == null
+          ? dropdown
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: dropdown),
+                _InfoButton(
+                  onPressed: onInfoCallback!,
+                  tooltip: context.l10n.settingsInfo,
                 ),
-              ),
-          ],
-        );
-      },
+              ],
+            ),
     );
   }
 }
@@ -1294,7 +1267,7 @@ class SettingsSelectionTile extends StatelessWidget {
       ),
       control: onCustomize == null
           ? null
-          : (_) => FilledButton.tonalIcon(
+          : FilledButton.tonalIcon(
               onPressed: onCustomize,
               icon: Icon(customizeIcon, size: 18),
               label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),

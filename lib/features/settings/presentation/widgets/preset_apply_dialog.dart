@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/app_theme_preset.dart';
 import 'package:shonenx/shared/providers/preset_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 
@@ -13,7 +13,7 @@ class PresetApplyDialog extends ConsumerStatefulWidget {
   const PresetApplyDialog({super.key, required this.preset});
 
   static Future<bool?> show(BuildContext context, AppThemePreset preset) {
-    return AppBottomSheet.show<bool>(
+    return AppSheet.show<bool>(
       context: context,
       title: 'Apply "${preset.name}"',
       titleIcon: Icons.auto_awesome_rounded,

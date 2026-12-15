@@ -22,7 +22,7 @@ import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
@@ -165,7 +165,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
 
   Future<bool?> _askPlaybackSource(UnifiedEpisode episode) {
     final epLabel = _formatNumber(episode.number);
-    return AppBottomSheet.show<bool>(
+    return AppSheet.show<bool>(
       context: context,
       title: 'Episode $epLabel is Downloaded',
       titleIcon: Icons.offline_pin_outlined,
@@ -214,7 +214,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
 
   void _openDiscussion(BuildContext sheetContext, UnifiedEpisode episode) {
     final epNum = episode.number.toInt();
-    AppBottomSheet.show(
+    AppSheet.show(
       context: sheetContext,
       title: '$_unitLabel $epNum Discussion',
       contentPadding: EdgeInsets.zero,
@@ -233,7 +233,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     UnifiedEpisode episode,
     List<SourceInfo> sources,
   ) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: sheetContext,
       title: '$_unitLabel ${_formatNumber(episode.number)}',
       child: AppCardGroup(
@@ -361,7 +361,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     DownloadTask task,
   ) async {
     final epLabel = _formatNumber(episode.number);
-    final confirmed = await AppBottomSheet.show<bool>(
+    final confirmed = await AppSheet.show<bool>(
       context: context,
       title: 'Delete $_unitLabel $epLabel?',
       titleIcon: Icons.delete_outline_rounded,
@@ -619,8 +619,9 @@ class _EpisodesHeader extends ConsumerWidget {
           icon: Icons.help_outline_rounded,
           label: 'Fix',
           onTap: () {
-            showModalBottomSheet(
+            AppSheet.showContent(
               context: context,
+              useRootNavigator: false,
               builder: (_) => ManualMatchSheet(
                 mediaTitle: title,
                 type: media.type,
@@ -679,7 +680,7 @@ class _EpisodesHeader extends ConsumerWidget {
     final availableSources =
         ref.read(media.type.availableSourcesProvider).value ?? [];
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Select Source',
       child: SourceSelectorList(

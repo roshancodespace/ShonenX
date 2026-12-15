@@ -15,7 +15,7 @@ import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart
 import 'package:shonenx/features/tracking/providers/tracker_link_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -31,7 +31,7 @@ class TrackerManagerSheet extends ConsumerWidget {
     final trackerLinks = ref.watch(trackerLinkProvider(media.id)).value ?? {};
     final activeTrackers = ref.watch(activeTrackersProvider(media.type));
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Manage Trackers',
       child: AppCardGroup(
         padding: EdgeInsets.zero,
@@ -75,10 +75,9 @@ class _AvailableTrackerRow extends StatelessWidget {
       padding: EdgeInsets.zero,
       onTap: () {
         if (tracker is RemoteTracker) {
-          showModalBottomSheet(
+          AppSheet.showContent(
             context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
+            useRootNavigator: false,
             builder: (_) => LinkTrackerSheet(
               primaryMediaId: media.id,
               mediaType: media.type,
@@ -195,10 +194,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
   });
 
   Future<void> _removeTracker(BuildContext context, WidgetRef ref) async {
-    await showModalBottomSheet(
+    await AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+      useRootNavigator: false,
       builder: (context) {
         bool isLocal = tracker.type == TrackerType.local;
         bool deleteRemote = isLocal;
@@ -206,7 +204,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
 
         return StatefulBuilder(
           builder: (context, setState) {
-            return AppBottomSheet(
+            return AppSheet(
               title: 'Remove Connection',
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -390,10 +388,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
                           icon: Icons.swap_horiz_rounded,
                           tooltip: 'Relink',
                           onTap: () {
-                            showModalBottomSheet(
+                            AppSheet.showContent(
                               context: context,
-                              isScrollControlled: true,
-                              useSafeArea: true,
+                              useRootNavigator: false,
                               builder: (_) => LinkTrackerSheet(
                                 primaryMediaId: media.id,
                                 mediaType: media.type,
@@ -419,10 +416,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
                         score: 0,
                       );
 
-                      showModalBottomSheet(
+                      AppSheet.showContent(
                         context: context,
-                        isScrollControlled: true,
-                        useSafeArea: true,
+                        useRootNavigator: false,
                         builder: (_) => EditTrackerSheet(
                           media: media,
                           initialItem: blankItem,
@@ -488,10 +484,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
                         icon: Icons.swap_horiz_rounded,
                         tooltip: 'Relink',
                         onTap: () {
-                          showModalBottomSheet(
+                          AppSheet.showContent(
                             context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
+                            useRootNavigator: false,
                             builder: (_) => LinkTrackerSheet(
                               primaryMediaId: media.id,
                               mediaType: media.type,
@@ -509,10 +504,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
                   variant: AppButtonVariant.tonal,
                   size: AppButtonSize.small,
                   onPressed: () {
-                    showModalBottomSheet(
+                    AppSheet.showContent(
                       context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
+                      useRootNavigator: false,
                       builder: (_) => EditTrackerSheet(
                         media: media,
                         initialItem: listItem,

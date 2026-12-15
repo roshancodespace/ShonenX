@@ -6,7 +6,7 @@ import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/manual_match_list.dart';
 
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -109,21 +109,27 @@ class _ManualTrackerMatchSheetState
     }
   }
 
-  void _onSelect(UnifiedMedia result) {
-    ref
-        .read(
-          mediaPreferenceProvider(
-            MediaArgs.fromTitle(widget.mediaTitle, type: widget.type),
-          ).notifier,
-        )
-        .setTrackerMediaId(result.id);
-
-    context.pop(true);
+  Future<void> _onSelect(UnifiedMedia result) async {
+    final provider = mediaPreferenceProvider(
+      MediaArgs.fromTitle(widget.mediaTitle, type: widget.type),
+    );
+    final subscription = ref.listenManual(provider, (_, _) {});
+    try {
+      await ref.read(provider.future);
+      if (!mounted) return;
+      final notifier = ref.read(provider.notifier);
+      await notifier.setPreferredTracker(widget.targetTracker);
+      if (!mounted) return;
+      await notifier.setTrackerMediaId(result.id);
+      if (mounted) context.pop(true);
+    } finally {
+      subscription.close();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Manual Match',
       child: Column(
         mainAxisSize: MainAxisSize.min,

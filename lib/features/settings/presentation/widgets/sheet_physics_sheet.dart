@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 void showSheetPhysicsSheet(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: l10n.uiSettingsSheetPhysicsTitle,
     titleIcon: Icons.animation_rounded,

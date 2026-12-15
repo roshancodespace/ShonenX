@@ -20,7 +20,7 @@ import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
@@ -704,7 +704,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile> {
         ? 'Connection dropped. Check your network and tap Resume.'
         : 'Tap Resume to retry downloading remaining segments.';
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Download Interrupted',
       titleIcon: Icons.warning_amber_rounded,
@@ -1006,7 +1006,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
       return;
     }
 
-    final move = await AppBottomSheet.show<bool>(
+    final move = await AppSheet.show<bool>(
       context: context,
       title: 'Organize Existing Downloads',
       titleIcon: Icons.drive_file_move_outlined,
@@ -1178,7 +1178,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     required String title,
     required String message,
   }) async {
-    final delete = await AppBottomSheet.show<bool>(
+    final delete = await AppSheet.show<bool>(
       context: context,
       title: title,
       child: Builder(

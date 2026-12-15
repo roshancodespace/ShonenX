@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
@@ -42,6 +43,9 @@ class ShellPill extends StatelessWidget {
   final VoidCallback? onLongPress;
   final int badgeCount;
   final bool alwaysShowLabel;
+  final BorderRadiusGeometry? radius;
+  final BorderRadiusGeometry? pressedRadius;
+  final Color? inactiveBg;
 
   const ShellPill({
     super.key,
@@ -54,6 +58,9 @@ class ShellPill extends StatelessWidget {
     this.onLongPress,
     this.badgeCount = 0,
     this.alwaysShowLabel = false,
+    this.radius,
+    this.pressedRadius,
+    this.inactiveBg,
   });
 
   @override
@@ -68,19 +75,54 @@ class ShellPill extends StatelessWidget {
       alwaysShowLabel: alwaysShowLabel || labelMode == ShellNavLabelMode.always,
       hideLabel: !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
       activeBg: shellTheme.activeBg,
+      inactiveBg: inactiveBg,
       activeFg: shellTheme.activeFg,
       inactiveFg: shellTheme.inactiveFg,
-      radius: BorderRadius.circular(shellTheme.innerRadius),
+      radius: radius ?? BorderRadius.circular(shellTheme.innerRadius),
+      pressedRadius: pressedRadius,
       iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 2,
       horizontalVPadding: shellTheme.horizontalItemVPadding,
       showDotIndicator:
           shellTheme.showDotIndicator ||
           shellTheme.indicatorStyle == ShellIndicatorStyle.dot,
-      outlineIndicator: shellTheme.indicatorStyle == ShellIndicatorStyle.outline,
+      outlineIndicator:
+          shellTheme.indicatorStyle == ShellIndicatorStyle.outline,
       onTap: onTap,
       onLongPress: onLongPress,
     );
   }
+}
+
+BorderRadiusGeometry _connectedPillRadius({
+  required int index,
+  required int count,
+  required bool active,
+  required bool vertical,
+  required double outerRadius,
+  required double innerRadius,
+}) {
+  if (active || count <= 1) return BorderRadius.circular(outerRadius);
+  final start = index == 0 ? outerRadius : innerRadius;
+  final end = index == count - 1 ? outerRadius : innerRadius;
+  return vertical
+      ? BorderRadius.vertical(
+          top: Radius.circular(start),
+          bottom: Radius.circular(end),
+        )
+      : BorderRadiusDirectional.horizontal(
+          start: Radius.circular(start),
+          end: Radius.circular(end),
+        );
+}
+
+Color _connectedInactiveBg(ShellTheme shellTheme, ColorScheme cs) {
+  if (shellTheme.showDotIndicator) return Colors.transparent;
+  if (shellTheme.useLiquidGlass || shellTheme.blurSigma != null) {
+    return cs.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.05)
+        : cs.onSurface.withValues(alpha: 0.04);
+  }
+  return cs.surfaceContainerHighest.withValues(alpha: 0.45);
 }
 
 class ShellProfileModule extends ConsumerWidget {
@@ -101,15 +143,31 @@ class ShellProfileModule extends ConsumerWidget {
     final trackerType = ref.watch(primaryTrackerProvider.select((s) => s.type));
     final avatarUrl = profiles[trackerType]?.avatarUrl;
     final avatarRadius = style == ShellStyle.classic ? 10.0 : 999.0;
+    final cs = Theme.of(context).colorScheme;
 
     return InkWell(
       onTap: previewMode
           ? null
-          : () => TrackerProfileSheet.show(context, trackerType: trackerType),
+          : () {
+              HapticFeedback.selectionClick();
+              TrackerProfileSheet.show(context, trackerType: trackerType);
+            },
       borderRadius: BorderRadius.circular(avatarRadius),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(avatarRadius),
-        child: TrackerAvatarWidget(imageUrl: avatarUrl, size: size),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(avatarRadius),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.35),
+            width: 1.5,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(1.5),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(avatarRadius),
+            child: TrackerAvatarWidget(imageUrl: avatarUrl, size: size),
+          ),
+        ),
       ),
     );
   }
@@ -234,31 +292,65 @@ class ShellDestinationsModule extends ConsumerWidget {
       return _buildMaterialNav(destinations, activeDownloads);
     }
 
-    final children = [
-      for (final d in destinations)
-        if (d.branchIndex == 0)
+    final cs = Theme.of(context).colorScheme;
+    final outerR = shellTheme.innerRadius;
+    final innerR = (outerR * 0.42).clamp(4.0, 10.0);
+    final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
+    final inactiveBg = _connectedInactiveBg(shellTheme, cs);
+    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0;
+
+    final children = <Widget>[
+      for (var i = 0; i < destinations.length; i++) ...[
+        if (i > 0 && gap > 0)
+          SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
+        if (destinations[i].branchIndex == 0)
           _HomeNavPill(
             previewMode: previewMode,
             childBuilder: (onLongPress) => ShellPill(
               shellTheme: shellTheme,
-              icon: activeIndex == d.branchIndex ? d.activeIcon : d.icon,
-              label: d.label,
-              active: activeIndex == d.branchIndex,
+              icon: activeIndex == destinations[i].branchIndex
+                  ? destinations[i].activeIcon
+                  : destinations[i].icon,
+              label: destinations[i].label,
+              active: activeIndex == destinations[i].branchIndex,
               vertical: vertical,
-              onTap: () => onDestinationTap(d.branchIndex),
+              radius: _connectedPillRadius(
+                index: i,
+                count: destinations.length,
+                active: activeIndex == destinations[i].branchIndex,
+                vertical: vertical,
+                outerRadius: outerR,
+                innerRadius: innerR,
+              ),
+              pressedRadius: pressedR,
+              inactiveBg: inactiveBg,
+              onTap: () => onDestinationTap(destinations[i].branchIndex),
               onLongPress: onLongPress,
             ),
           )
         else
           ShellPill(
             shellTheme: shellTheme,
-            icon: activeIndex == d.branchIndex ? d.activeIcon : d.icon,
-            label: d.label,
-            active: activeIndex == d.branchIndex,
-            badgeCount: d.branchIndex == 3 ? activeDownloads : 0,
+            icon: activeIndex == destinations[i].branchIndex
+                ? destinations[i].activeIcon
+                : destinations[i].icon,
+            label: destinations[i].label,
+            active: activeIndex == destinations[i].branchIndex,
+            badgeCount: destinations[i].branchIndex == 3 ? activeDownloads : 0,
             vertical: vertical,
-            onTap: () => onDestinationTap(d.branchIndex),
+            radius: _connectedPillRadius(
+              index: i,
+              count: destinations.length,
+              active: activeIndex == destinations[i].branchIndex,
+              vertical: vertical,
+              outerRadius: outerR,
+              innerRadius: innerR,
+            ),
+            pressedRadius: pressedR,
+            inactiveBg: inactiveBg,
+            onTap: () => onDestinationTap(destinations[i].branchIndex),
           ),
+      ],
     ];
 
     return vertical
@@ -288,7 +380,7 @@ class ShellDestinationsModule extends ConsumerWidget {
   }
 }
 
-class _MaterialNavItem extends StatelessWidget {
+class _MaterialNavItem extends StatefulWidget {
   final ShellTheme shellTheme;
   final IconData icon;
   final String label;
@@ -306,54 +398,111 @@ class _MaterialNavItem extends StatelessWidget {
   });
 
   @override
+  State<_MaterialNavItem> createState() => _MaterialNavItemState();
+}
+
+class _MaterialNavItemState extends State<_MaterialNavItem> {
+  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    final showLabel = switch (shellTheme.navLabelMode) {
-      ShellNavLabelMode.selected => active,
+    final cs = Theme.of(context).colorScheme;
+    final showLabel = switch (widget.shellTheme.navLabelMode) {
+      ShellNavLabelMode.selected => widget.active,
       ShellNavLabelMode.always => true,
       ShellNavLabelMode.hidden => false,
     };
-    final fg = active ? shellTheme.activeFg : shellTheme.inactiveFg;
-    final indicatorColor = shellTheme.activeBg == Colors.transparent
-        ? Colors.transparent
-        : shellTheme.activeBg;
+    final fg = widget.active
+        ? widget.shellTheme.activeFg
+        : widget.shellTheme.inactiveFg;
+    final baseIndicator = widget.active &&
+            widget.shellTheme.activeBg != Colors.transparent
+        ? widget.shellTheme.activeBg
+        : Colors.transparent;
+    final indicatorColor = _pressed
+        ? Color.alphaBlend(fg.withValues(alpha: 0.14), baseIndicator)
+        : _hovered
+        ? Color.alphaBlend(fg.withValues(alpha: 0.08), baseIndicator)
+        : baseIndicator;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: 56,
-              height: 32,
-              decoration: BoxDecoration(
-                color: active ? indicatorColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              alignment: Alignment.center,
-              child: Badge(
-                isLabelVisible: badgeCount > 0,
-                label: Text('$badgeCount'),
-                child: Icon(icon, size: shellTheme.iconSize, color: fg),
-              ),
-            ),
-            if (showLabel) ...[
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: fg,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (v) {
+        if (_hovered != v) setState(() => _hovered = v);
+      },
+      onShowFocusHighlight: (v) {
+        if (_focused != v) setState(() => _focused = v);
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            HapticFeedback.selectionClick();
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap();
+        },
+        onTapDown: (_) {
+          if (!_pressed) setState(() => _pressed = true);
+        },
+        onTapUp: (_) {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTapCancel: () {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: _morphCurve,
+                width: _pressed ? 52 : 56,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: indicatorColor,
+                  borderRadius: BorderRadius.circular(_pressed ? 11 : 16),
+                  border: _focused
+                      ? Border.all(color: cs.primary, width: 2)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: Badge(
+                  isLabelVisible: widget.badgeCount > 0,
+                  label: Text('${widget.badgeCount}'),
+                  child: Icon(
+                    widget.icon,
+                    size: widget.shellTheme.iconSize,
+                    color: fg,
+                  ),
                 ),
               ),
+              if (showLabel) ...[
+                const SizedBox(height: 4),
+                Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: fg,
+                    fontWeight:
+                        widget.active ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -376,30 +525,46 @@ class ShellSelectablesModule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final outerR = shellTheme.innerRadius;
+    final innerR = (outerR * 0.42).clamp(4.0, 10.0);
+    final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
+    final inactiveBg = _connectedInactiveBg(shellTheme, cs);
+    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0;
+
     final selectables = ref
         .watch(navBarProvider)
         .selectablesForBranch(activeIndex);
     if (selectables == null || selectables.items.isEmpty) {
       if (!previewMode) return const SizedBox.shrink();
+      final previewSpecs = [
+        (icon: Icons.movie_outlined, label: 'Anime', active: true),
+        (icon: Icons.menu_book_outlined, label: 'Manga', active: false),
+      ];
       final previewItems = [
-        ShellPill(
-          shellTheme: shellTheme,
-          icon: Icons.movie_outlined,
-          label: 'Anime',
-          active: true,
-          vertical: vertical,
-          alwaysShowLabel: !vertical,
-          onTap: () {},
-        ),
-        ShellPill(
-          shellTheme: shellTheme,
-          icon: Icons.menu_book_outlined,
-          label: 'Manga',
-          active: false,
-          vertical: vertical,
-          alwaysShowLabel: !vertical,
-          onTap: () {},
-        ),
+        for (var i = 0; i < previewSpecs.length; i++) ...[
+          if (i > 0 && gap > 0)
+            SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
+          ShellPill(
+            shellTheme: shellTheme,
+            icon: previewSpecs[i].icon,
+            label: previewSpecs[i].label,
+            active: previewSpecs[i].active,
+            vertical: vertical,
+            alwaysShowLabel: !vertical,
+            radius: _connectedPillRadius(
+              index: i,
+              count: previewSpecs.length,
+              active: previewSpecs[i].active,
+              vertical: vertical,
+              outerRadius: outerR,
+              innerRadius: innerR,
+            ),
+            pressedRadius: pressedR,
+            inactiveBg: inactiveBg,
+            onTap: () {},
+          ),
+        ],
       ];
       return vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: previewItems)
@@ -407,16 +572,29 @@ class ShellSelectablesModule extends ConsumerWidget {
     }
 
     final children = [
-      for (final item in selectables.items)
+      for (var i = 0; i < selectables.items.length; i++) ...[
+        if (i > 0 && gap > 0)
+          SizedBox(width: vertical ? 0 : gap, height: vertical ? gap : 0),
         ShellPill(
           shellTheme: shellTheme,
-          icon: item.icon,
-          label: item.label,
-          active: item.id == selectables.selectedId,
+          icon: selectables.items[i].icon,
+          label: selectables.items[i].label,
+          active: selectables.items[i].id == selectables.selectedId,
           vertical: vertical,
           alwaysShowLabel: !vertical,
-          onTap: () => selectables.onSelected(item.id),
+          radius: _connectedPillRadius(
+            index: i,
+            count: selectables.items.length,
+            active: selectables.items[i].id == selectables.selectedId,
+            vertical: vertical,
+            outerRadius: outerR,
+            innerRadius: innerR,
+          ),
+          pressedRadius: pressedR,
+          inactiveBg: inactiveBg,
+          onTap: () => selectables.onSelected(selectables.items[i].id),
         ),
+      ],
     ];
 
     if (vertical) {
@@ -450,11 +628,14 @@ class ShellActionSpec {
 List<ShellActionSpec> _buildShellActions(
   BuildContext context,
   WidgetRef ref,
-  ShellTheme shellTheme,
-) {
+  ShellTheme shellTheme, {
+  bool previewMode = false,
+}) {
   final cs = Theme.of(context).colorScheme;
   final discoveryPrefs = ref.watch(discoveryPrefsProvider);
-  final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
+  final unreadNotifs = previewMode
+      ? 0
+      : ref.watch(unreadNotificationsCountProvider);
   final trackerTypeMeta = ref.watch(metadataSourceProvider).type;
   final isTrackerMode = discoveryPrefs.mode == MetadataMode.tracker;
   final discoveryTooltip = isTrackerMode
@@ -562,7 +743,12 @@ class ShellActionsModule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = _buildShellActions(context, ref, shellTheme);
+    final all = _buildShellActions(
+      context,
+      ref,
+      shellTheme,
+      previewMode: previewMode,
+    );
     final size = MediaQuery.sizeOf(context);
     final gap = vertical
         ? (size.height >= 900 ? 10.0 : (size.height >= 700 ? 6.0 : 2.0))
@@ -630,7 +816,7 @@ class ShellActionsModule extends ConsumerWidget {
   }
 }
 
-class _ShellIconAction extends StatelessWidget {
+class _ShellIconAction extends StatefulWidget {
   final Widget icon;
   final String tooltip;
   final double size;
@@ -644,20 +830,81 @@ class _ShellIconAction extends StatelessWidget {
   });
 
   @override
+  State<_ShellIconAction> createState() => _ShellIconActionState();
+}
+
+class _ShellIconActionState extends State<_ShellIconAction> {
+  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  void _handleTap() {
+    if (widget.onTap == null) return;
+    HapticFeedback.selectionClick();
+    widget.onTap!();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = _pressed
+        ? cs.onSurface.withValues(alpha: 0.14)
+        : _hovered
+        ? cs.onSurface.withValues(alpha: 0.08)
+        : Colors.transparent;
+
     return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: SizedBox.square(
-            dimension: size,
-            child: Center(
-              child: IconTheme.merge(
-                data: IconThemeData(size: size),
-                child: icon,
+      message: widget.tooltip,
+      child: FocusableActionDetector(
+        enabled: widget.onTap != null,
+        mouseCursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onShowHoverHighlight: (v) {
+          if (_hovered != v) setState(() => _hovered = v);
+        },
+        onShowFocusHighlight: (v) {
+          if (_focused != v) setState(() => _focused = v);
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _handleTap();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          onTap: widget.onTap != null ? _handleTap : null,
+          onTapDown: (_) {
+            if (!_pressed) setState(() => _pressed = true);
+          },
+          onTapUp: (_) {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          onTapCancel: () {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: _morphCurve,
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(_pressed ? 10 : 999),
+              border: _focused
+                  ? Border.all(color: cs.primary, width: 2)
+                  : null,
+            ),
+            child: SizedBox.square(
+              dimension: widget.size,
+              child: Center(
+                child: IconTheme.merge(
+                  data: IconThemeData(size: widget.size),
+                  child: widget.icon,
+                ),
               ),
             ),
           ),
@@ -681,7 +928,9 @@ class ShellActionsMenuButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unreadNotifs = ref.watch(unreadNotificationsCountProvider);
+    final unreadNotifs = previewMode
+        ? 0
+        : ref.watch(unreadNotificationsCountProvider);
     final items =
         actions ??
         _buildShellActions(
@@ -692,6 +941,7 @@ class ShellActionsMenuButton extends ConsumerWidget {
             Theme.of(context).colorScheme,
             layoutMode: ShellLayoutMode.floating,
           ),
+          previewMode: previewMode,
         );
     final showBadge = unreadNotifs > 0 && items.any((a) => a.id == 2);
 

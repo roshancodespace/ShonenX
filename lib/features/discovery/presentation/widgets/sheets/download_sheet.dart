@@ -22,7 +22,7 @@ import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/marquee_text.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -54,7 +54,7 @@ class DownloadSheet extends ConsumerStatefulWidget {
     final epNumStr = episode.number.toString().contains('.0')
         ? episode.number.toInt().toString()
         : episode.number.toString();
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: 'Download Episode $epNumStr',
       titleIcon: Icons.download_rounded,
@@ -407,7 +407,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     if (subsList.isEmpty) return [];
 
     if (!mounted) return [];
-    return AppBottomSheet.show<List<SubtitleTrack>>(
+    return AppSheet.show<List<SubtitleTrack>>(
       context: context,
       title: 'Select Subtitles',
       titleIcon: Icons.subtitles_rounded,

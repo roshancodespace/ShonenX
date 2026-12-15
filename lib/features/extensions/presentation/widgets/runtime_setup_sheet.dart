@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
@@ -23,10 +23,9 @@ Future<void> showRuntimeSetupSheet(
   VoidCallback? onComplete,
   String? updateVersion,
 }) {
-  return showModalBottomSheet(
+  return AppSheet.showContent(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    useRootNavigator: false,
     builder: (context) =>
         RuntimeSetupSheet(onComplete: onComplete, updateVersion: updateVersion),
   );
@@ -259,10 +258,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     final confirmed = await AppDialog.show<bool>(
       context: context,
       title: 'Remove JVM Runtime?',
-      icon: Icon(
-        Icons.delete_forever_rounded,
-        color: theme.colorScheme.error,
-      ),
+      icon: Icon(Icons.delete_forever_rounded, color: theme.colorScheme.error),
       child: Text(
         'This deletes the provisioned Java runtime and all extensions that '
         'depend on it ($engineNames). '
@@ -363,7 +359,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
             Icons.download_for_offline_rounded,
           );
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Extension Runtime',
       subtitle: _platformBackendLabel,
       titleIcon: Icons.memory_rounded,
@@ -520,13 +516,15 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
               variant: AppActionGroupVariant.tonal,
               items: [
                 AppActionItem(
-                  icon: (_selectedVersion != null &&
+                  icon:
+                      (_selectedVersion != null &&
                           _selectedVersion != _installedVersion)
                       ? Icons.download_rounded
                       : (_hasUpdate
                             ? Icons.system_update_rounded
                             : Icons.refresh_rounded),
-                  label: (_selectedVersion != null &&
+                  label:
+                      (_selectedVersion != null &&
                           _selectedVersion != _installedVersion)
                       ? 'Install $_selectedVersion'
                       : (_hasUpdate
@@ -535,7 +533,9 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
                   backgroundColor: _hasUpdate ? cs.tertiary : cs.primary,
                   foregroundColor: _hasUpdate ? cs.onTertiary : cs.onPrimary,
                   enabled: !_busy,
-                  onTap: _busy ? null : () => _provisionAndInit(forceJre: false),
+                  onTap: _busy
+                      ? null
+                      : () => _provisionAndInit(forceJre: false),
                 ),
                 AppActionItem(
                   icon: Icons.restart_alt_rounded,

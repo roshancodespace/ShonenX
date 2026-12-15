@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/updates/models/github_release.dart';
 import 'package:shonenx/features/updates/services/update_service.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -30,7 +30,7 @@ class LinuxUpdateWidget extends StatefulWidget {
     VoidCallback? onDownloadStarted,
     bool isPreview = false,
   }) async {
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: isPreview ? 'Linux Update (Preview)' : 'Linux Update',
       useRootNavigator: true,

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -52,7 +52,7 @@ class ShellModulesEditor extends StatelessWidget {
     final options = _addableItems;
     if (options.isEmpty) return;
 
-    final picked = await AppBottomSheet.show<ShellItem>(
+    final picked = await AppSheet.show<ShellItem>(
       context: context,
       title: 'Add Item to Container ${containerIndex + 1}',
       titleIcon: Icons.widgets_outlined,
@@ -123,7 +123,7 @@ class ShellModulesEditor extends StatelessWidget {
     ShellContainer initial,
   ) async {
     var current = initial;
-    await AppBottomSheet.show<void>(
+    await AppSheet.show<void>(
       context: context,
       title: 'Container ${containerIndex + 1} Style',
       titleIcon: Icons.tune_rounded,

@@ -11,7 +11,7 @@ import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
@@ -179,9 +179,9 @@ class HomeSettingsScreen extends ConsumerWidget {
                         .read(userHomeLayoutProvider.notifier)
                         .updateSection(section.copyWith(disabled: !value)),
                     onInfoCallback: () {
-                      showModalBottomSheet(
+                      AppSheet.showContent(
                         context: context,
-                        useSafeArea: true,
+                        useRootNavigator: false,
                         builder: (_) => _SectionOptionsSheet(
                           section: section,
                           existingSections: homeSections,
@@ -205,10 +205,9 @@ class HomeSettingsScreen extends ConsumerWidget {
         ),
         IconButton(
           onPressed: () {
-            showModalBottomSheet(
+            AppSheet.showContent(
               context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
+              useRootNavigator: false,
               builder: (_) => _SectionFormSheet(existingSections: homeSections),
             );
           },
@@ -233,7 +232,7 @@ class _SectionOptionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    return AppBottomSheet(
+    return AppSheet(
       title: l10n.homeSectionOptions,
       child: SettingsGroup(
         padding: EdgeInsets.zero,
@@ -243,10 +242,9 @@ class _SectionOptionsSheet extends ConsumerWidget {
             title: l10n.commonEdit,
             onTap: () {
               context.pop();
-              showModalBottomSheet(
+              AppSheet.showContent(
                 context: context,
-                useSafeArea: true,
-                isScrollControlled: true,
+                useRootNavigator: false,
                 builder: (_) => _SectionFormSheet(
                   existingSections: existingSections,
                   sectionToEdit: section,
@@ -502,7 +500,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
             (isContinue && isContinueValid));
 
     final l10n = context.l10n;
-    return AppBottomSheet(
+    return AppSheet(
       title: _isEditing ? l10n.homeEditSection : l10n.homeAddSection,
       child: Column(
         mainAxisSize: MainAxisSize.min,

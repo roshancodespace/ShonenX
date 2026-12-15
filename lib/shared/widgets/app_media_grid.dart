@@ -14,6 +14,7 @@ class AppMediaGrid extends ConsumerWidget {
   itemBuilder;
   final bool isLoading;
   final bool isLoadingMore;
+  final bool showLoadingIndicator;
   final ScrollController? scrollController;
   final ScrollPhysics? physics;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
@@ -26,6 +27,7 @@ class AppMediaGrid extends ConsumerWidget {
     required this.itemBuilder,
     this.isLoading = false,
     this.isLoadingMore = false,
+    this.showLoadingIndicator = true,
     this.scrollController,
     this.physics,
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
@@ -52,10 +54,11 @@ class AppMediaGrid extends ConsumerWidget {
     if (isLoading) {
       return Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: AppProgressIndicator(type: AppProgressType.linear),
-          ),
+          if (showLoadingIndicator)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: AppProgressIndicator(type: AppProgressType.linear),
+            ),
           Expanded(
             child: Skeletonizer(
               enabled: true,

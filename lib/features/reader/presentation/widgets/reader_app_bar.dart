@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/reader_settings_screen.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -136,7 +136,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                 AppActionItem(
                   icon: Icons.tune_rounded,
                   tooltip: context.l10n.readerSettings,
-                  onTap: () => AppBottomSheet.show(
+                  onTap: () => AppSheet.show(
                     context: context,
                     title: context.l10n.readerSettings,
                     adaptiveFloating: true,

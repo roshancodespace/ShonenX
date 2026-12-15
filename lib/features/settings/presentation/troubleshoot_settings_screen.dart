@@ -22,7 +22,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
@@ -209,9 +209,8 @@ class _TroubleshootSettingsScreenState
       return;
     }
 
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
       useRootNavigator: true,
       builder: (context) {
         return StatefulBuilder(
@@ -220,7 +219,7 @@ class _TroubleshootSettingsScreenState
             final colors = Theme.of(context).colorScheme;
             final l10n = context.l10n;
 
-            return AppBottomSheet(
+            return AppSheet(
               title: l10n.troubleshootReviewUnfinishedTitle,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -877,9 +876,8 @@ class _TroubleshootSettingsScreenState
       ),
     ];
 
-    await showModalBottomSheet(
+    await AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
       useRootNavigator: true,
       builder: (context) {
         return StatefulBuilder(
@@ -887,7 +885,7 @@ class _TroubleshootSettingsScreenState
             final cs = Theme.of(context).colorScheme;
             final selectedCount = categories.where((c) => c.isSelected).length;
 
-            return AppBottomSheet(
+            return AppSheet(
               title: l10n.troubleshootClearDataSelectiveTitle,
               child: Column(
                 mainAxisSize: MainAxisSize.min,

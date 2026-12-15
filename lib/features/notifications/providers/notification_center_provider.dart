@@ -40,6 +40,7 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
         .where()
         .sortByCreatedAtDesc()
         .findAll();
+    if (!ref.mounted) return;
 
     final now = DateTime.now();
     final due = items
@@ -59,12 +60,15 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
           await _isar.appNotificationItems.put(item);
         }
       });
+      if (!ref.mounted) return;
     }
 
-    state = await _isar.appNotificationItems
+    final loaded = await _isar.appNotificationItems
         .where()
         .sortByCreatedAtDesc()
         .findAll();
+    if (!ref.mounted) return;
+    state = loaded;
   }
 
   Future<void> reconcileDue() => _loadAndReconcile();
@@ -78,7 +82,17 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
     String? imageUrl,
     String? referenceId,
     String? route,
+    bool replaceScheduled = false,
   }) async {
+    final existing = await _isar.appNotificationItems
+        .filter()
+        .uidEqualTo(uid)
+        .findFirst();
+    if (existing?.status == AppNotificationStatus.skipped ||
+        existing?.status == AppNotificationStatus.dismissed) {
+      return false;
+    }
+
     final osId = uid.hashCode;
     final scheduled = await NotificationService.instance.schedule(
       id: osId,
@@ -86,18 +100,9 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
       body: body,
       scheduleTime: scheduleTime,
       payload: uid,
+      replaceScheduled: replaceScheduled,
     );
-
-    final existing = await _isar.appNotificationItems
-        .filter()
-        .uidEqualTo(uid)
-        .findFirst();
-
-    if (existing != null &&
-        (existing.status == AppNotificationStatus.skipped ||
-            existing.status == AppNotificationStatus.dismissed)) {
-      return false;
-    }
+    if (!scheduled) return false;
 
     final item = (existing ?? AppNotificationItem())
       ..uid = uid
@@ -117,6 +122,31 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
     });
     await _reload();
     return scheduled;
+  }
+
+  Future<void> cancelPendingReminders(
+    String uidPrefix, {
+    Set<String> keep = const {},
+  }) async {
+    final items = await _isar.appNotificationItems
+        .filter()
+        .uidStartsWith(uidPrefix)
+        .statusEqualTo(AppNotificationStatus.scheduled)
+        .scheduledAtGreaterThan(DateTime.now())
+        .findAll();
+    final canceled = items.where((item) => !keep.contains(item.uid)).toList();
+    if (canceled.isEmpty) return;
+    for (final item in canceled) {
+      await NotificationService.instance.cancel(
+        item.osNotificationId ?? item.uid.hashCode,
+      );
+    }
+    await _isar.writeTxn(() async {
+      await _isar.appNotificationItems.deleteAll(
+        canceled.map((item) => item.id).toList(),
+      );
+    });
+    await _reload();
   }
 
   Future<void> pushImmediate({
@@ -229,9 +259,11 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
   }
 
   Future<void> _reload() async {
-    state = await _isar.appNotificationItems
+    final loaded = await _isar.appNotificationItems
         .where()
         .sortByCreatedAtDesc()
         .findAll();
+    if (!ref.mounted) return;
+    state = loaded;
   }
 }

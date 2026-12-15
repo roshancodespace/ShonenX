@@ -12,6 +12,7 @@ import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_search_bar.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -22,11 +23,16 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<MediaType> _supportedMediaTypes = [];
+  bool _isSearchOpen = false;
+  late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
     _supportedMediaTypes = ref.read(primaryTrackerProvider).supportedMediaTypes;
+    _searchController = TextEditingController(
+      text: ref.read(libraryViewStateProvider).searchQuery,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _syncNavSelectables(ref.read(libraryViewStateProvider).mediaType);
@@ -82,6 +88,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     Future.microtask(() {
       try {
         ref.read(navBarProvider.notifier).clearSelectables(branchIndex: 2);
@@ -93,6 +100,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final viewState = ref.watch(libraryViewStateProvider);
+    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
 
     ref.listen(primaryTrackerProvider, (previous, next) {
       if (previous?.supportedMediaTypes != next.supportedMediaTypes) {
@@ -110,6 +118,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (prev != next) _syncNavSelectables(viewState.mediaType, mode: next);
     });
 
+    final hasRemoteTracker =
+        ref.watch(trackingPrefsProvider.select((s) => s.primaryTracker)) !=
+            TrackerType.local &&
+        ref.watch(trackerProfileProvider)[ref.watch(
+              trackingPrefsProvider.select((s) => s.primaryTracker),
+            )] !=
+            null;
+
     return AppScaffold(
       showBackButton: false,
       title: viewState.status.getLocalizedLabelForMedia(
@@ -118,53 +134,133 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
       subtitle: context.l10n.libraryFromLibrary,
       actions: [
-        if (ref.watch(trackingPrefsProvider.select((s) => s.primaryTracker)) !=
-                TrackerType.local &&
-            ref.watch(trackerProfileProvider)[ref.watch(
-                  trackingPrefsProvider.select((s) => s.primaryTracker),
-                )] !=
-                null)
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: AppButtonGroup<LibraryMode>(
-              height: 36,
-              selected: {viewState.mode},
-              segments: [
-                ButtonSegment(
-                  value: LibraryMode.cloud,
-                  icon: Icon(
-                    viewState.mode == LibraryMode.cloud
-                        ? Icons.cloud_rounded
-                        : Icons.cloud_outlined,
-                    size: 16,
-                  ),
-                  tooltip: context.l10n.libraryCloud,
-                ),
-                ButtonSegment(
-                  value: LibraryMode.local,
-                  icon: Icon(
-                    viewState.mode == LibraryMode.local
-                        ? Icons.folder_rounded
-                        : Icons.folder_outlined,
-                    size: 16,
-                  ),
-                  tooltip: context.l10n.libraryLocal,
-                ),
-              ],
-              onSelectionChanged: (sel) {
-                if (sel.isNotEmpty) {
-                  ref
-                      .read(libraryViewStateProvider.notifier)
-                      .setMode(sel.first);
-                }
+        AppActionButtonGroup(
+          height: 36,
+          outlined: false,
+          items: [
+            AppActionItem(
+              icon: Icons.grid_view_rounded,
+              activeIcon: Icons.view_agenda_rounded,
+              isActive: viewState.layout == LibraryLayout.list,
+              tooltip: viewState.layout == LibraryLayout.list
+                  ? 'Grid View'
+                  : 'List View',
+              onTap: () =>
+                  ref.read(libraryViewStateProvider.notifier).toggleLayout(),
+            ),
+            AppActionItem(
+              icon: Icons.search_rounded,
+              activeIcon: Icons.close_rounded,
+              isActive: _isSearchOpen,
+              tooltip: _isSearchOpen ? 'Close Search' : 'Search Library',
+              onTap: () {
+                setState(() {
+                  _isSearchOpen = !_isSearchOpen;
+                  if (!_isSearchOpen) {
+                    _searchController.clear();
+                    ref
+                        .read(libraryViewStateProvider.notifier)
+                        .setSearchQuery('');
+                  }
+                });
               },
             ),
+          ],
+        ),
+        if (hasRemoteTracker) ...[
+          const SizedBox(width: 8),
+          AppButtonGroup<LibraryMode>(
+            height: 36,
+            selected: {viewState.mode},
+            segments: [
+              ButtonSegment(
+                value: LibraryMode.cloud,
+                icon: Icon(
+                  viewState.mode == LibraryMode.cloud
+                      ? Icons.cloud_rounded
+                      : Icons.cloud_outlined,
+                  size: 16,
+                ),
+                tooltip: context.l10n.libraryCloud,
+              ),
+              ButtonSegment(
+                value: LibraryMode.local,
+                icon: Icon(
+                  viewState.mode == LibraryMode.local
+                      ? Icons.folder_rounded
+                      : Icons.folder_outlined,
+                  size: 16,
+                ),
+                tooltip: context.l10n.libraryLocal,
+              ),
+            ],
+            onSelectionChanged: (sel) {
+              if (sel.isNotEmpty) {
+                ref.read(libraryViewStateProvider.notifier).setMode(sel.first);
+              }
+            },
           ),
+        ],
+        const SizedBox(width: 12),
       ],
-      body: const Column(
+      body: Column(
         children: [
-          LibraryFiltersWidget(),
-          Expanded(child: LibraryGridWidget()),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: _isSearchOpen
+                ? Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isWideScreen ? 24 : 16,
+                      4,
+                      isWideScreen ? 24 : 16,
+                      6,
+                    ),
+                    child: AppSearchBar(
+                      controller: _searchController,
+                      hintText: 'Filter library...',
+                      height: 46,
+                      onChanged: (val) => ref
+                          .read(libraryViewStateProvider.notifier)
+                          .setSearchQuery(val),
+                      onBackPressed: () {
+                        setState(() {
+                          _isSearchOpen = false;
+                          _searchController.clear();
+                          ref
+                              .read(libraryViewStateProvider.notifier)
+                              .setSearchQuery('');
+                        });
+                      },
+                      onClearPressed: () {
+                        _searchController.clear();
+                        ref
+                            .read(libraryViewStateProvider.notifier)
+                            .setSearchQuery('');
+                      },
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Expanded(
+            child: isWideScreen
+                ? const Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 280,
+                        child: LibraryFiltersWidget(isSidebar: true),
+                      ),
+                      Expanded(child: LibraryGridWidget()),
+                    ],
+                  )
+                : const Column(
+                    children: [
+                      LibraryFiltersWidget(),
+                      Expanded(child: LibraryGridWidget()),
+                    ],
+                  ),
+          ),
         ],
       ),
     );

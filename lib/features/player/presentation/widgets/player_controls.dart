@@ -9,7 +9,7 @@ import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/marquee_text.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -192,7 +192,7 @@ class PlayerBottomSheetTrigger<T> extends StatelessWidget {
             ? null
             : (onTap ??
                   () {
-                    AppBottomSheet.showSelector<T>(
+                    AppSheet.showSelector<T>(
                       context: context,
                       title: sheetTitle ?? displayText ?? '',
                       items: items,

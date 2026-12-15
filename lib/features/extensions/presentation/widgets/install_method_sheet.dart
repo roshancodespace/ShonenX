@@ -2,19 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 void showInstallMethodSheet(
   BuildContext context,
   UnifiedSource source,
   ExtensionsController controller,
 ) {
-  showModalBottomSheet(
+  AppSheet.showContent(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+    useRootNavigator: false,
     builder: (context) {
-      return AppBottomSheet(
+      return AppSheet(
         title: 'Install ${source.name}',
         child: Column(
           mainAxisSize: MainAxisSize.min,

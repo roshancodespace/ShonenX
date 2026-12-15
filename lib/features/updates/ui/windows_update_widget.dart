@@ -6,7 +6,7 @@ import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shonenx/features/updates/models/github_release.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -28,7 +28,7 @@ class WindowsUpdateWidget extends StatefulWidget {
     VoidCallback? onDownloadStarted,
     bool isPreview = false,
   }) async {
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: isPreview ? 'Windows Update (Preview)' : 'Windows Update',
       useRootNavigator: true,

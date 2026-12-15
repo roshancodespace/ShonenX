@@ -10,6 +10,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
   static final instance = NotificationService._();
+  static bool get supportsScheduledReminders =>
+      Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   NotificationService._();
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -67,6 +69,16 @@ class NotificationService {
         android: android,
         windows: windows,
         linux: linux,
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+        macOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       );
 
       await _plugin.initialize(
@@ -100,15 +112,7 @@ class NotificationService {
           >();
 
       if (androidPlugin != null) {
-        final notificationsGranted =
-            await androidPlugin.requestNotificationsPermission() ?? false;
-        final alarmsGranted =
-            await androidPlugin.requestExactAlarmsPermission() ?? false;
-
-        granted = notificationsGranted;
-        _log.d(
-          'Android permissions requested. Notifications: $notificationsGranted, Alarms: $alarmsGranted',
-        );
+        granted = await androidPlugin.requestNotificationsPermission() ?? false;
       }
     } else if (Platform.isIOS) {
       final iosPlugin = _plugin
@@ -127,6 +131,16 @@ class NotificationService {
       }
     }
 
+    if (Platform.isMacOS) {
+      granted =
+          await _plugin
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ??
+          false;
+    }
+
     return granted;
   }
 
@@ -141,11 +155,12 @@ class NotificationService {
     required String body,
     required DateTime scheduleTime,
     String? payload,
+    bool replaceScheduled = false,
   }) async {
     _log.d('Attempting to schedule notification [$id] for $scheduleTime');
 
     try {
-      if (await isScheduled(id)) {
+      if (!replaceScheduled && await isScheduled(id)) {
         _log.warning('Notification [$id] is already scheduled. Skipping.');
         return false;
       }
@@ -236,6 +251,8 @@ class NotificationService {
       android: android,
       windows: windows,
       linux: linux,
+      iOS: DarwinNotificationDetails(),
+      macOS: DarwinNotificationDetails(),
     );
   }
 

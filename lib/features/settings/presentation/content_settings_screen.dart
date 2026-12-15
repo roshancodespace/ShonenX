@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -92,7 +92,7 @@ class ContentSettingsScreen extends ConsumerWidget {
     EpisodeMetadataProviderType activeProvider,
   ) {
     final l10n = context.l10n;
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: l10n.contentEpisodeMetadataProvider,
       titleIcon: Icons.auto_awesome_rounded,

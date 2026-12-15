@@ -135,7 +135,9 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       badgeText: widget.entry.season != null
           ? 'S${widget.entry.season} · EP $cleanNum'
           : 'EP $cleanNum',
-      imageUrl: widget.entry.thumbnailUrl,
+      imageUrl: widget.entry.thumbnailUrl?.trim().isNotEmpty == true
+          ? widget.entry.thumbnailUrl
+          : widget.entry.banner ?? widget.entry.cover,
       fallbackIcon: Icons.play_circle_outline_rounded,
       badgeType: 'WATCHING',
     );

@@ -11,7 +11,7 @@ import 'package:shonenx/features/settings/presentation/widgets/settings_ui_compo
 import 'package:shonenx/shared/providers/app_lock_provider.dart';
 import 'package:shonenx/shared/providers/doh_prefs_provider.dart';
 import 'package:shonenx/shared/providers/security_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -336,7 +336,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final l10n = context.l10n;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: l10n.securityIncognitoMode,
       titleIcon: Icons.visibility_off_outlined,
@@ -425,7 +425,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final l10n = context.l10n;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: l10n.securityDohTitle,
       titleIcon: Icons.dns_outlined,

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_island.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
@@ -277,8 +278,7 @@ class ShellBar extends StatelessWidget {
       physics: const BouncingScrollPhysics(),
       child: ConstrainedBox(
         constraints: BoxConstraints(minWidth: availableExtent),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: _EqualHeightIslandRow(
           mainAxisAlignment: islands.length == 1
               ? (config.alignment == ShellBarAlignment.spaceBetween
                     ? MainAxisAlignment.center
@@ -432,5 +432,41 @@ class ShellBar extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Sizes each island at its natural width before matching the row's height.
+class _EqualHeightIslandRow extends Row {
+  const _EqualHeightIslandRow({
+    required super.mainAxisAlignment,
+    required super.children,
+  }) : super(mainAxisSize: MainAxisSize.min);
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderIslandRow(
+    mainAxisAlignment: mainAxisAlignment,
+    textDirection: getEffectiveTextDirection(context),
+  );
+}
+
+class _RenderIslandRow extends RenderFlex {
+  _RenderIslandRow({
+    required super.mainAxisAlignment,
+    required super.textDirection,
+  }) : super(direction: Axis.horizontal, mainAxisSize: MainAxisSize.min);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      if (child.size.height == size.height) continue;
+
+      final data = child.parentData! as FlexParentData;
+      child.layout(
+        BoxConstraints.tightFor(width: child.size.width, height: size.height),
+        parentUsesSize: true,
+      );
+      data.offset = Offset(data.offset.dx, 0);
+    }
   }
 }

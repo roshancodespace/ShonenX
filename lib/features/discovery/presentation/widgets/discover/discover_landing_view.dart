@@ -7,9 +7,10 @@ import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -43,10 +44,29 @@ class DiscoverLandingView extends ConsumerStatefulWidget {
 class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
   String? _activeQuickGroupId;
 
+  IconData _categoryIcon(String id) {
+    final lower = id.toLowerCase();
+    if (lower.contains('trend')) return Icons.trending_up_rounded;
+    if (lower.contains('popular')) return Icons.whatshot_rounded;
+    if (lower.contains('upcoming') || lower.contains('soon')) {
+      return Icons.upcoming_rounded;
+    }
+    if (lower.contains('top') || lower.contains('rat')) {
+      return Icons.star_rounded;
+    }
+    if (lower.contains('airing') || lower.contains('current')) {
+      return Icons.live_tv_rounded;
+    }
+    return Icons.explore_rounded;
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(discoveryPrefsProvider);
     final isTrackerMode = prefs.mode == MetadataMode.tracker;
+    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     if (!isTrackerMode) {
       return _SourceLandingView(
@@ -100,6 +120,167 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                 orElse: () => quickGroups.first,
               );
 
+        if (isWideScreen && categories.isNotEmpty) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 280,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 6, 12, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CATEGORIES',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: AppCardGroup(
+                            padding: EdgeInsets.zero,
+                            children: [
+                              for (final cat in categories)
+                                AppCardSurface(
+                                  enableHaptics: true,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  onTap: () => widget.onCategoryTap(cat),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        _categoryIcon(cat.id),
+                                        size: 18,
+                                        color: cs.primary,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          cat.id,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: cs.onSurface,
+                                              ),
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: cs.onSurfaceVariant.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: activeGroup == null
+                    ? const SizedBox.shrink()
+                    : CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                6,
+                                28,
+                                12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    activeGroup.label,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${activeGroup.options.length}',
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: cs.onSurfaceVariant,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                  const Spacer(),
+                                  if (quickGroups.length > 1)
+                                    AppButtonGroup<String>(
+                                      height: 34,
+                                      selected: {activeGroup.id},
+                                      segments: quickGroups
+                                          .map(
+                                            (g) => ButtonSegment(
+                                              value: g.id,
+                                              label: Text(g.label),
+                                            ),
+                                          )
+                                          .toList(),
+                                      onSelectionChanged: (sel) {
+                                        if (sel.isNotEmpty) {
+                                          setState(
+                                            () =>
+                                                _activeQuickGroupId = sel.first,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 28, 136),
+                            sliver: SliverToBoxAdapter(
+                              child: AppChipGroup(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: activeGroup.options
+                                    .map(
+                                      (opt) => AppChip(
+                                        showBorder: false,
+                                        label: activeGroup.id == 'tag'
+                                            ? '#${opt.label}'
+                                            : opt.label,
+                                        onTap: () => widget.onQuickFilterTap(
+                                          activeGroup.id,
+                                          opt.id,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          );
+        }
+
         return CustomScrollView(
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -108,20 +289,75 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 sliver: SliverToBoxAdapter(
-                  child: AppChipGroup(
-                    title: 'Categories',
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: categories
-                        .map(
-                          (cat) => AppChip(
-                            showBorder: false,
-                            label: cat.id,
-                            icon: Icons.explore_rounded,
-                            onTap: () => widget.onCategoryTap(cat),
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CATEGORIES',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (categories.length <= 4)
+                        AppCardGroup(
+                          direction: Axis.horizontal,
+                          padding: EdgeInsets.zero,
+                          gap: 3,
+                          outerRadius: 16,
+                          innerRadius: 6,
+                          children: [
+                            for (final cat in categories)
+                              AppCardSurface(
+                                enableHaptics: true,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 10,
+                                ),
+                                onTap: () => widget.onCategoryTap(cat),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _categoryIcon(cat.id),
+                                      size: 18,
+                                      color: cs.primary,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      cat.id,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: cs.onSurface,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         )
-                        .toList(),
+                      else
+                        AppChipGroup(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: categories
+                              .map(
+                                (cat) => AppChip(
+                                  showBorder: false,
+                                  label: cat.id,
+                                  icon: _categoryIcon(cat.id),
+                                  onTap: () => widget.onCategoryTap(cat),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -501,7 +737,7 @@ class _SourcePackageChip extends StatelessWidget {
           : SourceAvatarIcon(source: first, size: avatarSize),
       onSelected: (_) {
         final cs = Theme.of(context).colorScheme;
-        AppBottomSheet.showSelector<SourceInfo>(
+        AppSheet.showSelector<SourceInfo>(
           context: context,
           title: base,
           subtitle: '${variants.length} variants',

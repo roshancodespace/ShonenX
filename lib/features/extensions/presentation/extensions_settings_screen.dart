@@ -8,7 +8,7 @@ import 'package:shonenx/features/extensions/providers/extension_service_provider
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -198,9 +198,7 @@ class _ExtensionsSettingsScreenState
             ],
           ),
         ),
-        floatingActionButton: Builder(
-          builder: (context) => _buildFab(context),
-        ),
+        floatingActionButton: Builder(builder: (context) => _buildFab(context)),
       ),
     );
   }
@@ -258,7 +256,8 @@ class _ExtensionsSettingsScreenState
 
   Widget _buildFilterBar() {
     final jvmReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
-    final allRepos = ref.watch(activeExtReposProvider).asData?.value ?? const [];
+    final allRepos =
+        ref.watch(activeExtReposProvider).asData?.value ?? const [];
     final activeRepo = _selectedRepoFilter == 'All'
         ? null
         : allRepos
@@ -346,10 +345,9 @@ class _ExtensionsSettingsScreenState
   }
 
   void _showFilterSheet(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
@@ -369,7 +367,7 @@ class _ExtensionsSettingsScreenState
                   setSheetState(() {});
                 }
 
-                return AppBottomSheet(
+                return AppSheet(
                   title: 'Filter Extensions',
                   titleIcon: Icons.tune_rounded,
                   child: SingleChildScrollView(
@@ -670,10 +668,9 @@ class _ExtensionsSettingsScreenState
   }
 
   void _showManageEnginesSheet(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return Consumer(
           builder: (context, ref, _) {
@@ -686,7 +683,7 @@ class _ExtensionsSettingsScreenState
             final cs = Theme.of(context).colorScheme;
             final l10n = context.l10n;
 
-            return AppBottomSheet(
+            return AppSheet(
               title: l10n.extensionsManageEnginesTitle,
               child: SingleChildScrollView(
                 child: Column(
@@ -793,10 +790,9 @@ class _ExtensionsSettingsScreenState
         ? _selectedEngineFilter
         : (supportedForMode.firstOrNull?.id ?? 'aniyomi');
 
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) => ManageReposSheet(
         managerId: initialManager,
         autoAddUrl: autoAddUrl,

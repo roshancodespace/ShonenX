@@ -6,7 +6,7 @@ import 'package:shonenx/core/utils/responsive.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 class SubtitleSettingsSheet extends ConsumerStatefulWidget {
@@ -140,7 +140,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
       );
     }
 
-    return AppBottomSheet(
+    return AppSheet(
       title: context.l10n.playerSubtitlePreferences,
       contentPadding: EdgeInsets.zero,
       actionItems: [

@@ -33,7 +33,7 @@ class ShellIsland extends StatelessWidget {
     if (edge.isHorizontal && layoutMode != ShellLayoutMode.docked) {
       inner = ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
-        child: Center(widthFactor: 1.0, child: inner),
+        child: Center(widthFactor: 1.0, heightFactor: 1.0, child: inner),
       );
     }
 

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/services/security_service.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_dots_indicator.dart';
 import 'package:shonenx/features/security/presentation/widgets/pin_keypad.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 enum PinFlowType { setup, change, verify, remove }
@@ -50,7 +50,7 @@ class PinInputSheet extends ConsumerStatefulWidget {
       );
     }
 
-    return AppBottomSheet.show<bool>(
+    return AppSheet.show<bool>(
       context: context,
       title: sheetTitle,
       titleIcon: Icons.lock_outline_rounded,

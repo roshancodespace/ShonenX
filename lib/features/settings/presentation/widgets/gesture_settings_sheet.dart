@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class GestureSettingsSheet extends ConsumerWidget {
   const GestureSettingsSheet({super.key});
@@ -15,7 +15,7 @@ class GestureSettingsSheet extends ConsumerWidget {
     final prefs = ref.watch(playerPrefsProvider.select((p) => p.gesturePrefs));
     final notifier = ref.read(playerPrefsProvider.notifier);
 
-    return AppBottomSheet(
+    return AppSheet(
       title: context.l10n.playerGestureArea,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),

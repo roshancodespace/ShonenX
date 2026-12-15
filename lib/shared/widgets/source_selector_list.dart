@@ -12,6 +12,7 @@ import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class SourceSelectorList extends ConsumerWidget {
   final List<SourceInfo> availableSources;
@@ -236,10 +237,9 @@ class _SourceGroupCardTile extends ConsumerWidget {
           visualDensity: VisualDensity.compact,
           tooltip: 'Source Settings',
           onPressed: () {
-            showModalBottomSheet(
+            AppSheet.showContent(
               context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
+              useRootNavigator: false,
               builder: (context) => SourceSettingsSheet(
                 source: sourceInfo,
                 schema: snapshot.data!,

@@ -16,7 +16,7 @@ import 'package:shonenx/shared/providers/preset_provider.dart';
 import 'package:shonenx/shared/providers/preset_repo_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -32,7 +32,7 @@ class PresetGallerySheet extends ConsumerStatefulWidget {
   const PresetGallerySheet({super.key});
 
   static void show(BuildContext context) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: context.l10n.presetsGalleryTitle,
       child: const PresetGallerySheet(),

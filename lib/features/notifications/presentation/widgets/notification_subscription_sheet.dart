@@ -1,72 +1,33 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:shonenx/features/discovery/domain/media_args.dart';
+import 'package:shonenx/core/services/notification_service.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_tracker_match_sheet.dart';
-import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
+import 'package:shonenx/features/notifications/domain/airing_reminders.dart';
 import 'package:shonenx/features/notifications/domain/models/airing_schedule.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
-import 'package:shonenx/features/notifications/providers/airing_data_repository_provider.dart';
 import 'package:shonenx/features/notifications/providers/notification_subscriptions_provider.dart';
+import 'package:shonenx/features/notifications/providers/upcoming_airing_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
-import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-
-final _sheetScheduleProvider = FutureProvider.autoDispose
-    .family<List<AiringSchedule>, UnifiedMedia>((ref, media) async {
-      final args = MediaArgs.fromMedia(media);
-      final prefs = await ref.watch(mediaPreferenceProvider(args).future);
-      final discoveryPrefs = ref.read(discoveryPrefsProvider);
-      final metadataSourceId =
-          discoveryPrefs.metadataTrackerId ??
-          ref.read(primaryTrackerProvider).type.id;
-      final fallbackTrackerType =
-          TrackerType.tryFromId(metadataSourceId) ?? TrackerType.anilist;
-
-      final targetTrackerType = prefs.preferredTracker ?? fallbackTrackerType;
-
-      String targetId = media.id;
-      final primaryTrackerType = ref.read(primaryTrackerProvider).type;
-
-      if (prefs.trackerMediaId != null) {
-        targetId = prefs.trackerMediaId!;
-      } else if (targetTrackerType != primaryTrackerType) {
-        if (targetTrackerType == TrackerType.myanimelist &&
-            media.idMal != null) {
-          targetId = media.idMal!;
-        } else {
-          final targetTrackerService = targetTrackerType.getTracker(ref);
-          if (targetTrackerService is RemoteTracker) {
-            try {
-              final results = await targetTrackerService.searchMedia(
-                media.title.getPreferedTitle,
-                type: media.type,
-              );
-              if (results.isNotEmpty) targetId = results.first.id;
-            } catch (_) {}
-          }
-        }
-      }
-
-      final repo = ref.read(airingDataRepositoryProvider(targetTrackerType));
-      try {
-        final schedules = await repo.getAiringSchedule(targetId);
-        return schedules
-            .where((s) => s.airingAt.isAfter(DateTime.now()))
-            .toList();
-      } catch (_) {
-        return [];
-      }
-    });
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class NotificationSubscriptionSheet extends ConsumerStatefulWidget {
   final UnifiedMedia media;
 
   const NotificationSubscriptionSheet({super.key, required this.media});
+
+  static Future<void> show(BuildContext context, UnifiedMedia media) {
+    return AppSheet.showContent<void>(
+      context: context,
+      builder: (_) => NotificationSubscriptionSheet(media: media),
+    );
+  }
 
   @override
   ConsumerState<NotificationSubscriptionSheet> createState() =>
@@ -75,519 +36,340 @@ class NotificationSubscriptionSheet extends ConsumerStatefulWidget {
 
 class _NotificationSubscriptionSheetState
     extends ConsumerState<NotificationSubscriptionSheet> {
-  late bool _isEnabled;
+  late final NotificationSubscription? _existing;
   late SubscriptionMode _mode;
-  late int _offsetMinutes;
-  AiringSchedule? _targetEpisode;
-  bool _showAdvanced = false;
+  late int _offset;
+  int? _target;
+  bool _busy = false;
+  String? _error;
+
+  SubscriptionType get _type => airingSubscriptionType(widget.media.type);
 
   @override
   void initState() {
     super.initState();
-    final subType = widget.media.type == MediaType.MANGA
-        ? SubscriptionType.mangaChapter
-        : SubscriptionType.animeAiring;
-    final subscription = ref
+    _existing = ref
         .read(notificationSubscriptionsProvider.notifier)
-        .getSubscription(subType, widget.media.id);
+        .getSubscription(_type, widget.media.id);
+    _mode = _existing?.mode ?? SubscriptionMode.nextOnly;
+    _offset = _existing?.offsetMinutes ?? 0;
+    _target = _mode == SubscriptionMode.targetEpisode
+        ? _existing?.upcomingEpisode
+        : null;
+  }
 
-    _isEnabled = subscription?.isEnabled ?? false;
-    _mode = subscription?.mode ?? SubscriptionMode.nextOnly;
-    _offsetMinutes = subscription?.offsetMinutes ?? 0;
-
-    if (_mode == SubscriptionMode.targetEpisode &&
-        subscription?.upcomingIdentifier != null &&
-        subscription?.upcomingTime != null) {
-      final epString = subscription!.upcomingIdentifier!.replaceFirst(
-        'ep_',
-        '',
-      );
-      _targetEpisode = AiringSchedule(
-        episode: int.tryParse(epString) ?? 0,
-        airingAt: subscription.upcomingTime!,
-      );
+  Future<void> _save(List<AiringSchedule> releases) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (NotificationService.supportsScheduledReminders &&
+          !await NotificationService.instance.requestPermissions()) {
+        if (mounted) {
+          setState(
+            () => _error =
+                'Allow notifications in system settings to save reminders.',
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      final media = widget.media;
+      final target = selectAiringReleases(
+        mode: _mode,
+        schedules: releases,
+        now: DateTime.now(),
+        targetEpisode: _target,
+      ).firstOrNull;
+      final sub = NotificationSubscription()
+        ..type = _type
+        ..referenceId = media.id
+        ..title = media.title.getPreferedTitle
+        ..image = media.cover ?? media.banner ?? ''
+        ..mode = _mode
+        ..offsetMinutes = _offset
+        ..upcomingIdentifier = target == null ? null : 'ep_${target.episode}'
+        ..upcomingTime = target?.airingAt;
+      final saved = await ref
+          .read(notificationSubscriptionsProvider.notifier)
+          .saveSubscription(sub, schedules: releases);
+      if (!mounted) return;
+      if (saved) {
+        Navigator.of(context).pop();
+      } else {
+        setState(
+          () => _error = 'Couldn’t schedule a reminder for this release.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Couldn’t save your reminders. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _save() {
-    final provider = ref.read(notificationSubscriptionsProvider.notifier);
-
-    final airingAt = widget.media.airingAt;
-    final nextEpisode = widget.media.nextEpisode;
-    final int? episodeNumber = nextEpisode is int ? nextEpisode : (null);
-
-    final subType = widget.media.type == MediaType.MANGA
-        ? SubscriptionType.mangaChapter
-        : SubscriptionType.animeAiring;
-    final existingSub = provider.getSubscription(subType, widget.media.id);
-
-    final sub = NotificationSubscription()
-      ..type = subType
-      ..referenceId = widget.media.id
-      ..title = widget.media.title.getPreferedTitle
-      ..image = widget.media.cover ?? widget.media.banner ?? ''
-      ..isEnabled = _isEnabled
-      ..mode = _mode
-      ..offsetMinutes = _offsetMinutes
-      ..upcomingIdentifier =
-          _mode == SubscriptionMode.targetEpisode && _targetEpisode != null
-          ? 'ep_${_targetEpisode!.episode}'
-          : episodeNumber != null
-          ? 'ep_$episodeNumber'
-          : null
-      ..upcomingTime =
-          _mode == SubscriptionMode.targetEpisode && _targetEpisode != null
-          ? _targetEpisode!.airingAt
-          : airingAt;
-
-    if (existingSub != null) {
-      sub.id = existingSub.id;
-      sub.createdAt = existingSub.createdAt;
+  Future<void> _remove() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(notificationSubscriptionsProvider.notifier)
+          .deleteSubscription(_existing!.id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Couldn’t remove the reminders. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
 
-    provider.saveSubscription(sub);
-    Navigator.of(context).pop();
+  String _formatDate(BuildContext context, DateTime timestamp) {
+    final local = timestamp.toLocal();
+    final material = MaterialLocalizations.of(context);
+    return '${material.formatShortDate(local)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  }
+
+  Future<void> _matchAiring(AiringQuery query) async {
+    final matched = await AppSheet.showContent<bool>(
+      context: context,
+      builder: (_) => ManualTrackerMatchSheet(
+        mediaTitle: query.title,
+        type: query.type,
+        targetTracker: TrackerType.anilist,
+      ),
+    );
+    if (mounted && matched == true) {
+      ref.invalidate(upcomingAiringProvider(query));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final media = widget.media;
+    final query = airingQueryFor(media);
+    final episode = media.nextEpisode;
+    final airingAt = media.airingAt;
+    final stored = _existing?.upcomingRelease;
+    final now = DateTime.now();
+    final canFetch = media.type == MediaType.ANIME;
+    final known = [
+      if (stored != null &&
+          (_existing?.mode != SubscriptionMode.targetEpisode ||
+              _mode == SubscriptionMode.targetEpisode))
+        stored,
+      if (episode != null && airingAt != null)
+        AiringSchedule(episode: episode, airingAt: airingAt),
+    ];
+    final loadSchedule =
+        canFetch &&
+        (_mode != SubscriptionMode.nextOnly ||
+            upcomingAiringReleases(known, now).isEmpty);
+    final schedule = loadSchedule
+        ? ref.watch(upcomingAiringProvider(query))
+        : null;
+    final releases = upcomingAiringReleases([
+      ...known,
+      ...?schedule?.value,
+    ], now);
+    final selected = selectAiringReleases(
+      mode: _mode,
+      schedules: releases,
+      now: now,
+      targetEpisode: _target,
+    ).firstOrNull;
+    final waitingForSeason = _mode == SubscriptionMode.entireSeason;
+    final canSave =
+        !_busy &&
+        (selected != null || (waitingForSeason && schedule?.isLoading != true));
     final theme = Theme.of(context);
-    final hasAiringData =
-        widget.media.airingAt != null && widget.media.nextEpisode != null;
-
-    DateTime? getScheduledTime() {
-      if (_mode == SubscriptionMode.targetEpisode && _targetEpisode != null) {
-        return _targetEpisode!.airingAt.subtract(
-          Duration(minutes: _offsetMinutes),
-        );
-      } else if (widget.media.airingAt != null) {
-        return widget.media.airingAt!.subtract(
-          Duration(minutes: _offsetMinutes),
-        );
-      }
-      return null;
-    }
-
-    final scheduledTime = getScheduledTime();
-
-    return AppBottomSheet(
-      title: 'Notifications',
-      actions: [
-        Switch(
-          value: _isEnabled,
-          onChanged: (val) {
-            setState(() => _isEnabled = val);
-          },
+    final unit = _type == SubscriptionType.mangaChapter ? 'chapter' : 'episode';
+    final choices = [
+      (
+        SubscriptionMode.nextOnly,
+        'Next $unit',
+        'One reminder for the upcoming release.',
+      ),
+      if (canFetch || _mode == SubscriptionMode.targetEpisode)
+        (
+          SubscriptionMode.targetEpisode,
+          'Specific $unit',
+          'Choose a release from the schedule.',
         ),
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      if (canFetch || waitingForSeason)
+        (
+          SubscriptionMode.entireSeason,
+          'Every episode',
+          'Follow this season’s announced releases.',
+        ),
+    ];
+
+    return AppSheet(
+      title: 'Airing reminders',
+      subtitle: query.title,
+      footer: OverflowBar(
+        alignment: MainAxisAlignment.end,
+        spacing: 8,
+        overflowSpacing: 8,
         children: [
-          if (!hasAiringData) ...[
-            const SizedBox(height: 8),
-            Text(
-              'No upcoming release data found. If this is currently airing, your selected metadata source may not provide schedule data.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+          if (_existing != null)
+            AppButton(
+              label: 'Remove reminders',
+              variant: AppButtonVariant.text,
+              onPressed: _busy ? null : _remove,
             ),
-          ],
-          const SizedBox(height: 16),
-
-          Opacity(
-            opacity: _isEnabled ? 1.0 : 0.5,
-            child: IgnorePointer(
-              ignoring: !_isEnabled,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Subscription Mode',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<SubscriptionMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: SubscriptionMode.nextOnly,
-                          label: Text('Next'),
-                          icon: Icon(Icons.skip_next),
-                        ),
-                        ButtonSegment(
-                          value: SubscriptionMode.targetEpisode,
-                          label: Text('Target'),
-                          icon: Icon(Icons.my_location),
-                        ),
-                        ButtonSegment(
-                          value: SubscriptionMode.entireSeason,
-                          label: Text('Season'),
-                          icon: Icon(Icons.all_inclusive),
-                        ),
-                      ],
-                      selected: {_mode},
-                      onSelectionChanged: (set) {
-                        setState(() => _mode = set.first);
-                      },
-                      style: SegmentedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _mode == SubscriptionMode.nextOnly
-                        ? 'Reminds you only for the immediate next episode.'
-                        : _mode == SubscriptionMode.targetEpisode
-                        ? 'Stack up episodes and get notified when your target drops.'
-                        : 'Reminds you whenever any new episode is announced.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-
-                  if (_mode == SubscriptionMode.targetEpisode) ...[
-                    const SizedBox(height: 24),
-                    Text(
-                      'Select Target',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 64,
-                      child: Consumer(
-                        builder: (context, ref, child) {
-                          final schedulesAsync = ref.watch(
-                            _sheetScheduleProvider(widget.media),
-                          );
-                          return schedulesAsync.when(
-                            data: (schedules) {
-                              if (schedules.isEmpty) {
-                                return Center(
-                                  child: Text(
-                                    'No future schedules found',
-                                    style: theme.textTheme.bodyMedium,
-                                  ),
-                                );
-                              }
-                              return ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: schedules.length,
-                                separatorBuilder: (context, index) =>
-                                    const SizedBox(width: 8),
-                                itemBuilder: (context, index) {
-                                  final schedule = schedules[index];
-                                  final isSelected =
-                                      _targetEpisode?.episode ==
-                                      schedule.episode;
-                                  final daysUntil = schedule.airingAt
-                                      .difference(DateTime.now())
-                                      .inDays;
-
-                                  return InkWell(
-                                    onTap: () => setState(
-                                      () => _targetEpisode = schedule,
-                                    ),
-                                    borderRadius: BorderRadius.circular(24),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? theme.colorScheme.primary
-                                            : theme
-                                                  .colorScheme
-                                                  .surfaceContainerHighest
-                                                  .withAlpha(100),
-                                        borderRadius: BorderRadius.circular(24),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'Episode ${schedule.episode}',
-                                            style: theme.textTheme.labelLarge
-                                                ?.copyWith(
-                                                  color: isSelected
-                                                      ? theme
-                                                            .colorScheme
-                                                            .onPrimary
-                                                      : theme
-                                                            .colorScheme
-                                                            .onSurface,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            daysUntil == 0
-                                                ? 'Today'
-                                                : 'in $daysUntil days',
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: isSelected
-                                                      ? theme
-                                                            .colorScheme
-                                                            .onPrimary
-                                                            .withAlpha(200)
-                                                      : theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w500
-                                                      : FontWeight.normal,
-                                                  fontSize: 11,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                            loading: () => const Center(
-                              child: AppProgressIndicator(
-                                type: AppProgressType.circular,
-                              ),
-                            ),
-                            error: (e, st) => Center(
-                              child: Text(
-                                'Failed to load schedules',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.error,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-                  Text(
-                    'Reminder Timing',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('At airing time'),
-                        selected: _offsetMinutes == 0,
-                        onSelected: (val) {
-                          if (val) setState(() => _offsetMinutes = 0);
-                        },
-                      ),
-                      ChoiceChip(
-                        label: const Text('15m before'),
-                        selected: _offsetMinutes == 15,
-                        onSelected: (val) {
-                          if (val) setState(() => _offsetMinutes = 15);
-                        },
-                      ),
-                      ChoiceChip(
-                        label: const Text('1h before'),
-                        selected: _offsetMinutes == 60,
-                        onSelected: (val) {
-                          if (val) setState(() => _offsetMinutes = 60);
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-          InkWell(
-            onTap: () => setState(() => _showAdvanced = !_showAdvanced),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.settings,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Advanced Settings',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _showAdvanced ? Icons.expand_less : Icons.expand_more,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_showAdvanced) ...[
-            const SizedBox(height: 8),
-            Consumer(
-              builder: (context, ref, child) {
-                final args = MediaArgs.fromMedia(widget.media);
-                final prefsAsync = ref.watch(mediaPreferenceProvider(args));
-                final discoveryPrefs = ref.watch(discoveryPrefsProvider);
-                final primaryTracker = ref.watch(primaryTrackerProvider);
-                final metadataSourceId =
-                    discoveryPrefs.metadataTrackerId ?? primaryTracker.type.id;
-                final fallbackTracker =
-                    TrackerType.tryFromId(metadataSourceId) ??
-                    TrackerType.anilist;
-
-                final tracker =
-                    prefsAsync.value?.preferredTracker ?? fallbackTracker;
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<TrackerType>(
-                      initialValue: tracker,
-                      decoration: InputDecoration(
-                        labelText: 'Airing Schedule Provider',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: TrackerType.anilist,
-                          child: Text('AniList (Accurate)'),
-                        ),
-                        DropdownMenuItem(
-                          value: TrackerType.myanimelist,
-                          child: Text('MyAnimeList (Fallback)'),
-                        ),
-                        DropdownMenuItem(
-                          value: TrackerType.kitsu,
-                          child: Text('Kitsu'),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          ref
-                              .read(mediaPreferenceProvider(args).notifier)
-                              .setPreferredTracker(val);
-                        }
-                      },
-                    ),
-                    if (tracker != fallbackTracker) ...[
-                      const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            useRootNavigator: true,
-                            builder: (_) => ManualTrackerMatchSheet(
-                              mediaTitle: widget.media.title.getPreferedTitle,
-                              type: widget.media.type,
-                              targetTracker: tracker,
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.link),
-                        label: const Text('Fix Match / Manually Match'),
-                        style: TextButton.styleFrom(
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              },
-            ),
-          ],
-
-          if (_isEnabled && scheduledTime != null) ...[
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer.withValues(
-                  alpha: 0.5,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.schedule,
-                    color: theme.colorScheme.onSecondaryContainer,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Next reminder scheduled for:\n${formatDateWithTime(scheduledTime)}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: FilledButton(
-              onPressed:
-                  (_mode == SubscriptionMode.targetEpisode &&
-                      _targetEpisode == null)
-                  ? null
-                  : _save,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text('Save Settings'),
-            ),
+          AppButton(
+            label: 'Save reminders',
+            isLoading: _busy,
+            onPressed: canSave ? () => _save(releases) : null,
           ),
         ],
       ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!NotificationService.supportsScheduledReminders)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Desktop preview. Reminders can be saved here, but this platform won’t deliver them.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            AppCardGroup(
+              children: [
+                for (final (mode, label, description) in choices)
+                  AppCardSurface(
+                    onTap: _busy
+                        ? null
+                        : () => setState(() {
+                            _mode = mode;
+                            _error = null;
+                          }),
+                    selected: _mode == mode,
+                    semanticLabel: '$label. $description',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _mode == mode
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          size: 20,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(label, style: theme.textTheme.titleSmall),
+                              Text(
+                                description,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            if (_mode == SubscriptionMode.targetEpisode &&
+                releases.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              AppDropdown<int>(
+                value: selected?.episode,
+                hint: 'Choose an $unit',
+                isExpanded: true,
+                items: [
+                  for (final release in releases)
+                    DropdownMenuItem(
+                      value: release.episode,
+                      child: Text(
+                        'Episode ${release.episode} · ${_formatDate(context, release.airingAt)}',
+                      ),
+                    ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _target = value),
+              ),
+            ],
+            if (schedule?.isLoading == true && releases.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(
+                  child: AppProgressIndicator(type: AppProgressType.circular),
+                ),
+              )
+            else if (releases.isEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                waitingForSeason
+                    ? 'Reminders will be scheduled when release dates become available.'
+                    : 'There’s no upcoming release date yet.',
+              ),
+              if (canFetch)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton(
+                    label: 'Match on AniList',
+                    variant: AppButtonVariant.text,
+                    size: AppButtonSize.small,
+                    onPressed: _busy ? null : () => _matchAiring(query),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 16),
+            Text('Remind me', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final offset in {0, 15, 60, _offset})
+                  AppChip(
+                    label: switch (offset) {
+                      0 => 'At release',
+                      60 => '1 hour before',
+                      _ => '$offset min before',
+                    },
+                    selected: _offset == offset,
+                    showBorder: false,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() => _offset = offset),
+                  ),
+              ],
+            ),
+            if (selected != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Next reminder · ${_formatDate(context, airingReminderTime(selected, _offset, now))}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (_error case final error?) ...[
+              const SizedBox(height: 12),
+              Text(error, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
     );
-  }
-
-  String formatDateWithTime(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} at ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 }

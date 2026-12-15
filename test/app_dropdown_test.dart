@@ -56,6 +56,47 @@ class _FilterScrollPosition extends ScrollPositionWithSingleContext {
 }
 
 void main() {
+  testWidgets('a short menu fills an expanded dropdown trigger', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final dropdown = GlobalKey<AppDropdownState<int>>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+        child: MaterialApp(
+          theme: ThemeData(visualDensity: VisualDensity.compact),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: AppDropdown<int>(
+                key: dropdown,
+                isExpanded: true,
+                value: 1,
+                items: const [DropdownMenuItem(value: 1, child: Text('Short'))],
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final triggerWidth = tester.getSize(find.byKey(dropdown)).width;
+    await tester.tap(find.text('Short'));
+    await tester.pumpAndSettle();
+
+    final menu = find.ancestor(
+      of: find.byType(MenuItemButton),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Material && widget.elevation == 3,
+      ),
+    );
+    expect(menu, findsOneWidget);
+    expect(tester.getSize(menu).width, greaterThanOrEqualTo(triggerWidth));
+  });
+
   testWidgets('opening a season menu scrolls only the menu', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
@@ -68,6 +109,7 @@ void main() {
       ProviderScope(
         overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
         child: MaterialApp(
+          theme: ThemeData(fontFamily: "App Test Font"),
           home: DefaultTabController(
             initialIndex: 1,
             length: 2,
@@ -131,6 +173,7 @@ void main() {
     filters.addListener(() => filterOffsets.add(filters.offset));
 
     expect(find.text('Season 20'), findsOneWidget);
+    final closedSize = tester.getSize(find.byKey(dropdown));
     await tester.tap(find.byIcon(Icons.layers_rounded));
     await tester.pumpAndSettle();
 
@@ -140,6 +183,15 @@ void main() {
     expect(dropdown.currentState!.isOpen, isTrue);
     final selectedItem = find.widgetWithText(MenuItemButton, 'Season 20');
     expect(selectedItem.hitTestable(), findsOneWidget);
+    expect(tester.getSize(find.byKey(dropdown)), closedSize);
+    final optionText = find.descendant(
+      of: selectedItem,
+      matching: find.text('Season 20'),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(optionText)).style.fontFamily,
+      'App Test Font',
+    );
     await tester.tap(find.text('Specials').hitTestable());
     await tester.pumpAndSettle();
     expect(selectedSeason, isNull);

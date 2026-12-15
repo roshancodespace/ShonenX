@@ -20,9 +20,27 @@ enum AppCardPosition {
 extension AppCardPositionRadius on AppCardPosition {
   BorderRadius get expressiveRadius => radiusFor();
 
-  BorderRadius radiusFor({double outer = 24.0, double inner = 8.0}) {
+  BorderRadius radiusFor({
+    double outer = 24.0,
+    double inner = 8.0,
+    Axis direction = Axis.vertical,
+  }) {
     final outerR = Radius.circular(outer);
     final innerR = Radius.circular(inner);
+    if (direction == Axis.horizontal) {
+      return switch (this) {
+        AppCardPosition.single => BorderRadius.all(outerR),
+        AppCardPosition.first => BorderRadius.horizontal(
+          left: outerR,
+          right: innerR,
+        ),
+        AppCardPosition.middle => BorderRadius.all(innerR),
+        AppCardPosition.last => BorderRadius.horizontal(
+          left: innerR,
+          right: outerR,
+        ),
+      };
+    }
     return switch (this) {
       AppCardPosition.single => BorderRadius.all(outerR),
       AppCardPosition.first => BorderRadius.vertical(
@@ -41,6 +59,7 @@ extension AppCardPositionRadius on AppCardPosition {
 class AppCardScope extends InheritedWidget {
   final SettingsStyle style;
   final AppCardPosition position;
+  final Axis direction;
   final double outerRadius;
   final double innerRadius;
   final double pressedRadius;
@@ -50,6 +69,7 @@ class AppCardScope extends InheritedWidget {
     super.key,
     required this.style,
     required this.position,
+    this.direction = Axis.vertical,
     this.outerRadius = 24.0,
     this.innerRadius = 8.0,
     this.pressedRadius = 16.0,
@@ -78,6 +98,7 @@ class AppCardScope extends InheritedWidget {
     return (scope?.position ?? AppCardPosition.single).radiusFor(
       outer: scope?.outerRadius ?? 24.0,
       inner: scope?.innerRadius ?? 8.0,
+      direction: scope?.direction ?? Axis.vertical,
     );
   }
 
@@ -85,6 +106,7 @@ class AppCardScope extends InheritedWidget {
   bool updateShouldNotify(AppCardScope oldWidget) =>
       style != oldWidget.style ||
       position != oldWidget.position ||
+      direction != oldWidget.direction ||
       outerRadius != oldWidget.outerRadius ||
       innerRadius != oldWidget.innerRadius ||
       pressedRadius != oldWidget.pressedRadius ||
@@ -93,6 +115,7 @@ class AppCardScope extends InheritedWidget {
 
 class AppCardGroup extends ConsumerWidget {
   final List<Widget> children;
+  final Axis direction;
   final EdgeInsetsGeometry? padding;
   final double gap;
   final double outerRadius;
@@ -108,6 +131,7 @@ class AppCardGroup extends ConsumerWidget {
   const AppCardGroup({
     super.key,
     required this.children,
+    this.direction = Axis.vertical,
     this.padding,
     this.gap = 2.0,
     this.outerRadius = 24.0,
@@ -136,33 +160,62 @@ class AppCardGroup extends ConsumerWidget {
           (isClassic
               ? const EdgeInsets.symmetric(horizontal: 10)
               : const EdgeInsets.symmetric(horizontal: 12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (header != null) ...[header!, const SizedBox(height: 8)],
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              isClassic
-                  ? Divider(
-                      height: 1,
-                      indent: dividerIndent,
-                      color: effectiveDividerColor,
-                    )
-                  : SizedBox(height: gap),
-            AppCardScope(
-              style: style,
-              position: AppCardPosition.at(i, children.length),
-              outerRadius: outerRadius,
-              innerRadius: innerRadius,
-              pressedRadius: pressedRadius,
-              selectedRadius: selectedRadius,
-              child: children[i],
+      child: direction == Axis.horizontal
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (header != null) ...[header!, const SizedBox(height: 8)],
+                Row(
+                  children: [
+                    for (var i = 0; i < children.length; i++) ...[
+                      if (i > 0) SizedBox(width: gap),
+                      Expanded(
+                        child: AppCardScope(
+                          style: style,
+                          position: AppCardPosition.at(i, children.length),
+                          direction: Axis.horizontal,
+                          outerRadius: outerRadius,
+                          innerRadius: innerRadius,
+                          pressedRadius: pressedRadius,
+                          selectedRadius: selectedRadius,
+                          child: children[i],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (footer != null) ...[const SizedBox(height: 8), footer!],
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (header != null) ...[header!, const SizedBox(height: 8)],
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    isClassic
+                        ? Divider(
+                            height: 1,
+                            indent: dividerIndent,
+                            color: effectiveDividerColor,
+                          )
+                        : SizedBox(height: gap),
+                  AppCardScope(
+                    style: style,
+                    position: AppCardPosition.at(i, children.length),
+                    direction: Axis.vertical,
+                    outerRadius: outerRadius,
+                    innerRadius: innerRadius,
+                    pressedRadius: pressedRadius,
+                    selectedRadius: selectedRadius,
+                    child: children[i],
+                  ),
+                ],
+                if (footer != null) ...[const SizedBox(height: 8), footer!],
+              ],
             ),
-          ],
-          if (footer != null) ...[const SizedBox(height: 8), footer!],
-        ],
-      ),
     );
 
     if (maxWidth != null) {

@@ -10,6 +10,8 @@ import 'package:shonenx/shared/models/unified_media.dart';
 
 enum LibraryMode { local, cloud }
 
+enum LibraryLayout { grid, list }
+
 typedef LocalLibraryParams = ({TrackedStatus status, MediaType mediaType});
 
 final localLibraryListProvider = StreamProvider.autoDispose
@@ -25,22 +27,30 @@ class LibraryViewState {
   final LibraryMode mode;
   final TrackedStatus status;
   final MediaType mediaType;
+  final LibraryLayout layout;
+  final String searchQuery;
 
   LibraryViewState({
     this.mode = LibraryMode.cloud,
     this.status = TrackedStatus.watching,
     this.mediaType = MediaType.ANIME,
+    this.layout = LibraryLayout.grid,
+    this.searchQuery = '',
   });
 
   LibraryViewState copyWith({
     LibraryMode? mode,
     TrackedStatus? status,
     MediaType? mediaType,
+    LibraryLayout? layout,
+    String? searchQuery,
   }) {
     return LibraryViewState(
       mode: mode ?? this.mode,
       status: status ?? this.status,
       mediaType: mediaType ?? this.mediaType,
+      layout: layout ?? this.layout,
+      searchQuery: searchQuery ?? this.searchQuery,
     );
   }
 }
@@ -61,6 +71,22 @@ class LibraryViewNotifier extends Notifier<LibraryViewState> {
 
   void setMediaType(MediaType mediaType) {
     state = state.copyWith(mediaType: mediaType);
+  }
+
+  void setLayout(LibraryLayout layout) {
+    state = state.copyWith(layout: layout);
+  }
+
+  void toggleLayout() {
+    state = state.copyWith(
+      layout: state.layout == LibraryLayout.grid
+          ? LibraryLayout.list
+          : LibraryLayout.grid,
+    );
+  }
+
+  void setSearchQuery(String query) {
+    state = state.copyWith(searchQuery: query);
   }
 }
 
@@ -96,4 +122,20 @@ final dynamicLibraryProvider =
           )),
         );
       }
+    });
+
+final filteredLibraryProvider =
+    Provider.autoDispose<AsyncValue<List<LibraryEntry>>>((ref) {
+      final query = ref
+          .watch(libraryViewStateProvider.select((s) => s.searchQuery))
+          .trim()
+          .toLowerCase();
+      final libraryAsync = ref.watch(dynamicLibraryProvider);
+      if (query.isEmpty) return libraryAsync;
+
+      return libraryAsync.whenData(
+        (entries) => entries
+            .where((e) => e.title.toLowerCase().contains(query))
+            .toList(),
+      );
     });

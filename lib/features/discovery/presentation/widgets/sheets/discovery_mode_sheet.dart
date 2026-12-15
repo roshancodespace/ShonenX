@@ -4,7 +4,7 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode/discovery_sources_tab.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode/discovery_tracker_tab.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
@@ -12,12 +12,8 @@ class DiscoveryModeSheet extends ConsumerWidget {
   const DiscoveryModeSheet({super.key});
 
   static Future<T?> show<T>(BuildContext context) {
-    return showModalBottomSheet<T>(
+    return AppSheet.showContent<T>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => const DiscoveryModeSheet(),
     );
   }
@@ -29,7 +25,7 @@ class DiscoveryModeSheet extends ConsumerWidget {
     );
     final showSources = mode == MetadataMode.source;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Discovery Mode',
       footer: Row(
         children: [

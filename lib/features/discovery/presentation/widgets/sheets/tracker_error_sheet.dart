@@ -9,7 +9,7 @@ import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 class TrackerErrorSheet extends ConsumerWidget {
@@ -23,12 +23,9 @@ class TrackerErrorSheet extends ConsumerWidget {
     TrackerType? failedTracker,
     Object? error,
   }) {
-    return showModalBottomSheet<T>(
+    return AppSheet.showContent<T>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       useRootNavigator: true,
-      backgroundColor: Colors.transparent,
       builder: (_) =>
           TrackerErrorSheet(failedTracker: failedTracker, error: error),
     );
@@ -175,7 +172,7 @@ class TrackerErrorSheet extends ConsumerWidget {
     final isLocal = primaryType == TrackerType.local;
     final effectiveAutoType = isLocal ? TrackerType.anilist : primaryType;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: '${trackerType.displayName} Status',
       titleIcon: Icons.cloud_off_rounded,
       contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 16),

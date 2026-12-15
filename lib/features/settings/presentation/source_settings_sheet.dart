@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -60,7 +60,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     final mediaSource = _getMediaSource();
     final l10n = context.l10n;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: l10n.sourceSettingsTitle(source.name),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -211,7 +211,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     required String currentValue,
     required ValueChanged<String> onChanged,
   }) {
-    AppBottomSheet.showSelector<String>(
+    AppSheet.showSelector<String>(
       context: context,
       title: title,
       items: options,
@@ -228,7 +228,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     required ValueChanged<String> onChanged,
   }) {
     final controller = TextEditingController(text: currentValue);
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: title,
       child: Column(
@@ -264,7 +264,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
   }) {
     List<String> selected = List.from(currentValues);
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: title,
       child: StatefulBuilder(

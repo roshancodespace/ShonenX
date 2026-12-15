@@ -13,7 +13,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
@@ -262,7 +262,7 @@ class _TrackingSettingsScreenState
                   final cs = theme.colorScheme;
                   final textTheme = theme.textTheme;
 
-                  AppBottomSheet.show(
+                  AppSheet.show(
                     context: context,
                     title: l10n.trackingAutoLink,
                     child: Container(

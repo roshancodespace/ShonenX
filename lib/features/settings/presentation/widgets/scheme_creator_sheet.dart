@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/theme/theme_color_resolver.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
@@ -15,15 +15,10 @@ class SchemeCreatorSheet extends ConsumerStatefulWidget {
   const SchemeCreatorSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return AppSheet.showContent<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      constraints: BoxConstraints(
-        maxWidth: 750,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
+      useRootNavigator: false,
+      maxWidth: 750,
       builder: (_) => const SchemeCreatorSheet(),
     );
   }
@@ -192,7 +187,7 @@ class _SchemeCreatorSheetState extends ConsumerState<SchemeCreatorSheet> {
       (c) => c.toARGB32() == _seedColor.toARGB32(),
     );
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Scheme Creator',
       titleIcon: Icons.palette_rounded,
       actions: [

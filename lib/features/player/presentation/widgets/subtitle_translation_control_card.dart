@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/domain/subtitle_translation_models.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class SubtitleTranslationControlCard extends StatelessWidget {
@@ -28,7 +28,7 @@ class SubtitleTranslationControlCard extends StatelessWidget {
   }
 
   void _showLanguagePicker(BuildContext context) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Target Language',
       titleIcon: Icons.language_rounded,

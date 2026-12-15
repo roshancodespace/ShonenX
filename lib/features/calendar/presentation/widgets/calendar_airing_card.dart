@@ -65,11 +65,6 @@ class CalendarAiringCard extends ConsumerWidget {
       }
     }
 
-    final subtitleParts = [
-      if (entry.episode != null) 'Ep ${entry.episode}',
-      if (exactTimeStr.isNotEmpty) exactTimeStr,
-    ];
-
     return MediaCard(
       forceWideMode: false,
       media: entry.toUnifiedMedia(),
@@ -81,7 +76,7 @@ class CalendarAiringCard extends ConsumerWidget {
           mediaType: MediaType.ANIME,
         );
       },
-      subtitle: subtitleParts.isNotEmpty ? subtitleParts.join(' · ') : null,
+      subtitle: entry.episode != null ? 'Ep ${entry.episode}' : null,
       topLeftBadge: isInLibrary
           ? Container(
               padding: const EdgeInsets.all(3),

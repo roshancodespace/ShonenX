@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/manual_match_list.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -67,7 +67,7 @@ class _ManualMatchSheetState extends ConsumerState<ManualMatchSheet>
 
   @override
   Widget build(BuildContext context) {
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Manual Match',
       child: Column(
         mainAxisSize: MainAxisSize.min,

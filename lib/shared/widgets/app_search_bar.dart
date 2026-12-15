@@ -177,11 +177,12 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
 
           final borderColor = isFocused
               ? (widget.focusedBorderColor ??
-                    colors.primary.withValues(alpha: isClassic ? 0.9 : 0.65))
+                    colors.primary.withValues(alpha: isClassic ? 0.95 : 0.85))
               : (widget.borderColor ??
                     (isClassic
                         ? colors.outlineVariant.withValues(alpha: 0.5)
                         : Colors.transparent));
+          final borderWidth = isFocused ? 1.5 : 1.0;
 
           final content = !widget.isExpanded
               ? _SearchSegmentButton(
@@ -190,6 +191,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                   height: widget.height,
                   color: bgColor,
                   borderColor: borderColor,
+                  borderWidth: borderWidth,
                   borderRadius: BorderRadius.circular(outerR),
                   pressedRadius: BorderRadius.circular(
                     isClassic ? outerR : (widget.height * 0.28).clamp(10, 16),
@@ -217,6 +219,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                         height: widget.height,
                         color: bgColor,
                         borderColor: borderColor,
+                        borderWidth: borderWidth,
                         borderRadius: BorderRadiusDirectional.horizontal(
                           start: Radius.circular(outerR),
                           end: Radius.circular(innerR),
@@ -255,10 +258,12 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                                 hasRightSegment ? innerR : outerR,
                               ),
                             ),
-                            border: Border.all(
-                              color: borderColor,
-                              width: isFocused ? 1.5 : 1,
-                            ),
+                            border: borderColor == Colors.transparent
+                                ? null
+                                : Border.all(
+                                    color: borderColor,
+                                    width: borderWidth,
+                                  ),
                           ),
                           child: Row(
                             children: [
@@ -341,8 +346,8 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                         SizedBox(width: widget.gap),
                         AppActionButtonGroup(
                           items: widget.trailingActions!,
-                          outlined: isClassic,
-                          variant: isClassic
+                          outlined: isClassic || isFocused,
+                          variant: (isClassic || isFocused)
                               ? AppActionGroupVariant.outlined
                               : AppActionGroupVariant.surface,
                           height: widget.height,
@@ -364,6 +369,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                               ? colors.primaryContainer
                               : bgColor,
                           borderColor: borderColor,
+                          borderWidth: borderWidth,
                           borderRadius: BorderRadiusDirectional.horizontal(
                             start: Radius.circular(innerR),
                             end: Radius.circular(outerR),
@@ -415,11 +421,12 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
   }
 }
 
-class _SearchSegmentButton extends StatelessWidget {
+class _SearchSegmentButton extends StatefulWidget {
   final double width;
   final double height;
   final Color color;
   final Color borderColor;
+  final double borderWidth;
   final BorderRadiusGeometry borderRadius;
   final BorderRadiusGeometry pressedRadius;
   final String? tooltip;
@@ -432,6 +439,7 @@ class _SearchSegmentButton extends StatelessWidget {
     required this.height,
     required this.color,
     required this.borderColor,
+    this.borderWidth = 1.0,
     required this.borderRadius,
     required this.pressedRadius,
     this.tooltip,
@@ -440,44 +448,53 @@ class _SearchSegmentButton extends StatelessWidget {
   });
 
   @override
+  State<_SearchSegmentButton> createState() => _SearchSegmentButtonState();
+}
+
+class _SearchSegmentButtonState extends State<_SearchSegmentButton> {
+  static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final side = borderColor == Colors.transparent
-        ? BorderSide.none
-        : BorderSide(color: borderColor);
-    final shape = RoundedRectangleBorder(borderRadius: borderRadius);
-    final button = onTap == null
-        ? Material(
-            color: color,
-            shape: shape.copyWith(side: side),
-            clipBehavior: Clip.antiAlias,
-            child: Center(child: child),
-          )
-        : FilledButton(
-            onPressed: onTap,
-            clipBehavior: Clip.antiAlias,
-            style:
-                FilledButton.styleFrom(
-                  backgroundColor: color,
-                  foregroundColor: Theme.of(context).colorScheme.onSurface,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: side,
-                ).copyWith(
-                  shape: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.pressed)
-                        ? shape.copyWith(borderRadius: pressedRadius)
-                        : shape,
-                  ),
-                ),
-            child: child,
-          );
+    final effectiveRadius = _pressed && widget.onTap != null
+        ? widget.pressedRadius
+        : widget.borderRadius;
+    final resolvedRadius = effectiveRadius.resolve(Directionality.of(context));
+
+    final content = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: _morphCurve,
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: widget.color,
+        borderRadius: effectiveRadius,
+        border: widget.borderColor == Colors.transparent
+            ? null
+            : Border.all(color: widget.borderColor, width: widget.borderWidth),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: widget.onTap == null
+            ? Center(child: widget.child)
+            : InkWell(
+                onTap: widget.onTap,
+                borderRadius: resolvedRadius,
+                onHighlightChanged: (v) {
+                  if (_pressed != v) setState(() => _pressed = v);
+                },
+                child: Center(child: widget.child),
+              ),
+      ),
+    );
+
     return SizedBox(
-      width: width,
-      height: height,
-      child: tooltip == null
-          ? button
-          : Tooltip(message: tooltip!, child: button),
+      width: widget.width,
+      height: widget.height,
+      child: widget.tooltip == null
+          ? content
+          : Tooltip(message: widget.tooltip!, child: content),
     );
   }
 }

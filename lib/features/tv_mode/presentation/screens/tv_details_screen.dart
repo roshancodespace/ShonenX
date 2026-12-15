@@ -10,7 +10,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:shonenx/core/router/app_navigator.dart';
-import 'package:shonenx/core/utils/focus_hover_detector.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -43,6 +43,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class TvDetailsScreen extends ConsumerStatefulWidget {
   final UnifiedMedia media;
@@ -379,7 +380,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     AsyncValue<TrackedListItem?> trackingState,
     Map<TrackerType, dynamic> trackerLinks,
   ) {
-    final posterUrl = media.cover ?? media.banner ?? '';
+    final posterUrl = widget.media.cover ?? media.cover ?? media.banner ?? '';
     final effectiveSource = currentSource ?? activeSource;
     final mediaArgs = MediaArgs.fromMedia(media);
     final cleanSynopsis = (media.description ?? '')
@@ -393,19 +394,17 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
         if (posterUrl.isNotEmpty) ...[
           ClipRRect(
             borderRadius: BorderRadius.circular(radius),
-            child: Hero(
-              tag: widget.tag,
-              child: SmartImage(
-                imageUrl: posterUrl,
+            child: SmartImage(
+              heroTag: widget.tag,
+              imageUrl: posterUrl,
+              width: 170,
+              height: 245,
+              fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => Container(
                 width: 170,
                 height: 245,
-                fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => Container(
-                  width: 170,
-                  height: 245,
-                  color: Colors.white10,
-                  child: const Icon(Icons.movie_rounded, color: Colors.white24),
-                ),
+                color: Colors.white10,
+                child: const Icon(Icons.movie_rounded, color: Colors.white24),
               ),
             ),
           ),
@@ -742,18 +741,18 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                     onTap: () {
                       if (tracker is RemoteTracker &&
                           !tracker.type.isAuthenticated(ref)) {
-                        showModalBottomSheet(
+                        AppSheet.showContent(
                           context: context,
+                          useRootNavigator: false,
                           builder: (_) => TrackerManagerSheet(media: media),
                         );
                         return;
                       }
                       final item = trackingState.value;
                       if (item != null) {
-                        showModalBottomSheet(
+                        AppSheet.showContent(
                           context: context,
-                          isScrollControlled: true,
-                          useSafeArea: true,
+                          useRootNavigator: false,
                           builder: (_) => EditTrackerSheet(
                             media: media,
                             initialItem: item,
@@ -761,8 +760,9 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                           ),
                         );
                       } else {
-                        showModalBottomSheet(
+                        AppSheet.showContent(
                           context: context,
+                          useRootNavigator: false,
                           builder: (_) => TrackerManagerSheet(media: media),
                         );
                       }

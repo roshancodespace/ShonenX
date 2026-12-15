@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/core/shell/shell_bar.dart';
+import 'package:shonenx/core/shell/shell_island.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
 
@@ -18,12 +19,14 @@ void main() {
   Widget buildHarness({
     required double width,
     required bool showSelectables,
+    double selectablesHeight = 32,
+    ShellLayoutMode layoutMode = ShellLayoutMode.hug,
   }) {
     final cs = ColorScheme.fromSeed(seedColor: Colors.green);
     final theme = ShellTheme.resolve(
       ShellStyle.material,
       cs,
-      layoutMode: ShellLayoutMode.hug,
+      layoutMode: layoutMode,
       screenWidth: width,
     );
 
@@ -35,7 +38,7 @@ void main() {
             config: makeConfig(),
             effectiveEdge: ShellEdge.top,
             shellTheme: theme,
-            layoutMode: ShellLayoutMode.hug,
+            layoutMode: layoutMode,
             hugCurveRadius: 18,
             itemBuilder: (context, item, {required vertical}) {
               switch (item) {
@@ -66,7 +69,7 @@ void main() {
                     key: const ValueKey('selectables'),
                     behavior: HitTestBehavior.opaque,
                     onTap: () {},
-                    child: const SizedBox(width: 160, height: 32),
+                    child: SizedBox(width: 160, height: selectablesHeight),
                   );
                 case ShellItem.actions:
                   return LayoutBuilder(
@@ -117,19 +120,41 @@ void main() {
     );
   }
 
+  testWidgets('floating containers match the media switcher height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildHarness(
+        width: 760,
+        showSelectables: true,
+        selectablesHeight: 48,
+        layoutMode: ShellLayoutMode.floating,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final islands = find.byType(ShellIsland);
+    expect(islands, findsNWidgets(3));
+    final switcher = tester.getRect(islands.at(1));
+    expect(switcher.height, 60);
+    for (final index in [0, 2]) {
+      final island = tester.getRect(islands.at(index));
+      expect(island.top, switcher.top);
+      expect(island.bottom, switcher.bottom);
+    }
+  });
+
   testWidgets(
     'shows greeting and all inline actions on 400px when selectables is absent',
     (tester) async {
-      await tester.pumpWidget(
-        buildHarness(width: 400, showSelectables: false),
-      );
+      await tester.pumpWidget(buildHarness(width: 400, showSelectables: false));
 
-      expect(find.byKey(const ValueKey('greeting')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('greeting')).hitTestable(),
+        findsOneWidget,
+      );
       for (var i = 0; i < 4; i++) {
-        expect(
-          find.byKey(ValueKey('action_$i')).hitTestable(),
-          findsOneWidget,
-        );
+        expect(find.byKey(ValueKey('action_$i')).hitTestable(), findsOneWidget);
       }
       expect(
         find.byKey(const ValueKey('actions_menu')).hitTestable(),
@@ -142,9 +167,7 @@ void main() {
   testWidgets(
     'collapses greeting and actions on 400px when selectables takes space',
     (tester) async {
-      await tester.pumpWidget(
-        buildHarness(width: 400, showSelectables: true),
-      );
+      await tester.pumpWidget(buildHarness(width: 400, showSelectables: true));
 
       expect(
         find.byKey(const ValueKey('selectables')).hitTestable(),
@@ -171,12 +194,12 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('greeting')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('greeting')).hitTestable(),
+        findsOneWidget,
+      );
       for (var i = 0; i < 4; i++) {
-        expect(
-          find.byKey(ValueKey('action_$i')).hitTestable(),
-          findsOneWidget,
-        );
+        expect(find.byKey(ValueKey('action_$i')).hitTestable(), findsOneWidget);
       }
     },
   );

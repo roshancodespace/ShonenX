@@ -215,9 +215,16 @@ class AppTheme {
         actionTextColor: cs.primary,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: cs.surfaceContainerHigh,
+        backgroundColor: cs.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        modalElevation: 0,
+        dragHandleColor: cs.onSurfaceVariant.withValues(alpha: 0.4),
+        dragHandleSize: const Size(32, 4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(prefs.uiRoundness),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(prefs.uiRoundness),
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(

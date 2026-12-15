@@ -13,7 +13,7 @@ import 'package:shonenx/features/settings/presentation/widgets/settings_ui_compo
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
 
@@ -117,7 +117,7 @@ class TopControls extends ConsumerWidget {
         PlayerQualityButton(
           qualityText: playerState.activeQuality?.resolution ?? 'Auto',
           onTap: () {
-            AppBottomSheet.showSelector<VideoStream>(
+            AppSheet.showSelector<VideoStream>(
               context: context,
               title: 'Select Quality',
               items: playerState.qualities,
@@ -289,7 +289,7 @@ class TopControls extends ConsumerWidget {
     final engineSettingsView = engine.buildSettingsView(context);
     final hasEngineSettings = engineSettingsView != null;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Player Settings',
       child: SingleChildScrollView(
@@ -327,7 +327,7 @@ class TopControls extends ConsumerWidget {
                   ),
                   onTap: () {
                     Navigator.of(context).pop();
-                    AppBottomSheet.showSelector<double>(
+                    AppSheet.showSelector<double>(
                       context: context,
                       title: 'Playback Speed',
                       items: const [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
@@ -366,7 +366,7 @@ class TopControls extends ConsumerWidget {
                     ),
                     onTap: () {
                       Navigator.of(context).pop();
-                      AppBottomSheet.showSelector<VideoStream>(
+                      AppSheet.showSelector<VideoStream>(
                         context: context,
                         title: 'Select Quality',
                         items: playerState.qualities,
@@ -427,13 +427,10 @@ class TopControls extends ConsumerWidget {
                   subtitle: 'Font, colors, size, and background',
                   onTap: () {
                     Navigator.of(context).pop();
-                    showModalBottomSheet(
+                    AppSheet.showContent(
                       context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      constraints: const BoxConstraints(
-                        maxWidth: double.infinity,
-                      ),
+                      useRootNavigator: false,
+                      maxWidth: double.infinity,
                       builder: (context) => const SubtitleSettingsSheet(),
                     );
                   },

@@ -7,6 +7,7 @@ enum AppActionGroupVariant { outlined, tonal, filled, surface }
 
 class AppActionItem {
   final IconData icon;
+  final IconData? activeIcon;
   final String? label;
   final String? tooltip;
   final String? badge;
@@ -14,6 +15,7 @@ class AppActionItem {
   final VoidCallback? onLongPress;
   final bool enabled;
   final bool isSelected;
+  final bool isActive;
   final bool isDestructive;
   final Color? foregroundColor;
   final Color? backgroundColor;
@@ -22,6 +24,7 @@ class AppActionItem {
 
   const AppActionItem({
     required this.icon,
+    this.activeIcon,
     this.label,
     this.tooltip,
     this.badge,
@@ -29,12 +32,15 @@ class AppActionItem {
     this.onLongPress,
     this.enabled = true,
     this.isSelected = false,
+    this.isActive = false,
     this.isDestructive = false,
     this.foregroundColor,
     this.backgroundColor,
     this.iconSize,
     this.semanticLabel,
   });
+
+  bool get effectiveSelected => isSelected || isActive;
 }
 
 class AppActionButtonGroup extends ConsumerWidget {
@@ -112,14 +118,18 @@ class AppActionButtonGroup extends ConsumerWidget {
           : SizedBox(width: gap),
       itemBuilder: (index) {
         final item = items[index];
+        final isActive = item.effectiveSelected;
         final (bg, fg) = switch (item) {
           AppActionItem(isDestructive: true) =>
             isClassic
                 ? (Colors.transparent, cs.error)
                 : (cs.errorContainer, cs.onErrorContainer),
-          AppActionItem(isSelected: true) => (cs.primary, cs.onPrimary),
+          _ when isActive => (cs.primary, cs.onPrimary),
           _ => (baseBg, baseFg),
         };
+        final displayIcon = isActive && item.activeIcon != null
+            ? item.activeIcon!
+            : item.icon;
         return _groupButton(
           theme: theme,
           index: index,
@@ -129,16 +139,13 @@ class AppActionButtonGroup extends ConsumerWidget {
           innerRadius: innerRadius,
           pressedRadius: pressedRadius,
           isClassic: isClassic,
-          selected: item.isSelected,
+          selected: isActive,
           background:
               item.backgroundColor ??
               (isClassic ? Colors.transparent : backgroundColor ?? bg),
           foreground: item.foregroundColor ?? foregroundColor ?? fg,
           border:
-              !isClassic &&
-                  hasOutline &&
-                  !item.isSelected &&
-                  !item.isDestructive
+              !isClassic && hasOutline && !isActive && !item.isDestructive
               ? outline
               : null,
           padding:
@@ -148,9 +155,18 @@ class AppActionButtonGroup extends ConsumerWidget {
           icon: Badge(
             label: item.badge == null ? null : Text(item.badge!),
             isLabelVisible: item.badge != null,
-            backgroundColor: item.isSelected ? cs.onPrimary : cs.primary,
-            textColor: item.isSelected ? cs.primary : cs.onPrimary,
-            child: Icon(item.icon),
+            backgroundColor: isActive ? cs.onPrimary : cs.primary,
+            textColor: isActive ? cs.primary : cs.onPrimary,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, anim) => ScaleTransition(
+                scale: Tween<double>(begin: 0.78, end: 1.0).animate(anim),
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: Icon(displayIcon, key: ValueKey(displayIcon)),
+            ),
           ),
           label: item.label == null ? null : Text(item.label!),
           tooltip: item.tooltip,
@@ -372,20 +388,24 @@ Widget _groupButton({
       ? Colors.transparent
       : colors.onSurface.withValues(alpha: 0.12);
   final disabledFg = colors.onSurface.withValues(alpha: 0.38);
-  final content = Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (icon != null) icon,
-      if (icon != null && label != null) const SizedBox(width: 6),
-      if (label != null)
-        Flexible(
-          child: DefaultTextStyle.merge(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: label,
+  final content = AnimatedSize(
+    duration: const Duration(milliseconds: 180),
+    curve: Curves.easeOutCubic,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) icon,
+        if (icon != null && label != null) const SizedBox(width: 6),
+        if (label != null)
+          Flexible(
+            child: DefaultTextStyle.merge(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: label,
+            ),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 
   if (isClassic) {
@@ -434,14 +454,27 @@ Widget _groupButton({
       visualDensity: VisualDensity.standard,
       iconSize: iconSize,
       textStyle: textStyle,
-      backgroundColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.disabled) ? disabledBg : background,
-      ),
-      foregroundColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.disabled) ? disabledFg : foreground,
-      ),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return disabledBg;
+        if (states.contains(WidgetState.pressed)) {
+          return Color.alphaBlend(
+            foreground.withValues(alpha: 0.14),
+            background,
+          );
+        }
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return Color.alphaBlend(
+            foreground.withValues(alpha: 0.08),
+            background,
+          );
+        }
+        return background;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return disabledFg;
+        return foreground;
+      }),
       side: WidgetStateProperty.resolveWith(
         (states) => border == null
             ? BorderSide.none

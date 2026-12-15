@@ -17,7 +17,7 @@ import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
@@ -239,7 +239,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             tooltip: 'Audio',
             badge: '$actualAudioCount',
             onTap: () {
-              AppBottomSheet.showSelector<AudioTrack>(
+              AppSheet.showSelector<AudioTrack>(
                 context: context,
                 title: 'Audio',
                 items: audioTracks,
@@ -288,7 +288,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           ),
           tooltip: 'Stream Quality',
           onTap: () {
-            AppBottomSheet.showSelector<VideoStream>(
+            AppSheet.showSelector<VideoStream>(
               context: context,
               title: 'Select Stream',
               items: widget.playerState.streams,
@@ -338,11 +338,10 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
   }
 
   void _showSubtitleSettings(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
+      useRootNavigator: false,
+      maxWidth: double.infinity,
       builder: (_) => const SubtitleSettingsSheet(),
     );
   }
@@ -362,7 +361,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
       groups.putIfAbsent(sub.language, () => []).add(sub);
     }
 
-    final action = await AppBottomSheet.show<_SubtitleAction>(
+    final action = await AppSheet.show<_SubtitleAction>(
       context: context,
       title: 'Subtitles',
       actions: [
@@ -571,7 +570,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     final hasLocal = widget.playerState.availableLocalPath != null;
     final canOnline = widget.controller.canSwitchToOnline;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Playback Source & Servers',
       child: SingleChildScrollView(

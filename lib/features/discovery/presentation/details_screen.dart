@@ -35,7 +35,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_details_screen.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -162,54 +162,126 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
         displayMedia.type == MediaType.MANGA ||
         displayMedia.type == MediaType.NOVEL;
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWideScreen = screenWidth >= 840;
+    final posterWidth = isWideScreen ? 152.0 : 110.0;
+    final expandedHeight = isWideScreen ? 410.0 : 396.0;
+    final hPad = isWideScreen ? 28.0 : 16.0;
+
+    final secondaryTitle =
+        displayMedia.title.native ?? displayMedia.title.romaji;
+    final showSecondaryTitle =
+        secondaryTitle != null &&
+        secondaryTitle.trim().isNotEmpty &&
+        secondaryTitle.trim().toLowerCase() !=
+            displayMedia.title.getPreferedTitle.trim().toLowerCase();
+
+    final countLabel = displayMedia.type == MediaType.MANGA
+        ? (displayMedia.chapters != null
+              ? '${displayMedia.chapters} chs'
+              : null)
+        : (displayMedia.episodes != null
+              ? '${displayMedia.episodes} eps'
+              : (displayMedia.nextEpisode != null &&
+                        displayMedia.nextEpisode! > 1
+                    ? '${displayMedia.nextEpisode! - 1}+ eps'
+                    : null));
+
+    Future<void> handleContinue() async {
+      if (continueEntry == null) return;
+      setState(() => _isResolvingContinue = true);
+      try {
+        final mode = await ref
+            .read(continueHistoryResolverProvider)
+            .resolve(continueEntry);
+        if (!context.mounted) return;
+        if (mode is PlayerMode) {
+          context.pushPlayer(mode);
+        } else if (mode is ReaderMode) {
+          context.pushReader(mode);
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isResolvingContinue = false);
+        }
+      }
+    }
+
+    Future<void> handleStartFromBeginning() async {
+      if (continueEntry == null) return;
+      setState(() => _isResolvingContinue = true);
+      try {
+        final mode = await ref
+            .read(continueHistoryResolverProvider)
+            .resolve(continueEntry);
+        if (!context.mounted) return;
+        if (mode is PlayerModeOnline) {
+          context.pushPlayer(
+            PlayerModeOnline(
+              media: mode.media,
+              sourceInfo: mode.sourceInfo,
+              episode: mode.episode,
+              localFilePath: mode.localFilePath,
+              startPosition: Duration.zero,
+            ),
+          );
+        } else if (mode is PlayerMode) {
+          context.pushPlayer(mode);
+        } else if (mode is ReaderMode) {
+          context.pushReader(mode);
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isResolvingContinue = false);
+        }
+      }
+    }
+
     return AppScaffold(
       body: Stack(
         children: [
           NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
-                backgroundColor: Colors.transparent,
+                pinned: true,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                backgroundColor: innerBoxIsScrolled
+                    ? colorScheme.surface.withValues(alpha: 0.94)
+                    : Colors.transparent,
                 automaticallyImplyLeading: false,
-                expandedHeight: 350.0,
-                leading: AppIconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new),
-                  onPressed: () => context.pop(),
+                expandedHeight: expandedHeight,
+                leading: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Center(
+                    child: AppIconButton(
+                      size: 38,
+                      radius: 19,
+                      icon: const Icon(Icons.arrow_back_ios_new),
+                      backgroundColor: colorScheme.surface.withValues(
+                        alpha: 0.48,
+                      ),
+                      foregroundColor: colorScheme.onSurface,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
+                      onPressed: () => context.pop(),
+                    ),
+                  ),
                 ),
-                actions: [
-                  const _DownloadAppBarButton(),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: AppActionButtonGroup(
-                      height: 36,
-                      backgroundColor: theme.colorScheme.secondaryContainer
-                          .withValues(alpha: 0.9),
-                      foregroundColor: theme.colorScheme.onSecondaryContainer,
-                      items: [
-                        AppActionItem(
-                          icon: Icons.share_rounded,
-                          tooltip: 'Share',
-                          onTap: () => shareMedia(
-                            displayMedia,
-                            mediaType: widget.mediaType,
-                          ),
-                        ),
-                        AppActionItem(
-                          icon: Icons.comment_outlined,
-                          tooltip: 'Comments',
-                          onTap: () =>
-                              _showCommentsSheet(context, displayMedia),
-                        ),
-                      ],
+                title: AnimatedOpacity(
+                  opacity: innerBoxIsScrolled ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    displayMedia.title.getPreferedTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: _TrackerAppBarButton(
-                      media: displayMedia,
-                      uiRoundness: uiRoundness,
-                    ),
-                  ),
-                ],
+                ),
+                actions: const [_DownloadAppBarButton()],
                 flexibleSpace: FlexibleSpaceBar(
                   titlePadding: EdgeInsets.zero,
                   background: Stack(
@@ -217,7 +289,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                       Positioned.fill(
                         child: ShaderMask(
                           shaderCallback: (Rect bounds) {
-                            return LinearGradient(
+                            return const LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
@@ -225,7 +297,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                 Colors.white,
                                 Colors.transparent,
                               ],
-                              stops: const [0.0, 0.3, 1.0],
+                              stops: [0.0, 0.35, 1.0],
                             ).createShader(bounds);
                           },
                           blendMode: BlendMode.dstIn,
@@ -243,175 +315,357 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                           ),
                         ),
                       ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 96,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                colorScheme.surface.withValues(alpha: 0.45),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 200,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                colorScheme.surface.withValues(alpha: 0.55),
+                                colorScheme.surface,
+                              ],
+                              stops: const [0.0, 0.55, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
                       Positioned.fill(
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 16),
                           alignment: Alignment.bottomLeft,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              SizedBox(
-                                width: 112,
-                                child: AspectRatio(
-                                  aspectRatio: 2 / 3,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      uiRoundness,
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Container(
+                                    width: posterWidth,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        uiRoundness,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          blurRadius: 18,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
                                     ),
-                                    child: Hero(
-                                      tag: widget.tag,
-                                      child: SmartImage(
-                                        imageUrl:
-                                            widget.media.cover ??
-                                            displayMedia.cover ??
-                                            '',
-                                        fit: BoxFit.cover,
-                                        placeholder: (context, url) =>
-                                            Container(
-                                              color: colorScheme
-                                                  .surfaceContainerHighest,
+                                    child: AspectRatio(
+                                      aspectRatio: 2 / 3,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          uiRoundness,
+                                        ),
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            SmartImage(
+                                              heroTag: widget.tag,
+                                              imageUrl:
+                                                  widget.media.cover ??
+                                                  displayMedia.cover ??
+                                                  widget.media.banner ??
+                                                  '',
+                                              fit: BoxFit.cover,
+                                              placeholder: (context, url) =>
+                                                  Container(
+                                                    color: colorScheme
+                                                        .surfaceContainerHighest,
+                                                  ),
+                                              errorWidget: (_, __, ___) =>
+                                                  const Icon(Icons.error),
                                             ),
-                                        errorWidget: (_, __, ___) =>
-                                            const Icon(Icons.error),
+                                            DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      uiRoundness,
+                                                    ),
+                                                border: Border.all(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.12),
+                                                  width: 1,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if ((displayMedia.format != null &&
-                                            displayMedia.format!.isNotEmpty) ||
-                                        (displayMedia.status != null &&
-                                            displayMedia
-                                                .status!
-                                                .isNotEmpty)) ...[
-                                      Row(
-                                        children: [
-                                          if (displayMedia.status != null &&
-                                              displayMedia.status!.isNotEmpty)
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              margin: const EdgeInsets.only(
-                                                right: 6,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color:
-                                                    displayMedia.status!
-                                                            .toLowerCase() ==
-                                                        'releasing'
-                                                    ? Colors.greenAccent
-                                                    : colorScheme.primary,
-                                              ),
-                                            ),
-                                          Expanded(
-                                            child: Text(
-                                              [
-                                                if (displayMedia.format !=
-                                                        null &&
-                                                    displayMedia
-                                                        .format!
-                                                        .isNotEmpty)
-                                                  displayMedia.format!
-                                                      .toUpperCase(),
-                                                if (displayMedia.status !=
-                                                        null &&
-                                                    displayMedia
-                                                        .status!
-                                                        .isNotEmpty)
-                                                  displayMedia.status!
-                                                      .toUpperCase()
-                                                      .replaceAll('_', ' '),
-                                              ].join(' · '),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: 1.1,
-                                                    color: colorScheme.onSurface
-                                                        .withValues(
-                                                          alpha: 0.85,
-                                                        ),
+                                  SizedBox(width: isWideScreen ? 20 : 14),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if ((displayMedia.format != null &&
+                                                displayMedia
+                                                    .format!
+                                                    .isNotEmpty) ||
+                                            (displayMedia.status != null &&
+                                                displayMedia
+                                                    .status!
+                                                    .isNotEmpty)) ...[
+                                          Row(
+                                            children: [
+                                              if (displayMedia.status != null &&
+                                                  displayMedia
+                                                      .status!
+                                                      .isNotEmpty)
+                                                Container(
+                                                  width: 6,
+                                                  height: 6,
+                                                  margin: const EdgeInsets.only(
+                                                    right: 6,
                                                   ),
-                                            ),
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color:
+                                                        displayMedia.status!
+                                                                .toLowerCase() ==
+                                                            'releasing'
+                                                        ? Colors.greenAccent
+                                                        : colorScheme.primary,
+                                                  ),
+                                                ),
+                                              Expanded(
+                                                child: Text(
+                                                  [
+                                                    if (displayMedia.format !=
+                                                            null &&
+                                                        displayMedia
+                                                            .format!
+                                                            .isNotEmpty)
+                                                      displayMedia.format!
+                                                          .toUpperCase(),
+                                                    if (displayMedia.status !=
+                                                            null &&
+                                                        displayMedia
+                                                            .status!
+                                                            .isNotEmpty)
+                                                      displayMedia.status!
+                                                          .toUpperCase()
+                                                          .replaceAll('_', ' '),
+                                                  ].join(' · '),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: textTheme.labelSmall
+                                                      ?.copyWith(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        letterSpacing: 1.1,
+                                                        color: colorScheme
+                                                            .onSurface
+                                                            .withValues(
+                                                              alpha: 0.85,
+                                                            ),
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 5),
+                                        ],
+                                        Text(
+                                          displayMedia.title.getPreferedTitle,
+                                          style:
+                                              (isWideScreen
+                                                      ? textTheme.headlineMedium
+                                                      : textTheme.headlineSmall)
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: -0.4,
+                                                    height: 1.12,
+                                                  ),
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        if (showSecondaryTitle) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            secondaryTitle,
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: colorScheme.onSurface
+                                                      .withValues(alpha: 0.78),
+                                                ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
-                                      ),
-                                      const SizedBox(height: 5),
-                                    ],
-                                    Text(
-                                      displayMedia.title.getPreferedTitle,
-                                      style: textTheme.headlineSmall?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.4,
-                                        height: 1.12,
-                                      ),
-                                      maxLines: 4,
-                                      overflow: TextOverflow.ellipsis,
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          spacing: 12,
+                                          runSpacing: 6,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            if (mediaTypeAction != null)
+                                              mediaTypeAction,
+                                            if (displayMedia.score != null &&
+                                                displayMedia.score! > 0)
+                                              _HeaderMetaItem(
+                                                icon: Icons.star_rounded,
+                                                label: displayMedia.score!
+                                                    .toStringAsFixed(1),
+                                                highlight: true,
+                                              ),
+                                            if (countLabel != null)
+                                              _HeaderMetaItem(
+                                                icon:
+                                                    displayMedia.type ==
+                                                        MediaType.MANGA
+                                                    ? Icons.menu_book_rounded
+                                                    : Icons
+                                                          .video_library_rounded,
+                                                label: countLabel,
+                                              ),
+                                            if (displayMedia.season != null &&
+                                                displayMedia.season!.isNotEmpty)
+                                              _HeaderMetaItem(
+                                                icon: Icons
+                                                    .calendar_today_rounded,
+                                                label: displayMedia.season!,
+                                              ),
+                                          ],
+                                        ),
+                                        if (isWideScreen) ...[
+                                          const SizedBox(height: 16),
+                                          Wrap(
+                                            spacing: 10,
+                                            runSpacing: 8,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              if (continueEntry != null)
+                                                _ContinueSplitButton(
+                                                  entry: continueEntry,
+                                                  isManga: isManga,
+                                                  isLoading:
+                                                      _isResolvingContinue,
+                                                  onContinue: handleContinue,
+                                                  onStartFromBeginning:
+                                                      handleStartFromBeginning,
+                                                  onGoToEpisodes: () =>
+                                                      _tabController.animateTo(
+                                                        1,
+                                                      ),
+                                                ),
+                                              _TrackerAppBarButton(
+                                                media: displayMedia,
+                                                uiRoundness: uiRoundness,
+                                              ),
+                                              AppActionButtonGroup(
+                                                height: 38,
+                                                backgroundColor: colorScheme
+                                                    .surfaceContainerHighest
+                                                    .withValues(alpha: 0.72),
+                                                foregroundColor:
+                                                    colorScheme.onSurface,
+                                                items: [
+                                                  AppActionItem(
+                                                    icon:
+                                                        Icons.comment_outlined,
+                                                    tooltip: 'Comments',
+                                                    onTap: () =>
+                                                        _showCommentsSheet(
+                                                          context,
+                                                          displayMedia,
+                                                        ),
+                                                  ),
+                                                  AppActionItem(
+                                                    icon: Icons.share_rounded,
+                                                    tooltip: 'Share',
+                                                    onTap: () => shareMedia(
+                                                      displayMedia,
+                                                      mediaType:
+                                                          widget.mediaType,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                    if (displayMedia.title.native != null ||
-                                        displayMedia.title.romaji != null) ...[
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        displayMedia.title.native ??
-                                            displayMedia.title.romaji ??
-                                            '',
-                                        style: textTheme.bodySmall?.copyWith(
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.78),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                              if (!isWideScreen) ...[
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _TrackerAppBarButton(
+                                        media: displayMedia,
+                                        uiRoundness: uiRoundness,
+                                        expandWidth: true,
                                       ),
-                                    ],
-                                    const SizedBox(height: 10),
-                                    Wrap(
-                                      spacing: 12,
-                                      runSpacing: 6,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        if (mediaTypeAction != null)
-                                          mediaTypeAction,
-                                        if (displayMedia.score != null &&
-                                            displayMedia.score! > 0)
-                                          _HeaderMetaItem(
-                                            icon: Icons.star_rounded,
-                                            label: displayMedia.score!
-                                                .toStringAsFixed(1),
-                                            highlight: true,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    AppActionButtonGroup(
+                                      height: 38,
+                                      backgroundColor: colorScheme
+                                          .surfaceContainerHighest
+                                          .withValues(alpha: 0.72),
+                                      foregroundColor: colorScheme.onSurface,
+                                      items: [
+                                        AppActionItem(
+                                          icon: Icons.comment_outlined,
+                                          tooltip: 'Comments',
+                                          onTap: () => _showCommentsSheet(
+                                            context,
+                                            displayMedia,
                                           ),
-                                        _HeaderMetaItem(
-                                          icon:
-                                              displayMedia.type ==
-                                                  MediaType.MANGA
-                                              ? Icons.menu_book_rounded
-                                              : Icons.video_library_rounded,
-                                          label:
-                                              displayMedia.type ==
-                                                  MediaType.MANGA
-                                              ? '${displayMedia.chapters ?? '?'} chs'
-                                              : '${displayMedia.episodes ?? '?'} eps',
                                         ),
-                                        if (displayMedia.season != null &&
-                                            displayMedia.season!.isNotEmpty)
-                                          _HeaderMetaItem(
-                                            icon: Icons.calendar_today_rounded,
-                                            label: displayMedia.season!,
+                                        AppActionItem(
+                                          icon: Icons.share_rounded,
+                                          tooltip: 'Share',
+                                          onTap: () => shareMedia(
+                                            displayMedia,
+                                            mediaType: widget.mediaType,
                                           ),
+                                        ),
                                       ],
                                     ),
                                   ],
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -428,12 +682,13 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                   media: displayMedia,
                   onEpisodesTabRequested: () => _tabController.animateTo(1),
                   uiRoundness: uiRoundness,
+                  hasFloatingAction: !isWideScreen && continueEntry != null,
                 ),
                 EpisodesTabWidget(media: displayMedia),
               ],
             ),
           ),
-          if (continueEntry != null)
+          if (!isWideScreen && continueEntry != null)
             Positioned(
               right: 16,
               bottom: 16,
@@ -441,52 +696,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                 entry: continueEntry,
                 isManga: isManga,
                 isLoading: _isResolvingContinue,
-                onContinue: () async {
-                  setState(() => _isResolvingContinue = true);
-                  try {
-                    final mode = await ref
-                        .read(continueHistoryResolverProvider)
-                        .resolve(continueEntry);
-                    if (!context.mounted) return;
-                    if (mode is PlayerMode) {
-                      context.pushPlayer(mode);
-                    } else if (mode is ReaderMode) {
-                      context.pushReader(mode);
-                    }
-                  } finally {
-                    if (mounted) {
-                      setState(() => _isResolvingContinue = false);
-                    }
-                  }
-                },
-                onStartFromBeginning: () async {
-                  setState(() => _isResolvingContinue = true);
-                  try {
-                    final mode = await ref
-                        .read(continueHistoryResolverProvider)
-                        .resolve(continueEntry);
-                    if (!context.mounted) return;
-                    if (mode is PlayerModeOnline) {
-                      context.pushPlayer(
-                        PlayerModeOnline(
-                          media: mode.media,
-                          sourceInfo: mode.sourceInfo,
-                          episode: mode.episode,
-                          localFilePath: mode.localFilePath,
-                          startPosition: Duration.zero,
-                        ),
-                      );
-                    } else if (mode is PlayerMode) {
-                      context.pushPlayer(mode);
-                    } else if (mode is ReaderMode) {
-                      context.pushReader(mode);
-                    }
-                  } finally {
-                    if (mounted) {
-                      setState(() => _isResolvingContinue = false);
-                    }
-                  }
-                },
+                onContinue: handleContinue,
+                onStartFromBeginning: handleStartFromBeginning,
                 onGoToEpisodes: () => _tabController.animateTo(1),
               ),
             ),
@@ -513,20 +724,30 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                 break;
             }
           },
-          child: TabBar(
-            dividerHeight: 0,
-            controller: _tabController,
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.tab,
-            textScaler: const TextScaler.linear(1.15),
-            tabs: [
-              Tab(text: context.l10n.detailsAbout),
-              Tab(
-                text: widget.mediaType == MediaType.MANGA
-                    ? context.l10n.detailsChapters
-                    : context.l10n.detailsEpisodes,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.18),
+                  width: 1,
+                ),
               ),
-            ],
+            ),
+            child: TabBar(
+              dividerHeight: 0,
+              controller: _tabController,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              textScaler: const TextScaler.linear(1.12),
+              tabs: [
+                Tab(text: context.l10n.detailsAbout),
+                Tab(
+                  text: widget.mediaType == MediaType.MANGA
+                      ? context.l10n.detailsChapters
+                      : context.l10n.detailsEpisodes,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -537,8 +758,13 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
 class _TrackerAppBarButton extends ConsumerWidget {
   final UnifiedMedia media;
   final double uiRoundness;
+  final bool expandWidth;
 
-  const _TrackerAppBarButton({required this.media, required this.uiRoundness});
+  const _TrackerAppBarButton({
+    required this.media,
+    required this.uiRoundness,
+    this.expandWidth = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -629,10 +855,9 @@ class _TrackerAppBarButton extends ConsumerWidget {
             _openManager(context);
           },
           onLongPress: (isTrackerLinked && listItem != null)
-              ? () => showModalBottomSheet(
+              ? () => AppSheet.showContent(
                   context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
+                  useRootNavigator: false,
                   builder: (_) => EditTrackerSheet(
                     media: media,
                     initialItem: listItem,
@@ -655,22 +880,49 @@ class _TrackerAppBarButton extends ConsumerWidget {
     VoidCallback? onPressed,
     VoidCallback? onLongPress,
   }) {
-    return AppButton(
-      label: label,
-      icon: icon,
-      size: AppButtonSize.small,
-      variant: AppButtonVariant.primary,
-      borderRadius: 20,
-      onPressed: isEnabled ? onPressed : null,
-      onLongPress: isEnabled ? onLongPress : null,
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.primaryContainer.withValues(alpha: 0.9),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: isEnabled ? onPressed : null,
+        onLongPress: isEnabled ? onLongPress : null,
+        child: SizedBox(
+          height: 38,
+          width: expandWidth ? double.infinity : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: expandWidth ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: cs.onPrimaryContainer),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   void _openManager(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+      useRootNavigator: false,
       builder: (_) => TrackerManagerSheet(media: media),
     );
   }
@@ -744,7 +996,7 @@ class _DownloadAppBarButton extends ConsumerWidget {
 }
 
 void _showCommentsSheet(BuildContext context, UnifiedMedia media) {
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: context.l10n.detailsDiscussion,
     contentPadding: EdgeInsets.zero,

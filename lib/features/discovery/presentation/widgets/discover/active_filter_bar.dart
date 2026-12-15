@@ -62,11 +62,13 @@ class ActiveFilterBar extends StatelessWidget {
 
     if (chips.isEmpty) return const SizedBox.shrink();
 
+    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
+
     return SizedBox(
       height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: isWideScreen ? 28 : 16),
         physics: const BouncingScrollPhysics(),
         itemCount: chips.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 6),

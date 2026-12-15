@@ -110,8 +110,6 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
 
   void openMenu() {
     if (!_enabled || isOpen) return;
-    final width = context.size?.width ?? 0;
-    if (width != _triggerWidth) setState(() => _triggerWidth = width);
     _controller.open();
   }
 
@@ -120,7 +118,8 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
   void _toggleMenu() => isOpen ? _controller.close() : openMenu();
 
   void _onOpen() {
-    setState(() {});
+    final width = context.size?.width ?? 0;
+    setState(() => _triggerWidth = width);
     widget.onMenuStateChanged?.call(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !isOpen) return;
@@ -156,7 +155,11 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
       (i) => i.value == widget.value,
     );
     final screen = MediaQuery.sizeOf(context);
-    final maxWidth = math.max(0.0, screen.width - 24);
+    final horizontalMargin = ((screen.width - _triggerWidth) / 2).clamp(
+      0.0,
+      12.0,
+    );
+    final maxWidth = screen.width - 2 * horizontalMargin;
     final minWidth = math.min(maxWidth, math.max(160.0, _triggerWidth));
     final animate = _animate;
 
@@ -172,9 +175,13 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
         consumeOutsideTap: true,
         crossAxisUnconstrained: false,
         alignmentOffset: const Offset(0, 6),
-        reservedPadding: const EdgeInsets.all(12),
+        reservedPadding: EdgeInsets.symmetric(
+          horizontal: horizontalMargin,
+          vertical: 12,
+        ),
         clipBehavior: Clip.antiAlias,
         style: MenuStyle(
+          visualDensity: VisualDensity.standard,
           minimumSize: WidgetStatePropertyAll(Size(minWidth, 0)),
           maximumSize: WidgetStatePropertyAll(
             Size(maxWidth, screen.height * 0.6),
@@ -236,12 +243,13 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
             ? const Icon(Icons.check_rounded, size: 17)
             : null,
         style: MenuItemButton.styleFrom(
+          visualDensity: VisualDensity.standard,
           shape: RoundedRectangleBorder(borderRadius: radius),
           minimumSize: Size(math.max(0, minWidth - look.itemInset), 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           backgroundColor: background,
           foregroundColor: isSelected ? cs.onPrimaryContainer : cs.onSurface,
-          textStyle: TextStyle(
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontSize: 14,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           ),
@@ -299,6 +307,9 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
               color: widget.highlighted
                   ? cs.secondaryContainer
                   : cs.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(borderRadius: radius),
+            ),
+            foregroundDecoration: ShapeDecoration(
               shape: RoundedRectangleBorder(borderRadius: radius, side: side),
             ),
             child: Material(
@@ -359,6 +370,7 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
 
   Widget _buildSelectedDisplay(ColorScheme cs, int selectedIndex) {
     final fontSize = widget.compact ? 12.5 : 14.0;
+    final textStyle = Theme.of(context).textTheme.labelLarge;
 
     Widget? custom;
     final builder = widget.selectedItemBuilder;
@@ -373,7 +385,7 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
             ? DefaultTextStyle.merge(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: textStyle?.copyWith(
                   color: widget.highlighted
                       ? cs.onSecondaryContainer
                       : cs.onSurface,
@@ -386,7 +398,7 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
                 widget.hint,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: textStyle?.copyWith(
                   color: cs.onSurfaceVariant,
                   fontSize: fontSize,
                   fontWeight: FontWeight.w500,

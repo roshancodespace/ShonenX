@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/manual_match_list.dart';
 import 'package:shonenx/shared/widgets/source_selector_list.dart';
@@ -230,7 +230,7 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AppBottomSheet(
+    return AppSheet(
       title: _currentStep == _FixStep.selectSource
           ? 'Fix Source: Select Extension (1/2)'
           : 'Fix Source: Match Media (2/2)',

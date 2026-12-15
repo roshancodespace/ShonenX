@@ -169,19 +169,32 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           StatefulShellBranch(
             navigatorKey: _homeNavigatorKey,
             routes: [
-              GoRoute(path: '/home', builder: (context, state) => HomeScreen()),
+              GoRoute(
+                path: '/home',
+                builder: (context, state) =>
+                    ShellBranchPage(index: 0, child: HomeScreen()),
+              ),
             ],
           ),
           StatefulShellBranch(
             navigatorKey: _searchNavigatorKey,
-            routes: [GoRoute(path: '/discover', builder: _buildDiscoverScreen)],
+            routes: [
+              GoRoute(
+                path: '/discover',
+                builder: (context, state) => ShellBranchPage(
+                  index: 1,
+                  child: _buildDiscoverScreen(context, state),
+                ),
+              ),
+            ],
           ),
           StatefulShellBranch(
             navigatorKey: _libraryNavigatorKey,
             routes: [
               GoRoute(
                 path: '/library',
-                builder: (context, state) => const LibraryScreen(),
+                builder: (context, state) =>
+                    const ShellBranchPage(index: 2, child: LibraryScreen()),
               ),
             ],
           ),
@@ -190,7 +203,8 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/downloads',
-                builder: (context, state) => const DownloadsScreen(),
+                builder: (context, state) =>
+                    const ShellBranchPage(index: 3, child: DownloadsScreen()),
               ),
             ],
           ),

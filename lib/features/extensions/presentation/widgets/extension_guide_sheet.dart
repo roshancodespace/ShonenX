@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -12,10 +12,9 @@ class ExtensionGuideSheet extends ConsumerWidget {
   const ExtensionGuideSheet({super.key});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) => const ExtensionGuideSheet(),
     );
   }
@@ -26,7 +25,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final isRuntimeReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Extensions Guide',
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),

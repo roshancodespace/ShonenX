@@ -15,7 +15,7 @@ import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -41,7 +41,7 @@ class TrackerProfileSheet extends ConsumerStatefulWidget {
     final cs = Theme.of(context).colorScheme;
     final selected = ValueNotifier<TrackerType>(trackerType);
 
-    return AppBottomSheet.show<void>(
+    return AppSheet.show<void>(
       context: context,
       title: 'Profile',
       useRootNavigator: true,
@@ -515,7 +515,7 @@ class _TrackerProfileSheetState extends ConsumerState<TrackerProfileSheet> {
 
     if (widget.embeddedInAppSheet) return content;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: _activeTracker.displayName,
       actionItems: [
         AppActionItem(

@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class VideoAdjustmentsOverlay {
   const VideoAdjustmentsOverlay._();
 
   static void show(BuildContext context) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Color Adjustments',
       titleIcon: Icons.tune_rounded,

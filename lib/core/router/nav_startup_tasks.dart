@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/remote_config/providers/remote_config_provider.dart';
 import 'package:shonenx/core/remote_config/ui/remote_config_ui.dart';
@@ -5,6 +7,8 @@ import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
+import 'package:shonenx/features/notifications/providers/notification_subscriptions_provider.dart';
+import 'package:shonenx/core/services/notification_service.dart';
 import 'package:shonenx/features/updates/services/update_service.dart';
 import 'package:shonenx/features/updates/ui/update_ui.dart';
 
@@ -13,6 +17,13 @@ Future<void> runNavStartupTasks(
   required bool Function() isMounted,
 }) async {
   if (!isMounted()) return;
+  if (NotificationService.supportsScheduledReminders) {
+    unawaited(
+      ref
+          .read(notificationSubscriptionsProvider.notifier)
+          .refreshSeasonReminders(),
+    );
+  }
   try {
     final config = await ref.read(remoteConfigStateProvider.future);
     if (config != null && !config.applicationEnabled) return;

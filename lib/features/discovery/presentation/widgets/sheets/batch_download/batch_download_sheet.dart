@@ -22,7 +22,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/permission_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
@@ -70,7 +70,7 @@ class BatchDownloadSheet extends ConsumerStatefulWidget {
     bool forceOneDM = false,
     Set<double>? watchedEpisodeNumbers,
   }) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: 'Batch Download',
       child: BatchDownloadSheet(

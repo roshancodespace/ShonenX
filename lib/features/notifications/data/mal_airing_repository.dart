@@ -57,7 +57,7 @@ class MALAiringRepository implements AiringDataRepository {
           final nowUtc = DateTime.now().toUtc();
           final nowJst = nowUtc.add(const Duration(hours: 9));
 
-          final candidateJst = DateTime(
+          final candidateJst = DateTime.utc(
             nowJst.year,
             nowJst.month,
             nowJst.day,
@@ -80,7 +80,12 @@ class MALAiringRepository implements AiringDataRepository {
           if (startDateStr != null) {
             final startDate = DateTime.tryParse(startDateStr);
             if (startDate != null) {
-              final diffDays = airingTimeJst.difference(startDate).inDays;
+              final startDateJst = DateTime.utc(
+                startDate.year,
+                startDate.month,
+                startDate.day,
+              );
+              final diffDays = airingTimeJst.difference(startDateJst).inDays;
               if (diffDays >= 0) {
                 final episodes = json['num_episodes'] as int?;
                 final calculatedEp = (diffDays / 7).floor() + 1;

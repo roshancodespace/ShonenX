@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/history/presentation/widgets/fix_source_sheet.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool isLoading = false;
@@ -16,8 +17,7 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     required Future<void> Function() resolveAndPlay,
     required MediaType mediaType,
     required String mediaTitle,
-    required FutureProvider<List<SourceInfo>>
-    availableSourcesProvider,
+    required FutureProvider<List<SourceInfo>> availableSourcesProvider,
   }) async {
     if (isLoading) return;
 
@@ -43,15 +43,12 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     required Object error,
     required MediaType mediaType,
     required String mediaTitle,
-    required FutureProvider<List<SourceInfo>>
-    availableSourcesProvider,
+    required FutureProvider<List<SourceInfo>> availableSourcesProvider,
     required Future<void> Function() onResumeRetry,
   }) async {
-    final result = await showModalBottomSheet<bool>(
+    final result = await AppSheet.showContent<bool>(
       context: context,
       useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => FixSourceSheet(mediaTitle: mediaTitle, type: mediaType),
     );
 
@@ -134,11 +131,9 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         break;
 
       case 'fix_source':
-        final result = await showModalBottomSheet<bool>(
+        final result = await AppSheet.showContent<bool>(
           context: context,
           useRootNavigator: true,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (_) =>
               FixSourceSheet(mediaTitle: mediaTitle, type: mediaType),
         );

@@ -17,7 +17,6 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class TvLibraryScreen extends ConsumerStatefulWidget {
   const TvLibraryScreen({super.key});
@@ -537,28 +536,19 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
                   ? MediaType.fromId(entry.type!)
                   : viewState.mediaType;
               final isAnime = mediaType == MediaType.ANIME;
-              final unit = isAnime ? 'Ep' : 'Ch';
+              final unit = isAnime ? 'EP' : 'CH';
               final watched = entry.episodesWatched;
               final total = entry.episodes;
 
-              double? progressFraction;
-              String? progressText;
-
-              if (watched > 0) {
-                if (total != null && total > 0) {
-                  progressFraction = (watched / total).clamp(0.0, 1.0);
-                  progressText = '$unit $watched/$total';
-                } else {
-                  progressText = '$unit $watched';
-                }
-              }
+              final progressText = watched <= 0
+                  ? null
+                  : '$unit $watched${total != null && total > 0 ? ' / $total' : ''}';
 
               final cardTag =
                   'tv-lib-${viewState.status.id}-${entry.providerId}-$index';
 
               return _TvLibraryCard(
                 entry: entry,
-                progressFraction: progressFraction,
                 progressText: progressText,
                 onFocused: () {
                   final media = entry.toUnifiedMedia();
@@ -590,14 +580,12 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
 
 class _TvLibraryCard extends StatelessWidget {
   final LibraryEntry entry;
-  final double? progressFraction;
   final String? progressText;
   final VoidCallback onFocused;
   final VoidCallback onTap;
 
   const _TvLibraryCard({
     required this.entry,
-    this.progressFraction,
     this.progressText,
     required this.onFocused,
     required this.onTap,
@@ -728,26 +716,16 @@ class _TvLibraryCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (progressFraction != null) ...[
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(2),
-                                    child: AppProgressIndicator(type: AppProgressType.linear, value: progressFraction, height: 3.5, trackColor: Colors.white24, color: cs.primary,),
-                                  ),
-                                  const SizedBox(height: 4),
-                                ],
-                                Text(
-                                  progressText!,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              progressText!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),

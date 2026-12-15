@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/features/calendar/domain/models/calendar_source.dart';
 import 'package:shonenx/features/calendar/providers/calendar_prefs_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
@@ -21,7 +21,7 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
   const CalendarSourceSelectorSheet({super.key});
 
   static void show(BuildContext context) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Calendar Source',
       child: const CalendarSourceSelectorSheet(),

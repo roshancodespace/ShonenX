@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
+import 'package:shonenx/features/player/presentation/widgets/better_player/better_player_settings.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/media_kit_settings.dart';
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
@@ -12,7 +13,7 @@ import 'package:shonenx/features/settings/presentation/widgets/subtitle_translat
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/core/utils/stream_cleaner.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
@@ -79,7 +80,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
                 customizeLabel: l10n.settingsAdvancedSettings,
                 customizeIcon: Icons.settings_outlined,
                 onCustomize: () {
-                  AppBottomSheet.show(
+                  AppSheet.show(
                     context: context,
                     title: l10n.playerMediaKitTitle,
                     titleIcon: Icons.tune_rounded,
@@ -94,6 +95,16 @@ class PlayerSettingsScreen extends ConsumerWidget {
                   isSelected: playerPrefs.playerType == PlayerType.betterPlayer,
                   onSelect: () =>
                       prefsNotifier.changePlayer(PlayerType.betterPlayer),
+                  customizeLabel: l10n.settingsAdvancedSettings,
+                  customizeIcon: Icons.settings_outlined,
+                  onCustomize: () => AppSheet.show(
+                    context: context,
+                    title: l10n.playerBetterPlayerTitle,
+                    titleIcon: Icons.tune_rounded,
+                    child: const SingleChildScrollView(
+                      child: BetterPlayerSettingsContent(),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -347,9 +358,13 @@ class PlayerSettingsScreen extends ConsumerWidget {
                   icon: Icons.subtitles_outlined,
                   title: 'PiP Subtitle Scale',
                   value:
-                      const [0.5, 0.65, 0.75, 0.85, 1.0].contains(
-                        playerPrefs.pipSubtitleScale,
-                      )
+                      const [
+                        0.5,
+                        0.65,
+                        0.75,
+                        0.85,
+                        1.0,
+                      ].contains(playerPrefs.pipSubtitleScale)
                       ? playerPrefs.pipSubtitleScale
                       : 0.65,
                   items: const [0.5, 0.65, 0.75, 0.85, 1.0]
@@ -374,14 +389,10 @@ class PlayerSettingsScreen extends ConsumerWidget {
                 title: l10n.playerSubtitlePreferences,
                 subtitle: l10n.playerSubtitlePreferencesSubtitle,
                 onTap: () {
-                  showModalBottomSheet(
+                  AppSheet.showContent(
                     context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    backgroundColor: Colors.transparent,
-                    constraints: const BoxConstraints(
-                      maxWidth: double.infinity,
-                    ),
+                    useRootNavigator: false,
+                    maxWidth: double.infinity,
                     builder: (context) => const SubtitleSettingsSheet(),
                   );
                 },

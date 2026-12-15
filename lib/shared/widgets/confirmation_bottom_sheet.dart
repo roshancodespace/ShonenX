@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class ConfirmationBottomSheet extends StatelessWidget {
   final String title;
@@ -29,7 +29,7 @@ class ConfirmationBottomSheet extends StatelessWidget {
     String cancelText = 'Cancel',
     bool isDestructive = false,
   }) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: title,
       child: ConfirmationBottomSheet(

@@ -95,7 +95,8 @@ class CardThumbnail extends StatelessWidget {
 
     final url = imageUrl;
     if (url != null && url.isNotEmpty) {
-      Widget img = SmartImage(
+      final img = SmartImage(
+        heroTag: heroTag?.isNotEmpty == true ? heroTag : null,
         imageUrl: url.trim(),
         width: finalW,
         height: finalH,
@@ -108,9 +109,6 @@ class CardThumbnail extends StatelessWidget {
         errorWidget: (_, __, ___) => _buildFallback(cs, finalW, finalH),
       );
 
-      if (heroTag != null && heroTag!.isNotEmpty) {
-        img = Hero(tag: heroTag!, child: img);
-      }
       return ClipRRect(
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,

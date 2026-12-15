@@ -9,6 +9,7 @@ import 'package:shonenx/core/network/network_config.dart';
 
 class SmartImage extends StatelessWidget {
   final String? imageUrl;
+  final Object? heroTag;
   final BoxFit fit;
   final Alignment alignment;
   final int? memCacheWidth;
@@ -40,6 +41,7 @@ class SmartImage extends StatelessWidget {
   const SmartImage({
     super.key,
     required this.imageUrl,
+    this.heroTag,
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
     this.memCacheWidth,
@@ -71,7 +73,21 @@ class SmartImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tag = heroTag;
+    final url = imageUrl?.trim();
+    final image = _buildImage(context);
+    if (tag == null || url == null || url.isEmpty) return image;
+    return Hero(tag: (tag, url), child: image);
+  }
+
+  Widget _buildImage(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isHero = heroTag != null;
+    // Both routes and the flight must resolve the same decoded cache entry.
+    final cacheWidth = isHero
+        ? (170 * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1024)
+        : memCacheWidth;
+    final cacheHeight = isHero ? null : memCacheHeight;
     final safeWidth = width != null && width!.isFinite && width! > 0
         ? width
         : null;
@@ -111,12 +127,11 @@ class SmartImage extends StatelessWidget {
           : raw;
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final resolvedCacheW =
-          memCacheWidth ??
-          (safeWidth != null ? (safeWidth * dpr).round() : null);
-      final resolvedCacheH = preserveAspectRatio
+          cacheWidth ?? (safeWidth != null ? (safeWidth * dpr).round() : null);
+      final resolvedCacheH = preserveAspectRatio || isHero
           ? null
-          : memCacheHeight ??
-              (safeHeight != null ? (safeHeight * dpr).round() : null);
+          : cacheHeight ??
+                (safeHeight != null ? (safeHeight * dpr).round() : null);
       final img = Image.file(
         File(filePath),
         width: safeWidth,
@@ -164,12 +179,16 @@ class SmartImage extends StatelessWidget {
           height: safeHeight,
           fit: fit,
           alignment: alignment,
-          memCacheWidth: memCacheWidth,
-          memCacheHeight: memCacheHeight,
+          memCacheWidth: cacheWidth,
+          memCacheHeight: cacheHeight,
           maxWidthDiskCache: maxWidthDiskCache,
-          fadeInDuration: fadeInDuration ?? const Duration(milliseconds: 220),
-          fadeOutDuration: fadeOutDuration,
-          placeholderFadeInDuration: placeholderFadeInDuration,
+          fadeInDuration: isHero
+              ? Duration.zero
+              : fadeInDuration ?? const Duration(milliseconds: 220),
+          fadeOutDuration: isHero ? Duration.zero : fadeOutDuration,
+          placeholderFadeInDuration: isHero
+              ? Duration.zero
+              : placeholderFadeInDuration,
           filterQuality: filterQuality,
           imageBuilder: imageBuilder,
           progressIndicatorBuilder: progressIndicatorBuilder,
@@ -197,12 +216,17 @@ class SmartImage extends StatelessWidget {
         bytes,
         width: safeWidth,
         height: safeHeight,
-        cacheWidth: memCacheWidth ??
-            (safeWidth != null ? (safeWidth * dpr).round().clamp(1, 4096).toInt() : null),
-        cacheHeight: preserveAspectRatio
+        cacheWidth:
+            cacheWidth ??
+            (safeWidth != null
+                ? (safeWidth * dpr).round().clamp(1, 4096).toInt()
+                : null),
+        cacheHeight: preserveAspectRatio || isHero
             ? null
-            : memCacheHeight ??
-                (safeHeight != null ? (safeHeight * dpr).round().clamp(1, 4096).toInt() : null),
+            : cacheHeight ??
+                  (safeHeight != null
+                      ? (safeHeight * dpr).round().clamp(1, 4096).toInt()
+                      : null),
         fit: fit,
         alignment: alignment,
         gaplessPlayback: true,

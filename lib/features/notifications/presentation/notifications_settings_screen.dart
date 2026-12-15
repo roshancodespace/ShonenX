@@ -256,9 +256,14 @@ class _SubscriptionsTab extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           AppChip(
-                            label: sub.mode == SubscriptionMode.entireSeason
-                                ? l10n.notificationsFollowingSeason
-                                : l10n.notificationsFollowingNextEp,
+                            label: switch (sub.mode) {
+                              SubscriptionMode.entireSeason =>
+                                l10n.notificationsFollowingSeason,
+                              SubscriptionMode.targetEpisode =>
+                                'Specific release',
+                              SubscriptionMode.nextOnly =>
+                                l10n.notificationsFollowingNextEp,
+                            },
                             showBorder: false,
                           ),
                         ],
@@ -266,8 +271,18 @@ class _SubscriptionsTab extends ConsumerWidget {
                     ),
                     Switch.adaptive(
                       value: sub.isEnabled,
-                      onChanged: (val) =>
-                          provider.saveSubscription(sub..isEnabled = val),
+                      onChanged: (enabled) async {
+                        final saved = await provider.setEnabled(sub, enabled);
+                        if (!saved && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'No upcoming release is available for this reminder.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
                     ),
                     AppIconButton(
                       icon: Icon(

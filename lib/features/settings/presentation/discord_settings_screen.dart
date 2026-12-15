@@ -8,7 +8,7 @@ import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_previe
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -27,7 +27,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
     final detailsController = TextEditingController(text: settings.idleDetails);
     final l10n = context.l10n;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: l10n.discordEditIdleTitle,
       titleIcon: Icons.edit_note_rounded,

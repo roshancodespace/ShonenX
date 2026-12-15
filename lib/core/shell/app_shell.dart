@@ -11,6 +11,7 @@ import 'package:shonenx/core/shell/shell_modules.dart';
 import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
 import 'package:shonenx/core/utils/responsive.dart';
+import 'package:shonenx/features/player/presentation/widgets/in_app_pip_host.dart';
 import 'package:shonenx/features/tv_mode/presentation/tv_shell.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -88,12 +89,27 @@ class _AppShellState extends ConsumerState<AppShell>
         }
         SystemNavigator.pop();
       },
-      child: ShellFrame(
-        activeIndex: index,
-        onDestinationTap: (i) =>
-            widget.navigationShell.goBranch(i, initialLocation: i == index),
-        child: widget.navigationShell,
+      child: widget.navigationShell,
+    );
+  }
+}
+
+class ShellBranchPage extends StatelessWidget {
+  const ShellBranchPage({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigation = StatefulNavigationShell.of(context);
+    return ShellFrame(
+      activeIndex: index,
+      onDestinationTap: (destination) => navigation.goBranch(
+        destination,
+        initialLocation: destination == index,
       ),
+      child: child,
     );
   }
 }
@@ -259,54 +275,75 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   navOrder: shellPrefs.navOrder,
                 ),
           );
-          if (layoutMode == ShellLayoutMode.floating ||
-              layoutMode == ShellLayoutMode.hug) {
-            return _BarSizeReporter(
-              onSizeChanged: (s) => _updateBarSize(edge, s),
-              child: bar,
-            );
-          }
-          return bar;
-        }
-
-        if (navState.customBar != null) {
-          return AppScaffold(
-            extendBody: true,
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                widget.child,
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: navState.customBar!,
-                  ),
-                ),
-              ],
-            ),
+          return _BarSizeReporter(
+            key: ValueKey(edge),
+            onSizeChanged: (size) => _updateBarSize(edge, size),
+            child: bar,
           );
         }
 
-        return switch (layoutMode) {
-          ShellLayoutMode.docked => _buildDocked(
-            shellTheme,
-            activeBars,
-            barFor,
-          ),
-          ShellLayoutMode.hug => _buildHug(
-            context,
-            shellPrefs,
-            shellTheme,
-            activeBars,
-            barFor,
-          ),
-          ShellLayoutMode.floating => _buildFloating(
-            screenWidth,
-            shellTheme,
-            activeBars,
-            barFor,
-          ),
-        };
+        final customBar = navState.customBar;
+        final frame = customBar != null
+            ? AppScaffold(
+                extendBody: true,
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    widget.child,
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: _BarSizeReporter(
+                        onSizeChanged: (size) =>
+                            _updateBarSize(ShellEdge.bottom, size),
+                        child: SafeArea(child: customBar),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : switch (layoutMode) {
+                ShellLayoutMode.docked => _buildDocked(
+                  shellTheme,
+                  activeBars,
+                  barFor,
+                ),
+                ShellLayoutMode.hug => _buildHug(
+                  context,
+                  shellPrefs,
+                  shellTheme,
+                  activeBars,
+                  barFor,
+                ),
+                ShellLayoutMode.floating => _buildFloating(
+                  screenWidth,
+                  shellTheme,
+                  activeBars,
+                  barFor,
+                ),
+              };
+        if (widget.previewMode) return frame;
+        final hugInset = layoutMode == ShellLayoutMode.hug ? 6.0 : 0.0;
+
+        return InAppPipBounds(
+          active: TickerMode.of(context),
+          insets: customBar != null
+              ? EdgeInsets.only(bottom: _measuredBottomHeight ?? 0)
+              : EdgeInsets.fromLTRB(
+                  activeBars.containsKey(ShellEdge.left)
+                      ? (_measuredLeftWidth ?? 0) + hugInset
+                      : 0,
+                  activeBars.containsKey(ShellEdge.top)
+                      ? (_measuredTopHeight ?? 0) + hugInset
+                      : 0,
+                  activeBars.containsKey(ShellEdge.right)
+                      ? (_measuredRightWidth ?? 0) + hugInset
+                      : 0,
+                  activeBars.containsKey(ShellEdge.bottom)
+                      ? (_measuredBottomHeight ?? 0) + hugInset
+                      : 0,
+                ),
+          child: frame,
+        );
       },
     );
   }
@@ -535,7 +572,11 @@ class _BarSizeReporter extends StatefulWidget {
   final ValueChanged<Size> onSizeChanged;
   final Widget child;
 
-  const _BarSizeReporter({required this.onSizeChanged, required this.child});
+  const _BarSizeReporter({
+    super.key,
+    required this.onSizeChanged,
+    required this.child,
+  });
 
   @override
   State<_BarSizeReporter> createState() => _BarSizeReporterState();
@@ -572,7 +613,14 @@ class _BarSizeReporterState extends State<_BarSizeReporter> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _scheduleMeasure();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(child: widget.child),
+      );
 }
 
 class _HugFramePainter extends CustomPainter {

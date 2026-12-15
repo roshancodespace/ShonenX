@@ -4,15 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
+import 'package:shonenx/shared/widgets/static_noise_overlay.dart';
 
-class AppBottomSheet extends ConsumerWidget {
+class AppSheet extends ConsumerWidget {
   final String title;
   final String? subtitle;
   final Widget child;
   final Widget? footer;
-  final EdgeInsetsGeometry headerPadding;
-  final EdgeInsetsGeometry contentPadding;
-  final EdgeInsetsGeometry footerPadding;
+  final EdgeInsetsGeometry? headerPadding;
+  final EdgeInsetsGeometry? contentPadding;
+  final EdgeInsetsGeometry? footerPadding;
   final List<Widget>? actions;
   final List<AppActionItem>? actionItems;
   final IconData? titleIcon;
@@ -32,15 +33,15 @@ class AppBottomSheet extends ConsumerWidget {
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? margin;
 
-  const AppBottomSheet({
+  const AppSheet({
     super.key,
     required this.title,
     this.subtitle,
     required this.child,
     this.footer,
-    this.headerPadding = const EdgeInsets.symmetric(horizontal: 16),
-    this.contentPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    this.footerPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    this.headerPadding,
+    this.contentPadding,
+    this.footerPadding,
     this.actions,
     this.actionItems,
     this.titleIcon,
@@ -93,6 +94,8 @@ class AppBottomSheet extends ConsumerWidget {
     bool useSafeArea = true,
     bool isFloating = false,
     bool adaptiveFloating = false,
+    bool useSidePanel = true,
+    bool blurBackdrop = false,
     bool? showDragHandle,
     bool showCloseButton = true,
     VoidCallback? onClose,
@@ -107,17 +110,145 @@ class AppBottomSheet extends ConsumerWidget {
     BoxBorder? border,
     BorderRadius? borderRadius,
     EdgeInsetsGeometry? margin,
-    EdgeInsetsGeometry headerPadding = const EdgeInsets.symmetric(
-      horizontal: 16,
-    ),
-    EdgeInsetsGeometry contentPadding = const EdgeInsets.fromLTRB(
-      16,
-      0,
-      16,
-      16,
-    ),
-    EdgeInsetsGeometry footerPadding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    EdgeInsetsGeometry? headerPadding,
+    EdgeInsetsGeometry? contentPadding,
+    EdgeInsetsGeometry? footerPadding,
   }) {
+    return showContent<T>(
+      context: context,
+      isScrollControlled: isScrollControlled,
+      useRootNavigator: useRootNavigator,
+      enableDrag: enableDrag,
+      isDismissible: isDismissible,
+      useSafeArea: useSafeArea,
+      useSidePanel: useSidePanel && !isFloating && !adaptiveFloating,
+      blurBackdrop: blurBackdrop,
+      barrierColor: barrierColor,
+      enableTilt: enableTilt,
+      maxWidth: maxWidth,
+      maxHeightFactor: maxHeightFactor,
+      builder: (_) => AppSheet(
+        title: title,
+        subtitle: subtitle,
+        titleIcon: titleIcon,
+        titleStyle: titleStyle,
+        subtitleStyle: subtitleStyle,
+        actions: actions,
+        actionItems: actionItems,
+        footer: footer,
+        headerPadding: headerPadding,
+        contentPadding: contentPadding,
+        footerPadding: footerPadding,
+        isFloating: isFloating,
+        adaptiveFloating: adaptiveFloating,
+        showDragHandle: showDragHandle,
+        showCloseButton: showCloseButton,
+        onClose: onClose,
+        closeTooltip: closeTooltip,
+        enableTilt: enableTilt,
+        backgroundColor: backgroundColor,
+        dragHandleColor: dragHandleColor,
+        blurSigma: blurSigma,
+        border: border,
+        borderRadius: borderRadius,
+        margin: margin,
+        child: child,
+      ),
+    );
+  }
+
+  /// Presents shared sheet content at the bottom or along the trailing edge.
+  static Future<T?> showContent<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+    bool isScrollControlled = true,
+    bool useRootNavigator = true,
+    bool enableDrag = true,
+    bool isDismissible = true,
+    bool useSafeArea = true,
+    bool useSidePanel = true,
+    bool blurBackdrop = false,
+    Color? barrierColor,
+    bool? enableTilt,
+    double maxWidth = 750,
+    double maxHeightFactor = 0.88,
+  }) {
+    final size = MediaQuery.sizeOf(context);
+    final maxHeight = size.height * maxHeightFactor.clamp(0.25, 0.96);
+
+    final isLandscapePhoneLayout =
+        size.width >= 600 && size.width > size.height;
+    if (useSidePanel && (size.width >= 840 || isLandscapePhoneLayout)) {
+      final panelWidth = maxWidth.clamp(0.0, 416.0);
+      final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+      final themes = InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      );
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+      return navigator.push(
+        RawDialogRoute<T>(
+          barrierDismissible: isDismissible,
+          barrierLabel: MaterialLocalizations.of(
+            context,
+          ).modalBarrierDismissLabel,
+          barrierColor:
+              barrierColor ??
+              Theme.of(context).bottomSheetTheme.modalBarrierColor ??
+              Colors.black.withValues(alpha: 0.24),
+          barrierBuilder: (_, details, barrier) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (blurBackdrop)
+                _SidePanelBackdropBlur(
+                  animation: details.animation,
+                  panelWidth: panelWidth,
+                ),
+              barrier,
+              IgnorePointer(
+                child: FadeTransition(
+                  opacity: details.animation,
+                  child: const StaticNoiseOverlay(
+                    color: Colors.white,
+                    opacity: 0.09,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          transitionDuration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+          pageBuilder: (_, _, _) {
+            final panel = Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: SizedBox(
+                width: panelWidth,
+                height: double.infinity,
+                child: _SidePanel(child: Builder(builder: builder)),
+              ),
+            );
+            return themes.wrap(useSafeArea ? SafeArea(child: panel) : panel);
+          },
+          transitionBuilder: (context, animation, _, child) {
+            if (reduceMotion) return child;
+            return SlideTransition(
+              textDirection: Directionality.of(context),
+              position: animation.drive(
+                Tween(
+                  begin: Offset(panelWidth / size.width, 0),
+                  end: Offset.zero,
+                ).chain(CurveTween(curve: Curves.easeOutCubic)),
+              ),
+              child: child,
+            );
+          },
+        ),
+      );
+    }
+
     AnimationStyle effectiveAnimationStyle;
     if (MediaQuery.disableAnimationsOf(context)) {
       effectiveAnimationStyle = AnimationStyle.noAnimation;
@@ -136,8 +267,6 @@ class AppBottomSheet extends ConsumerWidget {
       }
     }
 
-    final screenHeight = MediaQuery.sizeOf(context).height;
-
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: isScrollControlled,
@@ -147,40 +276,10 @@ class AppBottomSheet extends ConsumerWidget {
       useSafeArea: useSafeArea,
       barrierColor: barrierColor,
       backgroundColor: Colors.transparent,
-      constraints: BoxConstraints(
-        maxWidth: maxWidth,
-        maxHeight: screenHeight * maxHeightFactor.clamp(0.25, 0.96),
-      ),
+      showDragHandle: false,
+      constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
       sheetAnimationStyle: effectiveAnimationStyle,
-      builder: (_) {
-        return AppBottomSheet(
-          title: title,
-          subtitle: subtitle,
-          titleIcon: titleIcon,
-          titleStyle: titleStyle,
-          subtitleStyle: subtitleStyle,
-          actions: actions,
-          actionItems: actionItems,
-          footer: footer,
-          headerPadding: headerPadding,
-          contentPadding: contentPadding,
-          footerPadding: footerPadding,
-          isFloating: isFloating,
-          adaptiveFloating: adaptiveFloating,
-          showDragHandle: showDragHandle,
-          showCloseButton: showCloseButton,
-          onClose: onClose,
-          closeTooltip: closeTooltip,
-          enableTilt: enableTilt,
-          backgroundColor: backgroundColor,
-          dragHandleColor: dragHandleColor,
-          blurSigma: blurSigma,
-          border: border,
-          borderRadius: borderRadius,
-          margin: margin,
-          child: child,
-        );
-      },
+      builder: builder,
     );
   }
 
@@ -208,18 +307,13 @@ class AppBottomSheet extends ConsumerWidget {
     bool useSafeArea = true,
     bool isFloating = false,
     bool adaptiveFloating = false,
+    bool useSidePanel = true,
+    bool blurBackdrop = false,
     bool showCloseButton = true,
     double maxWidth = 750,
     double maxHeightFactor = 0.88,
-    EdgeInsetsGeometry headerPadding = const EdgeInsets.symmetric(
-      horizontal: 16,
-    ),
-    EdgeInsetsGeometry contentPadding = const EdgeInsets.fromLTRB(
-      16,
-      0,
-      16,
-      16,
-    ),
+    EdgeInsetsGeometry? headerPadding,
+    EdgeInsetsGeometry? contentPadding,
   }) {
     return show<T>(
       context: context,
@@ -235,6 +329,8 @@ class AppBottomSheet extends ConsumerWidget {
       useSafeArea: useSafeArea,
       isFloating: isFloating,
       adaptiveFloating: adaptiveFloating,
+      useSidePanel: useSidePanel,
+      blurBackdrop: blurBackdrop,
       showCloseButton: showCloseButton,
       maxWidth: maxWidth,
       maxHeightFactor: maxHeightFactor,
@@ -259,10 +355,12 @@ class AppBottomSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final size = MediaQuery.sizeOf(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isSidePanel =
+        context.dependOnInheritedWidgetOfExactType<_SidePanel>() != null;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasTilt =
+        !isSidePanel &&
         !reduceMotion &&
         (enableTilt ??
                 ref.watch(uiPrefsProvider.select((p) => p.sheetPhysics))) ==
@@ -272,15 +370,21 @@ class AppBottomSheet extends ConsumerWidget {
         SettingsStyle.expressive;
 
     final effectiveFloating =
-        isFloating || (adaptiveFloating && size.width >= 600);
+        isFloating ||
+        (adaptiveFloating && MediaQuery.sizeOf(context).width >= 600);
     final roundness = isExpressive
         ? GlobalUI.uiRoundness.clamp(24.0, 28.0)
         : GlobalUI.uiRoundness.clamp(12.0, 20.0);
 
-    final effectiveShowDragHandle = showDragHandle ?? !effectiveFloating;
+    final effectiveShowDragHandle =
+        !isSidePanel && (showDragHandle ?? !effectiveFloating);
     final effectiveBorderRadius =
         borderRadius ??
-        (effectiveFloating
+        (isSidePanel
+            ? const BorderRadiusDirectional.horizontal(
+                start: Radius.circular(16),
+              ).resolve(Directionality.of(context))
+            : effectiveFloating
             ? BorderRadius.circular(roundness)
             : BorderRadius.vertical(top: Radius.circular(roundness)));
 
@@ -288,7 +392,7 @@ class AppBottomSheet extends ConsumerWidget {
         backgroundColor ??
         (effectiveFloating
             ? cs.surfaceContainerHigh.withValues(alpha: 0.92)
-            : (isExpressive ? cs.surfaceContainerLow : cs.surfaceContainer));
+            : theme.bottomSheetTheme.backgroundColor ?? cs.surfaceContainerLow);
 
     final effectiveMargin =
         margin ??
@@ -296,20 +400,20 @@ class AppBottomSheet extends ConsumerWidget {
             ? const EdgeInsets.fromLTRB(16, 0, 16, 16)
             : EdgeInsets.zero);
 
-    final effectiveBorder =
-        border ??
-        (effectiveFloating
-            ? Border.all(color: cs.outlineVariant.withValues(alpha: 0.35))
-            : null);
-
-    final effectiveBlur = blurSigma ?? (effectiveFloating ? 20.0 : null);
-
-    final resolvedHeaderPadding = effectiveShowDragHandle
-        ? headerPadding
-        : () {
-            final resolved = headerPadding.resolve(Directionality.of(context));
-            return resolved.copyWith(top: resolved.top + 14);
-          }();
+    final surfaceBlur = blurSigma;
+    final horizontalPadding = isSidePanel ? 20.0 : 16.0;
+    final bodyInsets = EdgeInsets.fromLTRB(
+      horizontalPadding,
+      0,
+      horizontalPadding,
+      16,
+    );
+    final headerInsets =
+        (headerPadding ?? EdgeInsets.symmetric(horizontal: horizontalPadding))
+            .resolve(Directionality.of(context));
+    final resolvedHeaderPadding = headerInsets.copyWith(
+      top: headerInsets.top + (effectiveShowDragHandle ? 0 : 16),
+    );
 
     final innerContent = Column(
       mainAxisSize: MainAxisSize.min,
@@ -318,13 +422,14 @@ class AppBottomSheet extends ConsumerWidget {
         if (effectiveShowDragHandle)
           Center(
             child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 4),
+              margin: const EdgeInsets.only(top: 10, bottom: 10),
               height: 4,
-              width: isExpressive ? 38 : 32,
+              width: 32,
               decoration: BoxDecoration(
                 color:
                     dragHandleColor ??
-                    cs.onSurfaceVariant.withValues(alpha: 0.38),
+                    theme.bottomSheetTheme.dragHandleColor ??
+                    cs.onSurfaceVariant.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -335,20 +440,8 @@ class AppBottomSheet extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (titleIcon != null) ...[
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(isExpressive ? 12 : 10),
-                  ),
-                  child: Icon(
-                    titleIcon,
-                    color: cs.onPrimaryContainer,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
+                Icon(titleIcon, color: cs.primary, size: 22),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 child: Column(
@@ -362,11 +455,10 @@ class AppBottomSheet extends ConsumerWidget {
                         style:
                             titleStyle ??
                             theme.textTheme.titleLarge?.copyWith(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
                             ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -376,10 +468,10 @@ class AppBottomSheet extends ConsumerWidget {
                         subtitle!,
                         style:
                             subtitleStyle ??
-                            theme.textTheme.bodySmall?.copyWith(
+                            theme.textTheme.bodyMedium?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -395,7 +487,7 @@ class AppBottomSheet extends ConsumerWidget {
                 const SizedBox(width: 8),
                 AppActionButtonGroup(
                   variant: AppActionGroupVariant.surface,
-                  height: 36,
+                  height: 44,
                   iconSize: 18,
                   items: [
                     ...?actionItems,
@@ -418,9 +510,11 @@ class AppBottomSheet extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         Flexible(
-          child: Padding(padding: contentPadding, child: child),
+          fit: isSidePanel ? FlexFit.tight : FlexFit.loose,
+          child: Padding(padding: contentPadding ?? bodyInsets, child: child),
         ),
-        if (footer != null) Padding(padding: footerPadding, child: footer!),
+        if (footer != null)
+          Padding(padding: footerPadding ?? bodyInsets, child: footer!),
       ],
     );
 
@@ -438,19 +532,27 @@ class AppBottomSheet extends ConsumerWidget {
       decoration: BoxDecoration(
         color: effectiveBackgroundColor,
         borderRadius: effectiveBorderRadius,
-        border: effectiveBorder,
+        border: border,
       ),
-      child: Material(type: MaterialType.transparency, child: innerContent),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: effectiveBorderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          bottom: !effectiveFloating && bottomInset == 0,
+          child: innerContent,
+        ),
+      ),
     );
-    if (effectiveBlur != null && effectiveBlur > 0) {
+    if (surfaceBlur != null && surfaceBlur > 0) {
       surface = RepaintBoundary(
         child: ClipRRect(
           borderRadius: effectiveBorderRadius,
           child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: effectiveBlur,
-              sigmaY: effectiveBlur,
-            ),
+            filter: ImageFilter.blur(sigmaX: surfaceBlur, sigmaY: surfaceBlur),
             child: surface,
           ),
         ),
@@ -494,11 +596,71 @@ class AppBottomSheet extends ConsumerWidget {
       curve: Curves.easeOutCubic,
       child: SafeArea(
         top: false,
-        bottom: bottomInset == 0,
+        bottom: effectiveFloating && bottomInset == 0,
         child: sheetContent,
       ),
     );
   }
+}
+
+class _SidePanelBackdropBlur extends StatelessWidget {
+  const _SidePanelBackdropBlur({
+    required this.animation,
+    required this.panelWidth,
+  });
+
+  final Animation<double> animation;
+  final double panelWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    const bandCount = 16;
+    const maxSigma = 5.0;
+
+    return LayoutBuilder(
+      builder: (_, constraints) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final progress = Curves.easeOutCubic.transform(animation.value);
+          if (progress == 0) return const SizedBox.shrink();
+
+          final coveredWidth =
+              panelWidth.clamp(0.0, constraints.maxWidth) * progress;
+          final exposedWidth = constraints.maxWidth - coveredWidth;
+          final blurWidth = (exposedWidth * 0.75).clamp(0.0, 440.0);
+
+          // Clip each blur pass to one band so neighboring strengths do not stack.
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              for (var band = 0; band < bandCount; band++)
+                SizedBox(
+                  width: blurWidth / bandCount,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: maxSigma * progress * (band + 0.5) / bandCount,
+                        sigmaY: maxSigma * progress * (band + 0.5) / bandCount,
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              SizedBox(width: coveredWidth),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SidePanel extends InheritedWidget {
+  const _SidePanel({required super.child});
+
+  @override
+  bool updateShouldNotify(_SidePanel oldWidget) => false;
 }
 
 class _SelectorBody<T> extends StatefulWidget {

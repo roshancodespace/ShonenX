@@ -80,7 +80,6 @@ dependencies:
   material_3_expressive: ^1.2.3
   flex_color_picker: ^4.0.0
   liquid_glass_easy: ^5.2.0
-  floating: ^6.0.0
   draggable_panel: ^5.0.0
 
 dependency_overrides:

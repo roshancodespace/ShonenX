@@ -16,7 +16,8 @@ import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -67,6 +68,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   List<MediaType> _supportedMediaTypes = [];
   bool _isLoadingMore = false;
   bool _browseAll = false;
+  bool _isListLayout = false;
   bool? _wasBranchActive;
 
   Map<String, List<String>> _cloneFilters(Map<String, List<String>> src) => {
@@ -351,7 +353,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   void _openAdvancedSearch() {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Filters & Search',
       titleIcon: Icons.tune_rounded,
@@ -496,6 +498,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     }
 
     final showBack = canPop || _hasLocalChanges;
+    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
+    final hPad = isWideScreen ? 28.0 : 16.0;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return PopScope(
       canPop: canPop && !_hasLocalChanges,
@@ -509,11 +515,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                16,
+                hPad,
                 ShellFloatingInsets.of(context).top > 0
                     ? ShellFloatingInsets.of(context).top + 10
                     : 16,
-                16,
+                hPad,
                 8,
               ),
               child: AppSearchBar(
@@ -597,24 +603,66 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         _clearAllFilters();
                       },
                     )
-                  : DiscoverResultsGrid(
-                      items: searchState?.value?.items ?? const [],
-                      hasNextPage: searchState?.value?.hasNextPage ?? false,
-                      isLoading: searchState?.isLoading ?? false,
-                      isLoadingMore: _isLoadingMore,
-                      error: searchState != null && searchState.hasError
-                          ? searchState.error
-                          : null,
-                      query: _query,
-                      hasActiveFilters: _hasActiveFilters,
-                      scrollController: _scrollController,
-                      onRetry: () {
-                        ref.invalidate(searchProvider(searchArgs));
-                      },
-                      onResetAll: () {
-                        _clearSearch();
-                        _clearAllFilters();
-                      },
+                  : Column(
+                      children: [
+                        if ((searchState?.value?.items ?? const []).isNotEmpty)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 6),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${searchState!.value!.items.length}${searchState.value!.hasNextPage ? '+' : ''} results',
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                AppActionButtonGroup(
+                                  height: 32,
+                                  outlined: false,
+                                  items: [
+                                    AppActionItem(
+                                      icon: Icons.grid_view_rounded,
+                                      activeIcon: Icons.view_agenda_rounded,
+                                      isActive: _isListLayout,
+                                      tooltip: _isListLayout
+                                          ? 'Grid View'
+                                          : 'List View',
+                                      onTap: () => setState(
+                                        () => _isListLayout = !_isListLayout,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        Expanded(
+                          child: DiscoverResultsGrid(
+                            items: searchState?.value?.items ?? const [],
+                            hasNextPage:
+                                searchState?.value?.hasNextPage ?? false,
+                            isLoading: searchState?.isLoading ?? false,
+                            isLoadingMore: _isLoadingMore,
+                            error: searchState != null && searchState.hasError
+                                ? searchState.error
+                                : null,
+                            query: _query,
+                            hasActiveFilters: _hasActiveFilters,
+                            scrollController: _scrollController,
+                            isListLayout: _isListLayout,
+                            onRetry: () {
+                              ref.invalidate(searchProvider(searchArgs));
+                            },
+                            onResetAll: () {
+                              _clearSearch();
+                              _clearAllFilters();
+                            },
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ],

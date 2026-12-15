@@ -8,7 +8,7 @@ import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/features/tracking/providers/tracker_link_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -101,7 +101,7 @@ class _LinkTrackerSheetState extends ConsumerState<LinkTrackerSheet> {
   Widget build(BuildContext context) {
     ref.watch(contentPrefsProvider);
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Link to ${widget.tracker.type.displayName}',
       child: Column(
         mainAxisSize: MainAxisSize.min,

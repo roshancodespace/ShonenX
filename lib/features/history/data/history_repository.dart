@@ -7,11 +7,28 @@ class HistoryRepository {
 
   HistoryRepository(this._isar);
 
-  Future<void> saveProgress(HistoryEntry entry) async {
+  Future<void> saveProgress(
+    HistoryEntry entry, {
+    String? fallbackThumbnail,
+  }) async {
     // Only save progress if significant (e.g. for anime > 5s, for manga it's fine)
     if (entry.mediaType == MediaType.ANIME.id && entry.progress < 5000) return;
 
     await _isar.writeTxn(() async {
+      if (entry.thumbnailUrl?.trim().isNotEmpty != true) {
+        final previous = await _isar.historyEntrys.getByMediaIdItemNumber(
+          entry.mediaId,
+          entry.itemNumber,
+        );
+        final previousThumbnail =
+            previous?.mediaType == entry.mediaType &&
+                previous?.season == entry.season
+            ? previous?.thumbnailUrl
+            : null;
+        entry.thumbnailUrl = previousThumbnail?.trim().isNotEmpty == true
+            ? previousThumbnail
+            : fallbackThumbnail;
+      }
       await _isar.historyEntrys.put(entry);
     });
   }

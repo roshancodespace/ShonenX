@@ -25,7 +25,7 @@ import 'package:shonenx/features/player/utils/player_orientation.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 // Main video player screen.
@@ -38,8 +38,8 @@ class PlayerScreen extends ConsumerStatefulWidget {
   ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends ConsumerState<PlayerScreen>
-    with WidgetsBindingObserver {
+class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+  late final PlayerController _controller;
   final ScreenshotController _screenshotController = ScreenshotController();
 
   final _controlsVisible = ValueNotifier(false);
@@ -65,16 +65,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _controller = ref.read(playerControllerProvider.notifier);
     _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _initSystemUI();
     _initDesktopWindowState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref
-          .read(playerControllerProvider.notifier)
-          .initialize(widget.mode, screenshotController: _screenshotController);
+      _controller.initialize(
+        widget.mode,
+        screenshotController: _screenshotController,
+      );
       _showControlsTemporarily();
       if (ref.read(playerPrefsProvider).showShortcutsSheetOnStart && mounted) {
         KeyboardShortcutsSheet.show(context);
@@ -99,8 +100,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.setPlayerVisible(
+        this,
+        !_isExiting && route?.isCurrent == true,
+      );
+    });
+  }
+
+  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _controller.setPlayerVisible(this, false);
     _controlsTimer?.cancel();
     _controlsVisible.dispose();
     _tapSequenceActive.dispose();
@@ -118,23 +132,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } catch (_) {}
 
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    final controller = ref.read(playerControllerProvider.notifier);
-    switch (state) {
-      case AppLifecycleState.inactive:
-        controller.onAppBackgrounded(isInactive: true);
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-        controller.onAppBackgrounded();
-      case AppLifecycleState.resumed:
-        controller.onAppForegrounded();
-      case AppLifecycleState.detached:
-        break;
-    }
   }
 
   void _disposeSystemUI() {
@@ -313,7 +310,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final media = (widget.mode as PlayerModeOnline).media;
     final activeEpisode = ref.read(playerControllerProvider).activeEpisode;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title:
           'Episode ${activeEpisode != null ? (activeEpisode.number % 1 == 0 ? activeEpisode.number.toInt() : activeEpisode.number) : 1} Discussion',
@@ -331,19 +328,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   bool _isExiting = false;
 
-  Future<void> _handlePop(
-    bool didPop,
-    VideoEngine engine,
-    PlayerController controller,
-  ) async {
+  Future<void> _handlePop(bool didPop, PlayerController controller) async {
     if (_lockControls) {
       _unlockScreen();
       return;
     }
     if (didPop || _isExiting) return;
     _isExiting = true;
+    controller.setPlayerVisible(this, false);
     try {
-      await controller.handleExitWithPip(context);
+      await controller.handleExitWithPip();
     } finally {
       if (mounted) context.pop();
     }
@@ -418,7 +412,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     ref.listen(playerControllerProvider.select((s) => s.error), (prev, next) {
       if (next != null && next != prev && mounted) {
-        AppBottomSheet.show(
+        AppSheet.show(
           context: context,
           title: 'Playback Error',
           child: Column(
@@ -512,8 +506,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) =>
-          _handlePop(didPop, engine, controller),
+      onPopInvokedWithResult: (didPop, _) => _handlePop(didPop, controller),
       child: Scaffold(
         backgroundColor: Colors.black,
         body: PlayerKeyboardListener(
@@ -529,7 +522,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             } else if (_isFullScreen) {
               _toggleFullScreen();
             } else {
-              _handlePop(false, engine, controller);
+              _handlePop(false, controller);
             }
           },
           child: ValueListenableBuilder<bool>(
@@ -612,8 +605,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     mode: widget.mode,
                                     mediaTitle: _mediaTitle,
                                     isFullScreen: _isFullScreen,
-                                    onBack: () =>
-                                        _handlePop(false, engine, controller),
+                                    onBack: () => _handlePop(false, controller),
                                     onComments: _showCommentsSheet,
                                     onEnterPip:
                                         pipBehavior != PipBehavior.disabled
@@ -626,6 +618,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                             if (enteredInApp &&
                                                 context.mounted) {
                                               _isExiting = true;
+                                              controller.setPlayerVisible(
+                                                this,
+                                                false,
+                                              );
                                               context.pop();
                                             }
                                           }

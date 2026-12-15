@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -22,6 +21,7 @@ import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/player_playback_lifecycle.dart';
 import 'package:shonenx/features/player/providers/progress_tracker.dart';
 import 'package:shonenx/features/player/providers/selection_resolver.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
@@ -147,6 +147,7 @@ class PlayerController extends Notifier<PlayerState> {
   late final ProgressTracker _progressTracker;
 
   late VideoEngine _engine;
+  late PlayerPlaybackLifecycle _playbackLifecycle;
   VideoEngine get engine => _engine;
 
   final Set<SkipType> _alreadyAutoSkipped = {};
@@ -200,8 +201,7 @@ class PlayerController extends Notifier<PlayerState> {
           _ => null,
         },
         engine: _engine,
-        canCapture:
-            !state.isLoading && !_engine.isInSystemPip && !_engine.isInAppPip,
+        canCapture: !state.isLoading && _playbackLifecycle.canCaptureFrame,
       ),
     );
 
@@ -229,6 +229,15 @@ class PlayerController extends Notifier<PlayerState> {
       });
     }
 
+    _playbackLifecycle = PlayerPlaybackLifecycle(
+      engine: _engine,
+      prefs: prefs,
+      flushProgress: () => _progressTracker.flushProgress(skipCapture: true),
+    );
+    ref.listen(playerPrefsProvider, (_, next) {
+      _playbackLifecycle.updatePrefs(next);
+    });
+
     final addonService = ref.read(addonServiceProvider);
     final streamServer = ref.read(streamServerProvider);
 
@@ -237,7 +246,7 @@ class PlayerController extends Notifier<PlayerState> {
       _episodesSub?.close();
       _episodesSub = null;
       _skipSubscription?.close();
-      unawaited(WakelockPlus.disable().catchError((_) {}));
+      _playbackLifecycle.dispose();
       _endingSkipCooldownTimer?.cancel();
       _progressTracker.cancel();
       unawaited(_engine.dispose());
@@ -254,11 +263,6 @@ class PlayerController extends Notifier<PlayerState> {
       }
     });
 
-    unawaited(_syncPipBehavior(prefs.pipBehavior));
-    ref.listen(playerPrefsProvider.select((s) => s.pipBehavior), (_, next) {
-      unawaited(_syncPipBehavior(next));
-    });
-
     _engine.audioTracksNotifier.addListener(() {
       if (_isDisposed) return;
       final tracks = _engine.audioTracksNotifier.value;
@@ -272,12 +276,6 @@ class PlayerController extends Notifier<PlayerState> {
 
     _engine.statusNotifier.addListener(() {
       if (_isDisposed) return;
-      final status = _engine.statusNotifier.value;
-      if (status == PlayerStatus.playing) {
-        unawaited(WakelockPlus.enable().catchError((_) {}));
-      } else {
-        unawaited(WakelockPlus.disable().catchError((_) {}));
-      }
       _updateDiscordRpc();
     });
 
@@ -1248,85 +1246,59 @@ class PlayerController extends Notifier<PlayerState> {
     );
   }
 
-  Future<void> saveExitProgress() {
+  Future<void> saveExitProgress({bool captureThumbnail = false}) {
     if (_isDisposed || state.isLoading) return Future.value();
-    return _progressTracker.flushProgress();
+    return _progressTracker.flushProgress(skipCapture: !captureThumbnail);
   }
 
-  Future<void> _syncPipBehavior(PipBehavior behavior) {
-    final autoSystemPip =
-        behavior == PipBehavior.systemOnLeave || behavior == PipBehavior.both;
-    return _engine.configurePip(autoSystemPip: autoSystemPip);
+  void setPlayerVisible(Object owner, bool visible) {
+    if (!_isDisposed) _playbackLifecycle.setPlayerVisible(owner, visible);
   }
 
-  void _showInAppPip(BuildContext context) {
+  bool _showInAppPip() {
     final mode = _activeMode;
-    if (mode == null) return;
+    if (mode == null) return false;
     _engine.enterInAppPip(
-      context,
-      onExpand: () async {
-        ref.read(routerProvider).push('/player', extra: mode);
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (!_isDisposed) _engine.hideInAppPip();
+      onExpand: () {
+        if (!_isDisposed) ref.read(routerProvider).push('/player', extra: mode);
       },
       onClose: () async {
         try {
           await _engine.pause();
-        } catch (_) {}
-        if (_isDisposed) return;
-        await saveExitProgress();
-        if (!_isDisposed) _engine.hideInAppPip();
+          await saveExitProgress(captureThumbnail: true);
+        } finally {
+          if (!_isDisposed) _engine.hideInAppPip();
+        }
       },
     );
+    return true;
   }
 
   Future<bool> enterPip(BuildContext context) async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (behavior == PipBehavior.disabled) return false;
-    if (behavior != PipBehavior.inAppOnExit) {
-      if (await _engine.enterSystemPip()) return false;
+    if (behavior == PipBehavior.disabled || state.isLoading) return false;
+    if (behavior != PipBehavior.inAppOnExit && await _engine.enterSystemPip()) {
+      return false;
     }
-    if (_isDisposed || !context.mounted) return false;
-    _showInAppPip(context);
-    return true;
+    if (_isDisposed ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    return _showInAppPip();
   }
 
-  Future<void> handleExitWithPip(BuildContext context) async {
+  Future<void> handleExitWithPip() async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) {
-      _showInAppPip(context);
+    if ((behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) &&
+        !state.isLoading &&
+        _showInAppPip()) {
       return;
     }
     try {
       await _engine.pause();
     } catch (_) {}
     await saveExitProgress();
-  }
-
-  void onAppBackgrounded({bool isInactive = false}) {
-    if (_isDisposed ||
-        _engine.isInSystemPip ||
-        _engine.isAutoSystemPipEnabled) {
-      return;
-    }
-    if (isInactive && !ref.read(playerPrefsProvider).pauseOnInactive) {
-      return;
-    }
-    if (_engine.statusNotifier.value == PlayerStatus.playing) {
-      _engine.pause();
-    }
-    unawaited(WakelockPlus.disable().catchError((_) {}));
-    unawaited(_progressTracker.flushProgress(skipCapture: true));
-  }
-
-  void onAppForegrounded() {
-    if (_isDisposed) return;
-    _engine.syncState();
-    if (_engine.statusNotifier.value == PlayerStatus.playing) {
-      unawaited(WakelockPlus.enable().catchError((_) {}));
-    } else {
-      unawaited(WakelockPlus.disable().catchError((_) {}));
-    }
   }
 
   void _updateDiscordRpc() {

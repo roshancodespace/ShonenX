@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -468,7 +468,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     final needsJvmSetup =
         selectedEngine?.requiredRuntimeId == 'jvm' && !jvmReady;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Manage Repositories',
       titleIcon: Icons.folder_copy_rounded,
       child: SingleChildScrollView(

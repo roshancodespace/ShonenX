@@ -14,7 +14,7 @@ import 'package:shonenx/features/comments/presentation/widgets/comment_composer.
 import 'package:shonenx/features/comments/presentation/widgets/comment_item.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -208,7 +208,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
     ];
     final available = allProviders.where((p) => !loggedIn.contains(p)).toList();
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Comment Accounts',
       titleIcon: Icons.account_circle_outlined,
@@ -307,7 +307,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
       text: _selectedEpisodeNumber?.toString() ?? '',
     );
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Select Episode Discussion',
       child: Column(

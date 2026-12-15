@@ -11,7 +11,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -80,7 +80,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen> {
     String imageUrl,
     bool isAnime,
   ) {
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: title,
       child: AppCardGroup(

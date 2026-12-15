@@ -22,6 +22,7 @@ import 'extension_badge.dart';
 import 'extension_icon.dart';
 import 'extension_source_helpers.dart';
 import 'install_method_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class SourceSettingsButton extends ConsumerWidget {
   final SourceInfo sourceInfo;
@@ -56,10 +57,9 @@ class SourceSettingsButton extends ConsumerWidget {
           tooltip: 'Source Settings',
           size: iconSize <= 16 ? 30 : 34,
           onPressed: () {
-            showModalBottomSheet(
+            AppSheet.showContent(
               context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
+              useRootNavigator: false,
               builder: (context) => SourceSettingsSheet(
                 source: sourceInfo,
                 schema: snapshot.data!,
@@ -171,7 +171,9 @@ class _MetadataText extends StatelessWidget {
               text: parts[i],
               style: parts[i] == highlightedPart
                   ? baseStyle.copyWith(
-                      color: cs.primary.withValues(alpha: opacity.clamp(0.7, 1.0)),
+                      color: cs.primary.withValues(
+                        alpha: opacity.clamp(0.7, 1.0),
+                      ),
                       fontWeight: FontWeight.w600,
                     )
                   : baseStyle,
@@ -207,7 +209,8 @@ class ExtensionTile extends ConsumerWidget {
         .watch(extensionsControllerProvider)
         .contains(source.id);
     final disabledIds = ref.watch(disabledSourcesProvider);
-    final isEnabled = !isInstalled || isExtensionSourceEnabled(source, disabledIds);
+    final isEnabled =
+        !isInstalled || isExtensionSourceEnabled(source, disabledIds);
     final controller = ref.read(extensionsControllerProvider.notifier);
 
     final availableList = isInstalled
@@ -282,7 +285,9 @@ class ExtensionTile extends ConsumerWidget {
                       const SizedBox(width: 6),
                       ExtensionBadge(
                         label: '18+',
-                        backgroundColor: cs.errorContainer.withValues(alpha: 0.8),
+                        backgroundColor: cs.errorContainer.withValues(
+                          alpha: 0.8,
+                        ),
                         foregroundColor: cs.onErrorContainer,
                       ),
                     ],
@@ -390,10 +395,7 @@ class ExtensionTile extends ConsumerWidget {
             isDefault: isDefault,
             onPressed: () => controller.setDefaultSource(source, type),
           ),
-          SourceSettingsButton(
-            sourceInfo: source.sourceInfo!,
-            type: type,
-          ),
+          SourceSettingsButton(sourceInfo: source.sourceInfo!, type: type),
         ],
         if (source.hasUpdate)
           Padding(

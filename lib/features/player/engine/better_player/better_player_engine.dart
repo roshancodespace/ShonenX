@@ -131,6 +131,13 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     VideoStream stream, {
     SubtitleTrack? subtitle,
     Duration? startAt,
+  }) => _initialize(stream, subtitle: subtitle, startAt: startAt);
+
+  Future<void> _initialize(
+    VideoStream stream, {
+    SubtitleTrack? subtitle,
+    Duration? startAt,
+    bool autoPlay = true,
   }) async {
     if (_disposed) return;
     _currentStream = stream;
@@ -138,9 +145,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${stream.url}');
-    _controller?.removeEventsListener(_listener);
-    _controller?.dispose(forceDispose: true);
-    _controller = null;
+    _disposeController();
     _lastFit = null;
     _controllerVersion.value++;
 
@@ -175,7 +180,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     );
 
     final config = BetterPlayerConfiguration(
-      autoPlay: true,
+      autoPlay: autoPlay,
       autoDispose: false,
       startAt: startAt,
       handleLifecycle: false,
@@ -187,8 +192,21 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
     final controller = _controller = BetterPlayerController(config);
     controller.addEventsListener(_listener);
-    await controller.setupDataSource(dataSource);
-    if (!_disposed) _controllerVersion.value++;
+    final setup = controller.setupDataSource(dataSource);
+    controller.videoPlayerController?.addListener(syncState);
+    await setup;
+    if (!_disposed && identical(_controller, controller)) {
+      syncState();
+      _controllerVersion.value++;
+    }
+  }
+
+  void _disposeController() {
+    final controller = _controller;
+    _controller = null;
+    controller?.videoPlayerController?.removeListener(syncState);
+    controller?.removeEventsListener(_listener);
+    controller?.dispose(forceDispose: true);
   }
 
   void _listener(BetterPlayerEvent event) {
@@ -199,14 +217,6 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     } else if (event.betterPlayerEventType == BetterPlayerEventType.pipStop) {
       setSystemPipState(false);
     }
-
-    final value = _controller!.videoPlayerController?.value;
-    if (value == null) return;
-
-    final buffered = value.buffered;
-    final bufferDuration = buffered.isNotEmpty
-        ? buffered.last.end
-        : Duration.zero;
 
     List<AudioTrack>? parsedAudioTracks;
     final availableTracks = _controller!.betterPlayerAsmsAudioTracks;
@@ -237,22 +247,6 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
       );
     }
 
-    positionNotifier.value = value.position;
-    durationNotifier.value = value.duration ?? Duration.zero;
-    bufferNotifier.value = bufferDuration;
-
-    if (value.hasError) {
-      statusNotifier.value = PlayerStatus.error;
-    } else if (event.betterPlayerEventType == BetterPlayerEventType.finished) {
-      statusNotifier.value = PlayerStatus.ended;
-    } else if (value.isBuffering || !value.initialized) {
-      statusNotifier.value = PlayerStatus.buffering;
-    } else if (value.isPlaying) {
-      statusNotifier.value = PlayerStatus.playing;
-    } else {
-      statusNotifier.value = PlayerStatus.paused;
-    }
-
     if (parsedAudioTracks != null &&
         !listEquals(audioTracksNotifier.value, parsedAudioTracks)) {
       audioTracksNotifier.value = parsedAudioTracks;
@@ -268,10 +262,11 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     _log.i('Refreshing BetterPlayerEngine');
 
     final currentPos = currentPosition;
-    await initialize(
+    await _initialize(
       _currentStream!,
       subtitle: _currentSubtitle,
       startAt: currentPos,
+      autoPlay: _controller?.videoPlayerController?.value.isPlaying ?? false,
     );
   }
 
@@ -302,33 +297,38 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
   @override
   Future<void> play() async {
-    statusNotifier.value = PlayerStatus.playing;
-    return _controller?.play();
+    await _controller?.play();
+    syncState();
   }
 
   @override
   Future<void> pause() async {
-    statusNotifier.value = PlayerStatus.paused;
-    return _controller?.pause();
+    final controller = _controller;
+    if (controller?.videoPlayerController == null) return;
+    await controller!.pause();
+    syncState();
   }
 
   @override
   void syncState() {
-    if (_controller == null) return;
-    final value = _controller!.videoPlayerController?.value;
+    if (_disposed) return;
+    final value = _controller?.videoPlayerController?.value;
     if (value == null) return;
-    if (value.hasError) {
-      statusNotifier.value = PlayerStatus.error;
-    } else if (value.isBuffering || !value.initialized) {
-      statusNotifier.value = PlayerStatus.buffering;
-    } else if (value.position >= (value.duration ?? Duration.zero) &&
-        (value.duration ?? Duration.zero) > Duration.zero) {
-      statusNotifier.value = PlayerStatus.ended;
-    } else if (value.isPlaying) {
-      statusNotifier.value = PlayerStatus.playing;
-    } else {
-      statusNotifier.value = PlayerStatus.paused;
-    }
+
+    positionNotifier.value = value.position;
+    final duration = value.duration ?? Duration.zero;
+    durationNotifier.value = duration;
+    bufferNotifier.value = value.buffered.lastOrNull?.end ?? Duration.zero;
+
+    statusNotifier.value = switch (value) {
+      _ when value.hasError => PlayerStatus.error,
+      _ when !value.initialized => PlayerStatus.loading,
+      _ when value.isBuffering => PlayerStatus.buffering,
+      _ when value.isPlaying => PlayerStatus.playing,
+      _ when duration > Duration.zero && value.position >= duration =>
+        PlayerStatus.ended,
+      _ => PlayerStatus.paused,
+    };
   }
 
   @override
@@ -346,9 +346,13 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   @override
   Future<void> changeQuality(VideoStream newStream) async {
     _log.i('Changing quality to URL: ${newStream.url}');
-    statusNotifier.value = PlayerStatus.loading;
-    final currentPos = _controller?.videoPlayerController?.value.position;
-    await initialize(newStream, startAt: currentPos);
+    final playback = _controller?.videoPlayerController?.value;
+    await _initialize(
+      newStream,
+      subtitle: _currentSubtitle,
+      startAt: playback?.position,
+      autoPlay: playback?.isPlaying ?? false,
+    );
   }
 
   @override
@@ -424,9 +428,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     _disposed = true;
     _log.i('Disposing engine');
     await disposePip();
-    _controller?.removeEventsListener(_listener);
-    _controller?.dispose(forceDispose: true);
-    _controller = null;
+    _disposeController();
 
     _controllerVersion.dispose();
     positionNotifier.dispose();

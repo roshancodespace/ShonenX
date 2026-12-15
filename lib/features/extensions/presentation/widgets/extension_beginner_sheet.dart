@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -13,10 +13,9 @@ class ExtensionBeginnerSheet extends ConsumerStatefulWidget {
   const ExtensionBeginnerSheet({super.key});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) => const ExtensionBeginnerSheet(),
     );
   }
@@ -44,7 +43,7 @@ class _ExtensionBeginnerSheetState
     );
     final needsJvm = selectedEngine.requiredRuntimeId == 'jvm' && !jvmReady;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Setup Walkthrough',
       titleIcon: Icons.help_outline_rounded,
       child: SingleChildScrollView(
@@ -191,10 +190,9 @@ class _ExtensionBeginnerSheetState
                     size: AppButtonSize.small,
                     onPressed: () {
                       Navigator.pop(context);
-                      showModalBottomSheet(
+                      AppSheet.showContent(
                         context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
+                        useRootNavigator: false,
                         builder: (context) =>
                             ManageReposSheet(managerId: selectedEngine.id),
                       );

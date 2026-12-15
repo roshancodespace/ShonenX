@@ -16,7 +16,7 @@ import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.d
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/features/reader/providers/reader_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/source_engine/models/chapter_page.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -366,7 +366,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final currentEp =
         ref.read(readerProvider(widget.mode)).activeEpisode ?? online.episode;
 
-    AppBottomSheet.show(
+    AppSheet.show(
       context: context,
       title: 'Chapters',
       adaptiveFloating: true,

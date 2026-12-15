@@ -28,7 +28,6 @@ class CalendarDayRow extends ConsumerWidget {
     final isWide = ref.watch(
       uiPrefsProvider.select((s) => s.isMediaCardWide(cardStyle.name)),
     );
-    final radius = GlobalUI.uiRoundness;
 
     final now = DateTime.now();
     final isToday =
@@ -41,17 +40,27 @@ class CalendarDayRow extends ConsumerWidget {
     final localeStr = Localizations.localeOf(context).toString();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20.0),
+      padding: const EdgeInsets.only(bottom: 18.0),
       child: HorizontalSection<CalendarEntry>(
         height: cardStyle.getLayout(isWideMode: isWide).height,
         titleWidget: Row(
           children: [
+            if (isToday)
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: cs.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
             Text(
               DateFormat('EEEE', localeStr).format(date),
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.2,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
                 color: isToday ? cs.primary : cs.onSurface,
               ),
             ),
@@ -61,58 +70,35 @@ class CalendarDayRow extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                color: cs.onSurfaceVariant.withValues(alpha: 0.72),
               ),
             ),
             if (isToday) ...[
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
+              Text(
+                '·  TODAY',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
                   color: cs.primary,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'TODAY',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                    color: cs.onPrimary,
-                  ),
                 ),
               ),
             ],
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-              decoration: BoxDecoration(
+            Text(
+              isLoading
+                  ? 'Loading...'
+                  : entries.isNotEmpty
+                  ? '${entries.length} ${entries.length == 1 ? 'release' : 'releases'}'
+                  : 'No releases',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: isToday
-                    ? cs.primary.withValues(alpha: 0.12)
-                    : cs.surfaceContainerHighest.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(radius * 0.4),
+                    ? cs.primary
+                    : cs.onSurfaceVariant.withValues(alpha: 0.65),
               ),
-              child: isLoading
-                  ? Text(
-                      'Loading...',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                      ),
-                    )
-                  : Text(
-                      entries.isNotEmpty
-                          ? '${entries.length} ${entries.length == 1 ? 'Release' : 'Releases'}'
-                          : 'No releases',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isToday
-                            ? cs.primary
-                            : cs.onSurfaceVariant.withValues(alpha: 0.7),
-                      ),
-                    ),
             ),
           ],
         ),
@@ -141,13 +127,34 @@ class CalendarDayRow extends ConsumerWidget {
           );
         },
         emptyWidget: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: Text(
-            'No anime releases scheduled for this day',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: cs.outlineVariant.withValues(alpha: 0.14),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'No releases scheduled',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: cs.outlineVariant.withValues(alpha: 0.14),
+                ),
+              ),
+            ],
           ),
         ),
         itemBuilder: (context, entry) {

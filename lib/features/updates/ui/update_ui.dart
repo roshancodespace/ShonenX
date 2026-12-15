@@ -11,7 +11,7 @@ import 'package:shonenx/features/updates/services/update_service.dart';
 import 'package:shonenx/features/updates/ui/android_update_widget.dart';
 import 'package:shonenx/features/updates/ui/linux_update_widget.dart';
 import 'package:shonenx/features/updates/ui/windows_update_widget.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 
 class UpdateUI {
@@ -39,7 +39,7 @@ class UpdateUI {
     VoidCallback? onDismiss,
     VoidCallback? onDownload,
   }) async {
-    await AppBottomSheet.show(
+    await AppSheet.show(
       context: context,
       title: onDismiss != null ? 'Update Available' : release.name,
       useRootNavigator: true,

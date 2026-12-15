@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/source_media_type_preferences.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
@@ -68,7 +68,7 @@ class _SourceMediaTypeGateState extends ConsumerState<SourceMediaTypeGate> {
 
   Future<void> _changeType() async {
     if (_pendingType != null) return;
-    final type = await AppBottomSheet.show<MediaType>(
+    final type = await AppSheet.show<MediaType>(
       context: context,
       title: 'Change media type',
       subtitle: widget.media.title.getPreferedTitle,

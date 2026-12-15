@@ -4,7 +4,7 @@ import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class CharactersSheet extends ConsumerStatefulWidget {
@@ -28,7 +28,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
     required String mediaTitle,
     List<MediaCharacter> initialCharacters = const [],
   }) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: 'Characters',
       titleIcon: Icons.people_alt_rounded,
@@ -46,7 +46,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
     BuildContext context,
     MediaCharacter character,
   ) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: 'Character',
       titleIcon: Icons.person_rounded,

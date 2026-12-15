@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
@@ -23,7 +23,7 @@ void showUiStylePickerSheet<T>({
 }) {
   final cs = Theme.of(context).colorScheme;
 
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: title,
     child: UiSettingsSheetLayout(

@@ -12,6 +12,7 @@ import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.d
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
@@ -184,9 +185,9 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
   }
 
   void _openManualMatch(BuildContext context, MediaArgs matchArgs) {
-    showModalBottomSheet(
+    AppSheet.showContent(
       context: context,
-      isScrollControlled: true,
+      useRootNavigator: false,
       builder: (_) => ManualMatchSheet(
         mediaTitle: widget.media!.title.getPreferedTitle,
         type: widget.media!.type,

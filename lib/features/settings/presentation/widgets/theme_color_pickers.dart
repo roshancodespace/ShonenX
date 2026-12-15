@@ -6,7 +6,7 @@ import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_palette_showcase.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_variant_swatch_preview.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 void showStandardSchemePicker(
@@ -15,7 +15,7 @@ void showStandardSchemePicker(
   void Function(AppScheme) onSchemeSelected,
   bool isDark,
 ) {
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: context.l10n.settingsStandardSchemes,
     child: _SchemePicker(
@@ -35,7 +35,7 @@ void showExclusiveSchemePicker(
   void Function(String) onSelected,
   bool isDark,
 ) {
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: context.l10n.settingsExclusiveSchemes,
     child: _ExclusiveSchemePicker(
@@ -55,7 +55,7 @@ void showThemeVariantPicker(
   void Function(AppThemeVariant) onSelected,
   bool isDark,
 ) {
-  AppBottomSheet.show(
+  AppSheet.show(
     context: context,
     title: context.l10n.settingsThemeStyle,
     child: _ThemeVariantPicker(

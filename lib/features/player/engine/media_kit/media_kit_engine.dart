@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -324,19 +325,27 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
     await player.open(media, play: true);
     if (_disposed || !identical(player, _player)) return;
-    if (videoStream.externalAudio.isEmpty && subtitle == null && startAt == null) return;
+    if (videoStream.externalAudio.isEmpty &&
+        subtitle == null &&
+        startAt == null) {
+      return;
+    }
     if (!await _waitUntilReady(player) || _disposed) return;
     if (!identical(player, _player)) return;
     if (videoStream.externalAudio.isNotEmpty) {
       final audio = videoStream.externalAudio.first;
       try {
-        await player.setAudioTrack(AudioTrack.uri(audio.url, title: audio.label));
+        await player.setAudioTrack(
+          AudioTrack.uri(audio.url, title: audio.label),
+        );
         _log.d('Selected extension-provided external audio');
       } catch (e) {
         _log.w('Failed to select extension-provided external audio: $e');
       }
     }
-    if (subtitle != null && !_disposed) await setSubtitle(subtitle);
+    if (subtitle != null && !_disposed) {
+      await setSubtitle(subtitle);
+    }
     if (startAt != null && !_disposed && identical(player, _player)) {
       await player.seek(startAt);
     }
@@ -414,16 +423,22 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   }
 
   @override
-  Future<void> play() async {
-    statusNotifier.value = PlayerStatus.playing;
-    await _player.play();
+  Future<Uint8List?> captureFrame() async {
+    if (_disposed || _currentStream == null) return null;
+    try {
+      final frame = await _player.screenshot();
+      if (frame != null) return frame;
+    } catch (_) {
+      if (_disposed) return null;
+    }
+    return super.captureFrame();
   }
 
   @override
-  Future<void> pause() async {
-    statusNotifier.value = PlayerStatus.paused;
-    await _player.pause();
-  }
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
 
   @override
   void syncState() {

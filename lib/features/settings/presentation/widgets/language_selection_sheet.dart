@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class LanguageSelectionSheet extends ConsumerWidget {
   const LanguageSelectionSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: context.l10n.settingsLanguage,
       titleIcon: Icons.translate_rounded,

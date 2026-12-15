@@ -14,6 +14,7 @@ abstract class VideoEngine {
   Future<void> refresh();
   Future<void> dispose();
   void syncState();
+  Future<Uint8List?> captureFrame();
 
   // --- Commands ---
   Future<void> play();
@@ -35,20 +36,14 @@ abstract class VideoEngine {
   ValueListenable<bool> get isInSystemPipNotifier;
   bool get isInSystemPip;
   bool get isInAppPip;
-  bool get isAutoSystemPipEnabled;
 
   Future<void> configurePip({required bool autoSystemPip});
   Future<bool> enterSystemPip();
-  void enterInAppPip(
-    BuildContext context, {
+  void enterInAppPip({
     required VoidCallback onExpand,
     required Future<void> Function() onClose,
   });
   void hideInAppPip();
-  Widget buildPipView({
-    required VoidCallback onExpand,
-    required Future<void> Function() onClose,
-  });
 
   // --- State Subscriptions ---
   // High-frequency

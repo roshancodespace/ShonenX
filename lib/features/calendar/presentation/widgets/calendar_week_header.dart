@@ -1,14 +1,25 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shonenx/features/calendar/providers/calendar_prefs_provider.dart';
 import 'package:shonenx/features/calendar/providers/calendar_schedule_provider.dart';
-import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 
 class CalendarWeekHeader extends ConsumerWidget {
-  const CalendarWeekHeader({super.key});
+  final int selectedDayIndex;
+  final List<int>? dayCounts;
+  final ValueChanged<int>? onDayTap;
+  final bool isSidebar;
+
+  const CalendarWeekHeader({
+    super.key,
+    required this.selectedDayIndex,
+    this.dayCounts,
+    this.onDayTap,
+    this.isSidebar = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -16,9 +27,8 @@ class CalendarWeekHeader extends ConsumerWidget {
     final weekEnd = weekStart.add(const Duration(days: 6));
     final prefs = ref.watch(calendarPrefsProvider);
     final prefsNotifier = ref.read(calendarPrefsProvider.notifier);
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     final now = DateTime.now();
     final currentWeekMonday = DateTime(
@@ -37,156 +47,302 @@ class CalendarWeekHeader extends ConsumerWidget {
         ? DateFormat('d, yyyy', localeStr).format(weekEnd)
         : DateFormat('MMM d, yyyy', localeStr).format(weekEnd);
 
+    final weekRangeRow = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$startStr – $endStr',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: cs.onSurface,
+                ),
+              ),
+              if (isCurrentWeek)
+                Text(
+                  'THIS WEEK',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: cs.primary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        AppActionButtonGroup(
+          height: 34,
+          outlined: false,
+          items: [
+            AppActionItem(
+              icon: Icons.chevron_left_rounded,
+              tooltip: 'Previous Week',
+              onTap: () =>
+                  ref.read(selectedWeekStartProvider.notifier).previousWeek(),
+            ),
+            AppActionItem(
+              icon: Icons.chevron_right_rounded,
+              tooltip: 'Next Week',
+              onTap: () =>
+                  ref.read(selectedWeekStartProvider.notifier).nextWeek(),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final filterChips = <Widget>[
+      if (prefs.source.supportedMediaTypes.length > 1) ...[
+        for (final type in prefs.source.supportedMediaTypes)
+          AppChip(
+            label: type.displayName,
+            selected: prefs.mediaType == type,
+            showCheckmark: false,
+            showBorder: false,
+            onTap: () => prefsNotifier.setMediaType(type),
+          ),
+      ],
+      AppChip(
+        label: 'In Library',
+        icon: prefs.onlyInLibrary
+            ? Icons.bookmark_rounded
+            : Icons.bookmark_border_rounded,
+        selected: prefs.onlyInLibrary,
+        showCheckmark: false,
+        showBorder: false,
+        onTap: () => prefsNotifier.setOnlyInLibrary(!prefs.onlyInLibrary),
+      ),
+      AppChip(
+        label: 'Hide Aired',
+        icon: prefs.hideAired
+            ? Icons.visibility_off_rounded
+            : Icons.visibility_outlined,
+        selected: prefs.hideAired,
+        showCheckmark: false,
+        showBorder: false,
+        onTap: () => prefsNotifier.setHideAired(!prefs.hideAired),
+      ),
+    ];
+
+    if (isSidebar) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 10, 12, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            weekRangeRow,
+            const SizedBox(height: 16),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: AppCardGroup(
+                  padding: EdgeInsets.zero,
+                  children: List.generate(7, (index) {
+                    final day = weekStart.add(Duration(days: index));
+                    final isSelected = index == selectedDayIndex;
+                    final isToday =
+                        day.year == now.year &&
+                        day.month == now.month &&
+                        day.day == now.day;
+                    final count =
+                        (dayCounts != null && index < dayCounts!.length)
+                        ? dayCounts![index]
+                        : null;
+
+                    return AppCardSurface(
+                      selected: isSelected,
+                      selectedColor: cs.primaryContainer.withValues(alpha: 0.78),
+                      enableHaptics: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      onTap: onDayTap != null ? () => onDayTap!(index) : null,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isToday
+                                  ? cs.primary
+                                  : isSelected
+                                  ? cs.onPrimaryContainer.withValues(alpha: 0.6)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DateFormat('EEEE', localeStr).format(day),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: isSelected || isToday
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? cs.onPrimaryContainer
+                                        : isToday
+                                        ? cs.primary
+                                        : cs.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  DateFormat('MMM d', localeStr).format(day),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: isSelected
+                                        ? cs.onPrimaryContainer.withValues(
+                                            alpha: 0.78,
+                                          )
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (count != null)
+                            Text(
+                              '$count',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: isSelected
+                                    ? cs.onPrimaryContainer
+                                    : count > 0
+                                    ? cs.onSurfaceVariant
+                                    : cs.onSurfaceVariant.withValues(
+                                        alpha: 0.4,
+                                      ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'FILTERS',
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: filterChips),
+          ],
+        ),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$startStr – $endStr',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.2,
-                      color: cs.onSurface,
+          weekRangeRow,
+          const SizedBox(height: 10),
+          AppCardGroup(
+            direction: Axis.horizontal,
+            padding: EdgeInsets.zero,
+            gap: 3,
+            outerRadius: 18,
+            innerRadius: 6,
+            pressedRadius: 12,
+            selectedRadius: 18,
+            children: List.generate(7, (index) {
+              final day = weekStart.add(Duration(days: index));
+              final isSelected = index == selectedDayIndex;
+              final isToday =
+                  day.year == now.year &&
+                  day.month == now.month &&
+                  day.day == now.day;
+              final count =
+                  (dayCounts != null && index < dayCounts!.length)
+                  ? dayCounts![index]
+                  : 0;
+
+              return AppCardSurface(
+                selected: isSelected,
+                selectedColor: cs.primaryContainer,
+                color: cs.surfaceContainerLow.withValues(alpha: 0.65),
+                enableHaptics: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                onTap: onDayTap != null ? () => onDayTap!(index) : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormat('E', localeStr).format(day).toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: isSelected
+                            ? cs.onPrimaryContainer
+                            : isToday
+                            ? cs.primary
+                            : cs.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  if (isCurrentWeek) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${day.day}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: isSelected || isToday
+                            ? FontWeight.w800
+                            : FontWeight.w700,
+                        color: isSelected
+                            ? cs.onPrimaryContainer
+                            : isToday
+                            ? cs.primary
+                            : cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
+                      width: 4,
+                      height: 4,
                       decoration: BoxDecoration(
-                        color: isClassic
-                            ? cs.primary.withValues(alpha: 0.12)
-                            : cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(
-                          isClassic ? 4 : 999,
-                        ),
-                      ),
-                      child: Text(
-                        'CURRENT WEEK',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                          color: isClassic
-                              ? cs.primary
-                              : cs.onPrimaryContainer,
-                        ),
+                        shape: BoxShape.circle,
+                        color: count > 0
+                            ? (isSelected
+                                  ? cs.onPrimaryContainer
+                                  : cs.primary.withValues(alpha: 0.7))
+                            : Colors.transparent,
                       ),
                     ),
                   ],
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIconButton(
-                    icon: const Icon(CupertinoIcons.chevron_back),
-                    tooltip: 'Previous Week',
-                    size: 34,
-                    radius: isClassic ? 8.0 : 999.0,
-                    backgroundColor: cs.surfaceContainerHighest.withValues(
-                      alpha: 0.4,
-                    ),
-                    onPressed: () {
-                      ref
-                          .read(selectedWeekStartProvider.notifier)
-                          .previousWeek();
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  AppIconButton(
-                    icon: const Icon(CupertinoIcons.chevron_forward),
-                    tooltip: 'Next Week',
-                    size: 34,
-                    radius: isClassic ? 8.0 : 999.0,
-                    backgroundColor: cs.surfaceContainerHighest.withValues(
-                      alpha: 0.4,
-                    ),
-                    onPressed: () {
-                      ref.read(selectedWeekStartProvider.notifier).nextWeek();
-                    },
-                  ),
-                ],
-              ),
-            ],
+                ),
+              );
+            }),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                if (prefs.source.supportedMediaTypes.length > 1) ...[
-                  ...prefs.source.supportedMediaTypes.map((type) {
-                    final isSelected = prefs.mediaType == type;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: Text(
-                          type.displayName,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        selected: isSelected,
-                        onSelected: (v) {
-                          if (v) prefsNotifier.setMediaType(type);
-                        },
-                        side: BorderSide.none,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    );
-                  }),
-                  Container(
-                    height: 18,
-                    width: 1,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    color: cs.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                  const SizedBox(width: 4),
+                for (var i = 0; i < filterChips.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  filterChips[i],
                 ],
-                FilterChip(
-                  label: const Text(
-                    'In Library',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  selected: prefs.onlyInLibrary,
-                  onSelected: (v) => prefsNotifier.setOnlyInLibrary(v),
-                  avatar: Icon(
-                    prefs.onlyInLibrary
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
-                    size: 14,
-                  ),
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
-                ),
-                const SizedBox(width: 6),
-                FilterChip(
-                  label: const Text(
-                    'Hide Aired',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  selected: prefs.hideAired,
-                  onSelected: (v) => prefsNotifier.setHideAired(v),
-                  avatar: Icon(
-                    prefs.hideAired
-                        ? Icons.visibility_off_rounded
-                        : Icons.visibility_outlined,
-                    size: 14,
-                  ),
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
-                ),
               ],
             ),
           ),

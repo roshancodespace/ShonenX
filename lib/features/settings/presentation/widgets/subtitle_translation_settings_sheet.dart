@@ -6,7 +6,7 @@ import 'package:shonenx/features/player/domain/subtitle_translation_models.dart'
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
@@ -14,7 +14,7 @@ class SubtitleTranslationSettingsSheet extends ConsumerStatefulWidget {
   const SubtitleTranslationSettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return AppBottomSheet.show(
+    return AppSheet.show(
       context: context,
       title: context.l10n.playerSubtitleTranslation,
       titleIcon: Icons.translate_rounded,

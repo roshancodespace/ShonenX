@@ -8,7 +8,7 @@ import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -94,7 +94,7 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
   Widget build(BuildContext context) {
     final maxEpisodes = widget.media.episodes;
 
-    return AppBottomSheet(
+    return AppSheet(
       title: 'Edit Tracking',
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -162,7 +162,7 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
-                    AppBottomSheet.show(
+                    AppSheet.show(
                       context: context,
                       title: 'Edit Progress',
                       child: Padding(

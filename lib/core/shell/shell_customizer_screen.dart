@@ -13,6 +13,7 @@ import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class ShellCustomizerScreen extends ConsumerStatefulWidget {
   const ShellCustomizerScreen({super.key});
 
@@ -233,7 +234,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Import Shell Config'),
-        content: TextField(
+        content: AppTextField(
           controller: controller,
           maxLines: 6,
           decoration: const InputDecoration(

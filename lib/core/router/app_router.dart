@@ -1,3 +1,5 @@
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -211,6 +213,14 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
         ],
       ),
 
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => ProfileScreen(
+          key: ValueKey(state.uri),
+          initialTracker: TrackerType.tryFromId(state.uri.queryParameters['tracker'] ?? ''),
+          userId: state.uri.queryParameters['user'],
+        ),
+      ),
       GoRoute(path: '/filtered_discover', builder: _buildDiscoverScreen),
       GoRoute(
         path: '/details/:mediaType',

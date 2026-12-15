@@ -4,6 +4,7 @@ import 'package:shonenx/features/player/providers/subtitle_translation_provider.
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class SubtitleTranslationControlCard extends StatelessWidget {
   final RuntimeTranslationState translationState;
   final SubtitleTranslationConfig translationConfig;
@@ -186,7 +187,7 @@ class _QuickLanguagePickerState extends State<_QuickLanguagePicker> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: TextField(
+          child: AppTextField(
             controller: _searchController,
             decoration: InputDecoration(
               hintText: 'Search languages...',

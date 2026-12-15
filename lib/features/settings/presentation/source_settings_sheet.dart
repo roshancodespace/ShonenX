@@ -12,6 +12,7 @@ import 'package:shonenx/source_engine/providers/media_source.dart';
 import 'package:shonenx/source_engine/providers/source_settings_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class SourceSettingsSheet extends ConsumerStatefulWidget {
   final SourceInfo source;
   final List<SourceSetting> schema;
@@ -235,7 +236,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AppTextField(
             controller: controller,
             decoration: const InputDecoration(border: OutlineInputBorder()),
             autofocus: true,

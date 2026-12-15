@@ -9,6 +9,7 @@ import 'package:shonenx/features/settings/presentation/widgets/settings_ui_compo
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class SubtitleSettingsSheet extends ConsumerStatefulWidget {
   const SubtitleSettingsSheet({super.key});
 
@@ -967,7 +968,7 @@ class _InlineHsvAlphaPickerState extends State<_InlineHsvAlphaPicker> {
           onChanged: (r) => _emit(_hsv.withAlpha(r.clamp(0.0, 1.0))),
         ),
         const SizedBox(height: 10),
-        TextField(
+        AppTextField(
           controller: widget.hexController,
           maxLength: 8,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),

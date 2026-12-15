@@ -7,6 +7,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class CharactersSheet extends ConsumerStatefulWidget {
   final String mediaId;
   final MediaType mediaType;
@@ -182,7 +183,7 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
+              AppTextField(
                 controller: _searchController,
                 onChanged: (val) => setState(() => _searchQuery = val),
                 style: theme.textTheme.bodyMedium?.copyWith(

@@ -9,6 +9,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 import '../batch_download_sheet.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class SelectEpisodesStep extends ConsumerWidget {
   final BatchDownloadSheetState state;
 
@@ -305,7 +306,7 @@ class SelectEpisodesStep extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: startCtrl,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -330,7 +331,7 @@ class SelectEpisodesStep extends ConsumerWidget {
                     ),
                   ),
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: endCtrl,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,

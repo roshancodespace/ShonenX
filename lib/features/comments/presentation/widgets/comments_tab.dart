@@ -25,6 +25,7 @@ import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class CommentsTabWidget extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final int? initialEpisodeNumber;
@@ -318,7 +319,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: AppTextField(
                     controller: controller,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(

@@ -28,6 +28,7 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class PresetGallerySheet extends ConsumerStatefulWidget {
   const PresetGallerySheet({super.key});
 
@@ -459,7 +460,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             controller: urlController,
             autofocus: true,
             decoration: InputDecoration(
@@ -471,7 +472,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             ),
           ),
           const SizedBox(height: 10),
-          TextField(
+          AppTextField(
             controller: nameController,
             decoration: InputDecoration(
               labelText: 'Display Name (optional)',
@@ -521,7 +522,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              AppTextField(
                 controller: nameController,
                 decoration: InputDecoration(
                   labelText: l10n.presetsPresetName,
@@ -531,7 +532,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
+              AppTextField(
                 controller: authorController,
                 decoration: InputDecoration(
                   labelText: l10n.presetsAuthorCreator,
@@ -697,7 +698,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              AppTextField(
                 controller: nameController,
                 decoration: InputDecoration(
                   labelText: l10n.presetsPresetName,
@@ -707,7 +708,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
+              AppTextField(
                 controller: authorController,
                 decoration: InputDecoration(
                   labelText: l10n.presetsAuthorCreator,
@@ -717,7 +718,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
+              AppTextField(
                 controller: descController,
                 maxLines: 2,
                 decoration: InputDecoration(
@@ -910,7 +911,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             ],
           ),
           const SizedBox(height: 8),
-          TextField(
+          AppTextField(
             controller: jsonController,
             maxLines: 6,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 12),

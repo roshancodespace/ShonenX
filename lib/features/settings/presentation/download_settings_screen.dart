@@ -12,6 +12,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class DownloadSettingsScreen extends ConsumerWidget {
   const DownloadSettingsScreen({super.key});
 
@@ -354,7 +355,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                AppTextField(
                   controller: controller,
                   decoration: const InputDecoration(
                     labelText: 'Template',

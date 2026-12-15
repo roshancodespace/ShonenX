@@ -1,8 +1,12 @@
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
+import 'package:shonenx/features/tracking/engine/profile/library_profile_adapter.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 
 abstract class BaseTracker implements TrackingService {
+  @override
+  ProfileAdapter get profileAdapter => LibraryProfileAdapter(this);
+
   late final ScopedLogger _log = AppLogger.scope(type.displayName);
 
   Future<T> executeApi<T>(

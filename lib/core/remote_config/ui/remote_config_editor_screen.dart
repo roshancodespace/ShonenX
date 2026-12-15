@@ -9,6 +9,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class RemoteConfigEditorScreen extends ConsumerStatefulWidget {
   const RemoteConfigEditorScreen({super.key});
 
@@ -558,7 +559,7 @@ class _CleanTextFieldState extends State<_CleanTextField> {
                   children: [
                     labelWidget,
                     const SizedBox(height: 8),
-                    TextField(
+                    AppTextField(
                       controller: widget.controller,
                       maxLines: widget.maxLines,
                       style: TextStyle(
@@ -578,7 +579,7 @@ class _CleanTextFieldState extends State<_CleanTextField> {
                     Expanded(flex: 2, child: labelWidget),
                     Expanded(
                       flex: 3,
-                      child: TextField(
+                      child: AppTextField(
                         controller: widget.controller,
                         keyboardType: widget.keyboardType,
                         textAlign: TextAlign.right,

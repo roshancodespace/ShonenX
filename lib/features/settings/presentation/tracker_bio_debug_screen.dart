@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_bio_renderer.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TrackerBioDebugScreen extends StatefulWidget {
   const TrackerBioDebugScreen({super.key});
 
@@ -27,7 +28,7 @@ class _TrackerBioDebugScreenState extends State<TrackerBioDebugScreen> {
           final isWide = constraints.maxWidth > 800;
           final children = [
             Expanded(
-              child: TextField(
+              child: AppTextField(
                 controller: _controller,
                 maxLines: null,
                 expands: true,

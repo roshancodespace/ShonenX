@@ -7,6 +7,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TrackerProfileEditForm extends StatelessWidget {
   final TrackerType trackerType;
   final TextEditingController nameController;
@@ -82,7 +83,7 @@ class TrackerProfileEditForm extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextFormField(
+                  AppTextField(
                     controller: nameController,
                     decoration: InputDecoration(
                       labelText: 'Override Display Name',
@@ -96,7 +97,7 @@ class TrackerProfileEditForm extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
+                  AppTextField(
                     controller: bioController,
                     maxLines: 3,
                     decoration: InputDecoration(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class RawConfigOverrideSheet {
   static Future<void> show({
     required BuildContext context,
@@ -41,7 +42,7 @@ class RawConfigOverrideSheet {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
+          AppTextField(
             controller: controller,
             maxLines: 5,
             decoration: InputDecoration(

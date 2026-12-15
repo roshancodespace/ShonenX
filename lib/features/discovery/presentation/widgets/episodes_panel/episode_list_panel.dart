@@ -1147,6 +1147,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         switch (viewMode) {
           case EpisodeViewMode.classic:
             return ListView.builder(
+              padding: EdgeInsets.only(bottom: 100),
               controller: widget.useScrollController ? _scrollController : null,
               itemCount: episodes.length,
               itemBuilder: buildItem,
@@ -1155,7 +1156,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           case EpisodeViewMode.compact:
             return ListView.separated(
               controller: widget.useScrollController ? _scrollController : null,
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
               itemCount: episodes.length,
               separatorBuilder: (_, __) => SizedBox(height: isClassic ? 6 : 3),
               itemBuilder: buildItem,
@@ -1173,7 +1174,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
-              padding: EdgeInsets.all(coverPad),
+              padding: EdgeInsets.all(coverPad).copyWith(bottom: 100),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: coverColumns,
                 crossAxisSpacing: coverSpacing,
@@ -1196,7 +1197,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
-              padding: EdgeInsets.all(gridPad),
+              padding: EdgeInsets.all(gridPad).copyWith(bottom: 100),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: gridColumns,
                 crossAxisSpacing: gridSpacing,
@@ -1210,7 +1211,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           case EpisodeViewMode.box:
             return GridView.builder(
               controller: widget.useScrollController ? _scrollController : null,
-              padding: EdgeInsets.all(boxPad),
+              padding: EdgeInsets.all(boxPad).copyWith(bottom: 100),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: boxColumns,
                 crossAxisSpacing: boxSpacing,

@@ -11,7 +11,7 @@ import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.da
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
+import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
@@ -150,7 +150,7 @@ class ShellProfileModule extends ConsumerWidget {
           ? null
           : () {
               HapticFeedback.selectionClick();
-              TrackerProfileSheet.show(context, trackerType: trackerType);
+              ProfileScreen.open(context, trackerType: trackerType);
             },
       borderRadius: BorderRadius.circular(avatarRadius),
       child: DecoratedBox(

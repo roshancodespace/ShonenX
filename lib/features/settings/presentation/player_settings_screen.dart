@@ -17,6 +17,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class PlayerSettingsScreen extends ConsumerWidget {
   const PlayerSettingsScreen({super.key});
 
@@ -430,7 +431,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
       context: context,
       title: title,
       maxWidth: 420,
-      child: TextField(
+      child: AppTextField(
         controller: controller,
         autofocus: true,
         decoration: InputDecoration(

@@ -13,6 +13,7 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TvManualMatchDialog {
   static Future<void> show(
     BuildContext context, {
@@ -178,7 +179,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent>
               color: cs.outlineVariant.withValues(alpha: 0.25),
             ),
           ),
-          child: TextField(
+          child: AppTextField(
             controller: _controller,
             focusNode: _searchFocusNode,
             onChanged: onSearchChanged,

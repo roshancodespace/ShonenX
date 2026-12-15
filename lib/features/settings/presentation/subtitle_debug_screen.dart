@@ -19,6 +19,7 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 final _debugSubtitleContentProvider = StateProvider.autoDispose<String>(
   (ref) => _testBasicSrt,
 );
@@ -476,7 +477,7 @@ class _SubtitleDebugView extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: AppTextField(
                         controller: urlController,
                         decoration: InputDecoration(
                           hintText: 'Enter URL or load local file',

@@ -11,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 /// Tabbed debug workbench for testing all [ExtensionFramework] features
 /// using ShonenX's shared M3 Expressive UI components.
 class ExtensionFrameworkDebugScreen extends ConsumerStatefulWidget {
@@ -395,7 +396,7 @@ class _ExtensionFrameworkDebugScreenState
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: AppTextField(
                           controller: _repoController,
                           decoration: const InputDecoration(
                             hintText: 'https://.../index.min.json',
@@ -585,7 +586,7 @@ class _ExtensionFrameworkDebugScreenState
                 'Available (${filteredAvailable.take(30).length} / ${filteredAvailable.length})',
             children: [
               SettingsCustomTile(
-                child: TextField(
+                child: AppTextField(
                   controller: _catalogFilterController,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
@@ -675,7 +676,7 @@ class _ExtensionFrameworkDebugScreenState
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: AppTextField(
                           controller: _searchController,
                           decoration: const InputDecoration(
                             hintText: 'Search query',

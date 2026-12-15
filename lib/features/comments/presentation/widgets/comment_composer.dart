@@ -4,6 +4,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class CommentComposer extends StatelessWidget {
   final TextEditingController controller;
   final Comment? replyingTo;
@@ -110,7 +111,7 @@ class CommentComposer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: TextField(
+                  child: AppTextField(
                     controller: controller,
                     maxLength: 500,
                     maxLines: 4,

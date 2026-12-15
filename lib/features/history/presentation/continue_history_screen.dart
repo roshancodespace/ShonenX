@@ -22,6 +22,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/continue/continu
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_reading_card.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class ContinueHistoryScreen extends ConsumerStatefulWidget {
   final MediaType type;
 
@@ -170,7 +171,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen> {
           Expanded(
             child: SizedBox(
               height: 42,
-              child: TextField(
+              child: AppTextField(
                 controller: _searchController,
                 decoration: InputDecoration(
                   hintText: context.l10n.historySearchHint,

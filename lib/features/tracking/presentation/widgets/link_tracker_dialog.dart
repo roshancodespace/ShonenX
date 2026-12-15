@@ -15,6 +15,7 @@ import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class LinkTrackerSheet extends ConsumerStatefulWidget {
   final String primaryMediaId;
   final MediaType mediaType;
@@ -107,7 +108,7 @@ class _LinkTrackerSheetState extends ConsumerState<LinkTrackerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AppTextField(
             controller: _controller,
             decoration: InputDecoration(
               labelText:

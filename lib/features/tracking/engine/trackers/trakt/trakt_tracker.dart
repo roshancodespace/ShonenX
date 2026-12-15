@@ -16,12 +16,20 @@ import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 
 import 'trakt_authenticator.dart';
 import 'trakt_metadata.dart';
+import 'trakt_profile_adapter.dart';
 
 class TraktTracker extends BaseTracker
     with TraktMetadata
     implements RemoteTracker {
   final Ref ref;
   final HTTP _http;
+
+  @override
+  late final profileAdapter = TraktProfileAdapter(_http, () async {
+    final token = await _getToken();
+    if (token == null) throw const FormatException('Reconnect Trakt in Tracking settings.');
+    return _authHeaders(token);
+  });
 
   @override
   HTTP get http => _http;
@@ -143,6 +151,8 @@ class TraktTracker extends BaseTracker
         id: ids['slug']?.toString() ?? ids['uuid']?.toString() ?? '',
         username: user['username']?.toString() ?? 'User',
         avatarUrl: avatar,
+        bio: user['about'] as String?,
+        profileUrl: ids['slug'] == null ? null : 'https://trakt.tv/users/${Uri.encodeComponent(ids['slug'].toString())}',
         lastSyncedAt: DateTime.now(),
       );
     });

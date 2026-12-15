@@ -10,6 +10,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class SubtitleTranslationSettingsSheet extends ConsumerStatefulWidget {
   const SubtitleTranslationSettingsSheet({super.key});
 
@@ -331,7 +332,7 @@ class _SubtitleTranslationSettingsSheetState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          AppTextField(
             controller: keyController,
             obscureText: true,
             decoration: InputDecoration(
@@ -343,7 +344,7 @@ class _SubtitleTranslationSettingsSheetState
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             controller: modelController,
             decoration: InputDecoration(
               labelText: l10n.subtitleTransModelLabel,
@@ -394,7 +395,7 @@ class _SubtitleTranslationSettingsSheetState
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              AppTextField(
                 controller: keyController,
                 obscureText: true,
                 decoration: InputDecoration(
@@ -450,7 +451,7 @@ class _SubtitleTranslationSettingsSheetState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          AppTextField(
             controller: urlController,
             decoration: InputDecoration(
               labelText: l10n.subtitleTransBaseUrlLabel,
@@ -461,7 +462,7 @@ class _SubtitleTranslationSettingsSheetState
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             controller: keyController,
             obscureText: true,
             decoration: InputDecoration(
@@ -473,7 +474,7 @@ class _SubtitleTranslationSettingsSheetState
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             controller: modelController,
             decoration: InputDecoration(
               labelText: l10n.subtitleTransModelLabel,

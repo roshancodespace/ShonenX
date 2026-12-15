@@ -14,6 +14,7 @@ import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class EditTrackerSheet extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final TrackedListItem initialItem;
@@ -177,8 +178,7 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 IntrinsicWidth(
-                                  child: TextField(
-                                    canRequestFocus: true,
+                                  child: AppTextField(
                                     autofocus: true,
                                     controller: TextEditingController(
                                       text: _progress.toInt().toString(),

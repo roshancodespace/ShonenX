@@ -15,6 +15,7 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 enum TestStatus { pending, running, passed, failed }
 
 enum TestStepType {
@@ -1149,7 +1150,7 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
                       horizontal: 10.0,
                       vertical: 6.0,
                     ),
-                    child: TextField(
+                    child: AppTextField(
                       controller: _queryController,
                       enabled: !_isTesting,
                       decoration: const InputDecoration(

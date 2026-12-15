@@ -16,12 +16,28 @@ import 'package:shonenx/core/network/auth/authenticator.dart';
 
 import 'simkl_authenticator.dart';
 import 'simkl_metadata.dart';
+import 'simkl_profile_adapter.dart';
 
 class SimklTracker extends BaseTracker
     with SimklMetadata
     implements RemoteTracker {
   final Ref ref;
   final HTTP _http;
+
+  @override
+  late final profileAdapter = SimklProfileAdapter(_http, () async {
+    final token = await _getToken();
+    if (token == null) throw const FormatException('Reconnect Simkl in Tracking settings.');
+    return {
+      'Authorization': 'Bearer $token',
+      'simkl-api-key': clientId,
+      'Content-Type': 'application/json',
+    };
+  }, (bucket) async {
+    final token = await _getToken();
+    if (token == null) throw const FormatException('Reconnect Simkl in Tracking settings.');
+    return _getAllItemsCached(bucket, token);
+  });
 
   @override
   HTTP get http => _http;
@@ -211,9 +227,11 @@ class SimklTracker extends BaseTracker
       final user = data['user'] as Map? ?? {};
 
       return TrackerProfile(
-        id: user['id']?.toString() ?? '',
+        id: (user['id'] ?? data['account']?['id'])?.toString() ?? '',
         username: user['name'] ?? 'User',
         avatarUrl: user['avatar'],
+        bio: (user['bio'] ?? user['about']) as String?,
+        profileUrl: (user['id'] ?? data['account']?['id']) == null ? null : 'https://simkl.com/${user['id'] ?? data['account']?['id']}/',
         lastSyncedAt: DateTime.now(),
       );
     });

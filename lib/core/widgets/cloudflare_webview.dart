@@ -48,8 +48,6 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
   }
 
   Future<void> _initController() async {
-    final host = _parsedUri.host;
-
     final bridgeUA = ShonenXExtensionService.instance?.framework.network
         .getUserAgentForUrl(widget.url);
     final savedUA = SessionManager().getUserAgentSync(widget.url);

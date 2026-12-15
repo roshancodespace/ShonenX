@@ -70,9 +70,12 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final FocusNode _keyboardFocusNode;
+  late final ScrollController _scrollController;
   late final DiscordRpcNotifier _rpcNotifier;
   late final ProviderContainer _container;
   bool _isResolvingContinue = false;
+  bool _showScrollToTop = false;
+  double _collapseThreshold = 200;
 
   @override
   void initState() {
@@ -85,6 +88,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
       initialIndex: widget.initialTabIndex.clamp(0, 1),
     );
     _keyboardFocusNode = FocusNode();
+    _scrollController = ScrollController()..addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _rpcNotifier.updateMediaPresence(widget.media);
@@ -101,10 +105,30 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
   @override
   void dispose() {
     cleanupUnusedTrackerLinks(container: _container, media: widget.media);
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
     _tabController.dispose();
     _keyboardFocusNode.dispose();
     _rpcNotifier.updateBrowsingPresence();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final show = _scrollController.offset > _collapseThreshold;
+    if (show != _showScrollToTop) {
+      setState(() => _showScrollToTop = show);
+    }
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -237,18 +261,22 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
       }
     }
 
+    _collapseThreshold = (expandedHeight - kToolbarHeight - 12).clamp(
+      40.0,
+      double.infinity,
+    );
+
     return AppScaffold(
       body: Stack(
         children: [
           NestedScrollView(
+            controller: _scrollController,
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
-                pinned: true,
+                pinned: false,
                 elevation: 0,
                 scrolledUnderElevation: 0,
-                backgroundColor: innerBoxIsScrolled
-                    ? colorScheme.surface.withValues(alpha: 0.94)
-                    : Colors.transparent,
+                backgroundColor: Colors.transparent,
                 automaticallyImplyLeading: false,
                 expandedHeight: expandedHeight,
                 leading: Padding(
@@ -269,18 +297,6 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                     ),
                   ),
                 ),
-                title: AnimatedOpacity(
-                  opacity: innerBoxIsScrolled ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    displayMedia.title.getPreferedTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
                 actions: const [_DownloadAppBarButton()],
                 flexibleSpace: FlexibleSpaceBar(
                   titlePadding: EdgeInsets.zero,
@@ -289,15 +305,16 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                       Positioned.fill(
                         child: ShaderMask(
                           shaderCallback: (Rect bounds) {
-                            return const LinearGradient(
+                            return LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
+                                Colors.white.withValues(alpha: 0.88),
                                 Colors.white,
-                                Colors.white,
+                                Colors.white.withValues(alpha: 0.28),
                                 Colors.transparent,
                               ],
-                              stops: [0.0, 0.35, 1.0],
+                              stops: const [0.0, 0.28, 0.72, 1.0],
                             ).createShader(bounds);
                           },
                           blendMode: BlendMode.dstIn,
@@ -312,44 +329,6 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                             ),
                             errorWidget: (_, __, ___) =>
                                 const Center(child: Icon(Icons.error)),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: 96,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                colorScheme.surface.withValues(alpha: 0.45),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 200,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                colorScheme.surface.withValues(alpha: 0.55),
-                                colorScheme.surface,
-                              ],
-                              stops: const [0.0, 0.55, 1.0],
-                            ),
                           ),
                         ),
                       ),
@@ -590,10 +569,16 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                                 uiRoundness: uiRoundness,
                                               ),
                                               AppActionButtonGroup(
-                                                height: 38,
+                                                outlined: false,
+                                                variant: AppActionGroupVariant
+                                                    .surface,
+                                                height: 36,
+                                                gap: 3,
+                                                outerRadius: 999,
+                                                innerRadius: 6,
                                                 backgroundColor: colorScheme
                                                     .surfaceContainerHighest
-                                                    .withValues(alpha: 0.72),
+                                                    .withValues(alpha: 0.78),
                                                 foregroundColor:
                                                     colorScheme.onSurface,
                                                 items: [
@@ -639,10 +624,15 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     AppActionButtonGroup(
-                                      height: 38,
+                                      outlined: false,
+                                      variant: AppActionGroupVariant.surface,
+                                      height: 36,
+                                      gap: 3,
+                                      outerRadius: 999,
+                                      innerRadius: 6,
                                       backgroundColor: colorScheme
                                           .surfaceContainerHighest
-                                          .withValues(alpha: 0.72),
+                                          .withValues(alpha: 0.78),
                                       foregroundColor: colorScheme.onSurface,
                                       items: [
                                         AppActionItem(
@@ -686,6 +676,33 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                 ),
                 EpisodesTabWidget(media: displayMedia),
               ],
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: (!isWideScreen && continueEntry != null) ? 68 : 16,
+            child: IgnorePointer(
+              ignoring: !_showScrollToTop,
+              child: AnimatedOpacity(
+                opacity: _showScrollToTop ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: AnimatedScale(
+                  scale: _showScrollToTop ? 1.0 : 0.88,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  child: AppIconButton(
+                    size: 40,
+                    radius: 20,
+                    icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 22),
+                    backgroundColor: colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.92),
+                    foregroundColor: colorScheme.onSurface,
+                    tooltip: 'Back to top',
+                    onPressed: _scrollToTop,
+                  ),
+                ),
+              ),
             ),
           ),
           if (!isWideScreen && continueEntry != null)

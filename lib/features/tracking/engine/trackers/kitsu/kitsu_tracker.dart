@@ -15,11 +15,16 @@ import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dar
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 
+import 'kitsu_profile_adapter.dart';
+
 class KitsuTracker extends BaseTracker
     with KitsuMetadata
     implements RemoteTracker {
   final Ref ref;
   final HTTP _http;
+
+  @override
+  late final profileAdapter = KitsuProfileAdapter(_http, _getToken);
 
   @override
   HTTP get http => _http;
@@ -131,20 +136,8 @@ class KitsuTracker extends BaseTracker
         throw Exception('Failed to fetch Kitsu profile');
       }
 
-      final user = (body['data'] as List)[0] as Map;
-      final attr = user['attributes'] as Map? ?? {};
-      final username = attr['name']?.toString() ?? 'Unknown';
-      final avatar = attr['avatar'] as Map? ?? {};
-      final avatarUrl =
-          avatar['original']?.toString() ?? avatar['large']?.toString();
-
-      return TrackerProfile(
-        id: user['id']?.toString() ?? '',
-        username: username,
-        avatarUrl: avatarUrl,
-        profileUrl: 'https://kitsu.io/users/$username',
-        lastSyncedAt: DateTime.now(),
-      );
+      final user = (body['data'] as List).first as Map<String, dynamic>;
+      return KitsuProfileAdapter.profileFromData(user, viewer: true);
     });
   }
 

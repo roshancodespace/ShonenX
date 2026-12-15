@@ -71,13 +71,8 @@ class TrackerProfileCapabilities {
           value: (profile.minutesWatched! / 1440).toStringAsFixed(1),
           label: 'Days',
         ),
-      if ((profile.mangaMeanScore ?? profile.meanScore) != null &&
-          (profile.mangaMeanScore ?? profile.meanScore)! > 0)
-        (
-          value:
-              '★ ${(profile.mangaMeanScore ?? profile.meanScore)!.toStringAsFixed(1)}',
-          label: 'Score',
-        ),
+      if ((profile.meanScore ?? 0) > 0)
+        (value: '★ ${profile.meanScore!.toStringAsFixed(1)}', label: 'Score'),
     ];
   }
 
@@ -87,8 +82,11 @@ class TrackerProfileCapabilities {
         (value: '${profile.mangaCount}', label: secondaryMediaLabel!),
       if (profile.chaptersRead != null)
         (value: '${profile.chaptersRead}', label: 'Chapters'),
-      if (profile.meanScore != null && profile.meanScore! > 0)
-        (value: '★ ${profile.meanScore!.toStringAsFixed(1)}', label: 'Score'),
+      if ((profile.mangaMeanScore ?? 0) > 0)
+        (
+          value: '★ ${profile.mangaMeanScore!.toStringAsFixed(1)}',
+          label: 'Score',
+        ),
     ];
   }
 

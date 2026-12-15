@@ -13,6 +13,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class DiscordSettingsScreen extends ConsumerWidget {
   const DiscordSettingsScreen({super.key});
 
@@ -35,7 +36,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AppTextField(
             controller: activityController,
             decoration: InputDecoration(
               labelText: l10n.discordActivityName,
@@ -43,7 +44,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
-          TextField(
+          AppTextField(
             controller: detailsController,
             decoration: InputDecoration(
               labelText: l10n.discordDetailsSubtitle,

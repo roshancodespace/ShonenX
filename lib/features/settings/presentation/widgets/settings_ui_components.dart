@@ -1032,6 +1032,7 @@ class SettingsSliderTile extends StatefulWidget {
   final int divisions;
   final String label;
   final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
   final FocusNode? focusNode;
 
   const SettingsSliderTile({
@@ -1045,6 +1046,7 @@ class SettingsSliderTile extends StatefulWidget {
     this.divisions = 10,
     required this.label,
     this.onChanged,
+    this.onChangeEnd,
     this.focusNode,
   });
 
@@ -1123,6 +1125,7 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
         trackGap: 4.0,
         thumbHeight: 22.0,
         onChanged: widget.onChanged,
+        onChangeEnd: widget.onChangeEnd,
       ),
     );
   }

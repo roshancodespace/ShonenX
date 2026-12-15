@@ -16,9 +16,14 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 import 'mal_metadata.dart';
 
+import 'mal_profile_adapter.dart';
+
 class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
   final Ref ref;
   final HTTP _http;
+
+  @override
+  late final profileAdapter = MalProfileAdapter(this, _http, _getToken);
 
   @override
   HTTP get http => _http;
@@ -192,6 +197,9 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
             : null,
         animeCount: stats != null ? totalAnime : null,
         episodesWatched: (stats?['num_episodes'] as num?)?.toInt(),
+        minutesWatched: ((stats?['num_days_watched'] as num?)?.toDouble() ?? 0) > 0
+            ? ((stats!['num_days_watched'] as num) * 1440).round()
+            : null,
         meanScore: (stats?['mean_score'] as num?)?.toDouble(),
         statusCounts: stats != null
             ? {

@@ -15,6 +15,7 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 enum _FixStep { selectSource, searchMatch }
 
 class FixSourceSheet extends ConsumerStatefulWidget {
@@ -169,7 +170,7 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: AppTextField(
                 controller: _controller,
                 decoration: InputDecoration(
                   labelText: widget.type.usesAnimeSources

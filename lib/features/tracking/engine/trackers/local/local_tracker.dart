@@ -4,9 +4,13 @@ import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
+import 'package:shonenx/features/tracking/engine/profile/library_profile_adapter.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 class LocalTracker implements TrackingService {
+  @override
+  ProfileAdapter get profileAdapter => LibraryProfileAdapter(this);
+
   final Isar _isar;
 
   LocalTracker(this._isar);

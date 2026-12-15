@@ -15,6 +15,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class HomeSettingsScreen extends ConsumerWidget {
   const HomeSettingsScreen({super.key});
 
@@ -664,7 +665,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
               ],
               SettingsCustomTile(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: TextField(
+                child: AppTextField(
                   controller: _titleController,
                   decoration: InputDecoration(
                     labelText: l10n.homeSectionTitle,

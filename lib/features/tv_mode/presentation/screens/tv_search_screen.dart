@@ -21,6 +21,7 @@ import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TvSearchScreen extends ConsumerStatefulWidget {
   const TvSearchScreen({super.key});
 
@@ -348,7 +349,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                 color: cs.outlineVariant.withValues(alpha: 0.25),
               ),
             ),
-            child: TextField(
+            child: AppTextField(
               controller: _searchController,
               focusNode: _searchFocusNode,
               onChanged: _onQueryChanged,

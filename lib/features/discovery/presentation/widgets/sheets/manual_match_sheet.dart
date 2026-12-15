@@ -11,6 +11,7 @@ import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class ManualMatchSheet extends ConsumerStatefulWidget {
   final String mediaTitle;
   final MediaType type;
@@ -73,7 +74,7 @@ class _ManualMatchSheetState extends ConsumerState<ManualMatchSheet>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AppTextField(
             controller: _controller,
             decoration: InputDecoration(
               labelText: widget.type.usesAnimeSources

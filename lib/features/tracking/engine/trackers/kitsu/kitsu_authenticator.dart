@@ -6,6 +6,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class KitsuAuthenticator implements Authenticator {
   @override
   String get providerName => TrackerType.kitsu.name;
@@ -171,7 +172,7 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
           style: TextStyle(fontSize: 13, color: Colors.grey),
         ),
         const SizedBox(height: 16),
-        TextField(
+        AppTextField(
           controller: _emailController,
           decoration: const InputDecoration(
             labelText: 'Email or Username',
@@ -183,7 +184,7 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
           enabled: !_isLoading,
         ),
         const SizedBox(height: 12),
-        TextField(
+        AppTextField(
           controller: _passwordController,
           obscureText: _obscurePassword,
           decoration: InputDecoration(

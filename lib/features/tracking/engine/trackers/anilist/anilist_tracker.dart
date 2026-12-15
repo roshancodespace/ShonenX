@@ -15,6 +15,7 @@ import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'anilist_metadata.dart';
+import 'anilist_profile_adapter.dart';
 
 class AnilistTracker extends BaseTracker
     with AnilistMetadata
@@ -26,6 +27,9 @@ class AnilistTracker extends BaseTracker
   HTTP get http => _http;
 
   AnilistTracker(this.ref) : _http = ref.read(httpClientProvider);
+
+  @override
+  AnilistProfileAdapter get profileAdapter => AnilistProfileAdapter(_http, _getToken);
 
   Future<String?> _getToken() async {
     final tokens = await ref.read(authTokensProvider.future);
@@ -406,26 +410,6 @@ class AnilistTracker extends BaseTracker
         body: {
           'query': AnilistTrackerQueries.deleteEntry,
           'variables': {'id': res.id},
-        },
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Referer': 'https://anilist.co',
-        },
-      );
-    });
-  }
-
-  Future<void> updateBio(String bio) async {
-    final token = await _getToken();
-    if (token == null) return;
-    await executeApi('UPDATE_BIO', () async {
-      await _http.post(
-        'https://graphql.anilist.co',
-        body: {
-          'query':
-              'mutation (\$about: String) { UpdateUser(about: \$about) { id about } }',
-          'variables': {'about': bio},
         },
         headers: {
           'Authorization': 'Bearer $token',

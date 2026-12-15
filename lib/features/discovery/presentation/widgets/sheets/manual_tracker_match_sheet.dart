@@ -15,6 +15,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class ManualTrackerMatchSheet extends ConsumerStatefulWidget {
   final String mediaTitle;
   final MediaType type;
@@ -135,7 +136,7 @@ class _ManualTrackerMatchSheetState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          AppTextField(
             controller: _controller,
             decoration: InputDecoration(
               labelText:

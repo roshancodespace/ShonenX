@@ -6,7 +6,7 @@ import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
+import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
@@ -171,7 +171,7 @@ class _TvProfileButton extends ConsumerWidget {
     final avatarUrl = profile?.avatarUrl;
 
     void openProfile() {
-      TrackerProfileSheet.show(context, trackerType: primaryTrackerType);
+      ProfileScreen.open(context, trackerType: primaryTrackerType);
     }
 
     return AppFocusHover(

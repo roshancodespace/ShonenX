@@ -11,7 +11,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
-import 'package:shonenx/features/tracking/presentation/widgets/tracker_profile_sheet.dart';
+import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
@@ -21,6 +21,7 @@ import 'package:shonenx/core/utils/env.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
+import 'package:shonenx/shared/widgets/app_text_field.dart';
 class TrackingSettingsScreen extends ConsumerStatefulWidget {
   const TrackingSettingsScreen({super.key});
 
@@ -111,7 +112,7 @@ class _TrackingSettingsScreenState
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
+          AppTextField(
             controller: idController,
             decoration: InputDecoration(
               labelText: l10n.trackingClientId,
@@ -120,7 +121,7 @@ class _TrackingSettingsScreenState
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
+          AppTextField(
             controller: secretController,
             decoration: InputDecoration(
               labelText: l10n.trackingClientSecret,
@@ -524,7 +525,7 @@ class _TrackingSettingsScreenState
                           borderRadius: BorderRadius.circular(badgeRadius),
                         ),
                       ),
-                      onPressed: () => TrackerProfileSheet.show(
+                      onPressed: () => ProfileScreen.open(
                         context,
                         trackerType: tracker.type,
                       ),

@@ -44,7 +44,11 @@ dependencies:
   url_launcher: ^6.3.0
   html: ^0.15.7
   flutter_svg: ^2.2.4
-  dynamic_color: ^2.1.0
+  dynamic_color:
+    git:
+      url: https://github.com/049er/flutter-packages.git
+      path: packages/dynamic_color
+      ref: feat/linux-accent-color-changes
   permission_handler: 12.0.3
   file_picker: ^8.1.4
   encrypt: ^5.0.3
@@ -92,6 +96,11 @@ dependency_overrides:
       url: https://github.com/EchoEllet/flutter_secure_storage.git
       path: flutter_secure_storage_linux
       ref: feat/linux-rewrite
+  dynamic_color:
+    git:
+      url: https://github.com/049er/flutter-packages.git
+      path: packages/dynamic_color
+      ref: feat/linux-accent-color-changes
 
 dev_dependencies:
   flutter_test:

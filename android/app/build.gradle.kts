@@ -30,6 +30,16 @@ android {
         }
     }
 
+    buildFeatures {
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.roshancodespace.shonenx"
         // You can update the following values to match your application needs.
@@ -86,6 +96,7 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation(files("libs/discord_partner_sdk.aar"))
 }
 
 flutter {

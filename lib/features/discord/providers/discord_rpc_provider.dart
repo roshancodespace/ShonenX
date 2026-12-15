@@ -13,22 +13,32 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 class DiscordRpcState {
   final bool isEnabled;
   final bool isConnected;
+  final bool isAuthorizingSocialSdk;
+  final Map<String, String>? socialUser;
   final DiscordRpcCustomSettings customSettings;
 
   const DiscordRpcState({
     this.isEnabled = true,
     this.isConnected = false,
+    this.isAuthorizingSocialSdk = false,
+    this.socialUser,
     this.customSettings = const DiscordRpcCustomSettings(),
   });
 
   DiscordRpcState copyWith({
     bool? isEnabled,
     bool? isConnected,
+    bool? isAuthorizingSocialSdk,
+    Map<String, String>? socialUser,
+    bool clearSocialUser = false,
     DiscordRpcCustomSettings? customSettings,
   }) {
     return DiscordRpcState(
       isEnabled: isEnabled ?? this.isEnabled,
       isConnected: isConnected ?? this.isConnected,
+      isAuthorizingSocialSdk:
+          isAuthorizingSocialSdk ?? this.isAuthorizingSocialSdk,
+      socialUser: clearSocialUser ? null : (socialUser ?? this.socialUser),
       customSettings: customSettings ?? this.customSettings,
     );
   }
@@ -58,7 +68,9 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
       if (next.isLoggedIn && state.isEnabled) {
         _log.i('Discord user logged in, initiating RPC connection');
         _connect(next.token);
-      } else if (!next.isLoggedIn && !_rpcService.isDesktopPlatform) {
+      } else if (!next.isLoggedIn &&
+          !_rpcService.isDesktopPlatform &&
+          state.socialUser == null) {
         _log.i('Discord user logged out, disconnecting Gateway RPC');
         _rpcService.disconnect();
         state = state.copyWith(isConnected: false);
@@ -78,6 +90,22 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
         _log.w('Failed to parse custom RPC settings', e, s);
       }
     }
+
+    _rpcService.setAndroidSocialConnectedListener(() async {
+      for (var i = 0; i < 6; i++) {
+        final user = await _rpcService.getAndroidSocialUser();
+        if (user != null) {
+          state = state.copyWith(
+            isConnected: true,
+            isAuthorizingSocialSdk: false,
+            socialUser: user,
+          );
+          await updateBrowsingPresence();
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    });
 
     _initConnection(isEnabled);
 
@@ -101,7 +129,15 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     } catch (e) {
       _log.d('Discord RPC connect suppressed: $e');
     }
-    state = state.copyWith(isConnected: _rpcService.isConnected);
+    var user = state.socialUser;
+    if (_rpcService.isConnected && user == null) {
+      for (var i = 0; i < 4; i++) {
+        user = await _rpcService.getAndroidSocialUser();
+        if (user != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    state = state.copyWith(isConnected: _rpcService.isConnected, socialUser: user);
   }
 
   Future<void> _ensureConnected() async {
@@ -115,13 +151,67 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     if (!this.state.isEnabled) return;
     final discordState = ref.read(discordProvider);
 
-    if (state == AppLifecycleState.resumed && !_rpcService.isConnected) {
-      _log.d('App resumed, checking Discord RPC connection');
-      _connect(discordState.token, true);
+    if (state == AppLifecycleState.resumed) {
+      if (!_rpcService.isConnected) {
+        _log.d('App resumed, checking Discord RPC connection');
+        _connect(discordState.token, true);
+      } else if (this.state.socialUser == null) {
+        () async {
+          for (var i = 0; i < 6; i++) {
+            final user = await _rpcService.getAndroidSocialUser();
+            if (user != null) {
+              this.state = this.state.copyWith(socialUser: user);
+              break;
+            }
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }
+        }();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _log.d('App backgrounded, clearing Discord RPC presence');
+      _rpcService.clearPresence();
     } else if (state == AppLifecycleState.detached) {
       _log.d('App detached, disconnecting Discord RPC');
       _rpcService.disconnect();
     }
+  }
+
+  Future<void> authorizeWithSocialSdk() async {
+    state = state.copyWith(isAuthorizingSocialSdk: true);
+    await _rpcService.authorizeAndroidSocialSdk();
+    var user = await _rpcService.getAndroidSocialUser();
+    state = state.copyWith(
+      isConnected: _rpcService.isConnected,
+      isAuthorizingSocialSdk: user == null,
+      socialUser: user,
+    );
+    await updateBrowsingPresence();
+    if (user == null) {
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        user = await _rpcService.getAndroidSocialUser();
+        if (user != null) {
+          state = state.copyWith(
+            isAuthorizingSocialSdk: false,
+            socialUser: user,
+          );
+          break;
+        }
+      }
+      if (user == null) {
+        state = state.copyWith(isAuthorizingSocialSdk: false);
+      }
+    }
+  }
+
+  Future<void> disconnectSocialSdk() async {
+    await _rpcService.disconnect();
+    state = state.copyWith(
+      isConnected: false,
+      isAuthorizingSocialSdk: false,
+      clearSocialUser: true,
+    );
   }
 
   Future<void> toggleEnabled(bool value) async {

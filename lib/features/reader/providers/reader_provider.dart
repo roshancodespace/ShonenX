@@ -347,7 +347,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
   }
 
   void retry() {
-    _fetchPages(arg);
+    _fetchPages(arg, ref);
   }
 
   void _saveHistory(int pageIndex, int total, {UnifiedEpisode? episode}) {

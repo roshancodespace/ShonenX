@@ -18,8 +18,98 @@ final downloadedDiskEpisodesProvider =
       );
     });
 
+class EpisodeMetadata {
+  const EpisodeMetadata({
+    required this.number,
+    required this.fileName,
+    this.title,
+    this.downloadedAt,
+  });
+
+  final double? number;
+  final String fileName;
+  final String? title;
+  final DateTime? downloadedAt;
+}
+
+class FolderMetadata {
+  const FolderMetadata({
+    this.title,
+    this.cover,
+    this.banner,
+    this.ids = const {},
+    this.episodesByFileName = const {},
+  });
+
+  final String? title;
+  final String? cover;
+  final String? banner;
+  final Map<String, String> ids;
+  final Map<String, EpisodeMetadata> episodesByFileName;
+}
+
 class DownloadMetadataStore {
   static const _fileName = '.metadata.json';
+
+  static Future<FolderMetadata?> readFolderMetadata(Directory dir) async {
+    final metaFile = File(p.join(dir.path, _fileName));
+    try {
+      if (!await metaFile.exists()) return null;
+      final decoded = jsonDecode(await metaFile.readAsString());
+      if (decoded is! Map<String, dynamic>) return null;
+
+      final title = (decoded['title'] as String?)?.trim();
+      final cover = (decoded['cover'] as String?)?.trim();
+      final banner = (decoded['banner'] as String?)?.trim();
+
+      final ids = <String, String>{};
+      final rawIds = decoded['ids'];
+      if (rawIds is Map) {
+        for (final entry in rawIds.entries) {
+          final k = entry.key.toString();
+          final v = entry.value?.toString();
+          if (k.isNotEmpty && v != null && v.isNotEmpty) {
+            ids[k] = v;
+          }
+        }
+      }
+
+      final episodesByFileName = <String, EpisodeMetadata>{};
+      final rawEpisodes = decoded['episodes'];
+      if (rawEpisodes is Map) {
+        for (final entry in rawEpisodes.entries) {
+          final value = entry.value;
+          if (value is! Map) continue;
+          final fileName = (value['fileName'] as String?)?.trim();
+          if (fileName == null || fileName.isEmpty) continue;
+          final epNum = double.tryParse(entry.key.toString());
+          final epTitle = (value['title'] as String?)?.trim();
+          final downloadedAtRaw = value['downloadedAt'] as String?;
+          final downloadedAt = downloadedAtRaw != null
+              ? DateTime.tryParse(downloadedAtRaw)
+              : null;
+          episodesByFileName[fileName] = EpisodeMetadata(
+            number: epNum,
+            fileName: fileName,
+            title: (epTitle != null && epTitle.isNotEmpty) ? epTitle : null,
+            downloadedAt: downloadedAt,
+          );
+        }
+      }
+
+      return FolderMetadata(
+        title: (title != null && title.isNotEmpty) ? title : null,
+        cover: (cover != null && cover.isNotEmpty) ? cover : null,
+        banner: (banner != null && banner.isNotEmpty) ? banner : null,
+        ids: ids,
+        episodesByFileName: episodesByFileName,
+      );
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   static Future<void> writeEpisodeMetadata({
     required String mediaDirPath,
@@ -71,7 +161,52 @@ class DownloadMetadataStore {
     data['ids'] = existingIds;
     if (media.cover != null) data['cover'] = media.cover;
     if (media.banner != null) data['banner'] = media.banner;
+    if (episode.season != null) data['season'] = episode.season;
     data['episodes'] = episodes;
+
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
+
+    if (episode.season != null) {
+      await _writeMediaHeaderMetadata(
+        mediaDirPath: p.dirname(mediaDirPath),
+        media: media,
+      );
+    }
+  }
+
+  static Future<void> _writeMediaHeaderMetadata({
+    required String mediaDirPath,
+    required UnifiedMedia media,
+  }) async {
+    final dir = Directory(mediaDirPath);
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+
+    final file = File(p.join(mediaDirPath, _fileName));
+    Map<String, dynamic> data = {};
+    if (await file.exists()) {
+      try {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+        }
+      } catch (_) {}
+    }
+
+    final existingIds = (data['ids'] is Map)
+        ? Map<String, dynamic>.from(data['ids'] as Map)
+        : <String, dynamic>{};
+    if (media.providerId != null && media.providerId!.isNotEmpty) {
+      existingIds[media.providerId!] = media.id.toString();
+    } else {
+      existingIds['id'] = media.id.toString();
+    }
+
+    data['title'] = media.title.getPreferedTitle;
+    data['ids'] = existingIds;
+    if (media.cover != null) data['cover'] = media.cover;
+    if (media.banner != null) data['banner'] = media.banner;
 
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
   }
@@ -144,6 +279,13 @@ class DownloadMetadataStore {
     final result = <double>{};
     await for (final dir in _findMediaDirectories(rootPath, media)) {
       result.addAll(await _readEpisodeNumbers(dir));
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is Directory &&
+            DownloadFolders.parseSeasonFolder(p.basename(entity.path)) !=
+                null) {
+          result.addAll(await _readEpisodeNumbers(entity));
+        }
+      }
     }
     return result;
   }
@@ -189,10 +331,29 @@ class DownloadMetadataStore {
     required String rootPath,
     required UnifiedMedia media,
     required double episodeNumber,
+    int? season,
   }) async {
     await for (final dir in _findMediaDirectories(rootPath, media)) {
+      final seasonFolder = DownloadFolders.seasonFolderName(season);
+      if (seasonFolder != null) {
+        final seasonDir = Directory(p.join(dir.path, seasonFolder));
+        if (await seasonDir.exists()) {
+          final found = await _findEpisodeInDirectory(seasonDir, episodeNumber);
+          if (found != null) return found;
+        }
+      }
       final found = await _findEpisodeInDirectory(dir, episodeNumber);
       if (found != null) return found;
+      if (seasonFolder == null) {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is Directory &&
+              DownloadFolders.parseSeasonFolder(p.basename(entity.path)) !=
+                  null) {
+            final nested = await _findEpisodeInDirectory(entity, episodeNumber);
+            if (nested != null) return nested;
+          }
+        }
+      }
     }
     return null;
   }

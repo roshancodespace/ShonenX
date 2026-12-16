@@ -131,6 +131,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
         rootPath: prefs.downloadPath,
         media: widget.media,
         episodeNumber: episode.number,
+        season: episode.season,
       );
     }
 

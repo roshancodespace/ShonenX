@@ -32,7 +32,6 @@ import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart
 import 'package:shonenx/features/tracking/providers/tracker_link_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_details_screen.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -170,9 +169,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
       }
     });
 
-    final uiRoundness = ref.watch(
-      themePrefsProvider.select((s) => s.uiRoundness),
-    );
+    final uiRoundness = GlobalUI.uiRoundness;
 
     final displayMedia =
         detailsState.value?.merge(widget.media) ?? widget.media;

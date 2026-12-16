@@ -482,6 +482,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     final targetDir = DownloadFolders.mediaPath(
       prefs.downloadPath,
       widget.media,
+      season: widget.episode.season,
     );
 
     final dir = Directory(targetDir);

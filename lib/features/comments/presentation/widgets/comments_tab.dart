@@ -13,7 +13,7 @@ import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dar
 import 'package:shonenx/features/comments/presentation/widgets/comment_composer.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comment_item.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
@@ -417,9 +417,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
         : null;
 
     final commentsAsync = ref.watch(commentsProvider(_args));
-    final uiRoundness = ref.watch(
-      themePrefsProvider.select((s) => s.uiRoundness),
-    );
+    final uiRoundness = GlobalUI.uiRoundness;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 

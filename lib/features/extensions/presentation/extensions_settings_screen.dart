@@ -7,7 +7,7 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -560,9 +560,7 @@ class _ExtensionsSettingsScreenState
   Widget _buildTab(String text, int count) {
     final countStr = count > 99 ? '99+' : count.toString();
     final cs = Theme.of(context).colorScheme;
-    final roundness = ref.watch(
-      themePrefsProvider.select((s) => s.uiRoundness),
-    );
+    final roundness = GlobalUI.uiRoundness;
 
     return Tab(
       child: Row(

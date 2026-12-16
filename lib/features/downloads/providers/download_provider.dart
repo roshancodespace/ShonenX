@@ -134,7 +134,11 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     );
     final safeBaseName = DownloadFolders.sanitizeName(baseName);
 
-    final targetDir = DownloadFolders.mediaPath(prefs.downloadPath, media);
+    final targetDir = DownloadFolders.mediaPath(
+      prefs.downloadPath,
+      media,
+      season: chapter.season,
+    );
     await Directory(targetDir).create(recursive: true);
 
     final isCbz = prefs.mangaFormat == MangaDownloadFormat.cbz;

@@ -19,7 +19,6 @@ import 'package:shonenx/shared/widgets/github_star_banner.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -337,7 +336,7 @@ class _TrackerOutageBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final r = ref.watch(themePrefsProvider.select((s) => s.uiRoundness));
+    final r = GlobalUI.uiRoundness;
     final radius = BorderRadius.circular(r);
 
     return Material(
@@ -485,7 +484,7 @@ class _DiscoverySectionErrorWidget extends ConsumerWidget {
     final cs = theme.colorScheme;
     final textTheme = theme.textTheme;
 
-    final r = ref.watch(themePrefsProvider.select((s) => s.uiRoundness));
+    final r = GlobalUI.uiRoundness;
     final chipRadius = BorderRadius.circular(r * 0.75);
 
     final tracker = trackerType;

@@ -137,6 +137,9 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
   void _onClose() {
     if (mounted) setState(() {});
     widget.onMenuStateChanged?.call(false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FocusManager.instance.primaryFocus?.unfocus();
+    });
   }
 
   void _select(DropdownMenuItem<T> item) {

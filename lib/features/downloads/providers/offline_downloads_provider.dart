@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 enum OfflineMediaType {
@@ -23,6 +24,8 @@ sealed class OfflineItem {
   final OfflineMediaType mediaType;
   final FileSystemEntity entity;
   final MediaType? folderType;
+
+  String get displayTitle => name;
 }
 
 class OfflineFile extends OfflineItem {
@@ -32,11 +35,23 @@ class OfflineFile extends OfflineItem {
     super.entity,
     this.sizeBytes, {
     this.parentTitle,
+    this.season,
+    this.episodeNumber,
+    this.episodeTitle,
+    this.downloadedAt,
     super.folderType,
   });
 
   final int sizeBytes;
   final String? parentTitle;
+  final int? season;
+  final double? episodeNumber;
+  final String? episodeTitle;
+  final DateTime? downloadedAt;
+
+  @override
+  String get displayTitle =>
+      (episodeTitle != null && episodeTitle!.isNotEmpty) ? episodeTitle! : name;
 
   File? get file => switch (entity) {
     final File file => file,
@@ -50,11 +65,24 @@ class OfflineFolder extends OfflineItem {
     super.mediaType,
     Directory super.entity,
     this.files, {
+    this.title,
+    this.cover,
+    this.banner,
+    this.ids = const {},
     super.folderType,
   }) : totalSizeBytes = files.fold(0, (sum, file) => sum + file.sizeBytes);
 
   final List<OfflineFile> files;
   final int totalSizeBytes;
+  final String? title;
+  final String? cover;
+  final String? banner;
+  final Map<String, String> ids;
+
+  @override
+  String get displayTitle => (title != null && title!.isNotEmpty) ? title! : name;
+  bool get hasMetadata =>
+      title != null || cover != null || banner != null || ids.isNotEmpty;
 }
 
 typedef OfflineDownloads = ({
@@ -108,7 +136,9 @@ final offlineDownloadsProvider = FutureProvider.autoDispose<OfflineDownloads>((
   items.sort((a, b) {
     if (a is OfflineFolder && b is OfflineFile) return -1;
     if (a is OfflineFile && b is OfflineFolder) return 1;
-    final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    final byName = a.displayTitle.toLowerCase().compareTo(
+      b.displayTitle.toLowerCase(),
+    );
     return byName != 0 ? byName : a.entity.path.compareTo(b.entity.path);
   });
   return (rootPath: rootPath, items: items, legacyItems: legacyItems);
@@ -153,42 +183,97 @@ Future<List<OfflineItem>> _readEntry(
       return [await _readChapter(entity, images, folderType: folderType)];
     }
 
+    var folderMeta = await DownloadMetadataStore.readFolderMetadata(entity);
+    var folderDisplayName = folderMeta?.title ?? name;
+    final episodesByFileName = folderMeta?.episodesByFileName ?? const {};
+
     final anime = <OfflineFile>[];
     final manga = <OfflineFile>[];
+
+    Future<OfflineFile?> readChildEntity(
+      FileSystemEntity target, {
+      required Map<String, EpisodeMetadata> metaMap,
+      int? season,
+    }) async {
+      final epMeta = metaMap[p.basename(target.path)];
+      if (target is Directory) {
+        final pages = await _visibleEntries(target, unfinishedPaths)
+            .where(
+              (entry) =>
+                  entry is File && _imageExtensions.contains(_extension(entry)),
+            )
+            .cast<File>()
+            .toList();
+        return pages.isEmpty
+            ? null
+            : await _readChapter(
+                target,
+                pages,
+                parentTitle: folderDisplayName,
+                folderType: folderType,
+                season: season,
+                episodeNumber: epMeta?.number,
+                episodeTitle: epMeta?.title,
+                downloadedAt: epMeta?.downloadedAt,
+              );
+      }
+      if (target is File) {
+        return await _readFile(
+          target,
+          parentTitle: folderDisplayName,
+          folderType: folderType,
+          season: season,
+          episodeNumber: epMeta?.number,
+          episodeTitle: epMeta?.title,
+          downloadedAt: epMeta?.downloadedAt,
+        );
+      }
+      return null;
+    }
+
     for (final child in children) {
-      final OfflineFile? item;
       try {
         if (child is Directory) {
-          final pages = await _visibleEntries(child, unfinishedPaths)
-              .where(
-                (entry) =>
-                    entry is File &&
-                    _imageExtensions.contains(_extension(entry)),
-              )
-              .cast<File>()
-              .toList();
-          item = pages.isEmpty
-              ? null
-              : await _readChapter(
-                  child,
-                  pages,
-                  parentTitle: name,
-                  folderType: folderType,
+          final seasonNum = DownloadFolders.parseSeasonFolder(
+            p.basename(child.path),
+          );
+          if (seasonNum != null) {
+            final seasonMeta = await DownloadMetadataStore.readFolderMetadata(
+              child,
+            );
+            if (folderMeta == null && seasonMeta != null) {
+              folderMeta = seasonMeta;
+              folderDisplayName = seasonMeta.title ?? name;
+            }
+            final seasonEpisodes =
+                seasonMeta?.episodesByFileName ?? const <String, EpisodeMetadata>{};
+            await for (final grandChild in _visibleEntries(
+              child,
+              unfinishedPaths,
+            )) {
+              try {
+                final item = await readChildEntity(
+                  grandChild,
+                  metaMap: seasonEpisodes,
+                  season: seasonNum,
                 );
-        } else {
-          item = child is File
-              ? await _readFile(
-                  child,
-                  parentTitle: name,
-                  folderType: folderType,
-                )
-              : null;
+                if (item == null) continue;
+                (item.mediaType == OfflineMediaType.anime ? anime : manga).add(
+                  item,
+                );
+              } on PathNotFoundException {
+                continue;
+              }
+            }
+            continue;
+          }
         }
+        final item = await readChildEntity(child, metaMap: episodesByFileName);
+        if (item == null) continue;
+        (item.mediaType == OfflineMediaType.anime ? anime : manga).add(item);
       } on PathNotFoundException {
         continue;
       }
-      if (item == null) continue;
-      (item.mediaType == OfflineMediaType.anime ? anime : manga).add(item);
     }
 
 int naturalCompare(String a, String b) {
@@ -208,7 +293,17 @@ int naturalCompare(String a, String b) {
 }
 
     for (final files in [anime, manga]) {
-      files.sort((a, b) => naturalCompare(a.name, b.name));
+      files.sort((a, b) {
+        final aSeason = a.season ?? -1;
+        final bSeason = b.season ?? -1;
+        if (aSeason != bSeason) return aSeason.compareTo(bSeason);
+        final aNum = a.episodeNumber;
+        final bNum = b.episodeNumber;
+        if (aNum != null && bNum != null && aNum != bNum) {
+          return aNum.compareTo(bNum);
+        }
+        return naturalCompare(a.name, b.name);
+      });
     }
     return [
       if (anime.isNotEmpty)
@@ -217,6 +312,10 @@ int naturalCompare(String a, String b) {
           OfflineMediaType.anime,
           entity,
           anime,
+          title: folderMeta?.title,
+          cover: folderMeta?.cover,
+          banner: folderMeta?.banner,
+          ids: folderMeta?.ids ?? const {},
           folderType: folderType,
         ),
       if (manga.isNotEmpty)
@@ -225,6 +324,10 @@ int naturalCompare(String a, String b) {
           OfflineMediaType.manga,
           entity,
           manga,
+          title: folderMeta?.title,
+          cover: folderMeta?.cover,
+          banner: folderMeta?.banner,
+          ids: folderMeta?.ids ?? const {},
           folderType: folderType,
         ),
     ];
@@ -237,6 +340,10 @@ Future<OfflineFile?> _readFile(
   File file, {
   String? parentTitle,
   MediaType? folderType,
+  int? season,
+  double? episodeNumber,
+  String? episodeTitle,
+  DateTime? downloadedAt,
 }) async {
   final extension = _extension(file);
   final mediaType = switch (extension) {
@@ -252,6 +359,10 @@ Future<OfflineFile?> _readFile(
     file,
     await file.length(),
     parentTitle: parentTitle,
+    season: season,
+    episodeNumber: episodeNumber,
+    episodeTitle: episodeTitle,
+    downloadedAt: downloadedAt,
     folderType: folderType,
   );
 }
@@ -261,6 +372,10 @@ Future<OfflineFile> _readChapter(
   Iterable<File> images, {
   String? parentTitle,
   MediaType? folderType,
+  int? season,
+  double? episodeNumber,
+  String? episodeTitle,
+  DateTime? downloadedAt,
 }) async {
   var size = 0;
   for (final file in images) {
@@ -272,6 +387,10 @@ Future<OfflineFile> _readChapter(
     directory,
     size,
     parentTitle: parentTitle,
+    season: season,
+    episodeNumber: episodeNumber,
+    episodeTitle: episodeTitle,
+    downloadedAt: downloadedAt,
     folderType: folderType,
   );
 }

@@ -571,6 +571,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
         final targetDir = DownloadFolders.mediaPath(
           prefs.downloadPath,
           widget.media,
+          season: ep.season,
         );
 
         final dir = Directory(targetDir);

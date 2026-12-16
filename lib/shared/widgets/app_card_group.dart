@@ -276,9 +276,16 @@ class AppCardSurface extends ConsumerStatefulWidget {
 class _AppCardSurfaceState extends ConsumerState<AppCardSurface> {
   static const Curve _morphCurve = Cubic(0.2, 0.0, 0.0, 1.0);
 
+  late final FocusNode _focusNode = FocusNode();
   bool _pressed = false;
   bool _hovered = false;
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   void _handleTap() {
     if (widget.enableHaptics) {
@@ -367,6 +374,7 @@ class _AppCardSurfaceState extends ConsumerState<AppCardSurface> {
         child: !interactive
             ? body
             : InkWell(
+                focusNode: _focusNode,
                 onTap: widget.onTap != null ? _handleTap : null,
                 onLongPress: widget.onLongPress,
                 borderRadius: radius,
@@ -379,7 +387,14 @@ class _AppCardSurfaceState extends ConsumerState<AppCardSurface> {
                   if (_hovered != v) setState(() => _hovered = v);
                 },
                 onFocusChange: (v) {
-                  if (_focused != v) setState(() => _focused = v);
+                  final showFocus =
+                      v &&
+                      _focusNode.hasPrimaryFocus &&
+                      FocusManager.instance.highlightMode ==
+                          FocusHighlightMode.traditional;
+                  if (_focused != showFocus) {
+                    setState(() => _focused = showFocus);
+                  }
                 },
                 child: body,
               ),

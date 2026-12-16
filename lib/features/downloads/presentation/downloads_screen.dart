@@ -5,16 +5,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/core/localization/l10n_extension.dart';
-import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/downloads/domain/download_folders.dart';
-import 'package:shonenx/features/player/domain/player_mode.dart';
-import 'package:shonenx/features/reader/domain/reader_mode.dart';
-import 'package:shonenx/shared/models/unified_episode.dart';
-import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
+import 'package:shonenx/features/downloads/presentation/offline_folder_screen.dart';
+import 'package:shonenx/features/downloads/presentation/offline_item_actions.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
@@ -23,7 +19,6 @@ import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -31,6 +26,7 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 
 enum _OfflineFilter { all, video, manga }
 
@@ -1099,130 +1095,6 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     }
   }
 
-  double _parseEpisodeNumber(String name, int fallback) {
-    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(name);
-    return double.tryParse(match?.group(1) ?? '') ?? fallback.toDouble();
-  }
-
-  Future<void> _openItem(
-    OfflineFile item, {
-    List<OfflineFile>? siblings,
-  }) async {
-    if (item.mediaType == OfflineMediaType.manga) {
-      context.pushReader(
-        ReaderModeOffline(
-          filePath: item.entity.path,
-          title: item.parentTitle ?? item.name,
-          chapterTitle: item.name,
-        ),
-      );
-      return;
-    }
-
-    final tasks = await ref
-        .read(downloadRepositoryProvider)
-        .getCompletedTasks();
-    if (!mounted) return;
-    final taskByPath = {for (final t in tasks) t.savePath: t};
-    final matchedTask = taskByPath[item.entity.path];
-
-    final files = siblings ?? [item];
-    final episodes = <UnifiedEpisode>[];
-    final filePaths = <String, String>{};
-    UnifiedEpisode? activeEp;
-
-    for (var i = 0; i < files.length; i++) {
-      final f = files[i];
-      final t = taskByPath[f.entity.path];
-      final epNum = t?.episodeNumber ?? _parseEpisodeNumber(f.name, i + 1);
-      final ep = UnifiedEpisode(
-        id: f.entity.path,
-        number: epNum,
-        title: t?.chapterTitle.isNotEmpty == true ? t!.chapterTitle : f.name,
-      );
-      episodes.add(ep);
-      filePaths[ep.id] = f.entity.path;
-      if (f.entity.path == item.entity.path) activeEp = ep;
-    }
-
-    final title = matchedTask?.mediaTitle ?? item.parentTitle ?? item.name;
-    final media = UnifiedMedia(
-      id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
-      type: item.folderType ?? item.mediaType.defaultType,
-      title: MediaTitle(english: title),
-    );
-
-    context.pushPlayer(
-      PlayerModeOffline(
-        filePath: item.entity.path,
-        title: item.name,
-        media: media,
-        episode: activeEp,
-        episodes: episodes,
-        episodeFilePaths: filePaths,
-      ),
-    );
-  }
-
-  Future<void> _openExternal(File file) async {
-    final result = await OpenFile.open(file.path);
-    if (result.type != ResultType.done && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(result.message)));
-    }
-  }
-
-  Future<void> _confirmDelete(
-    OfflineItem item, {
-    required String title,
-    required String message,
-  }) async {
-    final delete = await AppSheet.show<bool>(
-      context: context,
-      title: title,
-      child: Builder(
-        builder: (sheetContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message, style: Theme.of(sheetContext).textTheme.bodyMedium),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    label: 'Cancel',
-                    variant: AppButtonVariant.tonal,
-                    isExpanded: true,
-                    onPressed: () => Navigator.of(sheetContext).pop(false),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AppButton(
-                    label: 'Delete',
-                    variant: AppButtonVariant.destructive,
-                    isExpanded: true,
-                    onPressed: () => Navigator.of(sheetContext).pop(true),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || delete != true) return;
-
-    try {
-      await item.entity.delete(recursive: true);
-      if (mounted) await _refresh();
-    } catch (error) {
-      if (mounted) AppSnackbar.info(context, 'Failed to delete: $error');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(offlineDownloadsProvider);
@@ -1349,56 +1221,117 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
   PageStorageKey<(String, OfflineMediaType)> _itemKey(OfflineItem item) =>
       PageStorageKey((item.entity.path, item.mediaType));
 
+  void _openFolder(OfflineFolder folder) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfflineFolderScreen(initialFolder: folder),
+      ),
+    );
+  }
+
   Widget _buildFolderTile(
     BuildContext context,
     OfflineFolder item,
     ThemeData theme,
   ) {
     final colors = theme.colorScheme;
+    final thumbRadius = BorderRadius.circular(
+      (GlobalUI.uiRoundness * 0.55).clamp(6.0, 14.0),
+    );
     final size = (item.totalSizeBytes / (1024 * 1024)).toStringAsFixed(1);
-    final unit = item.mediaType == OfflineMediaType.manga
-        ? 'chapters'
-        : 'episodes';
+    final isManga = item.mediaType == OfflineMediaType.manga;
+    final unit = isManga ? 'chapters' : 'episodes';
 
-    return AppExpandable(
-      key: _itemKey(item),
-      leading: Icon(
-        item.mediaType == OfflineMediaType.manga
-            ? Icons.menu_book_rounded
-            : Icons.folder_open_rounded,
+    Widget fallbackIcon() => Center(
+      child: Icon(
+        isManga ? Icons.menu_book_rounded : Icons.folder_open_rounded,
         color: colors.primary,
-        size: 26,
+        size: 22,
       ),
-      title: item.name,
-      subtitle: '${item.files.length} $unit · $size MB',
-      footer: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: AppButton(
-            label: 'Delete Folder',
-            icon: Icons.delete_outline_rounded,
-            variant: AppButtonVariant.destructive,
-            size: AppButtonSize.small,
-            onPressed: () => _confirmDelete(
-              item,
-              title: 'Delete Folder?',
-              message:
-                  'This will permanently remove the folder ${item.name} and all of its files.',
+    );
+
+    return AppCardSurface(
+      onTap: () => _openFolder(item),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 60,
+            decoration: BoxDecoration(
+              borderRadius: thumbRadius,
+              color: colors.surfaceContainerHighest,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: item.cover != null
+                ? SmartImage(
+                    imageUrl: item.cover,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, _, _) => fallbackIcon(),
+                  )
+                : fallbackIcon(),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${item.files.length} $unit · $size MB',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
-      children: [
-        for (final file in item.files)
-          _buildFileTile(
-            context,
-            file,
-            theme,
-            colors,
-            siblings: item.files,
+          AppDropdown<String>(
+            value: null,
+            isExpanded: false,
+            compact: true,
+            customTrigger: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                Icons.more_vert_rounded,
+                color: colors.onSurfaceVariant,
+                size: 20,
+              ),
+            ),
+            onChanged: (val) {
+              if (val == 'open') _openFolder(item);
+              if (val == 'delete') {
+                confirmDeleteOfflineItem(
+                  context,
+                  ref,
+                  item,
+                  title: 'Delete Folder?',
+                  message:
+                      'This will permanently remove the folder ${item.displayTitle} and all of its files.',
+                );
+              }
+            },
+            items: const [
+              DropdownMenuItem(value: 'open', child: Text('Open')),
+              DropdownMenuItem(value: 'delete', child: Text('Delete Folder')),
+            ],
           ),
-      ],
+          Icon(
+            Icons.chevron_right_rounded,
+            color: colors.onSurfaceVariant,
+            size: 20,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1412,7 +1345,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
     final sizeStr = (item.sizeBytes / (1024 * 1024)).toStringAsFixed(1);
 
     return AppCardSurface(
-      onTap: () => _openItem(item, siblings: siblings),
+      onTap: () => openOfflineFile(context, ref, item, siblings: siblings),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
@@ -1430,7 +1363,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  item.name,
+                  item.displayTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -1447,29 +1380,40 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
               ],
             ),
           ),
-          PopupMenuButton<String>(
-            icon: Icon(
-              Icons.more_vert_rounded,
-              color: colors.onSurfaceVariant,
-              size: 20,
+          AppDropdown<String>(
+            value: null,
+            isExpanded: false,
+            compact: true,
+            customTrigger: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                Icons.more_vert_rounded,
+                color: colors.onSurfaceVariant,
+                size: 20,
+              ),
             ),
-            onSelected: (val) {
-              if (val == 'play') _openItem(item, siblings: siblings);
+            onChanged: (val) {
+              if (val == 'play') {
+                openOfflineFile(context, ref, item, siblings: siblings);
+              }
               if (val == 'external' && item.file != null) {
-                _openExternal(item.file!);
+                openOfflineExternal(context, item.file!);
               }
               if (val == 'delete') {
-                _confirmDelete(
+                confirmDeleteOfflineItem(
+                  context,
+                  ref,
                   item,
                   title: item.mediaType == OfflineMediaType.manga
                       ? 'Delete Chapter?'
                       : 'Delete Episode?',
-                  message: 'This will permanently remove ${item.name}.',
+                  message:
+                      'This will permanently remove ${item.displayTitle}.',
                 );
               }
             },
-            itemBuilder: (_) => [
-              PopupMenuItem(
+            items: [
+              DropdownMenuItem(
                 value: 'play',
                 child: Row(
                   children: [
@@ -1489,7 +1433,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                 ),
               ),
               if (item.file != null)
-                const PopupMenuItem(
+                const DropdownMenuItem(
                   value: 'external',
                   child: Row(
                     children: [
@@ -1499,8 +1443,7 @@ class _DownloadedFilesTabState extends ConsumerState<_DownloadedFilesTab> {
                     ],
                   ),
                 ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
+              DropdownMenuItem(
                 value: 'delete',
                 child: Row(
                   children: [

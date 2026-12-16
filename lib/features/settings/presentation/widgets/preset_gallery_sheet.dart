@@ -833,41 +833,73 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                     label: exportBinary
                         ? 'Export .sxtheme'
                         : 'Export .json',
-                    icon: Icons.share_rounded,
+                    icon: Platform.isLinux
+                        ? Icons.save_alt_rounded
+                        : Icons.share_rounded,
                     onPressed: () async {
                       final raw = buildExportPreset(context);
                       final notifier = ref.read(presetProvider.notifier);
-                      final tempDir = await getTemporaryDirectory();
                       final safeName = raw.name
                           .toLowerCase()
                           .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
                       final ext = exportBinary ? 'sxtheme' : 'json';
-                      final outFile = File('${tempDir.path}/$safeName.$ext');
+                      final fileName = '$safeName.$ext';
 
-                      if (exportBinary) {
-                        final bytes = await notifier.exportSxThemeBytes(
-                          raw,
-                          includeWallpaper: includeWallpaper,
+                      final List<int>? binaryBytes = exportBinary
+                          ? await notifier.exportSxThemeBytes(
+                              raw,
+                              includeWallpaper: includeWallpaper,
+                            )
+                          : null;
+                      final String? jsonContent = exportBinary
+                          ? null
+                          : (await notifier.prepareExportPreset(
+                              raw,
+                              includeWallpaper: includeWallpaper,
+                            )).toJsonString();
+
+                      Future<void> saveViaPicker() async {
+                        final savePath = await FilePicker.platform.saveFile(
+                          dialogTitle: 'Export Preset',
+                          fileName: fileName,
                         );
-                        await outFile.writeAsBytes(bytes, flush: true);
-                      } else {
-                        final prepared = await notifier.prepareExportPreset(
-                          raw,
-                          includeWallpaper: includeWallpaper,
-                        );
-                        await outFile.writeAsString(
-                          prepared.toJsonString(),
-                          flush: true,
-                        );
+                        if (savePath == null) return;
+                        final outFile = File(savePath);
+                        if (binaryBytes != null) {
+                          await outFile.writeAsBytes(binaryBytes, flush: true);
+                        } else if (jsonContent != null) {
+                          await outFile.writeAsString(jsonContent, flush: true);
+                        }
+                        if (context.mounted) {
+                          AppSnackbar.info(context, 'Saved to $savePath');
+                          Navigator.pop(context);
+                        }
+                      }
+
+                      if (Platform.isLinux) {
+                        await saveViaPicker();
+                        return;
+                      }
+
+                      final tempDir = await getTemporaryDirectory();
+                      final outFile = File('${tempDir.path}/$fileName');
+                      if (binaryBytes != null) {
+                        await outFile.writeAsBytes(binaryBytes, flush: true);
+                      } else if (jsonContent != null) {
+                        await outFile.writeAsString(jsonContent, flush: true);
                       }
 
                       if (context.mounted) Navigator.pop(context);
-                      await SharePlus.instance.share(
-                        ShareParams(
-                          files: [XFile(outFile.path)],
-                          subject: '${raw.name}.$ext',
-                        ),
-                      );
+                      try {
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            files: [XFile(outFile.path)],
+                            subject: '${raw.name}.$ext',
+                          ),
+                        );
+                      } on UnimplementedError {
+                        await saveViaPicker();
+                      }
                     },
                   ),
                 ],

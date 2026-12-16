@@ -8,7 +8,7 @@ import 'package:shonenx/features/discovery/providers/discovery_tracker_error_pro
 import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
@@ -150,7 +150,7 @@ class TrackerErrorSheet extends ConsumerWidget {
     final cs = theme.colorScheme;
     final textTheme = theme.textTheme;
 
-    final r = ref.watch(themePrefsProvider.select((s) => s.uiRoundness));
+    final r = GlobalUI.uiRoundness;
     final cardRadius = BorderRadius.circular(r);
     final innerRadius = BorderRadius.circular(r * 0.75);
     final pillRadius = BorderRadius.circular(r * 0.5);

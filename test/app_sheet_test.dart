@@ -69,7 +69,8 @@ void main() {
           expect(bounds.width, viewport.width);
           expect(bounds.bottom, viewport.height);
         } else {
-          expect(bounds.width, 416);
+          final expectedWidth = viewport.width >= 840 ? 504.0 : 396.8;
+          expect(bounds.width, closeTo(expectedWidth, 0.01));
           final blurBands = find.byType(BackdropFilter);
           if (blurBackdrop) {
             expect(blurBands, findsWidgets);

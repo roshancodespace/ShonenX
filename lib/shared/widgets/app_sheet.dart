@@ -514,7 +514,10 @@ class AppSheet extends ConsumerWidget {
         const SizedBox(height: 12),
         Flexible(
           fit: isSidePanel ? FlexFit.tight : FlexFit.loose,
-          child: Padding(padding: contentPadding ?? bodyInsets, child: child),
+          child: Padding(
+            padding: contentPadding ?? bodyInsets,
+            child: Center(heightFactor: 1.0, child: child),
+          ),
         ),
         if (footer != null)
           Padding(padding: footerPadding ?? bodyInsets, child: footer!),

@@ -166,6 +166,11 @@ extension AppNavigator on BuildContext {
 
   // History / Continue
   void pushContinueHistory(MediaType type) => push('/continue/${type.id}');
-  void pushContinueHistoryItem(MediaType type, String mediaId) =>
-      push('/continue/${type.id}/${Uri.encodeComponent(mediaId)}');
+  void pushContinueHistoryItem(MediaType type, String mediaId) {
+    final uri = Uri(
+      path: '/continue/${type.id}/item',
+      queryParameters: {'mediaId': mediaId},
+    );
+    push(uri.toString());
+  }
 }

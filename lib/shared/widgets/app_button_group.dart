@@ -463,7 +463,9 @@ Widget _groupButton({
           );
         }
         if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.focused)) {
+            (states.contains(WidgetState.focused) &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional)) {
           return Color.alphaBlend(
             foreground.withValues(alpha: 0.08),
             background,
@@ -476,7 +478,9 @@ Widget _groupButton({
         return foreground;
       }),
       side: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.focused)) {
+        if (states.contains(WidgetState.focused) &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional) {
           return BorderSide(
             color: selected ? foreground : border ?? foreground,
             width: 2,

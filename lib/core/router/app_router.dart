@@ -217,7 +217,9 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
         path: '/profile',
         builder: (context, state) => ProfileScreen(
           key: ValueKey(state.uri),
-          initialTracker: TrackerType.tryFromId(state.uri.queryParameters['tracker'] ?? ''),
+          initialTracker: TrackerType.tryFromId(
+            state.uri.queryParameters['tracker'] ?? '',
+          ),
           userId: state.uri.queryParameters['user'],
         ),
       ),
@@ -454,18 +456,17 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
             (e) => e.id == state.pathParameters['mediaType'],
             orElse: () => MediaType.ANIME,
           );
-          return ContinueHistoryScreen(type: mediaType);
+          return ContinueHistoryScreen(initialType: mediaType);
         },
         routes: [
           GoRoute(
-            path: ':mediaId',
+            path: 'item',
             builder: (context, state) {
               final mediaType = MediaType.values.firstWhere(
                 (e) => e.id == state.pathParameters['mediaType'],
                 orElse: () => MediaType.ANIME,
               );
-              final rawId = state.pathParameters['mediaId']!;
-              final mediaId = Uri.decodeComponent(rawId);
+              final mediaId = state.uri.queryParameters['mediaId'] ?? '';
               return ContinueHistoryItemsScreen(
                 type: mediaType,
                 mediaId: mediaId,

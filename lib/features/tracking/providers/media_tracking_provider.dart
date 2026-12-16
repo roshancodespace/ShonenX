@@ -98,7 +98,7 @@ final mediaTrackingProvider =
             .read(availableTrackersProvider)
             .firstWhere((t) => t.type.id == query.trackerType.id);
 
-        if (!(await tracker.isAuthenticated)) return null;
+        if (!(await tracker.isAuthenticated) || !ref.mounted) return null;
 
         String? trackingId;
         if (query.trackerType == TrackerType.local) {

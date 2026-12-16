@@ -1,22 +1,28 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/utils/debounced_preference_writer.dart';
 
 class MediaKitPrefsNotifier extends Notifier<MediaKitPrefs> {
   static const _key = 'media_kit_prefs';
 
-  Timer? _debounceTimer;
+  late DebouncedPreferenceWriter _writer;
 
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
   MediaKitPrefs build() {
-    ref.onDispose(_flush);
+    final storage = _storage;
+    _writer = DebouncedPreferenceWriter(
+      storage,
+      _key,
+      delay: const Duration(milliseconds: 500),
+    );
+    ref.onDispose(_writer.flush);
 
-    final json = _storage.getString(_key);
+    final json = storage.getString(_key);
     if (json != null) {
       return MediaKitPrefs.fromJson(json);
     }
@@ -30,20 +36,7 @@ class MediaKitPrefsNotifier extends Notifier<MediaKitPrefs> {
   void updatePrefs(MediaKitPrefs newPrefs) {
     if (state == newPrefs) return;
     state = newPrefs;
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), _saveDb);
-  }
-
-  void _saveDb() {
-    _debounceTimer?.cancel();
-    _debounceTimer = null;
-    _storage.setString(_key, state.toJson());
-  }
-
-  void _flush() {
-    if (_debounceTimer?.isActive ?? false) {
-      _saveDb();
-    }
+    _writer.schedule(newPrefs.toJson());
   }
 }
 

@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/utils/debounced_preference_writer.dart';
 
 enum ReaderDirection {
   webtoon,
@@ -270,13 +270,16 @@ class ReaderPrefState {
 
 class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
   static const _key = 'reader_preferences';
-  Timer? _debounce;
+  late DebouncedPreferenceWriter _writer;
 
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
   ReaderPrefState build() {
-    final json = _storage.getString(_key);
+    final storage = _storage;
+    _writer = DebouncedPreferenceWriter(storage, _key);
+    ref.onDispose(_writer.flush);
+    final json = storage.getString(_key);
     if (json != null) {
       try {
         return ReaderPrefState.fromJson(jsonDecode(json));
@@ -371,19 +374,12 @@ class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
   }
 
   void reset() {
+    _writer.cancel();
     _storage.remove(_key);
     state = const ReaderPrefState();
   }
 
-  void _saveDb() {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      final newValue = jsonEncode(state.toJson());
-      if (_storage.getString(_key) != newValue) {
-        _storage.setString(_key, newValue);
-      }
-    });
-  }
+  void _saveDb() => _writer.schedule(jsonEncode(state.toJson()));
 }
 
 final readerPrefsProvider =

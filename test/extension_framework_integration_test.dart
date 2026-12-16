@@ -89,7 +89,6 @@ void main() {
       expect(await service.isJvmRuntimeAvailable(), isTrue);
       expect(service.framework.engines.all.map((e) => e.id), [
         'aniyomi',
-        'mihon',
         'kotatsu',
         'cloudstream',
         'sora',
@@ -97,7 +96,7 @@ void main() {
 
       const source = ExtensionSource(
         id: 'test-src',
-        engineId: 'mihon',
+        engineId: 'aniyomi',
         name: 'Test Manga',
         mediaType: MediaType.manga,
         isInstalled: true,

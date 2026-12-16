@@ -177,6 +177,7 @@ class PresetRepoNotifier extends Notifier<PresetRepoState> {
 
       state = state.copyWith(entriesByRepo: updatedMap, isLoading: false);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to load repository: $e',

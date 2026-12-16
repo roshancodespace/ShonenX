@@ -20,7 +20,6 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
-import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -105,9 +104,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           height: 40,
         ),
         const SizedBox(height: 10),
-        _buildActionBar(context),
-        const SizedBox(height: 10),
-        _buildFormFactorFilterBar(),
+        _buildCompactToolbar(context),
         const SizedBox(height: 12),
         Flexible(
           child: AnimatedSwitcher(
@@ -145,75 +142,115 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
     );
   }
 
-  Widget _buildActionBar(BuildContext context) {
+  Widget _buildCompactToolbar(BuildContext context) {
     final l10n = context.l10n;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: AppActionButtonGroup(
-          outlined: false,
-          variant: AppActionGroupVariant.surface,
-          height: 36,
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        AppButton(
+          label: l10n.presetsSnapshotCurrent,
+          icon: Icons.camera_alt_outlined,
+          variant: AppButtonVariant.tonal,
+          size: AppButtonSize.small,
+          onPressed: () => _showSnapshotDialog(context),
+        ),
+        const SizedBox(width: 8),
+        AppDropdown<String>(
+          value: null,
+          isExpanded: false,
+          compact: true,
+          customTrigger: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.more_horiz_rounded, size: 18, color: cs.onSurface),
+              ],
+            ),
+          ),
+          onChanged: (action) {
+            switch (action) {
+              case 'import_file':
+                _importFromFile(context);
+              case 'import_json':
+                _showImportJsonDialog(context);
+              case 'export':
+                _showExportDialog(context, null);
+            }
+          },
           items: [
-            AppActionItem(
-              icon: Icons.camera_alt_outlined,
-              label: l10n.presetsSnapshotCurrent,
-              onTap: () => _showSnapshotDialog(context),
+            const DropdownMenuItem(
+              value: 'import_file',
+              child: Row(
+                children: [
+                  Icon(Icons.file_open_outlined, size: 18),
+                  SizedBox(width: 10),
+                  Text('Import file'),
+                ],
+              ),
             ),
-            AppActionItem(
-              icon: Icons.file_open_outlined,
-              label: 'Import file',
-              onTap: () => _importFromFile(context),
+            DropdownMenuItem(
+              value: 'import_json',
+              child: Row(
+                children: [
+                  const Icon(Icons.data_object_rounded, size: 18),
+                  const SizedBox(width: 10),
+                  Text(l10n.presetsImportJson),
+                ],
+              ),
             ),
-            AppActionItem(
-              icon: Icons.data_object_rounded,
-              label: l10n.presetsImportJson,
-              onTap: () => _showImportJsonDialog(context),
-            ),
-            AppActionItem(
-              icon: Icons.share_outlined,
-              label: l10n.presetsExport,
-              onTap: () => _showExportDialog(context, null),
+            DropdownMenuItem(
+              value: 'export',
+              child: Row(
+                children: [
+                  const Icon(Icons.share_outlined, size: 18),
+                  const SizedBox(width: 10),
+                  Text(l10n.presetsExport),
+                ],
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildFormFactorFilterBar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          AppChip(
-            label: 'All',
-            selected: _formFactorFilter == null,
-            showBorder: false,
-            showCheckmark: false,
-            onSelected: (_) => setState(() => _formFactorFilter = null),
-          ),
-          const SizedBox(width: 6),
-          ...PresetFormFactor.values.map(
-            (ff) => Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: AppChip(
-                label: ff.label,
-                icon: _formFactorIcon(ff),
-                selected: _formFactorFilter == ff,
-                showBorder: false,
-                showCheckmark: false,
-                onSelected: (_) => setState(
-                  () => _formFactorFilter = _formFactorFilter == ff ? null : ff,
+        const Spacer(),
+        AppDropdown<PresetFormFactor?>(
+          value: _formFactorFilter,
+          isExpanded: false,
+          compact: true,
+          hint: 'All',
+          leadingIcon: _formFactorFilter != null
+              ? _formFactorIcon(_formFactorFilter!)
+              : Icons.devices_rounded,
+          selectedItemBuilder: (_) => [
+            const Text('All'),
+            for (final ff in PresetFormFactor.values) Text(ff.label),
+          ],
+          onChanged: (ff) => setState(() => _formFactorFilter = ff),
+          items: [
+            const DropdownMenuItem<PresetFormFactor?>(
+              value: null,
+              child: Text('All'),
+            ),
+            ...PresetFormFactor.values.map(
+              (ff) => DropdownMenuItem<PresetFormFactor?>(
+                value: ff,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_formFactorIcon(ff), size: 16),
+                    const SizedBox(width: 8),
+                    Text(ff.label),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 

@@ -137,58 +137,46 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
       ? ref.read(animeSourceProvider(info))
       : ref.read(mangaSourceProvider(info));
 
-  final category = arg.category;
-  if (category != null && category.isNotEmpty) {
-    final expectedTitle = '${info.name} (${arg.type.displayName})';
-    if (expectedTitle == category) {
-      List<UnifiedMedia> items = [];
-      try {
-        items = await source.getTrending(page: page);
-      } catch (_) {}
-      if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
-      if (items.isEmpty) {
-        items = await source.search('', arg.type, page: page);
-      }
-      final hasNext = source is BaseSourceAdapter
-          ? source.lastHasNextPage
-          : items.length >= 8;
-      return (items: items, hasNextPage: items.isNotEmpty && hasNext);
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> search(
+    String query, {
+    List<String> genres = const [],
+    List<String> tags = const [],
+  }) async {
+    if (source is BaseSourceAdapter) {
+      return source.searchPage(query, arg.type, page: page, genres: genres, tags: tags);
     }
-    final items = await source.search(category, arg.type, page: page);
-    final hasNext = source is BaseSourceAdapter
-        ? source.lastHasNextPage
-        : items.length >= 8;
-    return (items: items, hasNextPage: items.isNotEmpty && hasNext);
+    final items = await source.search(query, arg.type, page: page, genres: genres, tags: tags);
+    return (items: items, hasNextPage: items.length >= 8);
   }
 
-  final genres = arg.genres;
-  final tags = arg.tags;
-  if (arg.query.isEmpty &&
-      genres.isEmpty &&
-      tags.isEmpty &&
-      arg.filters.isEmpty) {
-    List<UnifiedMedia> items = [];
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> trending() async {
+    if (source is BaseSourceAdapter) return source.getTrendingPage(page: page);
     try {
-      items = await source.getTrending(page: page);
+      final items = await source.getTrending(page: page);
+      if (items.isNotEmpty) return (items: items, hasNextPage: items.length >= 8);
     } catch (_) {}
     if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
-    if (items.isEmpty) {
-      items = await source.search('', arg.type, page: page);
-    }
-    final hasNext = source is BaseSourceAdapter && source.lastHasNextPage;
-    return (items: _applySourceFilters(arg, items), hasNextPage: hasNext);
+    return search('');
   }
 
-  final allFilterValues = arg.filters.values.expand((v) => v).toList();
-  final items = await source.search(
-    arg.query,
-    arg.type,
-    page: page,
-    genres: [...genres, ...allFilterValues],
-    tags: tags,
+  final category = arg.category;
+  if (category != null && category.isNotEmpty) {
+    return '${info.name} (${arg.type.displayName})' == category
+        ? trending()
+        : search(category);
+  }
+
+  final result = arg.query.isEmpty && arg.filters.isEmpty
+      ? await trending()
+      : await search(
+          arg.query,
+          genres: [...arg.genres, ...arg.filters.values.expand((v) => v)],
+          tags: arg.tags,
+        );
+  return (
+    items: _applySourceFilters(arg, result.items),
+    hasNextPage: result.hasNextPage,
   );
-  final hasNext = source is BaseSourceAdapter && source.lastHasNextPage;
-  return (items: _applySourceFilters(arg, items), hasNextPage: hasNext);
 }
 
 List<UnifiedMedia> _applySourceFilters(
@@ -321,18 +309,19 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
         ? ref.watch(discoveryPrefsProvider)
         : ref.read(discoveryPrefsProvider);
     final runId = ++_runId;
-    Future.microtask(() => _run(runId, prefs));
+    final buildRef = ref;
+    Future.microtask(() => _run(buildRef, runId, prefs));
     return const MultiSourceSearchState(isResolvingSources: true);
   }
 
-  Future<void> _run(int runId, DiscoveryPrefs prefs) async {
-    if (!ref.mounted || runId != _runId) return;
+  Future<void> _run(Ref buildRef, int runId, DiscoveryPrefs prefs) async {
+    if (!buildRef.mounted || runId != _runId) return;
 
     final List<SourceInfo> targetSources;
     try {
-      targetSources = await _resolveTargetSources(ref, arg, prefs);
+      targetSources = await _resolveTargetSources(buildRef, arg, prefs);
     } catch (e) {
-      if (!ref.mounted || runId != _runId) return;
+      if (!buildRef.mounted || runId != _runId) return;
       state = MultiSourceSearchState(
         isResolvingSources: false,
         totalSources: 1,
@@ -343,7 +332,7 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
       return;
     }
 
-    if (!ref.mounted || runId != _runId) return;
+    if (!buildRef.mounted || runId != _runId) return;
     if (targetSources.isEmpty) {
       state = const MultiSourceSearchState(
         isResolvingSources: false,
@@ -352,28 +341,25 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
       return;
     }
 
-    final sourceById = <String, SourceInfo>{
-      for (final s in targetSources) s.id: s,
+    final statuses = <SourceInfo, AsyncValue<List<UnifiedMedia>>>{
+      for (final s in targetSources) s: const AsyncLoading(),
     };
-    final statuses = <String, AsyncValue<List<UnifiedMedia>>>{
-      for (final s in targetSources) s.id: const AsyncLoading(),
-    };
-    final completedOrder = <String>[];
+    final completedOrder = <SourceInfo>[];
     var finishedCount = 0;
     var failedCount = 0;
     Object? firstError;
 
     void emit() {
-      if (!ref.mounted || runId != _runId) return;
+      if (!buildRef.mounted || runId != _runId) return;
       final visible = <SourceSearchSectionState>[
         for (final id in completedOrder)
           SourceSearchSectionState(
-            source: sourceById[id]!,
+            source: id,
             items: statuses[id]!,
           ),
         for (final s in targetSources)
-          if (statuses[s.id] is AsyncLoading)
-            SourceSearchSectionState(source: s, items: statuses[s.id]!),
+          if (statuses[s] is AsyncLoading)
+            SourceSearchSectionState(source: s, items: statuses[s]!),
       ];
       state = MultiSourceSearchState(
         isResolvingSources: false,
@@ -390,17 +376,17 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
     await mapWithConcurrency(targetSources, _maxConcurrentSourceQueries, (
       info,
     ) async {
-      if (!ref.mounted || runId != _runId) return;
+      if (!buildRef.mounted || runId != _runId) return;
       try {
-        final res = await _fetchFromSource(ref, arg, info, 1);
-        if (!ref.mounted || runId != _runId) return;
-        statuses[info.id] = AsyncData(res.items);
+        final res = await _fetchFromSource(buildRef, arg, info, 1);
+        if (!buildRef.mounted || runId != _runId) return;
+        statuses[info] = AsyncData(res.items);
         if (res.items.isNotEmpty) {
-          completedOrder.add(info.id);
+          completedOrder.add(info);
         }
       } catch (e, st) {
-        if (!ref.mounted || runId != _runId) return;
-        statuses[info.id] = AsyncError(e, st);
+        if (!buildRef.mounted || runId != _runId) return;
+        statuses[info] = AsyncError(e, st);
         failedCount++;
         firstError ??= e;
       } finally {
@@ -420,7 +406,8 @@ final searchProvider = AsyncNotifierProvider.autoDispose
 class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
   int _currentPage = 1;
   bool _isFetchingNextPage = false;
-  SearchArgs arg;
+  final SearchArgs arg;
+  Set<SourceInfo> _exhaustedSources = {};
 
   SearchNotifier(this.arg);
 
@@ -428,20 +415,21 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
   Future<PaginatedResult<UnifiedMedia>?> build() async {
     _currentPage = 1;
     _isFetchingNextPage = false;
+    _exhaustedSources = {};
     if (arg.isEmpty) return null;
-    return _fetchPage(1);
+    return _fetchPage(ref, 1);
   }
 
-  Future<PaginatedResult<UnifiedMedia>> _fetchPage(int page) async {
-    final prefs = ref.read(discoveryPrefsProvider);
+  Future<PaginatedResult<UnifiedMedia>> _fetchPage(Ref requestRef, int page) async {
+    final prefs = requestRef.read(discoveryPrefsProvider);
 
     if (arg.category != null && arg.category!.isNotEmpty) {
-      return _fetchCategoryPage(page, prefs);
+      return _fetchCategoryPage(requestRef, page, prefs);
     }
 
     if (prefs.mode == MetadataMode.tracker) {
-      final engine = ref.read(metadataSourceProvider);
-      final adultMode = ref.read(contentPrefsProvider).adultContentMode;
+      final engine = requestRef.read(metadataSourceProvider);
+      final adultMode = requestRef.read(contentPrefsProvider).adultContentMode;
       return await engine.search(
         arg.query,
         type: arg.type,
@@ -454,19 +442,20 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         format: arg.format,
       );
     } else {
-      return _fetchSourceSearchPage(page, prefs);
+      return _fetchSourceSearchPage(requestRef, page, prefs);
     }
   }
 
   Future<PaginatedResult<UnifiedMedia>> _fetchCategoryPage(
+    Ref requestRef,
     int page,
     DiscoveryPrefs prefs,
   ) async {
     final category = arg.category!;
 
     if (prefs.mode == MetadataMode.tracker) {
-      final engine = ref.read(metadataSourceProvider);
-      final adultMode = ref.read(contentPrefsProvider).adultContentMode;
+      final engine = requestRef.read(metadataSourceProvider);
+      final adultMode = requestRef.read(contentPrefsProvider).adultContentMode;
       final matchedCategory = TrackerCategory.tryFromId(category);
 
       if (matchedCategory != null) {
@@ -488,8 +477,8 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         );
       }
     } else {
-      final targetSources = await _resolveTargetSources(ref, arg, prefs);
-      if (targetSources.isEmpty) {
+      final targetSources = await _resolveTargetSources(requestRef, arg, prefs);
+      if (!requestRef.mounted || targetSources.isEmpty) {
         return const PaginatedResult(items: [], hasNextPage: false);
       }
 
@@ -500,55 +489,46 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
 
       if (targetSourceInfo != null) {
         try {
-          final res = await _fetchFromSource(ref, arg, targetSourceInfo, page);
+          final res = await _fetchFromSource(requestRef, arg, targetSourceInfo, page);
           return PaginatedResult(
             items: res.items,
-            hasNextPage: res.items.isNotEmpty && res.items.length >= 8,
+            hasNextPage: res.hasNextPage,
           );
         } catch (_) {
           return const PaginatedResult(items: [], hasNextPage: false);
         }
       }
 
-      final results = await mapWithConcurrency(
-        targetSources,
-        _maxConcurrentSourceQueries,
-        (info) async {
-          if (!ref.mounted) return <UnifiedMedia>[];
-          try {
-            return (await _fetchFromSource(ref, arg, info, page)).items;
-          } catch (_) {
-            return <UnifiedMedia>[];
-          }
-        },
-      );
-      final merged = results.expand((list) => list).toList();
-
-      return PaginatedResult(
-        items: merged,
-        hasNextPage: merged.isNotEmpty && merged.length >= 8,
-      );
+      return _fetchSourceSearchPage(requestRef, page, prefs);
     }
   }
 
   Future<PaginatedResult<UnifiedMedia>> _fetchSourceSearchPage(
+    Ref requestRef,
     int page,
     DiscoveryPrefs prefs,
   ) async {
-    final targetSources = await _resolveTargetSources(ref, arg, prefs);
+    final targetSources = await _resolveTargetSources(requestRef, arg, prefs);
     if (targetSources.isEmpty) {
       return const PaginatedResult(items: [], hasNextPage: false);
     }
 
+    if (!requestRef.mounted) return const PaginatedResult(items: [], hasNextPage: false);
     var anyHasNextPage = false;
+    final remainingSources = targetSources.where((s) => !_exhaustedSources.contains(s)).toList();
     final results = await mapWithConcurrency(
-      targetSources,
+      remainingSources,
       _maxConcurrentSourceQueries,
       (info) async {
-        if (!ref.mounted) return <UnifiedMedia>[];
+        if (!requestRef.mounted) return <UnifiedMedia>[];
         try {
-          final res = await _fetchFromSource(ref, arg, info, page);
-          if (res.hasNextPage) anyHasNextPage = true;
+          final res = await _fetchFromSource(requestRef, arg, info, page);
+          if (!requestRef.mounted) return <UnifiedMedia>[];
+          if (res.hasNextPage) {
+            anyHasNextPage = true;
+          } else {
+            _exhaustedSources.add(info);
+          }
           return res.items;
         } catch (_) {
           return <UnifiedMedia>[];
@@ -563,11 +543,12 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
 
     return PaginatedResult(
       items: merged,
-      hasNextPage: merged.isNotEmpty && (anyHasNextPage || merged.length >= 8),
+      hasNextPage: anyHasNextPage,
     );
   }
 
   Future<void> loadNextPage() async {
+    final requestRef = ref;
     if (_isFetchingNextPage) return;
     final currentData = state.value;
     if (currentData == null || !currentData.hasNextPage) return;
@@ -576,10 +557,10 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
     _currentPage++;
 
     try {
-      final newPageResult = await _fetchPage(_currentPage);
-      if (!ref.mounted) return;
+      final newPageResult = await _fetchPage(requestRef, _currentPage);
+      if (!requestRef.mounted) return;
       final newItems = newPageResult.items;
-      final hasNext = newPageResult.hasNextPage && newItems.isNotEmpty;
+      final hasNext = newPageResult.hasNextPage;
       state = AsyncData(
         PaginatedResult(
           items: [...currentData.items, ...newItems],
@@ -587,13 +568,13 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
         ),
       );
     } catch (e) {
-      if (!ref.mounted) return;
+      if (!requestRef.mounted) return;
       _currentPage--;
       state = AsyncData(
         PaginatedResult(items: currentData.items, hasNextPage: false),
       );
     } finally {
-      _isFetchingNextPage = false;
+      if (requestRef.mounted) _isFetchingNextPage = false;
     }
   }
 }

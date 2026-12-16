@@ -2,6 +2,7 @@
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
@@ -141,6 +142,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
   @override
   Future<MediaPreferenceState> build() async {
     final log = _log.child('build');
+    retainProviderFor(ref, const Duration(minutes: 5));
     final buildRef = ref;
     try {
       final availableSources = await buildRef.watch(
@@ -197,7 +199,11 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
         resolvedSource = defaultSource;
       }
 
-      final matchInfo = savedPreference?.matchedMediaTitle != null
+      final savedMatchApplies =
+          savedPreference?.preferredSourceId == resolvedSource.id &&
+          savedPreference?.preferredSourceType == resolvedSource.type.name &&
+          savedPreference?.preferredSourceName == resolvedSource.name;
+      final matchInfo = savedMatchApplies && savedPreference?.matchedMediaTitle != null
           ? ', saved match: "${savedPreference!.matchedMediaTitle}"'
           : '';
       log.i(
@@ -213,11 +219,11 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
       return MediaPreferenceState(
         sourceInfo: resolvedSource,
-        matchedMediaId: savedPreference?.matchedMediaId,
-        matchedMediaTitle: savedPreference?.matchedMediaTitle,
+        matchedMediaId: savedMatchApplies ? savedPreference?.matchedMediaId : null,
+        matchedMediaTitle: savedMatchApplies ? savedPreference?.matchedMediaTitle : null,
         preferredTracker: preferredTracker,
         trackerMediaId: savedPreference?.trackerMediaId,
-        hasExplicitSource: savedPreference?.preferredSourceId != null,
+        hasExplicitSource: savedMatchApplies,
       );
     } catch (e, st) {
       log.e('Build failed', e, st);
@@ -230,11 +236,15 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
     log.i('Switching source to "${sourceInfo.name}" (${sourceInfo.id})');
 
-    final currentState = state.value ?? await future;
+    final operationRef = ref;
+    final initialState = state.value ?? await future;
+    if (!operationRef.mounted) return;
+    final currentState = state.value ?? initialState;
 
     state = AsyncData(
       currentState.copyWith(
         sourceInfo: sourceInfo,
+        hasExplicitSource: true,
         matchedMediaId: null,
         matchedMediaTitle: null,
       ),
@@ -251,7 +261,10 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
     log.i('Setting manual match: "$matchedMediaTitle" ($matchedMediaId)');
 
-    final currentState = state.value ?? await future;
+    final operationRef = ref;
+    final initialState = state.value ?? await future;
+    if (!operationRef.mounted) return;
+    final currentState = state.value ?? initialState;
 
     state = AsyncData(
       currentState.copyWith(
@@ -273,10 +286,15 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
   Future<void> saveAutoMatch(
     String matchedMediaId,
-    String matchedMediaTitle,
-  ) async {
+    String matchedMediaTitle, {
+    SourceInfo? expectedSource,
+  }) async {
     final currentState = state.value;
-    if (currentState == null) return;
+    if (currentState == null ||
+        currentState.matchedMediaId != null ||
+        (expectedSource != null && currentState.sourceInfo != expectedSource)) {
+      return;
+    }
     await _persistMatch(
       currentState.sourceInfo,
       matchedMediaId,
@@ -290,7 +308,10 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     final log = _log.child('setPreferredTracker');
     log.i('Setting preferred tracker to ${trackerType.displayName}');
 
-    final currentState = state.value ?? await future;
+    final operationRef = ref;
+    final initialState = state.value ?? await future;
+    if (!operationRef.mounted) return;
+    final currentState = state.value ?? initialState;
     state = AsyncData(currentState.copyWith(preferredTracker: trackerType));
 
     await _saveToDb();
@@ -318,20 +339,29 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     required String actionLabel,
   }) async {
     final log = _log.child(logScope);
+    final operationRef = ref;
+    final isar = _isar;
     try {
-      final existing = await _isar.mediaPreferences.getByMediaTitle(
-        args.mediaTitle,
-      );
-      final pref =
-          existing ?? (MediaPreference()..mediaTitle = args.mediaTitle);
-
-      pref.preferredSourceId = sourceInfo.id;
-      pref.preferredSourceName = sourceInfo.name;
-      pref.preferredSourceType = sourceInfo.type.name;
-      pref.matchedMediaId = matchedMediaId;
-      pref.matchedMediaTitle = matchedMediaTitle;
-
-      await _isar.writeTxn(() async => await _isar.mediaPreferences.put(pref));
+      await isar.writeTxn(() async {
+        final existing = await isar.mediaPreferences.getByMediaTitle(args.mediaTitle);
+        if (!operationRef.mounted) return;
+        final current = state.value;
+        if (current == null || current.sourceInfo != sourceInfo) return;
+        if (logScope == 'saveAutoMatch' &&
+            (current.matchedMediaId != null ||
+                (existing?.matchedMediaId != null &&
+                    existing?.preferredSourceId == sourceInfo.id))) {
+          return;
+        }
+        final pref =
+            existing ?? (MediaPreference()..mediaTitle = args.mediaTitle);
+        pref.preferredSourceId = sourceInfo.id;
+        pref.preferredSourceName = sourceInfo.name;
+        pref.preferredSourceType = sourceInfo.type.name;
+        pref.matchedMediaId = matchedMediaId;
+        pref.matchedMediaTitle = matchedMediaTitle;
+        await isar.mediaPreferences.put(pref);
+      });
 
       log.s(
         '$actionLabel: "$matchedMediaTitle" ($matchedMediaId) on "${sourceInfo.name}"',
@@ -346,10 +376,14 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     String matchedMediaId,
     String matchedMediaTitle,
   ) async {
-    final currentState = state.value ?? await future;
+    final operationRef = ref;
+    final initialState = state.value ?? await future;
+    if (!operationRef.mounted) return;
+    final currentState = state.value ?? initialState;
     state = AsyncData(
       currentState.copyWith(
         sourceInfo: sourceInfo,
+        hasExplicitSource: true,
         matchedMediaId: matchedMediaId,
         matchedMediaTitle: matchedMediaTitle,
       ),
@@ -382,6 +416,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
   Future<void> clearPreference() async {
     final log = _log.child('clearPreference');
+    final operationRef = ref;
     try {
       await _isar.writeTxn(
         () async =>
@@ -390,41 +425,24 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
       log.s('Cleared saved preferences for "${args.mediaTitle}"');
 
-      if (ref.mounted) ref.invalidateSelf();
+      if (operationRef.mounted) operationRef.invalidateSelf();
     } catch (e, st) {
       log.e('Failed to clear preferences', e, st);
     }
   }
 
   Future<void> setTrackerMediaId(String trackerMediaId) async {
-    final log = _log.child('setTrackerMediaId');
-    try {
-      final existing = await _isar.mediaPreferences.getByMediaTitle(
-        args.mediaTitle,
-      );
-      final newPref =
-          existing ?? (MediaPreference()..mediaTitle = args.mediaTitle);
-
-      newPref.trackerMediaId = trackerMediaId;
-      // Inherit source state
-      newPref.preferredSourceId = state.value!.sourceInfo.id;
-      newPref.preferredSourceName = state.value!.sourceInfo.name;
-      newPref.preferredSourceType = state.value!.sourceInfo.type.name;
-
-      await _isar.writeTxn(() async {
-        await _isar.mediaPreferences.put(newPref);
-      });
-
-      state = AsyncData(state.value!.copyWith(trackerMediaId: trackerMediaId));
-      log.s('Saved tracker media ID: $trackerMediaId');
-    } catch (e, st) {
-      log.e('Failed to set tracker media ID', e, st);
-    }
+    final operationRef = ref;
+    final initialState = state.value ?? await future;
+    if (!operationRef.mounted) return;
+    final current = state.value ?? initialState;
+    state = AsyncData(current.copyWith(trackerMediaId: trackerMediaId));
+    await _saveToDb();
   }
 }
 
 final mediaPreferenceProvider =
-    AsyncNotifierProvider.family<
+    AsyncNotifierProvider.autoDispose.family<
       MediaPreferenceNotifier,
       MediaPreferenceState,
       MediaArgs

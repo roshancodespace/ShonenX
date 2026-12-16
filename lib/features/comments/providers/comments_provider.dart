@@ -45,23 +45,24 @@ class CommentsState {
     String? nextCursor,
     String? error,
     bool clearError = false,
+    bool clearNextCursor = false,
   }) {
     return CommentsState(
       comments: comments ?? this.comments,
       isMoreLoading: isMoreLoading ?? this.isMoreLoading,
-      nextCursor: nextCursor ?? this.nextCursor,
+      nextCursor: clearNextCursor ? null : (nextCursor ?? this.nextCursor),
       error: clearError ? null : (error ?? this.error),
     );
   }
 }
 
 final commentsProvider =
-    AsyncNotifierProvider.family<CommentsNotifier, CommentsState, CommentsArgs>(
+    AsyncNotifierProvider.autoDispose.family<CommentsNotifier, CommentsState, CommentsArgs>(
       CommentsNotifier.new,
     );
 
 class CommentsNotifier extends AsyncNotifier<CommentsState> {
-  CommentsArgs arg;
+  final CommentsArgs arg;
 
   CommentumClient get _client => ref.read(commentumClientProvider);
 
@@ -70,10 +71,11 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   @override
   Future<CommentsState> build() async {
     // Ensure client auth sessions are initialized
-    await _client.init();
+    final client = ref.watch(commentumClientProvider);
+    await client.init();
 
     try {
-      final response = await _client.listComments(
+      final response = await client.listComments(
         mediaId: arg.mediaId,
         limit: 20,
         episodeNumber: arg.episodeNumber,
@@ -89,6 +91,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   }
 
   Future<void> loadMore() async {
+    final operationRef = ref;
     final current = state.value;
     if (current == null ||
         current.isMoreLoading ||
@@ -106,17 +109,25 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
         episodeNumber: arg.episodeNumber,
       );
 
-      final updatedComments = [...current.comments, ...response.data];
+      if (!operationRef.mounted) return;
+      final latest = state.value ?? current;
+      final seen = latest.comments.map((comment) => comment.id).toSet();
+      final updatedComments = [
+        ...latest.comments,
+        ...response.data.where((comment) => seen.add(comment.id)),
+      ];
       state = AsyncData(
-        current.copyWith(
+        latest.copyWith(
           comments: updatedComments,
           isMoreLoading: false,
           nextCursor: response.nextCursor,
+          clearNextCursor: response.nextCursor == null,
         ),
       );
     } catch (e) {
+      if (!operationRef.mounted) return;
       state = AsyncData(
-        current.copyWith(
+        (state.value ?? current).copyWith(
           isMoreLoading: false,
           error: 'Failed to load more comments: $e',
         ),
@@ -125,6 +136,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   }
 
   Future<Comment> postComment(String content) async {
+    final operationRef = ref;
     final comment = await _client.createComment(
       mediaId: arg.mediaId,
       mediaProvider: arg.mediaProvider,
@@ -132,6 +144,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
       episodeNumber: arg.episodeNumber,
     );
 
+    if (!operationRef.mounted) return comment;
     final current = state.value;
     if (current != null) {
       state = AsyncData(
@@ -145,11 +158,13 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   }
 
   Future<Comment> postReply(String parentId, String content) async {
+    final operationRef = ref;
     final reply = await _client.createReply(
       parentId: parentId,
       content: content,
     );
 
+    if (!operationRef.mounted) return reply;
     final current = state.value;
     if (current != null) {
       final updated = _insertReplyRecursive(current.comments, parentId, reply);
@@ -180,6 +195,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   }
 
   Future<void> vote(String commentId, int voteType) async {
+    final operationRef = ref;
     // Optimistic UI update
     final current = state.value;
     if (current != null) {
@@ -195,7 +211,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
       await _client.voteComment(commentId: commentId, voteType: voteType);
     } catch (e) {
       // Revert or refresh on error
-      ref.invalidateSelf();
+      if (operationRef.mounted) operationRef.invalidateSelf();
       rethrow;
     }
   }
@@ -222,7 +238,9 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
   }
 
   Future<void> deleteComment(String commentId) async {
+    final operationRef = ref;
     await _client.deleteComment(commentId: commentId);
+    if (!operationRef.mounted) return;
     final current = state.value;
     if (current != null) {
       final updated = _deleteRecursive(current.comments, commentId);

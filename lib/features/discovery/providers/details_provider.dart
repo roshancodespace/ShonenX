@@ -48,6 +48,7 @@ final detailsProvider = FutureProvider.autoDispose
         final allSources = await ref.watch(
           args.type.availableSourcesProvider.future,
         );
+        if (!ref.mounted) throw StateError('Details request superseded');
         final sourceInfo = allSources
             .where((s) => s.id == args.sourceId)
             .firstOrNull;

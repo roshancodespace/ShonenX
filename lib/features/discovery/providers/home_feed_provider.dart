@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -107,19 +108,20 @@ class HomeFeedSection {
         other.title == title &&
         other.type == type &&
         other.mediaType == mediaType &&
-        other.sourceInfo?.id == sourceInfo?.id &&
+        other.sourceInfo == sourceInfo &&
         other.homeSection?.id == homeSection?.id;
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, title, type, mediaType, sourceInfo?.id, homeSection?.id);
+      Object.hash(id, title, type, mediaType, sourceInfo, homeSection?.id);
 }
 
 final singleSourceFeedProvider =
-    FutureProvider.family<List<UnifiedMedia>, (SourceInfo, MediaType)>(
+    FutureProvider.autoDispose.family<List<UnifiedMedia>, (SourceInfo, MediaType)>(
       retry: (retryCount, error) => null,
       (ref, arg) async {
+        retainProviderFor(ref, const Duration(minutes: 5));
         final (info, mediaType) = arg;
         try {
           final source = mediaType.usesAnimeSources
@@ -127,9 +129,10 @@ final singleSourceFeedProvider =
               : ref.read(mangaSourceProvider(info));
 
           var items = await source.getTrending();
-          if (items.isEmpty) items = await source.search('', mediaType);
+          if (items.isEmpty && ref.mounted) items = await source.search('', mediaType);
           return items;
         } catch (e) {
+          if (!ref.mounted) return const [];
           try {
             final source = mediaType.usesAnimeSources
                 ? ref.read(animeSourceProvider(info))
@@ -209,10 +212,11 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
 });
 
 final homeSectionFeedProvider =
-    FutureProvider.family<
+    FutureProvider.autoDispose.family<
       List<UnifiedMedia>,
       HomeFeedSection
     >(retry: (retryCount, error) => null, (ref, section) async {
+      retainProviderFor(ref, const Duration(minutes: 5));
       // 1. Source extension mode
       if (section.sourceInfo != null) {
         return ref.watch(
@@ -235,10 +239,9 @@ final homeSectionFeedProvider =
         return const [];
       }
 
-      final adultMode = ref.watch(contentPrefsProvider).adultContentMode;
+      final adultMode = ref.watch(contentPrefsProvider.select((p) => p.adultContentMode));
       final category = hs.trackerCategory ?? TrackerCategory.trending;
-      final prefs = ref.watch(discoveryPrefsProvider);
-      final isAuto = prefs.metadataTrackerId == null;
+      final isAuto = ref.watch(discoveryPrefsProvider.select((p) => p.metadataTrackerId == null));
       final primaryTracker = ref.watch(primaryTrackerProvider);
 
       try {
@@ -251,6 +254,7 @@ final homeSectionFeedProvider =
         return result.items;
       } catch (e) {
         Future.microtask(() {
+          if (!ref.mounted) return;
           ref
               .read(discoveryTrackerErrorProvider.notifier)
               .reportError(

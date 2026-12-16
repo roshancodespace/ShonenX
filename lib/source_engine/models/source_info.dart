@@ -45,10 +45,11 @@ class SourceInfo {
       other is SourceInfo &&
           id == other.id &&
           type == other.type &&
-          mediaType == other.mediaType;
+          mediaType == other.mediaType &&
+          engineId == other.engineId;
 
   @override
-  int get hashCode => Object.hash(id, type, mediaType);
+  int get hashCode => Object.hash(id, type, mediaType, engineId);
 
   Map<String, dynamic> toMap() => {
     'id': id,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
@@ -56,7 +57,7 @@ class MatchedMediaState {
 }
 
 final matchedMediaProvider =
-    AsyncNotifierProvider.family<
+    AsyncNotifierProvider.autoDispose.family<
       MediaMatchNotifier,
       MatchedMediaState,
       MediaArgs
@@ -70,8 +71,17 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
   @override
   Future<MatchedMediaState> build() async {
+    retainProviderFor(ref, const Duration(minutes: 5));
     final buildRef = ref;
-    final prefs = await buildRef.watch(mediaPreferenceProvider(args).future);
+    final prefs = await buildRef.watch(
+      mediaPreferenceProvider(args).selectAsync(
+        (prefs) => (
+          sourceInfo: prefs.sourceInfo,
+          matchedMediaId: prefs.matchedMediaId,
+          matchedMediaTitle: prefs.matchedMediaTitle,
+        ),
+      ),
+    );
     if (!buildRef.mounted) throw StateError('Match request superseded');
 
     if (args.sourceId != null && args.providerId != null) {
@@ -81,35 +91,37 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
       if (!buildRef.mounted) throw StateError('Match request superseded');
       final sourceInfo =
-          availableSources.firstWhereOrNull((s) => s.id == args.sourceId) ??
-          prefs.sourceInfo;
+          availableSources.firstWhereOrNull((s) => s.id == args.sourceId);
+      if (sourceInfo != null &&
+          sourceInfo == prefs.sourceInfo &&
+          (prefs.matchedMediaId == null || prefs.matchedMediaId == args.providerId)) {
+        if (prefs.sourceInfo.id != sourceInfo.id ||
+            prefs.matchedMediaId != args.providerId ||
+            prefs.matchedMediaTitle != args.mediaTitle) {
+          Future.microtask(() {
+            if (!buildRef.mounted) return;
+            buildRef
+                .read(mediaPreferenceProvider(args).notifier)
+                .syncDirectMatchToDb(
+                  sourceInfo,
+                  args.providerId!,
+                  args.mediaTitle,
+                );
+          });
+        }
 
-      if (prefs.sourceInfo.id != sourceInfo.id ||
-          prefs.matchedMediaId != args.providerId ||
-          prefs.matchedMediaTitle != args.mediaTitle) {
-        Future.microtask(() {
-          if (!buildRef.mounted) return;
-          buildRef
-              .read(mediaPreferenceProvider(args).notifier)
-              .syncDirectMatchToDb(
-                sourceInfo,
-                args.providerId!,
-                args.mediaTitle,
-              );
-        });
+        _log.i(
+          'Direct source match: "${args.mediaTitle}" (${args.providerId}) on ${args.sourceId}',
+        );
+
+        return MatchedMediaState(
+          sourceInfo: sourceInfo,
+          matchedMedia: MatchedMedia(
+            id: args.providerId!,
+            title: args.mediaTitle,
+          ),
+        );
       }
-
-      _log.i(
-        'Direct source match: "${args.mediaTitle}" (${args.providerId}) on ${args.sourceId}',
-      );
-
-      return MatchedMediaState(
-        sourceInfo: sourceInfo,
-        matchedMedia: MatchedMedia(
-          id: args.providerId!,
-          title: args.mediaTitle,
-        ),
-      );
     }
 
     if (prefs.matchedMediaId != null && prefs.matchedMediaTitle != null) {
@@ -150,7 +162,11 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       if (!buildRef.mounted) return;
       buildRef
           .read(mediaPreferenceProvider(args).notifier)
-          .saveAutoMatch(result.id, result.title.getPreferedTitle);
+          .saveAutoMatch(
+            result.id,
+            result.title.getPreferedTitle,
+            expectedSource: prefs.sourceInfo,
+          );
     });
 
     return MatchedMediaState(

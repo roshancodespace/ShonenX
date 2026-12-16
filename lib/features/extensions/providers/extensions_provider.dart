@@ -362,11 +362,14 @@ class ExtensionsController extends Notifier<Set<String>> {
           await storage.setStringList(prefKey, newOrder);
         }
         if (!ref.mounted) return;
-        ref.invalidate(availableAnimeSourcesProvider);
-        ref.invalidate(availableMangaSourcesProvider);
-        ref.invalidate(availableNovelSourcesProvider);
-        ref.invalidate(availableVideoSourcesProvider);
-        ref.invalidate(availableVideoAndAnimeSourcesProvider);
+        if (isWatchType(type)) {
+          ref.invalidate(installedAnimeSourcesProvider);
+          ref.invalidate(installedVideoSourcesProvider);
+        } else if (type == fw.MediaType.manga) {
+          ref.invalidate(installedMangaSourcesProvider);
+        } else {
+          ref.invalidate(installedNovelSourcesProvider);
+        }
       },
     );
   }

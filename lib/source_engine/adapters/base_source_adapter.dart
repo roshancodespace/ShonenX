@@ -325,6 +325,29 @@ abstract class BaseSourceAdapter implements MediaSource {
     List<String> tags = const [],
     bool forceRefresh = false,
   }) async {
+    try {
+      final result = await searchPage(
+        query, type, page: page, isAdult: isAdult, sort: sort,
+        genres: genres, tags: tags, forceRefresh: forceRefresh,
+      );
+      _lastHasNextPage = result.hasNextPage;
+      return result.items;
+    } catch (_) {
+      _lastHasNextPage = false;
+      rethrow;
+    }
+  }
+
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> searchPage(
+    String query,
+    MediaType type, {
+    int page = 1,
+    bool isAdult = false,
+    List<String> sort = const ['SEARCH_MATCH'],
+    List<String> genres = const [],
+    List<String> tags = const [],
+    bool forceRefresh = false,
+  }) async {
     final methodLog = log.child('search');
     try {
       methodLog.i('[${sourceInfo.name}] query="$query" page=$page');
@@ -341,52 +364,46 @@ abstract class BaseSourceAdapter implements MediaSource {
         );
       }
       final results = await session.search(query, page, filters: filters);
-      _lastHasNextPage = results.hasNextPage;
       methodLog.d(
         '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
       );
-      return results.items.map(_toUnifiedMedia).toList();
+      return (items: results.items.map(_toUnifiedMedia).toList(), hasNextPage: results.hasNextPage);
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] search failed', e, st);
-      _lastHasNextPage = false;
       rethrow;
     }
   }
 
   @override
   Future<List<UnifiedMedia>> getTrending({int page = 1}) async {
-    final methodLog = log.child('getTrending');
     try {
-      methodLog.i('[${sourceInfo.name}] page=$page');
+      final result = await getTrendingPage(page: page);
+      _lastHasNextPage = result.hasNextPage;
+      return result.items;
+    } catch (_) {
+      _lastHasNextPage = false;
+      rethrow;
+    }
+  }
+
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> getTrendingPage({
+    int page = 1,
+  }) async {
+    try {
       var results = await session.getPopular(page);
       if (results.items.isEmpty) {
         results = await session.getLatest(page);
       }
-      _lastHasNextPage = results.hasNextPage;
-      methodLog.d(
-        '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
-      );
-
-      final list = results.items.map(_toUnifiedMedia).toList();
-      if (list.isNotEmpty) return list;
-
-      methodLog.i(
-        '[${sourceInfo.name}] getTrending empty, falling back to search("")',
-      );
-      return await search('', mediaType, page: page);
-    } catch (e, st) {
-      methodLog.e(
-        '[${sourceInfo.name}] getTrending failed, falling back to search("")',
-        e,
-        st,
-      );
-      try {
-        return await search('', mediaType, page: page);
-      } catch (_) {
-        _lastHasNextPage = false;
-        rethrow;
+      if (results.items.isNotEmpty) {
+        return (
+          items: results.items.map(_toUnifiedMedia).toList(),
+          hasNextPage: results.hasNextPage,
+        );
       }
+    } catch (e, st) {
+      log.child('getTrending').e('Trending failed, falling back to search', e, st);
     }
+    return searchPage('', mediaType, page: page);
   }
 
   Future<fw.MediaDetail> getRawDetail(String providerId) async {

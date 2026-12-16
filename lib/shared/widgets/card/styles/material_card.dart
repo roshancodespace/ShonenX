@@ -165,7 +165,16 @@ class MaterialCard extends StatelessWidget {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  child: _buildWideMetadata(theme),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        child: _buildWideMetadata(theme),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],

@@ -165,7 +165,7 @@ void main() {
   );
 
   testWidgets(
-    'collapses greeting and actions on 400px when selectables takes space',
+    'keeps shell items reachable by scrolling at 400px',
     (tester) async {
       await tester.pumpWidget(buildHarness(width: 400, showSelectables: true));
 
@@ -173,14 +173,11 @@ void main() {
         find.byKey(const ValueKey('selectables')).hitTestable(),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('greeting')).hitTestable(),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const ValueKey('actions_menu')).hitTestable(),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('greeting')), findsOneWidget);
+      final lastAction = find.byKey(const ValueKey('action_3'));
+      await tester.ensureVisible(lastAction);
+      await tester.pumpAndSettle();
+      expect(lastAction.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

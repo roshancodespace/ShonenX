@@ -148,7 +148,18 @@ class FrostedCard extends StatelessWidget {
                       children: [
                         SizedBox(width: content.width * 0.42, child: poster),
                         const SizedBox(width: 10),
-                        Expanded(child: _buildMetadata(theme, rating)),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: SizedBox(
+                                width: constraints.maxWidth,
+                                child: _buildMetadata(theme, rating),
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     )
                   : Column(

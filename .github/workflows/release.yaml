@@ -211,6 +211,59 @@ jobs:
       - name: Build APKs
         run: flutter build apk --release --split-per-abi --dart-define-from-file=keys.json
 
+      - name: Verify Android libmpv packaging and API 26 compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp_dir="$RUNNER_TEMP/apk-verify"
+          rm -rf "$tmp_dir"
+          mkdir -p "$tmp_dir"
+
+          system_libs="libc.so libm.so libdl.so liblog.so libz.so libandroid.so libmediandk.so libOpenSLES.so libjnigraphics.so libEGL.so libGLESv2.so libGLESv3.so libvulkan.so libcamera2ndk.so libaaudio.so libstdc++.so"
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            if [ ! -f "$apk" ]; then
+              echo "::error::Missing split APK: $apk"
+              exit 1
+            fi
+
+            abi_dir="$tmp_dir/$abi"
+            mkdir -p "$abi_dir"
+            unzip -q -o "$apk" "lib/${abi}/*" -d "$abi_dir"
+
+            for req in libmpv.so libmediakitandroidhelper.so; do
+              if [ ! -f "$abi_dir/lib/${abi}/${req}" ]; then
+                echo "::error::Missing lib/${abi}/${req} in $apk"
+                exit 1
+              fi
+            done
+
+            mpv_so="$abi_dir/lib/${abi}/libmpv.so"
+            needed=$(readelf -d "$mpv_so" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
+            for lib in $needed; do
+              if [[ " $system_libs " != *" $lib "* ]] && [ ! -f "$abi_dir/lib/${abi}/${lib}" ]; then
+                echo "::error::$apk: libmpv.so needs $lib, which is missing from lib/${abi}/"
+                exit 1
+              fi
+            done
+
+            api_level=$(readelf -n "$mpv_so" 2>/dev/null | sed -n 's/.*API level: \([0-9]\+\).*/\1/p' | head -n1 || true)
+            if [ -n "$api_level" ] && [ "$api_level" -gt 26 ]; then
+              echo "::error::$apk: libmpv.so built for Android API $api_level (> 26)"
+              exit 1
+            fi
+
+            bad_symver=$(readelf -V "$mpv_so" 2>/dev/null | grep -E 'Name: LIBC_[P-Z]' || true)
+            if [ -n "$bad_symver" ]; then
+              echo "::error::$apk: libmpv.so requires post-Android 8 libc symbols:"
+              echo "$bad_symver"
+              exit 1
+            fi
+
+            echo "Verified $apk (API=${api_level:-unknown}, NEEDED=$(echo "$needed" | tr '\n' ' '))"
+          done
+
       - name: Upload Android Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -408,6 +461,9 @@ jobs:
             --manifest-path "$RUNNER_TEMP/isar/Cargo.toml" -p isar
           install -m 755 "$RUNNER_TEMP/isar/target/release/libisar.so" "$BUNDLE_LIB/libisar.so"
 
+          # Keep media_kit's pinned build for hosts with its newer glibc ABI.
+          install -m 755 "$BUNDLE_LIB/libmpv.so.2" "$RUNNER_TEMP/media-kit-libmpv.so.2"
+
           # mpv 0.35.1 provides libmpv.so.2 and builds against Jammy's FFmpeg.
           git clone --depth 1 --branch v0.35.1 \
             https://github.com/mpv-player/mpv.git "$RUNNER_TEMP/mpv"
@@ -454,10 +510,32 @@ jobs:
             --deploy-deps-only=$APPDIR/$EXE_NAME \
             --deploy-deps-only=$APPDIR/lib
 
+          # linuxdeploy resolves the Jammy fallback. The optional runtime is
+          # loaded by media_kit only on hosts that satisfy its dependencies.
+          install -Dm755 "$RUNNER_TEMP/media-kit-libmpv.so.2" "$APPDIR/optional/libmpv.so.2"
+
+          # libva and its transport libraries must match the host VA drivers.
+          # Keep the bundled set available for hosts missing the VA runtime.
+          mkdir -p "$APPDIR/compat/va"
+          for library in libva.so.2 libva-drm.so.2 libva-x11.so.2 libva-wayland.so.2; do
+            mv "$APPDIR/usr/lib/$library" "$APPDIR/compat/va/"
+          done
+
           cat << EOF > $APPDIR/AppRun
           #!/bin/sh
           HERE="\$(dirname "\$(readlink -f "\${0}")")"
           export LD_LIBRARY_PATH="\${HERE}/lib:\${HERE}/usr/lib:\${LD_LIBRARY_PATH}"
+          export LIBMPV_LIBRARY_PATH="\${LIBMPV_LIBRARY_PATH:-\${HERE}/optional/libmpv.so.2}"
+          host_va=false
+          for dir in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib; do
+            if [ -r "\$dir/libva.so.2" ] && [ -r "\$dir/libva-drm.so.2" ] && [ -r "\$dir/libva-x11.so.2" ] && [ -r "\$dir/libva-wayland.so.2" ]; then
+              host_va=true
+              break
+            fi
+          done
+          if [ "\$host_va" = false ]; then
+            export LD_LIBRARY_PATH="\${HERE}/compat/va:\${LD_LIBRARY_PATH}"
+          fi
           # Keep GCC-built plugins on one unwinder when Flutter exports its own.
           export LD_PRELOAD="libgcc_s.so.1\${LD_PRELOAD:+:\${LD_PRELOAD}}"
 
@@ -491,7 +569,7 @@ jobs:
       - name: Verify AppImage library compatibility on Ubuntu 22.04
         run: |
           ./ShonenX-x86_64.AppImage --appimage-extract >/dev/null
-          export LD_LIBRARY_PATH="$PWD/squashfs-root/lib:$PWD/squashfs-root/usr/lib"
+          export LD_LIBRARY_PATH="$PWD/squashfs-root/lib:$PWD/squashfs-root/usr/lib:$PWD/squashfs-root/compat/va"
           mapfile -d '' -t libraries < <(
             find squashfs-root/lib squashfs-root/usr/lib -type f -name '*.so*' -print0
           )

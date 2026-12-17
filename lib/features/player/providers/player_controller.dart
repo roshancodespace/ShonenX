@@ -169,7 +169,7 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> _engineOperation = Future.value();
   AniSkipArgs? _skipRequest;
   ProviderSubscription<AsyncValue<List<AniSkipStamp>>>? _skipSubscription;
-  String? _currentHlsStreamId;
+  void Function()? _releaseHlsStream;
   PlayerMode? _activeMode;
 
   bool _isCurrent(int request) => !_isDisposed && request == _playbackRequest;
@@ -239,7 +239,6 @@ class PlayerController extends Notifier<PlayerState> {
     });
 
     final addonService = ref.read(addonServiceProvider);
-    final streamServer = ref.read(streamServerProvider);
 
     ref.onDispose(() {
       _isDisposed = true;
@@ -251,10 +250,8 @@ class PlayerController extends Notifier<PlayerState> {
       _progressTracker.cancel();
       unawaited(_engine.dispose());
       unawaited(addonService.stopTorrentStream());
-      if (_currentHlsStreamId != null) {
-        streamServer.unregister(_currentHlsStreamId!);
-        _currentHlsStreamId = null;
-      }
+      _releaseHlsStream?.call();
+      _releaseHlsStream = null;
     });
 
     ref.listen(subtitlePrefsProvider, (prev, current) {
@@ -915,29 +912,36 @@ class PlayerController extends Notifier<PlayerState> {
       unawaited(addonService.stopTorrentStream());
     }
 
-    final server = ref.read(streamServerProvider);
-    final previousStreamId = _currentHlsStreamId;
-    if (previousStreamId != null) {
-      server.unregister(previousStreamId);
-      _currentHlsStreamId = null;
-    }
+    _releaseHlsStream?.call();
+    _releaseHlsStream = null;
     if (resolvedStream.requiresProxy) {
+      // Keep autoDispose StreamServer alive during playback.
+      final subscription = ref.listen(streamServerProvider, (_, _) {});
+      final server = subscription.read();
       final id = DateTime.now().microsecondsSinceEpoch.toString();
-      _currentHlsStreamId = id;
-
-      final localUrl = await server.register(
-        HlsStream(
-          id: id,
-          upstreamUrl: resolvedStream.url,
-          headers: resolvedStream.headers ?? {},
-        ),
-      );
-      if (!_isCurrent(request)) {
+      void release() {
         server.unregister(id);
-        if (_currentHlsStreamId == id) _currentHlsStreamId = null;
-        return stream;
+        subscription.close();
       }
-      resolvedStream = resolvedStream.copyWith(url: localUrl);
+
+      try {
+        final localUrl = await server.register(
+          HlsStream(
+            id: id,
+            upstreamUrl: resolvedStream.url,
+            headers: resolvedStream.headers ?? {},
+          ),
+        );
+        if (!_isCurrent(request)) {
+          release();
+          return stream;
+        }
+        resolvedStream = resolvedStream.copyWith(url: localUrl);
+        _releaseHlsStream = release;
+      } catch (_) {
+        release();
+        rethrow;
+      }
     }
 
     return resolvedStream;

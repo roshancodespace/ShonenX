@@ -10,6 +10,8 @@ import 'proxy_stream.dart';
 class StreamServer {
   final HTTP _httpClient;
   HttpServer? _server;
+  Future<void>? _starting;
+  int _generation = 0;
   final Map<String, ProxyStream> _streams = {};
   int _port = 0;
 
@@ -30,26 +32,37 @@ class StreamServer {
     });
   }
 
-  Future<void> start() async {
-    if (_server != null) return;
+  Future<void> start() {
+    if (_server != null) return Future.value();
+    return _starting ??= _bind(_generation);
+  }
+
+  Future<void> _bind(int generation) async {
     try {
-      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      _port = _server!.port;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      if (generation != _generation) {
+        await server.close(force: true);
+        throw StateError('Stream server stopped while starting');
+      }
+      _server = server;
+      _port = server.port;
       _log.i('Stream Server started on port $_port');
-      _server!.listen(_handleRequest);
+      server.listen(_handleRequest);
       _resetInactivityTimer();
-    } catch (e) {
-      _log.e('Failed to start Stream Server', e);
-      rethrow;
+    } finally {
+      if (generation == _generation) _starting = null;
     }
   }
 
   Future<void> stop() async {
     _inactivityTimer?.cancel();
-    await _server?.close(force: true);
+    _generation++;
+    _starting = null;
+    final server = _server;
     _server = null;
     _port = 0;
     _streams.clear();
+    await server?.close(force: true);
     _log.i('Stream Server stopped');
   }
 

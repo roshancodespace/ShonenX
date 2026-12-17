@@ -20,6 +20,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   static final _log = AppLogger.scope('MediaKitEngine');
 
   late Player _player;
+  late final Future<void> _initialPreferences;
   late VideoController _controller;
   final ValueNotifier<int> _playerVersion = ValueNotifier(0);
 
@@ -99,8 +100,14 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     await setPropSafe('cache', 'yes');
     await setPropSafe('cache-secs', prefs.maxBuffer.inSeconds.toString());
     await setPropSafe('cache-on-disk', 'no');
-    await setPropSafe('demuxer-max-bytes', '67108864'); // 64MB
-    await setPropSafe('demuxer-max-back-bytes', '16777216'); // 16MB
+    await setPropSafe(
+      'demuxer-max-bytes',
+      Platform.isLinux ? '33554432' : '67108864',
+    );
+    await setPropSafe(
+      'demuxer-max-back-bytes',
+      Platform.isLinux ? '8388608' : '16777216',
+    );
 
     await setPropSafe('autosync', '30');
     await setPropSafe('framedrop', 'no');
@@ -179,7 +186,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
   MediaKitEngine(this.prefs) {
     _initPlayerAndController();
-    updatePrefs(prefs);
+    _initialPreferences = updatePrefs(prefs);
     _setupSubscriptions();
   }
 
@@ -314,6 +321,8 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     stream.SubtitleTrack? subtitle,
     Duration? startAt,
   }) async {
+    if (_disposed) return;
+    await _initialPreferences;
     if (_disposed) return;
     final player = _player;
     _currentStream = videoStream;

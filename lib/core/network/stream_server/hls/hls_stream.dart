@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -64,7 +65,6 @@ class HlsStream extends ProxyStream {
       final urlStr = request.uri.queryParameters['url'];
       if (urlStr == null) {
         response.statusCode = HttpStatus.badRequest;
-        await response.close();
         return;
       }
 
@@ -73,15 +73,11 @@ class HlsStream extends ProxyStream {
       final keyUrlStr = request.uri.queryParameters['key'];
       final ivStr = request.uri.queryParameters['iv'];
 
-      final res = await httpClient.get(
-        segmentUrl,
-        headers: headers,
-        suppressLogs: true,
-      );
+      final res = await httpClient.getMediaStream(segmentUrl, headers: headers);
 
       if (res.statusCode < 200 || res.statusCode >= 300) {
+        await res.body.listen(null).cancel();
         response.statusCode = res.statusCode;
-        await response.close();
         return;
       }
 
@@ -91,23 +87,32 @@ class HlsStream extends ProxyStream {
       if (keyUrlStr != null && ivStr != null) {
         // Needs decryption
         final keyUrl = utf8.decode(base64Url.decode(keyUrlStr));
+        final encrypted = await res.body.fold<BytesBuilder>(
+          BytesBuilder(copy: false),
+          (buffer, chunk) => buffer..add(chunk),
+        );
         final key = await _getKey(keyUrl, httpClient);
         final iv = HlsCrypto.parseIv(ivStr);
 
-        final decrypted = await HlsCrypto.decryptAsync(res.bodyBytes, key, iv);
+        final decrypted = await HlsCrypto.decryptAsync(
+          encrypted.takeBytes(),
+          key,
+          iv,
+        );
         response.add(decrypted);
       } else {
         // Pass through
-        response.add(res.bodyBytes);
+        await response.addStream(res.body);
       }
-
-      await response.close();
     } catch (e) {
       _log.e('Failed to process segment', e);
       try {
         response.statusCode = HttpStatus.internalServerError;
-        await response.close();
-      } catch (_) {}
+      } catch (_) {
+        // Headers already sent.
+      }
+    } finally {
+      await response.close();
     }
   }
 }

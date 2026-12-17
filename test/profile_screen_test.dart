@@ -113,8 +113,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('My account'), findsOneWidget);
-    expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Activity'), findsNothing);
+    expect(find.byKey(const ValueKey(ProfileSection.notifications)), findsOneWidget);
+    expect(find.byKey(const ValueKey(ProfileSection.activity)), findsNothing);
 
     await tester.tap(find.text('AniList').first);
     await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
     await tester.tapAt(const Offset(10, 250));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('People'));
+    await tester.tap(find.byKey(const ValueKey(ProfileSection.people)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Load more'));
     await tester.pumpAndSettle();
@@ -132,7 +132,7 @@ void main() {
     await tester.tap(find.text('Open friend'));
     await tester.pumpAndSettle();
     expect(find.text('Friend'), findsOneWidget);
-    expect(find.text('Notifications'), findsNothing);
+    expect(find.byKey(const ValueKey(ProfileSection.notifications)), findsNothing);
     router.pop();
     await tester.pumpAndSettle();
     expect(find.text('Second result'), findsOneWidget);

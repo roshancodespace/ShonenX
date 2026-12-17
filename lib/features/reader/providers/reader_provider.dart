@@ -81,7 +81,12 @@ class ReaderNotifier extends Notifier<ReaderState> {
       ReaderModeOffline() => 0,
     };
 
-    Future.microtask(() => _fetchPages(arg));
+    final buildRef = ref;
+    _loadingChapterIds.clear();
+    Future.microtask(() async {
+      if (!buildRef.mounted) return;
+      await _fetchPages(arg, buildRef);
+    });
 
     return ReaderState(
       mode: arg,
@@ -98,11 +103,12 @@ class ReaderNotifier extends Notifier<ReaderState> {
     return 'Ch. $numStr';
   }
 
-  Future<void> _fetchPages(ReaderMode mode) async {
+  Future<void> _fetchPages(ReaderMode mode, Ref buildRef) async {
     state = state.copyWith(pages: const AsyncValue.loading());
     try {
       if (mode is ReaderModeOffline) {
         final pageList = await _loadOfflinePages(mode.filePath);
+        if (!buildRef.mounted) return;
         if (pageList.isEmpty) {
           state = state.copyWith(
             pages: AsyncValue.error(
@@ -128,8 +134,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
       }
 
       final online = mode as ReaderModeOnline;
-      final source = ref.read(mangaSourceProvider(online.sourceInfo));
+      final source = buildRef.read(mangaSourceProvider(online.sourceInfo));
       final pageList = await source.getPages(online.episode.id);
+      if (!buildRef.mounted) return;
 
       if (pageList.isEmpty) {
         state = state.copyWith(
@@ -165,6 +172,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
 
       _saveHistory(startPage, pageList.length, episode: online.episode);
     } catch (e, st) {
+      if (!buildRef.mounted) return;
       state = state.copyWith(pages: AsyncValue.error(e, st));
     }
   }
@@ -175,6 +183,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
     required bool next,
     required UnifiedEpisode targetEpisode,
   }) async {
+    final operationRef = ref;
     final online = arg;
     if (online is! ReaderModeOnline) return false;
     if (_loadingChapterIds.contains(targetEpisode.id)) return false;
@@ -206,6 +215,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
     try {
       final source = ref.read(mangaSourceProvider(online.sourceInfo));
       final pageList = await source.getPages(targetEpisode.id);
+      if (!operationRef.mounted) return false;
 
       final currentChapters = [...state.chapters];
       final idx = currentChapters.indexWhere(
@@ -238,6 +248,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
       );
       return true;
     } catch (e) {
+      if (!operationRef.mounted) return false;
       final currentChapters = [...state.chapters];
       final idx = currentChapters.indexWhere(
         (c) => c.episode?.id == targetEpisode.id,
@@ -251,7 +262,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
       }
       return false;
     } finally {
-      _loadingChapterIds.remove(targetEpisode.id);
+      if (operationRef.mounted) _loadingChapterIds.remove(targetEpisode.id);
     }
   }
 
@@ -336,7 +347,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
   }
 
   void retry() {
-    _fetchPages(arg);
+    _fetchPages(arg, ref);
   }
 
   void _saveHistory(int pageIndex, int total, {UnifiedEpisode? episode}) {

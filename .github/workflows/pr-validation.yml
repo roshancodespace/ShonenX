@@ -1,0 +1,43 @@
+name: PR validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Flutter validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize package submodules
+        run: git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
+
+      - name: Run tests
+        run: flutter test --no-pub

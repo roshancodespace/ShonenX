@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 
 final trackerLinkProvider =
-    AsyncNotifierProvider.family<
+    AsyncNotifierProvider.autoDispose.family<
       TrackerLinkNotifier,
       Map<TrackerType, TrackerMapping>,
       String
@@ -20,6 +21,7 @@ class TrackerLinkNotifier
 
   @override
   Future<Map<TrackerType, TrackerMapping>> build() async {
+    retainProviderFor(ref, const Duration(minutes: 5));
     final linkDoc = await _isar.isarTrackerLinks.getByPrimaryMediaId(mediaId);
 
     if (linkDoc == null) return {};

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
@@ -84,21 +85,24 @@ class TrackingQuery {
       identical(this, other) ||
       other is TrackingQuery &&
           other.trackerType == trackerType &&
-          other.media.id == media.id;
+          other.media.id == media.id &&
+          other.media.type == media.type &&
+          other.media.sourceId == media.sourceId;
 
   @override
-  int get hashCode => trackerType.hashCode ^ media.id.hashCode;
+  int get hashCode => Object.hash(trackerType, media.id, media.type, media.sourceId);
 }
 
 final mediaTrackingProvider =
-    FutureProvider.family<TrackedListItem?, TrackingQuery>(
+    FutureProvider.autoDispose.family<TrackedListItem?, TrackingQuery>(
       retry: (retryCount, error) => null,
       (ref, query) async {
+        retainProviderFor(ref, const Duration(minutes: 5));
         final tracker = ref
             .read(availableTrackersProvider)
             .firstWhere((t) => t.type.id == query.trackerType.id);
 
-        if (!(await tracker.isAuthenticated)) return null;
+        if (!(await tracker.isAuthenticated) || !ref.mounted) return null;
 
         String? trackingId;
         if (query.trackerType == TrackerType.local) {

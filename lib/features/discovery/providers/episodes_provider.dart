@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
-import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/features/episode_metadata/providers/episode_metadata_providers.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -37,8 +36,14 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
     final title = arg.mediaTitle;
     final buildRef = ref;
 
-    ref.watch(mediaPreferenceProvider(arg));
-    final contentPrefs = ref.watch(contentPrefsProvider);
+    final contentPrefs = ref.watch(
+      contentPrefsProvider.select(
+        (prefs) => (
+          episodeMetadataProvider: prefs.episodeMetadataProvider,
+          titlePreference: prefs.titlePreference,
+        ),
+      ),
+    );
     final metadataService = ref.watch(episodeMetadataServiceProvider);
 
     try {

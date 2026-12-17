@@ -218,14 +218,17 @@ class ShonenXExtensionService {
     required String id,
     String? name,
     MediaType? mediaType,
+    String? engineId,
   }) {
-    for (final s in _installedCache) {
-      if (mediaType != null && s.mediaType != mediaType) continue;
-      if (s.id == id || (name != null && s.name == name)) {
-        return s;
-      }
-    }
-    return null;
+    final candidates = _installedCache.where(
+      (s) =>
+          (mediaType == null || s.mediaType == mediaType) &&
+          (engineId == null || s.engineId == engineId),
+    );
+    return candidates.where((s) => s.id == id).firstOrNull ??
+        (name == null
+            ? null
+            : candidates.where((s) => s.name == name).firstOrNull);
   }
 
   /// Checks whether the JVM runtime is provisioned and ready.

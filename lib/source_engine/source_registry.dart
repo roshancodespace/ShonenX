@@ -11,7 +11,7 @@ export 'addon_service.dart';
 export 'models/addon_info.dart';
 
 final extensionCatalogVersionProvider =
-    NotifierProvider.autoDispose<ExtensionCatalogVersionNotifier, int>(
+    NotifierProvider<ExtensionCatalogVersionNotifier, int>(
       ExtensionCatalogVersionNotifier.new,
     );
 
@@ -196,6 +196,13 @@ int _langRank(String? lang) {
   return 2;
 }
 
+final installedExtensionCatalogProvider =
+    FutureProvider.autoDispose<List<fw.ExtensionSource>>((ref) async {
+      ref.watch(extensionCatalogVersionProvider);
+      final service = await ref.watch(shonenXExtensionServiceProvider.future);
+      return service.getInstalledSources();
+    });
+
 Future<List<SourceInfo>> _buildSourcesList(
   Ref ref, {
   required List<SourceInfo> inbuilt,
@@ -207,13 +214,12 @@ Future<List<SourceInfo>> _buildSourcesList(
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
     final prefs = ref.watch(sharedPreferencesProvider);
     final order = prefs.getStringList(orderPrefKey) ?? [];
-    final service = await ref.watch(shonenXExtensionServiceProvider.future);
-    final installed = await service.getInstalledSources(
-      mediaType: frameworkType,
-    );
+    final installed = await ref.watch(installedExtensionCatalogProvider.future);
 
     final extensions = installed
-        .where((ext) => enabledManagers.contains(ext.engineId))
+        .where((ext) =>
+            ext.mediaType == frameworkType && enabledManagers.contains(ext.engineId),
+        )
         .map(
           (ext) => SourceInfo(
             id: ext.id,
@@ -399,10 +405,10 @@ final installedVideoAndAnimeSourcesProvider =
         final results = await Future.wait([videoFuture, animeFuture]);
         final videoSources = results[0];
         final animeSources = results[1];
-        final seen = <String>{};
+        final seen = <(String?, String, SourceType)>{};
         return [
           for (final s in [...videoSources, ...animeSources])
-            if (seen.add(s.id)) s,
+            if (seen.add((s.engineId, s.id, s.type))) s,
         ];
       },
       name: 'installedVideoAndAnimeSourcesProvider',

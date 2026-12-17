@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
 import '../card_content.dart';
+import '../parts/card_badges.dart';
 import '../parts/card_thumbnail.dart';
 
 class PlainCoverCard extends StatelessWidget {
@@ -28,15 +29,26 @@ class PlainCoverCard extends StatelessWidget {
               )
             : null,
       ),
-      child: CardThumbnail(
-        imageUrl: content.isWideMode
-            ? content.landscapeArtwork
-            : (content.media.cover ?? content.media.banner),
-        width: content.width,
-        height: content.height,
-        borderRadius: radius,
-        heroTag: content.heroTag,
-        isActive: content.isActive,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CardThumbnail(
+            imageUrl: content.isWideMode
+                ? content.landscapeArtwork
+                : (content.media.cover ?? content.media.banner),
+            width: content.width,
+            height: content.height,
+            borderRadius: radius,
+            heroTag: content.heroTag,
+            isActive: content.isActive,
+          ),
+          CardCornerBadges(
+            topLeft: content.topLeftBadge,
+            topRight: content.topRightBadge,
+            bottomLeft: content.bottomLeftBadge,
+            bottomRight: content.bottomRightBadge,
+          ),
+        ],
       ),
     );
   }

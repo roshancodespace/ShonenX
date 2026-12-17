@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -14,8 +16,9 @@ import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/source_engine/providers/manga_source.dart';
 
 final metadataSourceProvider = Provider.autoDispose<RemoteTracker>((ref) {
-  final prefs = ref.watch(discoveryPrefsProvider);
-  final targetTrackerId = prefs.metadataTrackerId;
+  final targetTrackerId = ref.watch(
+    discoveryPrefsProvider.select((prefs) => prefs.metadataTrackerId),
+  );
 
   if (targetTrackerId != null) {
     final targetType = TrackerType.tryFromId(targetTrackerId);
@@ -61,17 +64,21 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
       service.findInstalledSource(
         id: info.id,
         name: info.name,
+        engineId: info.engineId,
         mediaType: fw.MediaType.anime,
       ) ??
       service.findInstalledSource(
         id: info.id,
         name: info.name,
+        engineId: info.engineId,
         mediaType: fw.MediaType.video,
       );
   if (ext == null) {
     throw StateError('Extension "${info.name}" not found');
   }
 
+  final session = service.framework.openSession(ext);
+  ref.onDispose(() => unawaited(session.dispose()));
   return AnimeSourceAdapter(
     sourceInfo: SourceInfo(
       id: ext.id,
@@ -88,7 +95,7 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
       engineId: ext.engineId,
     ),
     source: ext,
-    session: service.framework.openSession(ext),
+    session: session,
   );
 }, name: 'animeSourceProvider');
 
@@ -111,17 +118,21 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
       service.findInstalledSource(
         id: info.id,
         name: info.name,
+        engineId: info.engineId,
         mediaType: fw.MediaType.manga,
       ) ??
       service.findInstalledSource(
         id: info.id,
         name: info.name,
+        engineId: info.engineId,
         mediaType: fw.MediaType.novel,
       );
   if (ext == null) {
     throw StateError('Extension "${info.name}" not found');
   }
 
+  final session = service.framework.openSession(ext);
+  ref.onDispose(() => unawaited(session.dispose()));
   return MangaSourceAdapter(
     sourceInfo: SourceInfo(
       id: ext.id,
@@ -140,6 +151,6 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
       engineId: ext.engineId,
     ),
     source: ext,
-    session: service.framework.openSession(ext),
+    session: session,
   );
 }, name: 'mangaSourceProvider');

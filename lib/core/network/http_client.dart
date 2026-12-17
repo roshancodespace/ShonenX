@@ -225,36 +225,21 @@ class HTTP {
     return buffer.toString();
   }
 
-  Future<HttpResponse> _sendRequest(
-    String method,
+  // Stream media directly without caching.
+  Future<rhttp.HttpStreamResponse> getMediaStream(
     String url, {
     Map<String, String>? headers,
-    Map<String, String>? queryParameters,
-    Object? body,
-    Duration? cacheDuration,
-    bool suppressLogs = false,
-    bool forceRefresh = false,
-    String? Function(String)? cacheInterceptor,
-  }) async {
-    final key = _buildKey(url, queryParameters, body);
+  }) {
+    return _client.getStream(
+      url,
+      headers: rhttp.HttpHeaders.rawMap(_requestHeaders(url, headers)),
+    );
+  }
 
-    final bool isCacheable =
-        method == 'GET' ||
-        (method == 'POST' &&
-            cacheDuration != null &&
-            cacheDuration > Duration.zero);
-
-    if (_cache != null &&
-        _cache!.cacheConfig.enableCaching &&
-        !_cache!.cacheConfig.bypassCache &&
-        !forceRefresh &&
-        isCacheable) {
-      final cached = await _cache!.get(key, suppressLogs: suppressLogs);
-      if (cached != null) {
-        return HttpResponse(200, Uint8List.fromList(cached.bodyBytes));
-      }
-    }
-
+  Map<String, String> _requestHeaders(
+    String url,
+    Map<String, String>? headers,
+  ) {
     // Normalize all headers to lower-case keys to eliminate case-insensitive duplicates (e.g. Referer vs referer)
     final requestHeaders = <String, String>{};
     if (headers != null) {
@@ -294,43 +279,52 @@ class HTTP {
       }
     }
 
-    rhttp.HttpBody? rBody;
+    return requestHeaders;
+  }
 
+  static const _methods = <String, rhttp.HttpMethod>{
+    'GET': rhttp.HttpMethod.get,
+    'POST': rhttp.HttpMethod.post,
+    'PUT': rhttp.HttpMethod.put,
+    'PATCH': rhttp.HttpMethod.patch,
+    'DELETE': rhttp.HttpMethod.delete,
+    'HEAD': rhttp.HttpMethod.head,
+  };
+
+  Future<HttpResponse> _sendRequest(
+    String method,
+    String url, {
+    Map<String, String>? headers,
+    Map<String, String>? queryParameters,
+    Object? body,
+    Duration? cacheDuration,
+    bool suppressLogs = false,
+    bool forceRefresh = false,
+    String? Function(String)? cacheInterceptor,
+  }) async {
+    final key = _buildKey(url, queryParameters, body);
+    final isCacheable =
+        method == 'GET' ||
+        (method == 'POST' &&
+            cacheDuration != null &&
+            cacheDuration > Duration.zero);
+
+    if (isCacheable && !forceRefresh) {
+      final cached = await _tryReadCache(key, suppressLogs: suppressLogs);
+      if (cached != null) return cached;
+    }
+
+    final requestHeaders = _requestHeaders(url, headers);
+    rhttp.HttpBody? rBody;
     if (body != null) {
-      if (!requestHeaders.containsKey('content-type')) {
-        requestHeaders['content-type'] = 'application/json';
-      }
+      requestHeaders.putIfAbsent('content-type', () => 'application/json');
       rBody = rhttp.HttpBody.text(body is String ? body : jsonEncode(body));
     }
 
-    rhttp.HttpMethod rMethod;
-    switch (method.toUpperCase()) {
-      case 'GET':
-        rMethod = rhttp.HttpMethod.get;
-        break;
-      case 'POST':
-        rMethod = rhttp.HttpMethod.post;
-        break;
-      case 'PUT':
-        rMethod = rhttp.HttpMethod.put;
-        break;
-      case 'PATCH':
-        rMethod = rhttp.HttpMethod.patch;
-        break;
-      case 'DELETE':
-        rMethod = rhttp.HttpMethod.delete;
-        break;
-      case 'HEAD':
-        rMethod = rhttp.HttpMethod.head;
-        break;
-      default:
-        rMethod = rhttp.HttpMethod.get;
-    }
-
-    rhttp.HttpBytesResponse res;
+    final rhttp.HttpBytesResponse res;
     try {
       res = await _client.requestBytes(
-        method: rMethod,
+        method: _methods[method.toUpperCase()] ?? rhttp.HttpMethod.get,
         url: url,
         headers: requestHeaders.isNotEmpty
             ? rhttp.HttpHeaders.rawMap(requestHeaders)
@@ -338,95 +332,124 @@ class HTTP {
         query: queryParameters,
         body: rBody,
       );
-    } catch (e) {
-      if (e is rhttp.RhttpTimeoutException) {
-        throw HttpException('Request timeout');
-      }
-      rethrow;
+    } on rhttp.RhttpTimeoutException {
+      throw const HttpException('Request timeout');
     }
 
-    final bodyBytes = res.body;
     final lowerHeaders = res.headerMap.map(
       (k, v) => MapEntry(k.toLowerCase(), v),
     );
-
-    final contentType = lowerHeaders['content-type'];
-    final setCookie = lowerHeaders['set-cookie'];
     final responseHeaders = <String, String>{
-      if (contentType != null) 'content-type': contentType,
-      if (setCookie != null) 'set-cookie': setCookie,
+      if (lowerHeaders['content-type'] case final ct?) 'content-type': ct,
+      if (lowerHeaders['set-cookie'] case final sc?) 'set-cookie': sc,
     };
 
     var response = HttpResponse(
       res.statusCode,
-      bodyBytes,
+      res.body,
       headers: responseHeaders,
     );
 
+    if (isCacheable && res.statusCode >= 200 && res.statusCode < 300) {
+      response = await _maybeCacheResponse(
+        key: key,
+        url: url,
+        response: response,
+        lowerHeaders: lowerHeaders,
+        cacheDuration: cacheDuration,
+        suppressLogs: suppressLogs,
+        cacheInterceptor: cacheInterceptor,
+      );
+    }
+    return response;
+  }
+
+  Future<HttpResponse?> _tryReadCache(
+    String key, {
+    required bool suppressLogs,
+  }) async {
+    final cache = _cache;
+    if (cache == null ||
+        !cache.cacheConfig.enableCaching ||
+        cache.cacheConfig.bypassCache) {
+      return null;
+    }
+    final cached = await cache.get(key, suppressLogs: suppressLogs);
+    if (cached == null) return null;
+    return HttpResponse(200, Uint8List.fromList(cached.bodyBytes));
+  }
+
+  Future<HttpResponse> _maybeCacheResponse({
+    required String key,
+    required String url,
+    required HttpResponse response,
+    required Map<String, String> lowerHeaders,
+    required Duration? cacheDuration,
+    required bool suppressLogs,
+    required String? Function(String)? cacheInterceptor,
+  }) async {
+    final cache = _cache;
     final effectiveTtl = _getEffectiveCacheDuration(
       lowerHeaders,
       cacheDuration,
     );
-
-    if (effectiveTtl > Duration.zero &&
-        _cache != null &&
-        _cache!.cacheConfig.enableCaching &&
-        isCacheable &&
-        res.statusCode >= 200 &&
-        res.statusCode < 300 &&
-        bodyBytes.isNotEmpty) {
-      Uint8List bytesToCache = bodyBytes;
-      bool shouldCache = true;
-
-      if (cacheInterceptor != null) {
-        final intercepted = cacheInterceptor(response.body);
-        if (intercepted == null) {
-          shouldCache = false;
-        } else {
-          bytesToCache = Uint8List.fromList(utf8.encode(intercepted));
-          // Modify response to match what we cache
-          response = HttpResponse(
-            res.statusCode,
-            bytesToCache,
-            headers: responseHeaders,
-          );
-        }
-      }
-
-      if (shouldCache) {
-        final isCloudflareBlock =
-            (lowerHeaders['server']?.contains('cloudflare') == true) &&
-            (lowerHeaders['content-type']?.contains('text/html') == true) &&
-            (utf8
-                    .decode(bytesToCache, allowMalformed: true)
-                    .contains('Cloudflare') ||
-                utf8
-                    .decode(bytesToCache, allowMalformed: true)
-                    .contains('Attention Required'));
-
-        final isInvalidM3u8 =
-            url.split('?').first.endsWith('.m3u8') &&
-            !utf8
-                .decode(bytesToCache, allowMalformed: true)
-                .trimLeft()
-                .startsWith('#EXTM3U');
-
-        if (!isCloudflareBlock && !isInvalidM3u8) {
-          await _cache!.put(
-            CacheEntry()
-              ..key = key
-              ..bodyBytes = bytesToCache
-              ..etag = lowerHeaders[HttpHeaders.etagHeader]
-              ..lastModified = lowerHeaders[HttpHeaders.lastModifiedHeader],
-            effectiveTtl,
-            suppressLogs: suppressLogs,
-          );
-        } else {
-          _log.w('Prevented caching of invalid/block page for $url');
-        }
-      }
+    if (cache == null ||
+        !cache.cacheConfig.enableCaching ||
+        effectiveTtl <= Duration.zero ||
+        response.bodyBytes.isEmpty) {
+      return response;
     }
-    return response;
+
+    var bytesToCache = response.bodyBytes;
+    var result = response;
+    if (cacheInterceptor != null) {
+      final intercepted = cacheInterceptor(response.body);
+      if (intercepted == null) return response;
+      bytesToCache = Uint8List.fromList(utf8.encode(intercepted));
+      result = HttpResponse(
+        response.statusCode,
+        bytesToCache,
+        headers: response.headers,
+      );
+    }
+
+    if (!_isCacheablePayload(url, lowerHeaders, bytesToCache)) {
+      _log.w('Prevented caching of invalid/block page for $url');
+      return result;
+    }
+
+    await cache.put(
+      CacheEntry()
+        ..key = key
+        ..bodyBytes = bytesToCache
+        ..etag = lowerHeaders[HttpHeaders.etagHeader]
+        ..lastModified = lowerHeaders[HttpHeaders.lastModifiedHeader],
+      effectiveTtl,
+      suppressLogs: suppressLogs,
+    );
+    return result;
+  }
+
+  bool _isCacheablePayload(
+    String url,
+    Map<String, String> lowerHeaders,
+    Uint8List bytes,
+  ) {
+    final isCloudflareHtml =
+        lowerHeaders['server']?.contains('cloudflare') == true &&
+        lowerHeaders['content-type']?.contains('text/html') == true;
+    final isM3u8 = url.split('?').first.endsWith('.m3u8');
+    if (!isCloudflareHtml && !isM3u8) return true;
+
+    final text = utf8.decode(bytes, allowMalformed: true);
+    if (isCloudflareHtml &&
+        (text.contains('Cloudflare') || text.contains('Attention Required'))) {
+      return false;
+    }
+    if (isM3u8 && !text.trimLeft().startsWith('#EXTM3U')) {
+      return false;
+    }
+    return true;
   }
 
   Future<HttpResponse> get(

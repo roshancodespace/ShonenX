@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -207,43 +208,42 @@ class SmartImage extends StatelessWidget {
       );
     }
 
-    try {
-      final base64String = raw.contains(',') ? raw.split(',').last.trim() : raw;
-      final bytes = base64Decode(base64String);
+    return _InlineImageBytes(
+      source: raw,
+      builder: (bytes) {
+        if (bytes == null) return _applyEffects(fallback);
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final img = Image.memory(
+          bytes,
+          width: safeWidth,
+          height: safeHeight,
+          cacheWidth:
+              cacheWidth ??
+              (safeWidth != null
+                  ? (safeWidth * dpr).round().clamp(1, 4096).toInt()
+                  : null),
+          cacheHeight: preserveAspectRatio || isHero
+              ? null
+              : cacheHeight ??
+                    (safeHeight != null
+                        ? (safeHeight * dpr).round().clamp(1, 4096).toInt()
+                        : null),
+          fit: fit,
+          alignment: alignment,
+          gaplessPlayback: true,
+          filterQuality: filterQuality,
+          color: color,
+          colorBlendMode: colorBlendMode,
+          errorBuilder: (_, __, ___) => fallback,
+        );
 
-      final dpr = MediaQuery.devicePixelRatioOf(context);
-      final img = Image.memory(
-        bytes,
-        width: safeWidth,
-        height: safeHeight,
-        cacheWidth:
-            cacheWidth ??
-            (safeWidth != null
-                ? (safeWidth * dpr).round().clamp(1, 4096).toInt()
-                : null),
-        cacheHeight: preserveAspectRatio || isHero
-            ? null
-            : cacheHeight ??
-                  (safeHeight != null
-                      ? (safeHeight * dpr).round().clamp(1, 4096).toInt()
-                      : null),
-        fit: fit,
-        alignment: alignment,
-        gaplessPlayback: true,
-        filterQuality: filterQuality,
-        color: color,
-        colorBlendMode: colorBlendMode,
-        errorBuilder: (_, __, ___) => fallback,
-      );
+        if (imageBuilder != null) {
+          return _applyEffects(imageBuilder!(context, img.image));
+        }
 
-      if (imageBuilder != null) {
-        return _applyEffects(imageBuilder!(context, img.image));
-      }
-
-      return _applyEffects(img);
-    } catch (_) {
-      return _applyEffects(fallback);
-    }
+        return _applyEffects(img);
+      },
+    );
   }
 
   Widget _applyEffects(Widget child) {
@@ -313,4 +313,37 @@ class SmartImage extends StatelessWidget {
 
     return result;
   }
+}
+
+// Keep Uint8List identity stable so MemoryImage reuses its cache entry.
+class _InlineImageBytes extends StatefulWidget {
+  const _InlineImageBytes({required this.source, required this.builder});
+
+  final String source;
+  final Widget Function(Uint8List?) builder;
+
+  @override
+  State<_InlineImageBytes> createState() => _InlineImageBytesState();
+}
+
+class _InlineImageBytesState extends State<_InlineImageBytes> {
+  late Uint8List? _bytes = _decode();
+
+  Uint8List? _decode() {
+    final source = widget.source;
+    try {
+      return base64Decode(source.substring(source.lastIndexOf(',') + 1).trim());
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_InlineImageBytes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source) _bytes = _decode();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_bytes);
 }

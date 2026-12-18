@@ -387,6 +387,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
           )
         else ...[
           AppCardGroup(
+            padding: EdgeInsets.zero,
             children: [
               for (final preset in presets)
                 AppCardSurface(
@@ -901,6 +902,7 @@ class _WideSidebar extends StatelessWidget {
         _HeaderRow(onRevert: onRevert, onSave: onSave),
         const SizedBox(height: 16),
         AppCardGroup(
+          padding: EdgeInsets.zero,
           children: [
             _SidebarItem(
               label: 'Presets',

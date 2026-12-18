@@ -166,9 +166,34 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     state = state.copyWith(isConnected: _rpcService.isConnected);
   }
 
-  Future<void> updateMediaPresence(UnifiedMedia media) async {
+  bool _resolveIsAdult(UnifiedMedia media, bool? isAdultOverride) =>
+      isAdultOverride ?? (media.isAdult == true);
+
+  bool shouldPromptForPresence({
+    required UnifiedMedia media,
+    bool? isAdultOverride,
+  }) {
+    final isAdult = _resolveIsAdult(media, isAdultOverride);
+    return switch (state.customSettings.updatePolicy) {
+      DiscordRpcUpdatePolicy.alwaysUpdate => false,
+      DiscordRpcUpdatePolicy.ignoreAdult => false,
+      DiscordRpcUpdatePolicy.askAdultOnly => isAdult,
+      DiscordRpcUpdatePolicy.askAlways => true,
+    };
+  }
+
+  bool _isBlockedByPolicy(UnifiedMedia media, bool? isAdultOverride) =>
+      state.customSettings.updatePolicy ==
+          DiscordRpcUpdatePolicy.ignoreAdult &&
+      _resolveIsAdult(media, isAdultOverride);
+
+  Future<void> updateMediaPresence(
+    UnifiedMedia media, {
+    bool? isAdultOverride,
+  }) async {
     if (!state.isEnabled) return;
     if (!state.customSettings.enableDetailsPresence) return;
+    if (_isBlockedByPolicy(media, isAdultOverride)) return;
     await _ensureConnected();
     await _rpcService.updateMediaPresence(
       media: media,
@@ -187,9 +212,11 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     int? timeStampMs,
     int? totalEpisodes,
     bool isPlaying = true,
+    bool? isAdultOverride,
   }) async {
     if (!state.isEnabled) return;
     if (!state.customSettings.enablePlayerPresence) return;
+    if (_isBlockedByPolicy(anime, isAdultOverride)) return;
     await _ensureConnected();
     await _rpcService.updateAnimePresence(
       anime: anime,
@@ -213,6 +240,7 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     int? positionMs,
     int? durationMs,
     int? timeStampMs,
+    bool? isAdultOverride,
   }) async {
     await updateAnimePresence(
       anime: anime,
@@ -220,6 +248,7 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
       positionMs: positionMs ?? timeStampMs,
       durationMs: durationMs,
       isPlaying: false,
+      isAdultOverride: isAdultOverride,
     );
   }
 
@@ -230,9 +259,11 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     int? currentPage,
     int? totalPages,
     int? totalChapters,
+    bool? isAdultOverride,
   }) async {
     if (!state.isEnabled) return;
     if (!state.customSettings.enableReaderPresence) return;
+    if (_isBlockedByPolicy(manga, isAdultOverride)) return;
     await _ensureConnected();
     await _rpcService.updateMangaPresence(
       manga: manga,

@@ -30,6 +30,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/continue/continu
 import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
 import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_preview_card.dart';
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
+import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/preset_gallery_sheet.dart';
@@ -2093,6 +2094,81 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
             ),
+            if (rpcState.isEnabled) ...[
+              const SizedBox(height: 18),
+              Text(
+                'PRESENCE PRIVACY',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.9,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AppCardGroup(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final policy in DiscordRpcUpdatePolicy.values)
+                    AppCardSurface(
+                      selected: rpcState.customSettings.updatePolicy == policy,
+                      enableHaptics: true,
+                      onTap: () => ref
+                          .read(discordRpcProvider.notifier)
+                          .updateCustomSettings(
+                            rpcState.customSettings.copyWith(
+                              updatePolicy: policy,
+                            ),
+                          ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  policy.label,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        rpcState.customSettings.updatePolicy ==
+                                            policy
+                                        ? cs.onPrimaryContainer
+                                        : cs.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  policy.subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: 11.5,
+                                    color:
+                                        rpcState.customSettings.updatePolicy ==
+                                            policy
+                                        ? cs.onPrimaryContainer.withValues(
+                                            alpha: 0.78,
+                                          )
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (rpcState.customSettings.updatePolicy == policy)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: cs.onPrimaryContainer,
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
             if (_isMobile) ...[
               const SizedBox(height: 24),
               Text(

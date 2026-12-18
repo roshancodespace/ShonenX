@@ -1,6 +1,8 @@
-import 'package:shonenx/shared/widgets/smart_image.dart';
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
 import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
@@ -8,14 +10,22 @@ import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_previe
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
-import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_card_grid.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
-import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-
+import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
+
 class DiscordSettingsScreen extends ConsumerWidget {
   const DiscordSettingsScreen({super.key});
+
+  static const _discordBlurple = Color(0xFF5865F2);
+  static const _discordGreen = Color(0xFF23A55A);
 
   void _showEditIdleSheet(
     BuildContext context,
@@ -52,7 +62,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          FilledButton(
+          AppButton(
+            label: l10n.discordSaveChanges,
             onPressed: () {
               final newActivity = activityController.text.trim();
               final newDetails = detailsController.text.trim();
@@ -62,15 +73,14 @@ class DiscordSettingsScreen extends ConsumerWidget {
                     settings.copyWith(
                       idleActivity: newActivity.isNotEmpty
                           ? newActivity
-                          : 'Glazing ShonenX',
+                          : 'Browsing Catalog',
                       idleDetails: newDetails.isNotEmpty
                           ? newDetails
-                          : 'Browsing Catalog',
+                          : 'Exploring Anime & Manga',
                     ),
                   );
               Navigator.of(context).pop();
             },
-            child: Text(l10n.discordSaveChanges),
           ),
         ],
       ),
@@ -111,391 +121,505 @@ class DiscordSettingsScreen extends ConsumerWidget {
     final discordState = ref.watch(discordProvider);
     final rpcState = ref.watch(discordRpcProvider);
     final settings = rpcState.customSettings;
+    final notifier = ref.read(discordRpcProvider.notifier);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final l10n = context.l10n;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    if (discordState.isLoading) {
+      return AppScaffold(
+        title: l10n.settingsDiscordRpc,
+        subtitle: l10n.settingsDiscordRpcSubtitle,
+        body: const Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
+      );
+    }
+
+    final errorBanner = discordState.error == null
+        ? null
+        : Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.errorContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline, color: cs.onErrorContainer, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    discordState.error!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    final accountCard = _AccountCard(
+      discordState: discordState,
+      isConnected: rpcState.isConnected,
+      onRefresh: () {
+        if (discordState.token != null) {
+          ref
+              .read(discordProvider.notifier)
+              .loginWithToken(discordState.token!);
+        }
+      },
+      onDisconnect: () => _confirmDisconnect(context, ref),
+      onSignIn: () {
+        context.showDiscordLogin((token) async {
+          await ref.read(discordProvider.notifier).loginWithToken(token);
+        });
+      },
+    );
+
+    final enableTile = SettingsSwitchTile(
+      icon: Icons.discord,
+      title: l10n.discordEnableRpc,
+      subtitle: l10n.discordEnableRpcSubtitle,
+      value: rpcState.isEnabled,
+      onChanged: notifier.toggleEnabled,
+    );
+
+    final preview = DiscordRpcPreviewCard(
+      user: discordState.user,
+      settings: settings,
+    );
+
+    final policyGrid = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _MicroLabel('UPDATE POLICY'),
+        const SizedBox(height: 8),
+        AppCardGrid.count(
+          crossAxisCount: 2,
+          gap: 3,
+          items: [
+            for (final policy in DiscordRpcUpdatePolicy.values)
+              AppCardGridItem(
+                color: settings.updatePolicy == policy
+                    ? cs.primaryContainer
+                    : cs.surfaceContainerLow,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                onTap: () => notifier.updateCustomSettings(
+                  settings.copyWith(updatePolicy: policy),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            policy.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: settings.updatePolicy == policy
+                                  ? cs.onPrimaryContainer
+                                  : cs.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (settings.updatePolicy == policy)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 16,
+                            color: cs.onPrimaryContainer,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      policy.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11.5,
+                        color: settings.updatePolicy == policy
+                            ? cs.onPrimaryContainer.withValues(alpha: 0.78)
+                            : cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        policyGrid,
+        const SizedBox(height: 20),
+        const _MicroLabel('ACTIVITY BROADCASTING'),
+        const SizedBox(height: 8),
+        AppCardGroup(
+          padding: EdgeInsets.zero,
+          children: [
+            SettingsSwitchTile(
+              icon: Icons.art_track_rounded,
+              title: l10n.discordShowDetailsActivity,
+              subtitle: l10n.discordShowDetailsActivitySubtitle('{Title}'),
+              value: settings.enableDetailsPresence,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(enableDetailsPresence: val),
+              ),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.play_circle_outline_rounded,
+              title: l10n.discordShowPlayerActivity,
+              subtitle: l10n.discordShowPlayerActivitySubtitle,
+              value: settings.enablePlayerPresence,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(enablePlayerPresence: val),
+              ),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.menu_book_rounded,
+              title: l10n.discordShowReaderActivity,
+              subtitle: l10n.discordShowReaderActivitySubtitle,
+              value: settings.enableReaderPresence,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(enableReaderPresence: val),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const _MicroLabel('PRESENCE CUSTOMIZATION'),
+        const SizedBox(height: 8),
+        AppCardGroup(
+          padding: EdgeInsets.zero,
+          children: [
+            SettingsActionTile(
+              icon: Icons.edit_note_rounded,
+              title: l10n.discordIdleActivityStatus,
+              subtitle: '${settings.idleActivity} · ${settings.idleDetails}',
+              onTap: () => _showEditIdleSheet(context, ref, settings),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.numbers_rounded,
+              title: l10n.discordShowEpisodeNumbers,
+              subtitle: l10n.discordShowEpisodeNumbersSubtitle,
+              value: settings.showEpisodeNumber,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(showEpisodeNumber: val),
+              ),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.timer_outlined,
+              title: l10n.discordShowProgress,
+              subtitle: l10n.discordShowProgressSubtitle,
+              value: settings.showProgress,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(showProgress: val),
+              ),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.image_outlined,
+              title: l10n.discordShowMediaImages,
+              subtitle: l10n.discordShowMediaImagesSubtitle,
+              value: settings.showMediaImage,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(showMediaImage: val),
+              ),
+            ),
+            SettingsSwitchTile(
+              icon: Icons.smart_button_rounded,
+              title: l10n.discordShowViewButtons,
+              subtitle: l10n.discordShowViewButtonsSubtitle,
+              value: settings.showButtons,
+              onChanged: (val) => notifier.updateCustomSettings(
+                settings.copyWith(showButtons: val),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
 
     return AppScaffold(
       title: l10n.settingsDiscordRpc,
       subtitle: l10n.settingsDiscordRpcSubtitle,
-      body: discordState.isLoading
-          ? const Center(child: AppProgressIndicator(type: AppProgressType.circular))
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 50),
-              children: [
-                if (discordState.error != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: cs.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
+      body: isWide
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 320,
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: cs.onErrorContainer,
-                            size: 20,
+                          if (errorBanner != null) ...[
+                            errorBanner,
+                            const SizedBox(height: 12),
+                          ],
+                          AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
+                          if (rpcState.isEnabled) ...[
+                            const SizedBox(height: 16),
+                            const _MicroLabel('LIVE PREVIEW'),
+                            const SizedBox(height: 8),
+                            preview,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 32),
+                  Expanded(
+                    child: rpcState.isEnabled
+                        ? SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.only(bottom: 40),
+                            child: controls,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 56),
+              children: [
+                if (errorBanner != null) ...[
+                  errorBanner,
+                  const SizedBox(height: 12),
+                ],
+                AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
+                if (rpcState.isEnabled) ...[
+                  const SizedBox(height: 16),
+                  const _MicroLabel('LIVE PREVIEW'),
+                  const SizedBox(height: 8),
+                  preview,
+                  const SizedBox(height: 20),
+                  controls,
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  final DiscordState discordState;
+  final bool isConnected;
+  final VoidCallback onRefresh;
+  final VoidCallback onDisconnect;
+  final VoidCallback onSignIn;
+
+  const _AccountCard({
+    required this.discordState,
+    required this.isConnected,
+    required this.onRefresh,
+    required this.onDisconnect,
+    required this.onSignIn,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final l10n = context.l10n;
+    final isDesktop =
+        !kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+    return AppCardSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: discordState.isLoggedIn
+          ? Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: DiscordSettingsScreen._discordBlurple,
+                      width: 2,
+                      strokeAlign: BorderSide.strokeAlignInside,
+                    ),
+                  ),
+                  child: ClipOval(
+                    child: discordState.user?.avatarUrl != null
+                        ? SmartImage(
+                            imageUrl: discordState.user!.avatarUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => const AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              strokeWidth: 2,
+                            ),
+                            errorWidget: (_, __, ___) =>
+                                const Icon(Icons.person),
+                          )
+                        : const Icon(Icons.person),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        discordState.user?.displayName ??
+                            l10n.discordUserFallback,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: isConnected
+                                  ? DiscordSettingsScreen._discordGreen
+                                  : Colors.orange,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
+                          const SizedBox(width: 5),
+                          Flexible(
                             child: Text(
-                              discordState.error!,
-                              style: TextStyle(
-                                color: cs.onErrorContainer,
-                                fontSize: 13,
+                              isConnected
+                                  ? l10n.discordActiveSynced
+                                  : l10n.discordConnected,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: isConnected
+                                    ? DiscordSettingsScreen._discordGreen
+                                    : Colors.orange,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: discordState.isLoggedIn
-                        ? Row(
-                            children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFF5865F2),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: ClipOval(
-                                  child: discordState.user?.avatarUrl != null
-                                      ? SmartImage(
-                                          imageUrl:
-                                              discordState.user!.avatarUrl!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              const AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
-                                          errorWidget: (context, url, error) =>
-                                              const Icon(Icons.person),
-                                        )
-                                      : const Icon(Icons.person),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      discordState.user?.displayName ??
-                                          l10n.discordUserFallback,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '@${discordState.user?.username ?? ''}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            color: rpcState.isConnected
-                                                ? const Color(0xFF23A55A)
-                                                : Colors.orange,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          rpcState.isConnected
-                                              ? l10n.discordActiveSynced
-                                              : l10n.discordConnected,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF23A55A),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.refresh_rounded),
-                                tooltip: l10n.discordRefreshProfile,
-                                onPressed: () {
-                                  if (discordState.token != null) {
-                                    ref
-                                        .read(discordProvider.notifier)
-                                        .loginWithToken(discordState.token!);
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.logout_rounded,
-                                  color: cs.error,
-                                ),
-                                tooltip: l10n.discordDisconnectAction,
-                                onPressed: () =>
-                                    _confirmDisconnect(context, ref),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: const Color(
-                                        0xFF5865F2,
-                                      ).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.discord,
-                                      color: Color(0xFF5865F2),
-                                      size: 24,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.discordRichPresenceTitle,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        Text(
-                                          l10n.discordShareActivity,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                l10n.discordDesktopAutoConnectNote,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                  height: 1.3,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF5865F2),
-                                    side: const BorderSide(
-                                      color: Color(0xFF5865F2),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.key_rounded, size: 18),
-                                  label: Text(
-                                    l10n.discordSignInButton,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  onPressed: () {
-                                    context.showDiscordLogin((token) async {
-                                      await ref
-                                          .read(discordProvider.notifier)
-                                          .loginWithToken(token);
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
+                    ],
                   ),
                 ),
-
-                SettingsSection(
-                  title: l10n.discordPresenceControl,
-                  child: SettingsSwitchTile(
-                    icon: Icons.discord,
-                    title: l10n.discordEnableRpc,
-                    subtitle: l10n.discordEnableRpcSubtitle,
-                    value: rpcState.isEnabled,
-                    onChanged: (value) {
-                      ref
-                          .read(discordRpcProvider.notifier)
-                          .toggleEnabled(value);
-                    },
+                AppActionButtonGroup(
+                  variant: AppActionGroupVariant.tonal,
+                  height: 34,
+                  items: [
+                    AppActionItem(
+                      icon: Icons.refresh_rounded,
+                      tooltip: l10n.discordRefreshProfile,
+                      onTap: onRefresh,
+                    ),
+                    AppActionItem(
+                      icon: Icons.logout_rounded,
+                      tooltip: l10n.discordDisconnectAction,
+                      isDestructive: true,
+                      onTap: onDisconnect,
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: DiscordSettingsScreen._discordBlurple.withValues(
+                      alpha: 0.14,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.discord,
+                    color: DiscordSettingsScreen._discordBlurple,
+                    size: 20,
                   ),
                 ),
-
-                if (rpcState.isEnabled)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: DiscordRpcPreviewCard(
-                      user: discordState.user,
-                      settings: settings,
-                    ),
-                  ),
-
-                if (rpcState.isEnabled)
-                  SettingsSection(
-                    title: l10n.discordActivityBroadcasting,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SettingsSwitchTile(
-                        icon: Icons.art_track_rounded,
-                        title: l10n.discordShowDetailsActivity,
-                        subtitle: l10n.discordShowDetailsActivitySubtitle(
-                          '{Title}',
+                      Text(
+                        isDesktop
+                            ? (isConnected
+                                  ? 'Connected locally'
+                                  : 'Desktop RPC')
+                            : 'Discord Account',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                        value: settings.enableDetailsPresence,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(enableDetailsPresence: val),
-                              );
-                        },
                       ),
-                      SettingsSwitchTile(
-                        icon: Icons.play_circle_outline_rounded,
-                        title: l10n.discordShowPlayerActivity,
-                        subtitle: l10n.discordShowPlayerActivitySubtitle,
-                        value: settings.enablePlayerPresence,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(enablePlayerPresence: val),
-                              );
-                        },
-                      ),
-                      SettingsSwitchTile(
-                        icon: Icons.menu_book_rounded,
-                        title: l10n.discordShowReaderActivity,
-                        subtitle: l10n.discordShowReaderActivitySubtitle,
-                        value: settings.enableReaderPresence,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(enableReaderPresence: val),
-                              );
-                        },
+                      Text(
+                        isDesktop
+                            ? 'Sign in optional'
+                            : 'Required for mobile RPC',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
-
-                if (rpcState.isEnabled)
-                  SettingsSection(
-                    title: l10n.discordPresenceCustomization,
-                    children: [
-                      SettingsActionTile(
-                        icon: Icons.edit_note_rounded,
-                        title: l10n.discordIdleActivityStatus,
-                        subtitle:
-                            '${settings.idleActivity} • ${settings.idleDetails}',
-                        onTap: () => _showEditIdleSheet(context, ref, settings),
+                ),
+                const SizedBox(width: 8),
+                isDesktop
+                    ? AppButton(
+                        label: 'Sign in',
+                        variant: AppButtonVariant.tonal,
+                        size: AppButtonSize.small,
+                        onPressed: onSignIn,
+                      )
+                    : FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              DiscordSettingsScreen._discordBlurple,
+                          foregroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: onSignIn,
+                        child: const Text('Sign in'),
                       ),
-                      SettingsSwitchTile(
-                        icon: Icons.numbers_rounded,
-                        title: l10n.discordShowEpisodeNumbers,
-                        subtitle: l10n.discordShowEpisodeNumbersSubtitle,
-                        value: settings.showEpisodeNumber,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(showEpisodeNumber: val),
-                              );
-                        },
-                      ),
-                      SettingsSwitchTile(
-                        icon: Icons.timer_outlined,
-                        title: l10n.discordShowProgress,
-                        subtitle: l10n.discordShowProgressSubtitle,
-                        value: settings.showProgress,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(showProgress: val),
-                              );
-                        },
-                      ),
-                      SettingsSwitchTile(
-                        icon: Icons.image_outlined,
-                        title: l10n.discordShowMediaImages,
-                        subtitle: l10n.discordShowMediaImagesSubtitle,
-                        value: settings.showMediaImage,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(showMediaImage: val),
-                              );
-                        },
-                      ),
-                      SettingsSwitchTile(
-                        icon: Icons.smart_button_rounded,
-                        title: l10n.discordShowViewButtons,
-                        subtitle: l10n.discordShowViewButtonsSubtitle,
-                        value: settings.showButtons,
-                        onChanged: (val) {
-                          ref
-                              .read(discordRpcProvider.notifier)
-                              .updateCustomSettings(
-                                settings.copyWith(showButtons: val),
-                              );
-                        },
-                      ),
-                    ],
-                  ),
               ],
             ),
+    );
+  }
+}
+
+class _MicroLabel extends StatelessWidget {
+  final String text;
+
+  const _MicroLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.0,
+      ),
     );
   }
 }

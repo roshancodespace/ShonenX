@@ -1,3 +1,14 @@
+enum DiscordRpcUpdatePolicy {
+  alwaysUpdate('Always Update', 'Update Discord presence automatically'),
+  askAdultOnly('Ask for Adult Only', 'Prompt before broadcasting 18+ content'),
+  askAlways('Always Ask', 'Prompt for non-idle presence updates'),
+  ignoreAdult('Ignore Adult Content', 'Never broadcast 18+ content');
+
+  final String label;
+  final String subtitle;
+  const DiscordRpcUpdatePolicy(this.label, this.subtitle);
+}
+
 class DiscordRpcCustomSettings {
   final String idleActivity;
   final String idleDetails;
@@ -8,6 +19,7 @@ class DiscordRpcCustomSettings {
   final bool showProgress;
   final bool showMediaImage;
   final bool showButtons;
+  final DiscordRpcUpdatePolicy updatePolicy;
 
   const DiscordRpcCustomSettings({
     this.idleActivity = 'Browsing Catalog',
@@ -19,6 +31,7 @@ class DiscordRpcCustomSettings {
     this.showProgress = true,
     this.showMediaImage = true,
     this.showButtons = true,
+    this.updatePolicy = DiscordRpcUpdatePolicy.askAdultOnly,
   });
 
   DiscordRpcCustomSettings copyWith({
@@ -31,6 +44,7 @@ class DiscordRpcCustomSettings {
     bool? showProgress,
     bool? showMediaImage,
     bool? showButtons,
+    DiscordRpcUpdatePolicy? updatePolicy,
   }) {
     return DiscordRpcCustomSettings(
       idleActivity: idleActivity ?? this.idleActivity,
@@ -43,6 +57,7 @@ class DiscordRpcCustomSettings {
       showProgress: showProgress ?? this.showProgress,
       showMediaImage: showMediaImage ?? this.showMediaImage,
       showButtons: showButtons ?? this.showButtons,
+      updatePolicy: updatePolicy ?? this.updatePolicy,
     );
   }
 
@@ -56,9 +71,15 @@ class DiscordRpcCustomSettings {
     'showProgress': showProgress,
     'showMediaImage': showMediaImage,
     'showButtons': showButtons,
+    'updatePolicy': updatePolicy.name,
   };
 
   factory DiscordRpcCustomSettings.fromJson(Map<String, dynamic> json) {
+    final rawPolicy = json['updatePolicy'] as String?;
+    final policy = DiscordRpcUpdatePolicy.values.firstWhere(
+      (p) => p.name == rawPolicy,
+      orElse: () => DiscordRpcUpdatePolicy.askAdultOnly,
+    );
     return DiscordRpcCustomSettings(
       idleActivity: json['idleActivity'] as String? ?? 'Browsing Catalog',
       idleDetails: json['idleDetails'] as String? ?? 'Exploring Anime & Manga',
@@ -69,6 +90,7 @@ class DiscordRpcCustomSettings {
       showProgress: json['showProgress'] as bool? ?? true,
       showMediaImage: json['showMediaImage'] as bool? ?? true,
       showButtons: json['showButtons'] as bool? ?? true,
+      updatePolicy: policy,
     );
   }
 }

@@ -24,7 +24,12 @@ class _Overview extends ConsumerWidget {
         profile.mangaCount != null ||
         profile.episodesWatched != null ||
         profile.minutesWatched != null;
-    final favorites = [...?profile.favorites, ...?profile.mangaFavorites];
+    final adultMode = ref.watch(
+      contentPrefsProvider.select((p) => p.adultContentMode),
+    );
+    final favorites = [...?profile.favorites, ...?profile.mangaFavorites]
+        .where((m) => adultMode.allows(m.isAdult))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -303,7 +303,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
             'offset': offset.toString(),
             'sort': 'list_updated_at',
             'fields':
-                'list_status,$totalCountKey,mean,main_picture,synopsis,genres,start_season',
+                'list_status,$totalCountKey,mean,main_picture,synopsis,genres,start_season,nsfw',
           },
           headers: {'Authorization': 'Bearer $token'},
         );
@@ -354,6 +354,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
               ..description = node['synopsis']?.toString()
               ..genres = genres
               ..year = year
+              ..isAdult = node['nsfw'] != null && node['nsfw'] != 'white'
               ..status = _parseMalStatus(listStatus?['status']).id
               ..score = effectiveScore
               ..episodesWatched =

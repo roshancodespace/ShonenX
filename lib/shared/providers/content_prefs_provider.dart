@@ -10,6 +10,12 @@ enum AdultContentMode {
 
   final String label;
   const AdultContentMode(this.label);
+
+  bool allows(bool? isAdult) => switch (this) {
+    AdultContentMode.safe => isAdult != true,
+    AdultContentMode.mixed => true,
+    AdultContentMode.adultOnly => isAdult == true,
+  };
 }
 
 enum EpisodeMetadataProviderType {

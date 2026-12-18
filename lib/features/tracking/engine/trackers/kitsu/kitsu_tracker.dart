@@ -240,6 +240,10 @@ class KitsuTracker extends BaseTracker
               ..banner = banner
               ..description = description
               ..year = year
+              ..isAdult =
+                  (mediaAttr['nsfw'] == true) ||
+                  (mediaAttr['ageRating'] == 'R18') ||
+                  (mediaAttr['ageRating'] == 'R18+')
               ..status = _parseKitsuStatus(attr['status']?.toString()).id
               ..score = score
               ..episodesWatched = progress

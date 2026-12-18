@@ -369,6 +369,7 @@ class AnilistTracker extends BaseTracker
               ..description = cleanBio(media['description']?.toString())
               ..genres = genres
               ..year = media['seasonYear'] as int?
+              ..isAdult = media['isAdult'] as bool?
               ..status = _parseAnilistStatus(media['status']).id
               ..score = effectiveScore
               ..episodesWatched = (entry['progress'] as num?)?.toInt() ?? 0

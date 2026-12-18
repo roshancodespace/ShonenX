@@ -113,6 +113,7 @@ class AnilistTrackerQueries {
             status
             episodes
             chapters
+            isAdult
           }
         }
       }
@@ -161,6 +162,7 @@ class AnilistTrackerQueries {
           genres
           seasonYear
           season
+          isAdult
           startDate {
             year
           }
@@ -206,6 +208,7 @@ class AnilistTrackerQueries {
         ) {
           id
           idMal
+          isAdult
           title {
             romaji
             english
@@ -226,6 +229,7 @@ class AnilistTrackerQueries {
           genres
           seasonYear
           season
+          isAdult
           startDate {
             year
           }

@@ -245,6 +245,7 @@ UnifiedMedia? _media(dynamic value) {
     title: MediaTitle(english: value['title']?['userPreferred'] as String?),
     cover: value['coverImage']?['large'] as String?,
     format: value['format'] as String?,
+    isAdult: value['isAdult'] as bool?,
   );
 }
 

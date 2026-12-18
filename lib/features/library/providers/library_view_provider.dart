@@ -7,6 +7,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 
 enum LibraryMode { local, cloud }
 
@@ -130,12 +131,16 @@ final filteredLibraryProvider =
           .watch(libraryViewStateProvider.select((s) => s.searchQuery))
           .trim()
           .toLowerCase();
+      final adultMode = ref.watch(
+        contentPrefsProvider.select((p) => p.adultContentMode),
+      );
       final libraryAsync = ref.watch(dynamicLibraryProvider);
-      if (query.isEmpty) return libraryAsync;
 
       return libraryAsync.whenData(
-        (entries) => entries
-            .where((e) => e.title.toLowerCase().contains(query))
-            .toList(),
+        (entries) => entries.where((e) {
+          if (!adultMode.allows(e.isAdult)) return false;
+          if (query.isEmpty) return true;
+          return e.title.toLowerCase().contains(query);
+        }).toList(),
       );
     });

@@ -253,7 +253,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
       var items = rawList.whereType<Map>().map((item) {
         final node = item['node'] as Map? ?? {};
         return _mapToUnified(node, type, requestId);
-      }).toList();
+      }).where((m) => adultMode.allows(m.isAdult)).toList();
 
       if (trimmedQuery.isNotEmpty && useRankingFallback) {
         final qLower = trimmedQuery.toLowerCase();
@@ -592,6 +592,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
         volumes: volumes,
         duration: duration,
         source: json['source']?.toString(),
+        isAdult: json['nsfw'] != null && json['nsfw'] != 'white',
         popularity: (json['popularity'] as num?)?.toInt(),
         favourites: (json['num_list_users'] as num?)?.toInt(),
         studios: studios,

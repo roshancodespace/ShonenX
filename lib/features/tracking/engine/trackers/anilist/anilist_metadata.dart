@@ -560,6 +560,7 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
         volumes: json['volumes'],
         duration: json['duration'],
         source: json['source'],
+        isAdult: json['isAdult'] as bool?,
         popularity: json['popularity'],
         favourites: json['favourites'],
         studios: studios,

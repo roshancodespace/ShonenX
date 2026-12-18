@@ -42,6 +42,9 @@ class LibraryEntry {
   int? year;
 
   @ignore
+  bool? isAdult;
+
+  @ignore
   MediaExternalIds? _cachedExternalIds;
   @ignore
   String? _cachedExternalIdsJson;

@@ -67,10 +67,8 @@ void main(List<String> args) async {
     log.i('App starting');
     log.i('Args: $args');
 
-    final (init, sharedPreference) = await (
-      AppInit().init(),
-      SharedPreferences.getInstance(),
-    ).wait;
+    final sharedPreference = await SharedPreferences.getInstance();
+    final init = await AppInit().init();
     log.i('AppInit and SharedPreferences ready');
     DohResolver.instance.init(sharedPreference);
     SessionManager().initWithPrefs(sharedPreference);

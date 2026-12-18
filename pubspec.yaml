@@ -115,6 +115,11 @@ flutter:
   uses-material-design: true
   generate: true
 
+hooks:
+  user_defines:
+    media_kit:
+      source: downloadable
+
 inno_bundle:
   id: 17cd6e7b-cedc-43b7-86b1-4de6ab23dd4d
   name: ShonenX

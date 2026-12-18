@@ -211,7 +211,7 @@ jobs:
       - name: Build APKs
         run: flutter build apk --release --split-per-abi --dart-define-from-file=keys.json
 
-      - name: Verify Android libmpv packaging and API 26 compatibility
+      - name: Verify Android native helper packaging and API 26 compatibility
         shell: bash
         run: |
           set -euo pipefail
@@ -232,31 +232,34 @@ jobs:
             mkdir -p "$abi_dir"
             unzip -q -o "$apk" "lib/${abi}/*" -d "$abi_dir"
 
-            for req in libmpv.so libmediakitandroidhelper.so; do
-              if [ ! -f "$abi_dir/lib/${abi}/${req}" ]; then
-                echo "::error::Missing lib/${abi}/${req} in $apk"
-                exit 1
-              fi
-            done
-
-            mpv_so="$abi_dir/lib/${abi}/libmpv.so"
-            needed=$(readelf -d "$mpv_so" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
-            for lib in $needed; do
-              if [[ " $system_libs " != *" $lib "* ]] && [ ! -f "$abi_dir/lib/${abi}/${lib}" ]; then
-                echo "::error::$apk: libmpv.so needs $lib, which is missing from lib/${abi}/"
-                exit 1
-              fi
-            done
-
-            api_level=$(readelf -n "$mpv_so" 2>/dev/null | sed -n 's/.*API level: \([0-9]\+\).*/\1/p' | head -n1 || true)
-            if [ -n "$api_level" ] && [ "$api_level" -gt 26 ]; then
-              echo "::error::$apk: libmpv.so built for Android API $api_level (> 26)"
+            helper_so="$abi_dir/lib/${abi}/libmediakitandroidhelper.so"
+            if [ ! -f "$helper_so" ]; then
+              echo "::error::Missing lib/${abi}/libmediakitandroidhelper.so in $apk"
               exit 1
             fi
 
-            bad_symver=$(readelf -V "$mpv_so" 2>/dev/null | grep -E 'Name: LIBC_[P-Z]' || true)
+            if [ -f "$abi_dir/lib/${abi}/libmpv.so" ]; then
+              echo "::error::$apk unexpectedly bundles libmpv.so (should be downloadable)"
+              exit 1
+            fi
+
+            needed=$(readelf -d "$helper_so" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
+            for lib in $needed; do
+              if [[ " $system_libs " != *" $lib "* ]] && [ ! -f "$abi_dir/lib/${abi}/${lib}" ]; then
+                echo "::error::$apk: libmediakitandroidhelper.so needs $lib, which is missing from lib/${abi}/"
+                exit 1
+              fi
+            done
+
+            api_level=$(readelf -n "$helper_so" 2>/dev/null | sed -n 's/.*API level: \([0-9]\+\).*/\1/p' | head -n1 || true)
+            if [ -n "$api_level" ] && [ "$api_level" -gt 26 ]; then
+              echo "::error::$apk: libmediakitandroidhelper.so built for Android API $api_level (> 26)"
+              exit 1
+            fi
+
+            bad_symver=$(readelf -V "$helper_so" 2>/dev/null | grep -E 'Name: LIBC_[P-Z]' || true)
             if [ -n "$bad_symver" ]; then
-              echo "::error::$apk: libmpv.so requires post-Android 8 libc symbols:"
+              echo "::error::$apk: libmediakitandroidhelper.so requires post-Android 8 libc symbols:"
               echo "$bad_symver"
               exit 1
             fi

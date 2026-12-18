@@ -184,14 +184,14 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     }
   }
 
-  MediaKitEngine(this.prefs) {
-    _initPlayerAndController();
+  MediaKitEngine(this.prefs, {String? libmpvPath}) {
+    _initPlayerAndController(libmpvPath: libmpvPath);
     _initialPreferences = updatePrefs(prefs);
     _setupSubscriptions();
   }
 
-  void _initPlayerAndController() {
-    MediaKit.ensureInitialized();
+  void _initPlayerAndController({String? libmpvPath}) {
+    MediaKit.ensureInitialized(libmpv: libmpvPath);
     _player = Player(
       configuration: PlayerConfiguration(
         libass: prefs.libassEnabled,

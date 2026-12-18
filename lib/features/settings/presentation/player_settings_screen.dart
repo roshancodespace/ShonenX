@@ -7,6 +7,7 @@ import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/presentation/widgets/better_player/better_player_settings.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/media_kit_settings.dart';
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
@@ -107,6 +108,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+              if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
             ],
           ),
           SettingsSection(
@@ -574,3 +576,104 @@ const Map<String, String> _kSubtitleLangOptions = {
   'fa': 'FAS (Persian)',
   'ur': 'URD (Urdu)',
 };
+
+class _AndroidMpvEngineStatusTile extends ConsumerWidget {
+  const _AndroidMpvEngineStatusTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mpvState = ref.watch(mpvEngineProvider);
+    final notifier = ref.read(mpvEngineProvider.notifier);
+
+    if (mpvState.isBundled) return const SizedBox.shrink();
+
+    final String subtitle;
+    switch (mpvState.status) {
+      case MpvEngineStatus.checking:
+        subtitle = 'Checking installed engine...';
+      case MpvEngineStatus.notDownloaded:
+        subtitle = 'Not downloaded • Required when using MediaKit';
+      case MpvEngineStatus.downloading:
+        final receivedMb =
+            (mpvState.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+        final totalMb = mpvState.totalBytes > 0
+            ? ' / ${(mpvState.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+            : ' MB';
+        subtitle = 'Downloading... $receivedMb$totalMb';
+      case MpvEngineStatus.extracting:
+        subtitle = 'Extracting libmpv...';
+      case MpvEngineStatus.ready:
+        final sizeMb = mpvState.sizeBytes != null
+            ? ' (${(mpvState.sizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB)'
+            : '';
+        subtitle = 'Downloaded and ready$sizeMb';
+      case MpvEngineStatus.error:
+        subtitle = mpvState.errorMessage ?? 'Download failed';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.memory_rounded, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MPV Native Engine',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: mpvState.status == MpvEngineStatus.error
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (mpvState.status == MpvEngineStatus.notDownloaded ||
+                  mpvState.status == MpvEngineStatus.error)
+                FilledButton.tonalIcon(
+                  onPressed: notifier.downloadEngine,
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: Text(
+                    mpvState.status == MpvEngineStatus.error
+                        ? 'Retry'
+                        : 'Download',
+                  ),
+                )
+              else if (mpvState.status == MpvEngineStatus.ready)
+                TextButton.icon(
+                  onPressed: notifier.deleteEngine,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Delete'),
+                ),
+            ],
+          ),
+          if (mpvState.status == MpvEngineStatus.downloading ||
+              mpvState.status == MpvEngineStatus.extracting) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: mpvState.progress),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -31,6 +31,7 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/media_kit/media_kit_engine.dart';
 import 'package:shonenx/features/player/engine/better_player/better_player_engine.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
 import 'package:shonenx/features/player/utils/episode_navigation.dart';
 import 'package:shonenx/features/player/utils/screenshot_helper.dart';
@@ -209,7 +210,8 @@ class PlayerController extends Notifier<PlayerState> {
     final playerType = prefs.playerType;
     if (playerType == PlayerType.mediakit) {
       final prefs = ref.read(mediaKitPrefsProvider);
-      _engine = MediaKitEngine(prefs);
+      final mpvPath = ref.read(mpvEngineProvider).libraryPath;
+      _engine = MediaKitEngine(prefs, libmpvPath: mpvPath);
       ref.listen(mediaKitPrefsProvider, (_, next) {
         unawaited(
           _queueEngineOperation(

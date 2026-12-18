@@ -566,6 +566,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               onSeek: engine.seekRelative,
                               onSeekTo: engine.seekTo,
                               onSetSpeed: engine.setSpeed,
+                              getVolume: () => engine.currentVolume,
+                              onSetVolume: (v) => engine.setVolume(v),
                               onTogglePlayPause: () {
                                 if (engine.statusNotifier.value ==
                                     PlayerStatus.playing) {

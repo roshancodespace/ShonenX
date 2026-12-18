@@ -21,6 +21,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   BoxFit? _lastFit;
   final _controllerVersion = ValueNotifier(0);
   bool _disposed = false;
+  double _volume = 1.0;
 
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
@@ -403,6 +404,15 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
   @override
   Future<void> setSpeed(double speed) async => _controller?.setSpeed(speed);
+
+  @override
+  double get currentVolume => _volume;
+
+  @override
+  Future<void> setVolume(double volume) async {
+    _volume = volume.clamp(0.0, 1.0);
+    await _controller?.setVolume(_volume);
+  }
 
   @override
   Future<bool> enterSystemPip() async {

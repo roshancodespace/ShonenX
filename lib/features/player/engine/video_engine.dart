@@ -24,6 +24,7 @@ abstract class VideoEngine {
   Future<void> setSubtitle(SubtitleTrack? subtitle);
   Future<void> setAudioTrack(AudioTrack track);
   Future<void> setSpeed(double speed);
+  Future<void> setVolume(double volume);
   Future<void> changeQuality(VideoStream newStream);
 
   // --- Video View ---
@@ -61,4 +62,5 @@ abstract class VideoEngine {
   // Synchronous getters (for immediate checks when needed)
   Duration get currentPosition;
   Duration get currentDuration;
+  double get currentVolume;
 }

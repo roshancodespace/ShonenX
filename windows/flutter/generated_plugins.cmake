@@ -15,7 +15,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   screen_retriever_windows
   url_launcher_windows
   share_plus
-  volume_controller
   media_kit_video
   webview_all_windows
   window_manager

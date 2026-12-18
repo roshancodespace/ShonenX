@@ -272,6 +272,12 @@ class _MockVideoEngine with VideoEnginePipMixin implements VideoEngine {
   Future<void> setSpeed(double speed) async {}
 
   @override
+  double get currentVolume => 1.0;
+
+  @override
+  Future<void> setVolume(double volume) async {}
+
+  @override
   Future<void> setSubtitle(SubtitleTrack? subtitle) async {}
 
   @override

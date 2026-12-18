@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:volume_controller/volume_controller.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
@@ -36,12 +35,9 @@ class PlayerKeyboardListener extends ConsumerStatefulWidget {
 
 class _PlayerKeyboardListenerState
     extends ConsumerState<PlayerKeyboardListener> {
-  Future<void> _adjustVolume(double delta) async {
-    try {
-      final current = await VolumeController.instance.getVolume();
-      final newVal = (current + delta).clamp(0.0, 1.0);
-      if (mounted) await VolumeController.instance.setVolume(newVal);
-    } catch (_) {}
+  void _adjustVolume(double delta) {
+    final newVal = (widget.engine.currentVolume + delta).clamp(0.0, 1.0);
+    widget.engine.setVolume(newVal);
   }
 
   void _adjustSpeed(double delta) {

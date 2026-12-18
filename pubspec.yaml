@@ -31,7 +31,6 @@ dependencies:
   google_fonts: ^9.0.0
   shared_preferences: ^2.5.5
   cached_network_image: ^3.4.1
-  volume_controller: ^3.4.4
   screen_brightness: ^2.1.7
   http: ^1.6.0
   archive: ^4.0.0

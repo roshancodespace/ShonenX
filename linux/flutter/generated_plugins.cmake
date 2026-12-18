@@ -12,7 +12,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   open_file_linux
   screen_retriever_linux
   url_launcher_linux
-  volume_controller
   media_kit_video
   webview_all_linux
   window_manager

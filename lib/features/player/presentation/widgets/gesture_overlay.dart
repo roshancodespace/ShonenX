@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
-import 'package:volume_controller/volume_controller.dart';
 
 class PlayerGestureOverlay extends ConsumerStatefulWidget {
   final VoidCallback onToggleControls;
@@ -20,6 +19,8 @@ class PlayerGestureOverlay extends ConsumerStatefulWidget {
   final void Function(Duration) onSeek;
   final void Function(Duration)? onSeekTo;
   final void Function(double) onSetSpeed;
+  final ValueGetter<double>? getVolume;
+  final ValueChanged<double>? onSetVolume;
   final VoidCallback? onTogglePlayPause;
   final VoidCallback? onTogglePinchFit;
   final String? currentFitLabel;
@@ -42,6 +43,8 @@ class PlayerGestureOverlay extends ConsumerStatefulWidget {
     required this.onSeek,
     this.onSeekTo,
     required this.onSetSpeed,
+    this.getVolume,
+    this.onSetVolume,
     this.onTogglePlayPause,
     this.onTogglePinchFit,
     this.currentFitLabel,
@@ -71,11 +74,8 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   bool _isDragging = false;
   bool _isLeftSwipe = false;
   double _brightness = 0.5;
-  double _volume = 0.5;
-  double? _initialVolume;
+  double _volume = 1.0;
   bool _changedBrightness = false;
-  bool _changedVolume = false;
-  bool? _previousSystemVolumeUi;
 
   // Horizontal swipe seek state
   bool _isHorizontalSeeking = false;
@@ -100,20 +100,11 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
   void initState() {
     super.initState();
     _prefs = ref.read(playerPrefsProvider).gesturePrefs;
-    unawaited(_initializeSystemLevels());
+    _volume = widget.getVolume?.call() ?? 1.0;
+    unawaited(_initializeBrightness());
   }
 
-  Future<void> _initializeSystemLevels() async {
-    final volumeController = VolumeController.instance;
-    _previousSystemVolumeUi = volumeController.showSystemUI;
-    volumeController.showSystemUI = false;
-    final volume = await volumeController.getVolume().then<double?>(
-      (value) => value,
-      onError: (Object _) => null,
-    );
-    if (!mounted) return;
-    _initialVolume = volume;
-    if (!_changedVolume && volume != null) _volume = volume;
+  Future<void> _initializeBrightness() async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       final brightness = await ScreenBrightness.instance.application;
@@ -330,11 +321,6 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
     _seekAccumulationTimer?.cancel();
     _fitHudTimer?.cancel();
     _tapWindow?.cancel();
-    final volumeController = VolumeController.instance;
-    final previousSystemVolumeUi = _previousSystemVolumeUi;
-    if (previousSystemVolumeUi != null) {
-      volumeController.showSystemUI = previousSystemVolumeUi;
-    }
     if (_prefs.restoreBrightnessOnExit &&
         _changedBrightness &&
         (Platform.isAndroid || Platform.isIOS)) {
@@ -342,12 +328,6 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
         ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
           (Object _) {},
         ),
-      );
-    }
-    final initialVolume = _initialVolume;
-    if (_prefs.restoreSystemVolumeOnExit && initialVolume != null) {
-      unawaited(
-        volumeController.setVolume(initialVolume).catchError((Object _) {}),
       );
     }
     super.dispose();
@@ -432,6 +412,9 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                           setState(() {
                             _isDragging = true;
                             _isLeftSwipe = isLeft;
+                            if (wantsVolume) {
+                              _volume = widget.getVolume?.call() ?? _volume;
+                            }
                           });
                         },
                   onVerticalDragUpdate: !verticalSwipe
@@ -451,13 +434,8 @@ class _PlayerGestureOverlayState extends ConsumerState<PlayerGestureOverlay> {
                           if (isDraggingVolume) {
                             final volume = (_volume + delta).clamp(0.0, 1.0);
                             if (volume == _volume) return;
-                            _changedVolume = true;
                             setState(() => _volume = volume);
-                            unawaited(
-                              VolumeController.instance
-                                  .setVolume(volume)
-                                  .catchError((Object _) {}),
-                            );
+                            widget.onSetVolume?.call(volume);
                           } else {
                             final brightness = (_brightness + delta).clamp(
                               0.0,

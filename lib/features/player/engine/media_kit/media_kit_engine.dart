@@ -30,6 +30,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   MediaKitPrefs prefs;
 
   bool _disposed = false;
+  double _volume = 1.0;
 
   Completer<void>? _ready;
 
@@ -115,7 +116,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
     await setPropSafe('network-timeout', '30');
 
     try {
-      await _player.setVolume(prefs.boostVolume ? 140 : 100);
+      await _player.setVolume(_volume * (prefs.boostVolume ? 140.0 : 100.0));
     } catch (_) {}
 
     if (prefs.audioNormalizePreset != MediaKitAudioNormalizePreset.none) {
@@ -620,6 +621,16 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
   @override
   Future<void> setSpeed(double speed) async {
     await _player.setRate(speed);
+  }
+
+  @override
+  double get currentVolume => _volume;
+
+  @override
+  Future<void> setVolume(double volume) async {
+    if (_disposed) return;
+    _volume = volume.clamp(0.0, 1.0);
+    await _player.setVolume(_volume * (prefs.boostVolume ? 140.0 : 100.0));
   }
 
   @override

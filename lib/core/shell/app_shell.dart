@@ -89,7 +89,14 @@ class _AppShellState extends ConsumerState<AppShell>
         }
         SystemNavigator.pop();
       },
-      child: widget.navigationShell,
+      child: ShellFrame(
+        activeIndex: index,
+        onDestinationTap: (destination) => widget.navigationShell.goBranch(
+          destination,
+          initialLocation: destination == index,
+        ),
+        child: widget.navigationShell,
+      ),
     );
   }
 }

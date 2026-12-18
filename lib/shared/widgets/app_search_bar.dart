@@ -263,6 +263,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
                                 : Border.all(
                                     color: borderColor,
                                     width: borderWidth,
+                                    strokeAlign: BorderSide.strokeAlignInside,
                                   ),
                           ),
                           child: Row(
@@ -472,7 +473,11 @@ class _SearchSegmentButtonState extends State<_SearchSegmentButton> {
         borderRadius: effectiveRadius,
         border: widget.borderColor == Colors.transparent
             ? null
-            : Border.all(color: widget.borderColor, width: widget.borderWidth),
+            : Border.all(
+                color: widget.borderColor,
+                width: widget.borderWidth,
+                strokeAlign: BorderSide.strokeAlignInside,
+              ),
       ),
       child: Material(
         type: MaterialType.transparency,

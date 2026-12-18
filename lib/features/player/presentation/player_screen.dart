@@ -214,14 +214,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final isFull = await windowManager.isFullScreen();
     if (isFull) {
       await windowManager.setFullScreen(false);
-      if (Platform.isWindows) {
-        await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-      }
       if (mounted) setState(() => _isFullScreen = false);
     } else {
-      if (Platform.isWindows) {
-        await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-      }
       await windowManager.setFullScreen(true);
       if (mounted) setState(() => _isFullScreen = true);
     }

@@ -27,15 +27,9 @@ Future<void> applyAppImmersiveMode(bool enabled) async {
     try {
       final isFull = await windowManager.isFullScreen();
       if (enabled && !isFull) {
-        if (Platform.isWindows) {
-          await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-        }
         await windowManager.setFullScreen(true);
       } else if (!enabled && isFull) {
         await windowManager.setFullScreen(false);
-        if (Platform.isWindows) {
-          await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-        }
       }
     } catch (_) {}
   }

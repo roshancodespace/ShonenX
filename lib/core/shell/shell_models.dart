@@ -54,6 +54,10 @@ enum ShellItem {
   profile('Profile'),
   greeting('Greeting'),
   navGroup('Navigation'),
+  navHome('Home'),
+  navSearch('Search'),
+  navLibrary('Library'),
+  navDownloads('Downloads'),
   selectables('Media Switcher'),
   actions('Actions'),
   settings('Settings'),
@@ -63,6 +67,14 @@ enum ShellItem {
   const ShellItem(this.label);
 
   bool get isRepeatable => this == divider;
+
+  int? get branchIndex => switch (this) {
+    navHome => 0,
+    navSearch => 1,
+    navLibrary => 2,
+    navDownloads => 3,
+    _ => null,
+  };
 }
 
 enum ShellIndicatorStyle {
@@ -615,20 +627,6 @@ class ShellPreset {
       secondaryBranches: {0, 1, 2, 3},
       primaryBar: _mobilePrimary,
       secondaryBar: _mobileSecondary,
-    ),
-    ShellPreset(
-      id: 'mobile_minimal',
-      label: 'Minimal',
-      subtitle: 'Clean nav bar with no top header',
-      layoutMode: ShellLayoutMode.floating,
-      style: ShellStyle.minimal,
-      secondaryBranches: {},
-      primaryBar: _mobilePrimary,
-      secondaryBar: ShellBarConfig(
-        enabled: false,
-        edge: ShellEdge.top,
-        containers: [],
-      ),
     ),
   ];
 

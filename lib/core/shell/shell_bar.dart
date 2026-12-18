@@ -135,11 +135,7 @@ class ShellBar extends StatelessWidget {
           : child,
     );
 
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      child: island,
-    );
+    return island;
   }
 
   Widget _buildBarLayout(

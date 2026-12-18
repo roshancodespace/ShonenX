@@ -100,20 +100,7 @@ BorderRadiusGeometry _connectedPillRadius({
   required bool vertical,
   required double outerRadius,
   required double innerRadius,
-}) {
-  if (active || count <= 1) return BorderRadius.circular(outerRadius);
-  final start = index == 0 ? outerRadius : innerRadius;
-  final end = index == count - 1 ? outerRadius : innerRadius;
-  return vertical
-      ? BorderRadius.vertical(
-          top: Radius.circular(start),
-          bottom: Radius.circular(end),
-        )
-      : BorderRadiusDirectional.horizontal(
-          start: Radius.circular(start),
-          end: Radius.circular(end),
-        );
-}
+}) => BorderRadius.circular(outerRadius);
 
 Color _connectedInactiveBg(ShellTheme shellTheme, ColorScheme cs) {
   if (shellTheme.showDotIndicator) return Colors.transparent;
@@ -1084,6 +1071,50 @@ class ShonenxShellModules {
           previewMode: previewMode,
           hiddenNavBranches: hiddenNavBranches,
           navOrder: navOrder,
+        );
+      case ShellItem.navHome:
+      case ShellItem.navSearch:
+      case ShellItem.navLibrary:
+      case ShellItem.navDownloads:
+        final branch = item.branchIndex!;
+        final allDestinations = navBarDestinations(context);
+        if (branch < 0 || branch >= allDestinations.length) return null;
+        final dest = allDestinations[branch];
+        final isActive = activeIndex == dest.branchIndex;
+        final outerR = effectiveTheme.innerRadius;
+        final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
+        final inactiveBg = _connectedInactiveBg(effectiveTheme, cs);
+        final badgeCount = dest.branchIndex == 3
+            ? activeDownloadsCount(ref)
+            : 0;
+        if (dest.branchIndex == 0) {
+          return _HomeNavPill(
+            previewMode: previewMode,
+            childBuilder: (onLongPress) => ShellPill(
+              shellTheme: effectiveTheme,
+              icon: isActive ? dest.activeIcon : dest.icon,
+              label: dest.label,
+              active: isActive,
+              vertical: vertical,
+              radius: BorderRadius.circular(outerR),
+              pressedRadius: pressedR,
+              inactiveBg: inactiveBg,
+              onTap: () => onDestinationTap(dest.branchIndex),
+              onLongPress: onLongPress,
+            ),
+          );
+        }
+        return ShellPill(
+          shellTheme: effectiveTheme,
+          icon: isActive ? dest.activeIcon : dest.icon,
+          label: dest.label,
+          active: isActive,
+          badgeCount: badgeCount,
+          vertical: vertical,
+          radius: BorderRadius.circular(outerR),
+          pressedRadius: pressedR,
+          inactiveBg: inactiveBg,
+          onTap: () => onDestinationTap(dest.branchIndex),
         );
       case ShellItem.selectables:
         final selectables = ref

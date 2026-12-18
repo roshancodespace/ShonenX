@@ -544,7 +544,11 @@ class _ItemRow extends StatelessWidget {
 }
 
 String? _subtitleFor(ShellItem item) => switch (item) {
-  ShellItem.navGroup => 'Home, Search, Library & Downloads',
+  ShellItem.navGroup => 'All tabs together (Home, Search, Library & Downloads)',
+  ShellItem.navHome => 'Individual Home navigation tab',
+  ShellItem.navSearch => 'Individual Search navigation tab',
+  ShellItem.navLibrary => 'Individual Library navigation tab',
+  ShellItem.navDownloads => 'Individual Downloads navigation tab',
   ShellItem.selectables => 'Anime / Manga / Novel switcher',
   ShellItem.actions => 'Contextual page actions',
   ShellItem.settings => 'Direct shortcut to Settings',
@@ -557,6 +561,10 @@ IconData _iconFor(ShellItem item) => switch (item) {
   ShellItem.profile => Icons.person_outline_rounded,
   ShellItem.greeting => Icons.waving_hand_outlined,
   ShellItem.navGroup => Icons.explore_outlined,
+  ShellItem.navHome => Icons.home_outlined,
+  ShellItem.navSearch => Icons.search_rounded,
+  ShellItem.navLibrary => Icons.library_books_outlined,
+  ShellItem.navDownloads => Icons.download_outlined,
   ShellItem.selectables => Icons.swap_horiz_rounded,
   ShellItem.actions => Icons.tune_rounded,
   ShellItem.settings => Icons.settings_outlined,

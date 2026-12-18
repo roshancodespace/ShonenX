@@ -20,6 +20,7 @@ class ShellBar extends StatelessWidget {
   final ShellItemBuilder itemBuilder;
   final WidgetBuilder? dockedMaterialNavBuilder;
   final bool isHighlighted;
+  final bool showPreviewGrid;
 
   const ShellBar({
     super.key,
@@ -31,6 +32,7 @@ class ShellBar extends StatelessWidget {
     required this.itemBuilder,
     this.dockedMaterialNavBuilder,
     this.isHighlighted = false,
+    this.showPreviewGrid = false,
   });
 
   bool get _isDocked => layoutMode == ShellLayoutMode.docked;
@@ -39,13 +41,13 @@ class ShellBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = _buildBar(context);
-    if (!isHighlighted) return child;
+    if (!isHighlighted && !showPreviewGrid) return child;
     final cs = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.primary, width: 2),
+    return CustomPaint(
+      painter: _BarHighlightPainter(
+        color: isHighlighted ? cs.error : cs.primary,
+        edge: effectiveEdge,
+        dominant: isHighlighted,
       ),
       child: child,
     );
@@ -465,4 +467,83 @@ class _RenderIslandRow extends RenderFlex {
       data.offset = Offset(data.offset.dx, 0);
     }
   }
+}
+
+class _BarHighlightPainter extends CustomPainter {
+  final Color color;
+  final ShellEdge edge;
+  final bool dominant;
+
+  const _BarHighlightPainter({
+    required this.color,
+    required this.edge,
+    required this.dominant,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final extra = dominant ? 48.0 : 32.0;
+    final rect = switch (edge) {
+      ShellEdge.top => Rect.fromLTWH(0, 0, size.width, size.height + extra),
+      ShellEdge.bottom => Rect.fromLTWH(
+        0,
+        -extra,
+        size.width,
+        size.height + extra,
+      ),
+      ShellEdge.left => Rect.fromLTWH(0, 0, size.width + extra, size.height),
+      ShellEdge.right => Rect.fromLTWH(
+        -extra,
+        0,
+        size.width + extra,
+        size.height,
+      ),
+      ShellEdge.auto => Offset.zero & size,
+    };
+    final (begin, end) = switch (edge) {
+      ShellEdge.top => (Alignment.topCenter, Alignment.bottomCenter),
+      ShellEdge.bottom => (Alignment.bottomCenter, Alignment.topCenter),
+      ShellEdge.left => (Alignment.centerLeft, Alignment.centerRight),
+      ShellEdge.right => (Alignment.centerRight, Alignment.centerLeft),
+      ShellEdge.auto => (Alignment.topLeft, Alignment.bottomRight),
+    };
+
+    final washShader = LinearGradient(
+      begin: begin,
+      end: end,
+      colors: [
+        color.withValues(alpha: dominant ? 0.24 : 0.12),
+        color.withValues(alpha: 0.0),
+      ],
+    ).createShader(rect);
+
+    canvas.drawRect(rect, Paint()..shader = washShader);
+
+    final gridShader = LinearGradient(
+      begin: begin,
+      end: end,
+      colors: [
+        color.withValues(alpha: dominant ? 0.5 : 0.26),
+        color.withValues(alpha: 0.0),
+      ],
+    ).createShader(rect);
+
+    final gridPaint = Paint()
+      ..shader = gridShader
+      ..strokeWidth = dominant ? 1.0 : 0.7;
+
+    const step = 8.0;
+    for (var x = rect.left + step; x < rect.right; x += step) {
+      canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), gridPaint);
+    }
+    for (var y = rect.top + step; y < rect.bottom; y += step) {
+      canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), gridPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BarHighlightPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.edge != edge ||
+      oldDelegate.dominant != dominant;
 }

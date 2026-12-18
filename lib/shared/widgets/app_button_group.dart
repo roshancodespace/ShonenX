@@ -478,15 +478,6 @@ Widget _groupButton({
         return foreground;
       }),
       side: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.focused) &&
-            FocusManager.instance.highlightMode ==
-                FocusHighlightMode.traditional) {
-          return BorderSide(
-            color: selected ? foreground : border ?? foreground,
-            width: 2,
-            strokeAlign: BorderSide.strokeAlignInside,
-          );
-        }
         if (border == null) return BorderSide.none;
         return BorderSide(
           color: states.contains(WidgetState.disabled)

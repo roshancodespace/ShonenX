@@ -57,10 +57,12 @@ class ShellIsland extends StatelessWidget {
     }
 
     final outerR = cornerRadiusOverride ?? theme.outerRadius;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (theme.useLiquidGlass) {
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(outerR),
+          border: theme.border,
           boxShadow: theme.shadow,
         ),
         child: LiquidGlassLens(
@@ -68,23 +70,23 @@ class ShellIsland extends StatelessWidget {
             shape: LiquidGlassShape.continuousRoundedRectangle(
               cornerRadius: outerR,
             ),
-            specular: const LiquidGlassLight.specular(
-              thickness: 4.5,
+            specular: LiquidGlassLight.specular(
+              thickness: isDark ? 4.5 : 2.8,
               sharpness: 0.55,
               angle: 39,
               spread: 0.85,
-              intensity: 1.0,
+              intensity: isDark ? 1.0 : 0.45,
             ),
-            glow: const LiquidGlassLight.glow(
-              thickness: 8,
+            glow: LiquidGlassLight.glow(
+              thickness: isDark ? 8 : 5,
               angle: 129,
               spread: 0.5,
-              intensity: 0.45,
+              intensity: isDark ? 0.45 : 0.16,
             ),
             refractionIndex: 1.03,
-            refractionWidth: 20,
-            blur: 4,
-            saturation: 1.3,
+            refractionWidth: isDark ? 20 : 14,
+            blur: isDark ? 4 : 10,
+            saturation: isDark ? 1.3 : 1.15,
             color: theme.barColor,
           ),
           child: inner,
@@ -93,7 +95,6 @@ class ShellIsland extends StatelessWidget {
     }
 
     final radius = BorderRadius.circular(outerR);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return theme.wrapBlur(
       radius: radius,
       child: DecoratedBox(

@@ -147,6 +147,7 @@ class ShellFrame extends ConsumerStatefulWidget {
   final Widget child;
   final bool previewMode;
   final int? highlightedBarIndex;
+  final ValueChanged<int>? onBarTap;
 
   const ShellFrame({
     super.key,
@@ -155,6 +156,7 @@ class ShellFrame extends ConsumerStatefulWidget {
     required this.child,
     this.previewMode = false,
     this.highlightedBarIndex,
+    this.onBarTap,
   });
 
   @override
@@ -253,6 +255,7 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
             layoutMode: layoutMode,
             hugCurveRadius: shellPrefs.hugCurveRadius,
             isHighlighted: widget.highlightedBarIndex == entry.$1,
+            showPreviewGrid: widget.previewMode,
             itemBuilder: (ctx, item, {required vertical}) =>
                 ShonenxShellModules.buildItem(
                   context: ctx,
@@ -282,10 +285,17 @@ class _ShellFrameState extends ConsumerState<ShellFrame> {
                   navOrder: shellPrefs.navOrder,
                 ),
           );
+          final wrappedBar = widget.onBarTap != null
+              ? GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => widget.onBarTap!(entry.$1),
+                  child: bar,
+                )
+              : bar;
           return _BarSizeReporter(
             key: ValueKey(edge),
             onSizeChanged: (size) => _updateBarSize(edge, size),
-            child: bar,
+            child: wrappedBar,
           );
         }
 

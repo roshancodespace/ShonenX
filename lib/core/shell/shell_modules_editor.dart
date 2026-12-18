@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
@@ -335,71 +336,52 @@ class ShellModulesEditor extends StatelessWidget {
                             child: Text(
                               'Container ${cIdx + 1}',
                               style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                                 color: cs.primary,
                               ),
                             ),
                           ),
-                          if (cIdx > 0)
-                            IconButton(
-                              tooltip: container.breakBefore
-                                  ? 'New row/column enabled (tap to merge)'
-                                  : 'Start on new row/column',
-                              icon: Icon(
-                                Icons.wrap_text_rounded,
-                                size: 18,
-                                color: container.breakBefore
-                                    ? cs.primary
-                                    : cs.onSurfaceVariant,
+                          AppActionButtonGroup(
+                            variant: AppActionGroupVariant.tonal,
+                            height: 30,
+                            items: [
+                              if (cIdx > 0)
+                                AppActionItem(
+                                  icon: Icons.wrap_text_rounded,
+                                  tooltip: container.breakBefore
+                                      ? 'Merge with previous row/column'
+                                      : 'Start on new row/column',
+                                  onTap: () => onUpdateContainer(
+                                    cIdx,
+                                    (c) => c.copyWith(
+                                      breakBefore: !c.breakBefore,
+                                    ),
+                                  ),
+                                ),
+                              if (canAddItems)
+                                AppActionItem(
+                                  icon: Icons.add_rounded,
+                                  tooltip: 'Add Item',
+                                  onTap: () => _showAddItemSheet(context, cIdx),
+                                ),
+                              AppActionItem(
+                                icon: Icons.tune_rounded,
+                                tooltip: hasOverrides
+                                    ? 'Container Style (customized)'
+                                    : 'Container Style',
+                                onTap: () => _showContainerStyleSheet(
+                                  context,
+                                  cIdx,
+                                  container,
+                                ),
                               ),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => onUpdateContainer(
-                                cIdx,
-                                (c) => c.copyWith(breakBefore: !c.breakBefore),
+                              AppActionItem(
+                                icon: Icons.delete_outline_rounded,
+                                tooltip: 'Remove Container',
+                                isDestructive: true,
+                                onTap: () => onRemoveContainer(cIdx),
                               ),
-                            ),
-                          if (canAddItems)
-                            AppButton(
-                              label: 'Item',
-                              icon: Icons.add_rounded,
-                              size: AppButtonSize.small,
-                              variant: AppButtonVariant.text,
-                              onPressed: () => _showAddItemSheet(context, cIdx),
-                            ),
-                          IconButton(
-                            tooltip: 'Container Style',
-                            onPressed: () => _showContainerStyleSheet(
-                              context,
-                              cIdx,
-                              container,
-                            ),
-                            icon: Icon(
-                              Icons.tune_rounded,
-                              size: 18,
-                              color: hasOverrides
-                                  ? cs.primary
-                                  : cs.onSurfaceVariant,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => onRemoveContainer(cIdx),
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: cs.error,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
-                            ),
+                            ],
                           ),
                         ],
                       ),
@@ -477,67 +459,72 @@ class _ItemRow extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
+        border: Border(
+          top: index == 0
+              ? BorderSide.none
+              : BorderSide(color: cs.outlineVariant.withValues(alpha: 0.16)),
+        ),
       ),
-      child: Row(
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Icon(
-                Icons.drag_handle_rounded,
-                size: 16,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+        child: Row(
+          children: [
+            ReorderableDragStartListener(
+              index: index,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  size: 16,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
               ),
             ),
-          ),
-          Icon(_iconFor(item), size: 17, color: cs.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              item.label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
+            Icon(_iconFor(item), size: 17, color: cs.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                item.label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          if (containerCount > 1)
-            PopupMenuButton<int>(
-              tooltip: 'Move to Container',
+            if (containerCount > 1)
+              PopupMenuButton<int>(
+                tooltip: 'Move to Container',
+                icon: Icon(
+                  Icons.drive_file_move_outline,
+                  size: 16,
+                  color: cs.onSurfaceVariant,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                onSelected: onMoveTo,
+                itemBuilder: (_) => [
+                  for (var i = 0; i < containerCount; i++)
+                    if (i != currentContainer)
+                      PopupMenuItem(
+                        value: i,
+                        child: Text('Move to Container ${i + 1}'),
+                      ),
+                ],
+              ),
+            IconButton(
+              onPressed: onRemove,
               icon: Icon(
-                Icons.drive_file_move_outline,
+                Icons.close_rounded,
                 size: 16,
                 color: cs.onSurfaceVariant,
               ),
+              visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-              onSelected: onMoveTo,
-              itemBuilder: (_) => [
-                for (var i = 0; i < containerCount; i++)
-                  if (i != currentContainer)
-                    PopupMenuItem(
-                      value: i,
-                      child: Text('Move to Container ${i + 1}'),
-                    ),
-              ],
             ),
-          IconButton(
-            onPressed: onRemove,
-            icon: Icon(
-              Icons.close_rounded,
-              size: 16,
-              color: cs.onSurfaceVariant,
-            ),
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -75,8 +75,8 @@ class ShellTheme {
         ? null
         : [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 16,
+              color: cs.shadow.withValues(alpha: isDark ? 0.28 : 0.08),
+              blurRadius: 18,
               offset: const Offset(0, 6),
             ),
           ];
@@ -84,6 +84,11 @@ class ShellTheme {
     final surfaceBase = isFloating
         ? cs.surfaceContainerHigh
         : cs.surfaceContainer;
+
+    final pillTint = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.06 : 0.04),
+      surfaceBase,
+    );
 
     final roundness = GlobalUI.uiRoundness;
     final innerRoundness = (roundness - 8.0).clamp(6.0, 999.0);
@@ -109,7 +114,7 @@ class ShellTheme {
         navLabelMode: navLabelMode,
       ),
       ShellStyle.materialPill => ShellTheme(
-        barColor: surfaceBase,
+        barColor: pillTint,
         blurSigma: null,
         activeBg: cs.primaryContainer,
         activeFg: cs.onPrimaryContainer,
@@ -128,7 +133,7 @@ class ShellTheme {
         navLabelMode: navLabelMode,
       ),
       ShellStyle.expressive => ShellTheme(
-        barColor: surfaceBase,
+        barColor: isFloating ? cs.surfaceContainerHighest : cs.surfaceContainer,
         blurSigma: null,
         activeBg: cs.primary,
         activeFg: cs.onPrimary,
@@ -148,13 +153,13 @@ class ShellTheme {
       ),
       ShellStyle.tonal => ShellTheme(
         barColor: Color.alphaBlend(
-          cs.primary.withValues(alpha: isDark ? 0.12 : 0.08),
+          cs.primary.withValues(alpha: isDark ? 0.16 : 0.11),
           surfaceBase,
         ),
         blurSigma: null,
         activeBg: cs.primaryContainer,
         activeFg: cs.onPrimaryContainer,
-        inactiveFg: cs.onSurfaceVariant,
+        inactiveFg: cs.onSurface.withValues(alpha: 0.72),
         outerRadius: roundness.clamp(16.0, 26.0),
         innerRadius: innerRoundness,
         shadow: floatingShadow,
@@ -171,15 +176,13 @@ class ShellTheme {
       ShellStyle.frosted => ShellTheme(
         barColor: isFloating
             ? cs.surfaceContainerHighest.withValues(
-                alpha: isDark ? 0.52 : 0.68,
+                alpha: isDark ? 0.56 : 0.72,
               )
-            : cs.surfaceContainer.withValues(alpha: isDark ? 0.68 : 0.78),
+            : cs.surfaceContainer.withValues(alpha: isDark ? 0.72 : 0.82),
         blurSigma: 26,
-        activeBg: isDark
-            ? Colors.white.withValues(alpha: 0.16)
-            : cs.primary.withValues(alpha: 0.16),
-        activeFg: isDark ? Colors.white : cs.primary,
-        inactiveFg: isDark ? Colors.white70 : cs.onSurfaceVariant,
+        activeBg: cs.primaryContainer.withValues(alpha: isDark ? 0.58 : 0.72),
+        activeFg: cs.onPrimaryContainer,
+        inactiveFg: cs.onSurface.withValues(alpha: 0.76),
         outerRadius: roundness,
         innerRadius: innerRoundness,
         shadow: floatingShadow,
@@ -194,7 +197,9 @@ class ShellTheme {
         navLabelMode: navLabelMode,
         useFrostedSheen: true,
         border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.48),
+          color: (isDark ? Colors.white : cs.outlineVariant).withValues(
+            alpha: isDark ? 0.14 : 0.34,
+          ),
           width: 0.9,
           strokeAlign: BorderSide.strokeAlignInside,
         ),
@@ -202,18 +207,26 @@ class ShellTheme {
       ShellStyle.liquidGlass => ShellTheme(
         barColor: isFloating
             ? (isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : cs.surface.withValues(alpha: 0.42))
-            : cs.surfaceContainer.withValues(alpha: 0.72),
+                  ? cs.surfaceContainerHighest.withValues(alpha: 0.28)
+                  : Colors.white.withValues(alpha: 0.58))
+            : cs.surfaceContainer.withValues(alpha: isDark ? 0.72 : 0.82),
         blurSigma: isFloating ? null : 24,
         activeBg: isDark
-            ? Colors.white.withValues(alpha: 0.18)
-            : cs.primary.withValues(alpha: 0.18),
-        activeFg: isDark ? Colors.white : cs.primary,
-        inactiveFg: isDark ? Colors.white70 : cs.onSurfaceVariant,
+            ? cs.primaryContainer.withValues(alpha: 0.48)
+            : cs.primary.withValues(alpha: 0.14),
+        activeFg: isDark ? cs.onPrimaryContainer : cs.primary,
+        inactiveFg: cs.onSurface.withValues(alpha: isDark ? 0.78 : 0.72),
         outerRadius: 24,
         innerRadius: 16,
-        shadow: floatingShadow,
+        shadow: !isFloating
+            ? null
+            : [
+                BoxShadow(
+                  color: cs.shadow.withValues(alpha: isDark ? 0.24 : 0.07),
+                  blurRadius: 18,
+                  offset: const Offset(0, 4),
+                ),
+              ],
         useNavigationRail: false,
         compactSideRail: !isDocked,
         showDotIndicator: false,
@@ -224,9 +237,18 @@ class ShellTheme {
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
         useLiquidGlass: true,
+        border: isDark
+            ? null
+            : Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.28),
+                width: 0.8,
+                strokeAlign: BorderSide.strokeAlignInside,
+              ),
       ),
       ShellStyle.outlined => ShellTheme(
-        barColor: cs.surface.withValues(alpha: isFloating ? 0.78 : 0.92),
+        barColor: cs.surfaceContainerLow.withValues(
+          alpha: isFloating ? 0.88 : 0.96,
+        ),
         blurSigma: isFloating ? 14 : null,
         activeBg: cs.primary.withValues(alpha: 0.14),
         activeFg: cs.primary,
@@ -244,19 +266,19 @@ class ShellTheme {
         floatingEdgeMargin: edgeMargin,
         navLabelMode: navLabelMode,
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.75),
+          color: cs.outlineVariant.withValues(alpha: 0.55),
           width: 1.2,
           strokeAlign: BorderSide.strokeAlignInside,
         ),
       ),
       ShellStyle.minimal => ShellTheme(
-        barColor: isFloating
-            ? cs.surface.withValues(alpha: 0.95)
-            : cs.surfaceContainer,
+        barColor: cs.surfaceContainerLow.withValues(
+          alpha: isFloating ? 0.92 : 1.0,
+        ),
         blurSigma: isFloating ? 12 : null,
         activeBg: Colors.transparent,
         activeFg: cs.primary,
-        inactiveFg: cs.onSurfaceVariant.withValues(alpha: 0.55),
+        inactiveFg: cs.onSurfaceVariant.withValues(alpha: 0.68),
         outerRadius: roundness,
         innerRadius: innerRoundness,
         shadow: floatingShadow,
@@ -271,9 +293,9 @@ class ShellTheme {
         navLabelMode: navLabelMode,
       ),
       ShellStyle.classic => ShellTheme(
-        barColor: isFloating
-            ? cs.surface.withValues(alpha: 0.8)
-            : cs.surfaceContainer,
+        barColor: cs.surfaceContainer.withValues(
+          alpha: isFloating ? 0.92 : 1.0,
+        ),
         blurSigma: isFloating ? 14 : null,
         activeBg: cs.primary,
         activeFg: cs.onPrimary,

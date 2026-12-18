@@ -35,6 +35,15 @@ import 'package:shonenx/shared/widgets/global_background.dart';
 final _log = AppLogger.scope('Main');
 final _riverpodLog = AppLogger.scope('RiverpodObserver');
 
+Future<T> _startupStep<T>(String name, Future<T> future) async {
+  try {
+    return await future;
+  } catch (error, stack) {
+    _log.e('$name failed', error, stack);
+    rethrow;
+  }
+}
+
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache.maximumSize = 250;
@@ -68,8 +77,8 @@ void main(List<String> args) async {
     log.i('Args: $args');
 
     final (init, sharedPreference) = await (
-      AppInit().init(),
-      SharedPreferences.getInstance(),
+      _startupStep('AppInit', AppInit().init()),
+      _startupStep('SharedPreferences', SharedPreferences.getInstance()),
     ).wait;
     log.i('AppInit and SharedPreferences ready');
     DohResolver.instance.init(sharedPreference);

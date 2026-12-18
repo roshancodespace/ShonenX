@@ -1,0 +1,59 @@
+--- a/video/out/vulkan/context.c
++++ b/video/out/vulkan/context.c
+@@ -75,6 +75,10 @@
+     AVUUID param_uuid;
+     bool is_uuid = av_uuid_parse(*value, param_uuid) == 0;
+
++    PFN_vkGetPhysicalDeviceProperties2 get_properties =
++        (PFN_vkGetPhysicalDeviceProperties2)inst->get_proc_addr(
++            inst->instance, "vkGetPhysicalDeviceProperties2");
++
+     for (int i = 0; i < num; i++) {
+         VkPhysicalDeviceDriverProperties driver_prop = { 0 };
+         driver_prop.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
+@@ -87,7 +91,10 @@
+         prop2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR;
+         prop2.pNext = &id_prop;
+
+-        vkGetPhysicalDeviceProperties2(devices[i], &prop2);
++        if (get_properties)
++            get_properties(devices[i], &prop2);
++        else
++            vkGetPhysicalDeviceProperties(devices[i], &prop2.properties);
+
+         const VkPhysicalDeviceProperties *prop = &prop2.properties;
+
+@@ -101,7 +108,7 @@
+         } else if (bstr_equals0(param, prop->deviceName)) {
+             ret = 0;
+             goto done;
+-        } else if (is_uuid && av_uuid_equal(param_uuid, id_prop.deviceUUID)) {
++        } else if (get_properties && is_uuid && av_uuid_equal(param_uuid, id_prop.deviceUUID)) {
+             ret = 0;
+             goto done;
+         }
+--- a/video/out/hwdec/hwdec_vulkan.c
++++ b/video/out/hwdec/hwdec_vulkan.c
+@@ -78,7 +78,12 @@
+     uint32_t num_qf = 0;
+     VkQueueFamilyProperties2 *qf = NULL;
+     VkQueueFamilyVideoPropertiesKHR *qf_vid = NULL;
+-    vkGetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, NULL);
++    PFN_vkGetPhysicalDeviceQueueFamilyProperties2 get_queue_properties =
++        (PFN_vkGetPhysicalDeviceQueueFamilyProperties2)vk->vkinst->get_proc_addr(
++            vk->vkinst->instance, "vkGetPhysicalDeviceQueueFamilyProperties2");
++    if (!get_queue_properties)
++        goto error;
++    get_queue_properties(vk->vulkan->phys_device, &num_qf, NULL);
+     if (!num_qf)
+         goto error;
+
+@@ -94,7 +99,7 @@
+         };
+     }
+
+-    vkGetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, qf);
++    get_queue_properties(vk->vulkan->phys_device, &num_qf, qf);
+
+     hw_device_ctx = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_VULKAN);
+     if (!hw_device_ctx)

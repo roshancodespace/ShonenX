@@ -121,8 +121,12 @@ jobs:
           echo "tag_name=$resolved" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
+  android-mpv:
+    if: github.event_name == 'push' || inputs.build_android
+    uses: ./.github/workflows/android-mpv.yml
+
   build-android:
-    needs: resolve-release-tag
+    needs: [resolve-release-tag, android-mpv]
     if: github.event_name == 'push' || github.event.inputs.build_android == 'true'
     runs-on: ubuntu-latest
 
@@ -208,6 +212,22 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-mpv-*
+          merge-multiple: true
+          path: native/android-mpv
+
+      - name: Select the Android 8 compatible libraries
+        run: |
+          cat >> pubspec.yaml <<'EOF'
+
+          hooks:
+            user_defines:
+              media_kit:
+                android-libmpv-directory: native/android-mpv
+          EOF
+
       - name: Build APKs
         run: flutter build apk --release --split-per-abi --dart-define-from-file=keys.json
 
@@ -258,6 +278,13 @@ jobs:
             if [ -n "$bad_symver" ]; then
               echo "::error::$apk: libmpv.so requires post-Android 8 libc symbols:"
               echo "$bad_symver"
+              exit 1
+            fi
+
+            readelf --dyn-syms --wide "$mpv_so" > "$RUNNER_TEMP/mpv-symbols"
+            grep -Eq 'GLOBAL +DEFAULT +[0-9]+ +mpv_client_api_version$' "$RUNNER_TEMP/mpv-symbols"
+            if grep -Eq 'UND +vkGetPhysicalDevice(Properties2|QueueFamilyProperties2)(@|$)' "$RUNNER_TEMP/mpv-symbols"; then
+              echo "::error::$apk contains libmpv with load-time Vulkan 1.1 imports"
               exit 1
             fi
 

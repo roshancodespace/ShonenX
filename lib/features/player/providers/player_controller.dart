@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:media_kit/media_kit.dart' show MediaKit;
+import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -149,6 +151,13 @@ class PlayerController extends Notifier<PlayerState> {
   late VideoEngine _engine;
   late PlayerPlaybackLifecycle _playbackLifecycle;
   VideoEngine get engine => _engine;
+  bool _fallbackNoticePending = false;
+
+  bool takeMediaKitFallbackNotice() {
+    final pending = _fallbackNoticePending;
+    _fallbackNoticePending = false;
+    return pending;
+  }
 
   final Set<SkipType> _alreadyAutoSkipped = {};
 
@@ -206,8 +215,22 @@ class PlayerController extends Notifier<PlayerState> {
     );
 
     // The engine belongs to the playback session, including in-app PiP.
-    final playerType = prefs.playerType;
-    if (playerType == PlayerType.mediakit) {
+    var useMediaKit = prefs.playerType == PlayerType.mediakit;
+    if (useMediaKit) {
+      try {
+        MediaKit.ensureInitialized();
+      } catch (error, stack) {
+        if (!Platform.isAndroid) rethrow;
+        AppLogger.scope('PlayerController').w(
+          'Media Kit initialization failed. Using Better Player for this session.',
+          error,
+          stack,
+        );
+        useMediaKit = false;
+        _fallbackNoticePending = true;
+      }
+    }
+    if (useMediaKit) {
       final prefs = ref.read(mediaKitPrefsProvider);
       _engine = MediaKitEngine(prefs);
       ref.listen(mediaKitPrefsProvider, (_, next) {

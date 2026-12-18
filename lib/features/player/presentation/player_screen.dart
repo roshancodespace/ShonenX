@@ -26,6 +26,7 @@ import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 // Main video player screen.
@@ -72,6 +73,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (_controller.takeMediaKitFallbackNotice()) {
+        AppSnackbar.show(
+          context,
+          type: AppSnackbarType.warning,
+          message:
+              'Media Kit could not load mpv. Using Better Player for this session.',
+          duration: const Duration(seconds: 6),
+        );
+      }
       _controller.initialize(
         widget.mode,
         screenshotController: _screenshotController,

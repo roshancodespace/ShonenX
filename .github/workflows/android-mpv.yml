@@ -1,0 +1,60 @@
+name: Build Android 8 compatible mpv
+
+on: workflow_call
+
+permissions:
+  contents: read
+
+jobs:
+  mpv:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - {arch: arm64, abi: arm64-v8a}
+          - {arch: armv7l, abi: armeabi-v7a}
+          - {arch: x86_64, abi: x86_64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Predidit/libmpv-android-video-build
+          ref: 6e68b9fcd1724572d792bb73b93a4bb1a6c15f95 # v1.3.2
+          path: upstream
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: output
+          key: android-mpv-${{ matrix.abi }}-${{ hashFiles('.github/workflows/android-mpv.yml', 'tool/android-mpv/*.patch') }}
+      - name: Install native toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib automake libtool pkg-config nasm meson ninja-build python3-jsonschema python3-jinja2
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;30.0.16248370'
+      - name: Build the pinned default player with runtime Vulkan lookups
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: upstream/buildscripts
+        run: |
+          mkdir -p sdk
+          ln -s "$ANDROID_HOME" sdk/android-sdk-linux
+          bash include/download-deps.sh
+          cp "$GITHUB_WORKSPACE/tool/android-mpv/android-8-vulkan.patch" patches/mpv/
+          bash patch.sh
+          cp flavors/default.sh scripts/ffmpeg.sh
+          ./build.sh --arch "${{ matrix.arch }}"
+          mkdir -p "$GITHUB_WORKSPACE/output/lib/${{ matrix.abi }}"
+          cp -L "prefix/${{ matrix.abi }}/lib/libmpv.so" "$GITHUB_WORKSPACE/output/lib/${{ matrix.abi }}/"
+      - name: Verify Android 8 Vulkan symbols are resolved at runtime
+        run: |
+          library="output/lib/${{ matrix.abi }}/libmpv.so"
+          readelf --dyn-syms --wide "$library" > "$RUNNER_TEMP/mpv-symbols"
+          if grep -Eq 'UND +vkGetPhysicalDevice(Properties2|QueueFamilyProperties2)(@|$)' "$RUNNER_TEMP/mpv-symbols"; then
+            echo "::error::libmpv still imports Vulkan 1.1 functions at load time"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-mpv-${{ matrix.abi }}
+          path: output/
+          if-no-files-found: error

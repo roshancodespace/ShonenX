@@ -636,6 +636,18 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
                     ?.toString(),
                 voiceActorImage: (voiceActor?['image'] as Map?)?['large']
                     ?.toString(),
+                gender: node['gender']?.toString(),
+                age: node['age']?.toString(),
+                bloodType: node['bloodType']?.toString(),
+                dateOfBirth: _formatDob(node['dateOfBirth']),
+                favourites: (node['favourites'] as num?)?.toInt(),
+                alternativeNames:
+                    ((node['name'] as Map?)?['alternative'] as List?)
+                        ?.map((e) => e.toString().trim())
+                        .where((e) => e.isNotEmpty)
+                        .toList() ??
+                    const [],
+                siteUrl: node['siteUrl']?.toString(),
               );
             })
             .where((c) => c.name.isNotEmpty)
@@ -689,6 +701,18 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
           nativeName: (charMap['name'] as Map?)?['native']?.toString(),
           image: (charMap['image'] as Map?)?['large']?.toString(),
           description: _cleanBio(charMap['description']?.toString()),
+          gender: charMap['gender']?.toString(),
+          age: charMap['age']?.toString(),
+          bloodType: charMap['bloodType']?.toString(),
+          dateOfBirth: _formatDob(charMap['dateOfBirth']),
+          favourites: (charMap['favourites'] as num?)?.toInt(),
+          alternativeNames:
+              ((charMap['name'] as Map?)?['alternative'] as List?)
+                  ?.map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList() ??
+              const [],
+          siteUrl: charMap['siteUrl']?.toString(),
         );
       },
       fallback: (error, stackTrace) {
@@ -701,6 +725,37 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
         return null;
       },
     );
+  }
+
+  String? _formatDob(dynamic dob) {
+    if (dob is! Map) return null;
+    final day = (dob['day'] as num?)?.toInt();
+    final month = (dob['month'] as num?)?.toInt();
+    final year = (dob['year'] as num?)?.toInt();
+    if (day == null && month == null && year == null) return null;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final parts = <String>[];
+    if (month != null && month >= 1 && month <= 12) {
+      parts.add(months[month - 1]);
+    }
+    if (day != null) parts.add('$day');
+    final datePart = parts.join(' ');
+    if (year != null && datePart.isNotEmpty) return '$datePart, $year';
+    if (year != null) return '$year';
+    return datePart.isEmpty ? null : datePart;
   }
 
   String? cleanBio(String? text) => _cleanBio(text);

@@ -8,6 +8,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class CharactersSheet extends ConsumerStatefulWidget {
   final String mediaId;
   final MediaType mediaType;
@@ -333,7 +334,10 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                                child: AppProgressIndicator(
+                                  type: AppProgressType.circular,
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
                           );
@@ -347,7 +351,6 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
       ],
     );
   }
-
 }
 
 class _CharacterDetailsModal extends ConsumerStatefulWidget {
@@ -365,12 +368,20 @@ class _CharacterDetailsModalState
   late MediaCharacter _character;
   bool _isLoadingBio = false;
 
+  bool _needsDetails(MediaCharacter c) =>
+      c.description == null ||
+      c.description!.isEmpty ||
+      (c.gender == null &&
+          c.age == null &&
+          c.bloodType == null &&
+          c.dateOfBirth == null &&
+          c.favourites == null);
+
   @override
   void initState() {
     super.initState();
     _character = widget.character;
-    if ((_character.description == null || _character.description!.isEmpty) &&
-        _character.id.isNotEmpty) {
+    if (_needsDetails(_character) && _character.id.isNotEmpty) {
       _fetchDetails();
     }
   }
@@ -392,6 +403,15 @@ class _CharacterDetailsModalState
             description: details.description ?? _character.description,
             voiceActorName: _character.voiceActorName,
             voiceActorImage: _character.voiceActorImage,
+            gender: details.gender ?? _character.gender,
+            age: details.age ?? _character.age,
+            bloodType: details.bloodType ?? _character.bloodType,
+            dateOfBirth: details.dateOfBirth ?? _character.dateOfBirth,
+            favourites: details.favourites ?? _character.favourites,
+            alternativeNames: details.alternativeNames.isNotEmpty
+                ? details.alternativeNames
+                : _character.alternativeNames,
+            siteUrl: details.siteUrl ?? _character.siteUrl,
           );
           _isLoadingBio = false;
         });
@@ -403,160 +423,225 @@ class _CharacterDetailsModalState
     }
   }
 
+  String _formatCount(int n) {
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final c = _character;
     final isMain = (c.role?.toUpperCase() ?? '') == 'MAIN';
+    final specs = <(String, String)>[
+      if (c.gender != null && c.gender!.trim().isNotEmpty)
+        ('GENDER', c.gender!.trim()),
+      if (c.age != null && c.age!.trim().isNotEmpty) ('AGE', c.age!.trim()),
+      if (c.dateOfBirth != null && c.dateOfBirth!.trim().isNotEmpty)
+        ('BIRTHDAY', c.dateOfBirth!.trim()),
+      if (c.bloodType != null && c.bloodType!.trim().isNotEmpty)
+        ('BLOOD TYPE', c.bloodType!.trim()),
+      if (c.favourites != null && c.favourites! > 0)
+        ('FAVOURITES', _formatCount(c.favourites!)),
+    ];
 
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _CastPortrait(
-              url: c.image,
-              width: 96,
-              height: 134,
-              radius: 16,
-              fallbackIcon: Icons.person_rounded,
-              iconSize: 34,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (c.role != null && c.role!.isNotEmpty) ...[
-                    Text(
-                      '${c.role!.replaceAll('_', ' ').toUpperCase()} CHARACTER',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        color: isMain ? cs.primary : cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                  Text(
-                    c.name,
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      height: 1.12,
-                    ),
-                  ),
-                  if (c.nativeName != null && c.nativeName!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      c.nativeName!,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (c.voiceActorName != null && c.voiceActorName!.isNotEmpty) ...[
-          Divider(
-            height: 32,
-            color: cs.outlineVariant.withValues(alpha: 0.2),
-          ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _CastPortrait(
-                url: c.voiceActorImage,
-                width: 52,
-                height: 68,
-                radius: 12,
-                fallbackIcon: Icons.mic_none_rounded,
-                iconSize: 20,
+                url: c.image,
+                width: 104,
+                height: 148,
+                radius: 16,
+                fallbackIcon: Icons.person_rounded,
+                iconSize: 34,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (c.role != null && c.role!.isNotEmpty) ...[
+                      Text(
+                        '${c.role!.replaceAll('_', ' ').toUpperCase()} CHARACTER',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: isMain ? cs.primary : cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     Text(
-                      'VOICED BY',
-                      style: textTheme.labelSmall?.copyWith(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurfaceVariant,
-                        letterSpacing: 1.1,
+                      c.name,
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        height: 1.12,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      c.voiceActorName!,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+                    if (c.nativeName != null && c.nativeName!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        c.nativeName!,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
-                    ),
+                    ],
+                    if (c.alternativeNames.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        c.alternativeNames.take(4).join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.78),
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
-        ],
-        Divider(
-          height: 32,
-          color: cs.outlineVariant.withValues(alpha: 0.2),
-        ),
-        Text(
-          'BIOGRAPHY',
-          style: textTheme.labelSmall?.copyWith(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: cs.onSurfaceVariant,
-            letterSpacing: 1.2,
+          if (specs.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 24,
+              runSpacing: 14,
+              children: [
+                for (final (label, value) in specs)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        value,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+          if (c.voiceActorName != null && c.voiceActorName!.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Divider(
+              height: 1,
+              color: cs.outlineVariant.withValues(alpha: 0.16),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _CastPortrait(
+                  url: c.voiceActorImage,
+                  width: 50,
+                  height: 66,
+                  radius: 12,
+                  fallbackIcon: Icons.mic_none_rounded,
+                  iconSize: 20,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'VOICED BY',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurfaceVariant,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        c.voiceActorName!,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 20),
+          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.16)),
+          const SizedBox(height: 16),
+          Text(
+            'BIOGRAPHY',
+            style: textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: cs.onSurfaceVariant,
+              letterSpacing: 1.0,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        if (_isLoadingBio)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+          const SizedBox(height: 10),
+          if (_isLoadingBio)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: AppProgressIndicator(
+                    type: AppProgressType.circular,
+                    strokeWidth: 2,
+                  ),
+                ),
+              ),
+            )
+          else if (c.description != null && c.description!.isNotEmpty)
+            MarkdownWidget(
+              markdown: Markdown.fromString(c.description!),
+              theme: MarkdownThemeData(
+                textStyle:
+                    textTheme.bodyMedium?.copyWith(
+                      height: 1.6,
+                      color: cs.onSurface.withValues(alpha: 0.88),
+                    ) ??
+                    TextStyle(
+                      height: 1.6,
+                      color: cs.onSurface.withValues(alpha: 0.88),
+                    ),
+                linkColor: cs.primary,
+              ),
+            )
+          else
+            Text(
+              'No bio available for this character.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                fontStyle: FontStyle.italic,
               ),
             ),
-          )
-        else if (c.description != null && c.description!.isNotEmpty)
-          MarkdownWidget(
-            markdown: Markdown.fromString(c.description!),
-            theme: MarkdownThemeData(
-              textStyle:
-                  textTheme.bodyMedium?.copyWith(
-                    height: 1.6,
-                    color: cs.onSurface.withValues(alpha: 0.85),
-                  ) ??
-                  TextStyle(
-                    height: 1.6,
-                    color: cs.onSurface.withValues(alpha: 0.85),
-                  ),
-              linkColor: cs.primary,
-            ),
-          )
-        else
-          Text(
-            'No bio available for this character.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-              fontStyle: FontStyle.italic,
-            ),
-          ),
         ],
       ),
     );
@@ -577,11 +662,16 @@ class CharacterCastCard extends StatelessWidget {
     required this.character,
     this.radius = 16,
     this.width,
-    this.height = 104,
-    this.characterImageWidth = 68,
-    this.voiceActorImageWidth = 52,
+    this.height = 108,
+    this.characterImageWidth = 74,
+    this.voiceActorImageWidth = 56,
     this.onTap,
   });
+
+  String _formatFavs(int n) {
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -594,6 +684,12 @@ class CharacterCastCard extends StatelessWidget {
     final hasVaImage =
         character.voiceActorImage != null &&
         character.voiceActorImage!.isNotEmpty;
+    final roleLabel = character.role?.replaceAll('_', ' ').toUpperCase();
+    final metaParts = <String>[
+      if (roleLabel != null && roleLabel.isNotEmpty) roleLabel,
+      if (character.favourites != null && character.favourites! > 0)
+        '♥ ${_formatFavs(character.favourites!)}',
+    ];
 
     final card = Material(
       color: cs.surfaceContainerLow,
@@ -601,95 +697,101 @@ class CharacterCastCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap ?? () => CharactersSheet.showDetails(context, character),
-        child: Row(
-          children: [
-            _CastPortrait(
-              url: character.image,
-              width: characterImageWidth,
-              height: height,
-              fallbackIcon: Icons.person_rounded,
-              iconSize: 24,
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (character.role != null &&
-                            character.role!.isNotEmpty) ...[
-                          Text(
-                            character.role!.replaceAll('_', ' ').toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: isMain ? cs.primary : cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 9.5,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                        ],
-                        Text(
-                          character.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (hasVa)
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              _CastPortrait(
+                url: character.image,
+                width: characterImageWidth,
+                height: height,
+                fallbackIcon: Icons.person_rounded,
+                iconSize: 24,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            'VOICE',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
-                              color: cs.onSurfaceVariant.withValues(
-                                alpha: 0.65,
+                          if (metaParts.isNotEmpty) ...[
+                            Text(
+                              metaParts.join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: isMain
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 9.5,
+                                letterSpacing: 0.9,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 1),
+                            const SizedBox(height: 3),
+                          ],
                           Text(
-                            character.voiceActorName!,
-                            maxLines: 1,
+                            character.name,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11.5,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
+                              letterSpacing: -0.25,
                             ),
                           ),
                         ],
                       ),
-                  ],
+                      if (hasVa)
+                        Row(
+                          children: [
+                            if (hasVaImage) ...[
+                              ClipOval(
+                                child: _CastPortrait(
+                                  url: character.voiceActorImage,
+                                  width: 24,
+                                  height: 24,
+                                  fallbackIcon: Icons.mic_none_rounded,
+                                  iconSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Text(
+                                character.voiceActorName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else if (character.nativeName != null &&
+                          character.nativeName!.isNotEmpty)
+                        Text(
+                          character.nativeName!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (hasVa && hasVaImage)
-              _CastPortrait(
-                url: character.voiceActorImage,
-                width: voiceActorImageWidth,
-                height: height,
-                fallbackIcon: Icons.mic_none_rounded,
-                iconSize: 20,
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

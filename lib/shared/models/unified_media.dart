@@ -92,6 +92,13 @@ class MediaCharacter {
   final String? description;
   final String? voiceActorName;
   final String? voiceActorImage;
+  final String? gender;
+  final String? age;
+  final String? bloodType;
+  final String? dateOfBirth;
+  final int? favourites;
+  final List<String> alternativeNames;
+  final String? siteUrl;
 
   const MediaCharacter({
     required this.id,
@@ -102,6 +109,13 @@ class MediaCharacter {
     this.description,
     this.voiceActorName,
     this.voiceActorImage,
+    this.gender,
+    this.age,
+    this.bloodType,
+    this.dateOfBirth,
+    this.favourites,
+    this.alternativeNames = const [],
+    this.siteUrl,
   });
 }
 

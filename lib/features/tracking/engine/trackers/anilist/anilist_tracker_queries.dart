@@ -401,10 +401,21 @@ class AnilistTrackerQueries {
               name {
                 full
                 native
+                alternative
               }
               image {
                 large
               }
+              favourites
+              gender
+              age
+              bloodType
+              dateOfBirth {
+                year
+                month
+                day
+              }
+              siteUrl
               description
             }
             voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
@@ -430,10 +441,21 @@ class AnilistTrackerQueries {
         name {
           full
           native
+          alternative
         }
         image {
           large
         }
+        favourites
+        gender
+        age
+        bloodType
+        dateOfBirth {
+          year
+          month
+          day
+        }
+        siteUrl
         description
       }
     }

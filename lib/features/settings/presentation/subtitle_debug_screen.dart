@@ -15,6 +15,7 @@ import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_ove
 import 'package:shonenx/features/player/providers/custom_subtitle_provider.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/features/player/utils/subtitle_parser.dart';
+import 'package:shonenx/features/player/utils/subtitle_timeline.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -28,13 +29,20 @@ final _debugPlaybackPositionProvider = StateProvider.autoDispose<Duration>(
   (ref) => Duration.zero,
 );
 final _debugIsPlayingProvider = StateProvider.autoDispose<bool>((ref) => false);
-final _debugActiveCueProvider = StateProvider.autoDispose<SubtitleCue?>(
-  (ref) => null,
-);
 final _debugIsLoadingProvider = StateProvider.autoDispose<bool>((ref) => false);
 final _debugSplitRatioProvider = StateProvider.autoDispose<double>(
   (ref) => 0.5,
 );
+
+final _debugTimelineProvider = Provider.autoDispose<SubtitleTimeline>((ref) {
+  final cues = ref.watch(customSubtitleProvider).asData?.value;
+  return SubtitleTimeline(cues ?? const []);
+});
+
+final _debugActiveCueProvider = Provider.autoDispose<SubtitleCue?>((ref) {
+  final pos = ref.watch(_debugPlaybackPositionProvider);
+  return ref.watch(_debugTimelineProvider).at(pos).firstOrNull;
+});
 
 final _debugMaxDurationProvider = Provider.autoDispose<Duration>((ref) {
   final cuesAsync = ref.watch(customSubtitleProvider);
@@ -70,6 +78,18 @@ This cue appears at 15 seconds.
 5
 00:00:25,000 --> 00:00:28,000
 Final cue at 25 seconds!
+''';
+
+const _testVtt = '''
+WEBVTT
+
+sign
+00:01.000 --> 00:06.000 line:8% position:10%,line-left size:50% align:left
+<i>Station entrance</i>
+  Platform 2
+
+00:02.000 --> 00:05.000
+The next train is arriving.
 ''';
 
 const _testOverlappingCues = '''
@@ -555,6 +575,11 @@ class _SubtitleDebugView extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       ActionChip(
+                        label: const Text('WebVTT'),
+                        onPressed: () => _loadTest(ref, _testVtt),
+                      ),
+                      const SizedBox(width: 8),
+                      ActionChip(
                         label: const Text('Overlap'),
                         onPressed: () => _loadTest(ref, _testOverlappingCues),
                       ),
@@ -786,29 +811,10 @@ class _SubtitleDebugView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cuesAsync = ref.watch(customSubtitleProvider);
     final pos = ref.watch(_debugPlaybackPositionProvider);
     final isPlaying = ref.watch(_debugIsPlayingProvider);
     final splitRatio = ref.watch(_debugSplitRatioProvider);
-
-    // Manual active cue calculation for debug panel
-    SubtitleCue? activeCue;
-    if (cuesAsync.hasValue) {
-      final cues = cuesAsync.value!;
-      for (final cue in cues) {
-        if (pos >= cue.start && pos <= cue.end) {
-          activeCue = cue;
-          break; // First match, simulating binary search behavior
-        }
-      }
-    }
-
-    // Schedule microtask to update active cue for debug panel without building during build
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) {
-        ref.read(_debugActiveCueProvider.notifier).state = activeCue;
-      }
-    });
+    final activeCue = ref.watch(_debugActiveCueProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {

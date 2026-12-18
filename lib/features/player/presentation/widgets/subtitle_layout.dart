@@ -135,6 +135,9 @@ class SubtitleLayout extends MultiChildLayoutDelegate {
     };
     final inlineSize = inlineExtent * math.min(vtt.size, maxSize);
     final inlineOffset = inlineExtent * inlinePosition - inlineSize * anchor;
+    final regionSpace = region == null
+        ? blockExtent
+        : regions[region] ?? blockExtent;
 
     final size = layoutChild(
       index,
@@ -147,7 +150,7 @@ class SubtitleLayout extends MultiChildLayoutDelegate {
           : BoxConstraints(
               minWidth: inlineSize,
               maxWidth: inlineSize,
-              maxHeight: blockExtent,
+              maxHeight: regionSpace,
             ),
     );
     final blockSize = vertical ? size.width : size.height;
@@ -158,7 +161,7 @@ class SubtitleLayout extends MultiChildLayoutDelegate {
         ? math.min(edgePadding, blockExtent / 4)
         : 0.0;
     final offset = region != null
-        ? (regions[region] ?? blockExtent) - blockSize
+        ? regionSpace - blockSize
         : linePercent != null
         ? blockExtent * linePercent - blockSize * vtt.lineAnchor
         : line >= 0

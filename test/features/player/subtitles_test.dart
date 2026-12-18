@@ -131,7 +131,7 @@ Dialogue: Marked=0,0:00:01.00,0:00:05.00,Sign,{\p1}m 0 0 l 10 10
     );
     final sign = cue('A & B\n  Second\u00a0line');
     final dialogue = cue('Dialogue');
-    expect(tester.getTopLeft(sign), const Offset(160, 120));
+    expect(tester.getTopLeft(sign), const Offset(160, 140));
     expect(tester.getSize(sign).width, 320);
     expect(tester.getBottomLeft(dialogue).dy, 476);
 

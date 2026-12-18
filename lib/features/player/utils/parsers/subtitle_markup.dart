@@ -109,8 +109,9 @@ CueText parseCueText(String input, {Map<String, TextStyle> styles = const {}}) {
     };
     if (styles.isNotEmpty) {
       final tagStyle = styles[name];
-      if (tagStyle != null)
+      if (tagStyle != null) {
         style = (style ?? const TextStyle()).merge(tagStyle);
+      }
       for (final className in classes) {
         final classStyle = styles['.$className'];
         final tagClassStyle = styles['$name.$className'];

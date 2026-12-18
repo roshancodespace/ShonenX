@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:shonenx/core/caching/cache_manager.dart';
 import 'package:shonenx/core/caching/domain/cache_entry.dart';
+import 'package:shonenx/core/services/legacy_cleanup_service.dart';
 import 'package:shonenx/core/services/notification_service.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
@@ -51,29 +52,12 @@ class AppInit {
     await _initDatabase();
     log.s('Database initialized');
 
-    unawaited(_cleanupOldDslProviders());
+    unawaited(LegacyCleanupService.run());
     unawaited(_initNotifications());
 
     log.section('DONE');
 
     return this;
-  }
-
-  Future<void> _cleanupOldDslProviders() async {
-    final log = _log.child('_cleanupOldDslProviders');
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final dslDir = Platform.isAndroid || Platform.isIOS || Platform.isMacOS
-          ? Directory(p.join(dir.path, 'dsl_providers'))
-          : Directory(p.join(dir.path, 'ShonenX', 'dsl_providers'));
-
-      if (await dslDir.exists()) {
-        await dslDir.delete(recursive: true);
-        log.i('Deleted old dsl_providers directory');
-      }
-    } catch (e) {
-      log.w('Failed to delete dsl_providers: $e');
-    }
   }
 
   Future<bool> _initWindowManager() async {

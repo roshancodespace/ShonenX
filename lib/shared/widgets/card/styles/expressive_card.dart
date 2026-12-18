@@ -167,13 +167,13 @@ class ExpressiveCard extends StatelessWidget {
         bottomLeft: Radius.circular(radius * 0.75),
         bottomRight: Radius.circular(radius * 1.65),
       ),
-      border: content.isActive
-          ? Border.all(
-              color: colors.primary,
-              width: 2,
-              strokeAlign: BorderSide.strokeAlignOutside,
-            )
-          : null,
+      border: Border.all(
+        color: content.isActive
+            ? colors.primary
+            : colors.primary.withValues(alpha: 0),
+        width: 2,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      ),
     );
   }
 

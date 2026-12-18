@@ -102,18 +102,16 @@ class MediaCard extends ConsumerWidget {
             child: child,
           );
 
-          return RepaintBoundary(
-            child: AnimatedScale(
-              scale: isActive ? 1.05 : 1.0,
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: SizedBox(
-                  width: baseLayout.width,
-                  height: baseLayout.height,
-                  child: normalizedChild,
-                ),
+          return AnimatedScale(
+            scale: isActive ? 1.05 : 1.0,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: baseLayout.width,
+                height: baseLayout.height,
+                child: normalizedChild,
               ),
             ),
           );

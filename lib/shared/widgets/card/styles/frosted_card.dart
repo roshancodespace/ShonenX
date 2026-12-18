@@ -79,7 +79,18 @@ class FrostedCard extends StatelessWidget {
       duration: Durations.short4,
       width: content.width,
       height: content.height,
+      padding: const EdgeInsets.all(1),
       decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: cs.shadow.withValues(alpha: UiAlpha.faint),
+            blurRadius: UiBlur.glowWide,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
         borderRadius: radius,
         border: Border.all(
           color: content.isActive
@@ -88,13 +99,6 @@ class FrostedCard extends StatelessWidget {
           width: content.isActive ? 2.0 : 1.0,
           strokeAlign: BorderSide.strokeAlignInside,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: cs.shadow.withValues(alpha: UiAlpha.faint),
-            blurRadius: UiBlur.glowWide,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: radius,

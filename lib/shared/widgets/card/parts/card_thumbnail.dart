@@ -52,17 +52,17 @@ class CardThumbnail extends StatelessWidget {
       );
     }
 
-    final strokeW = isActive ? 3.5 : 2.8;
+    const imageInset = 2.8;
     return Stack(
       children: [
         Padding(
-          padding: EdgeInsets.all(strokeW),
+          padding: const EdgeInsets.all(imageInset),
           child: _buildImage(
             cs,
             dpr: dpr,
-            w: width == double.maxFinite ? width : width - (strokeW * 2),
-            h: height - (strokeW * 2),
-            borderRadius: _insetBorderRadius(borderRadius, strokeW),
+            w: width == double.maxFinite ? width : width - imageInset * 2,
+            h: height - imageInset * 2,
+            borderRadius: _insetBorderRadius(borderRadius, imageInset),
           ),
         ),
         Positioned.fill(
@@ -71,7 +71,7 @@ class CardThumbnail extends StatelessWidget {
               progress: progress!.clamp(0.0, 1.0),
               color: cs.primary,
               trackColor: cs.primary.withValues(alpha: UiAlpha.subtle),
-              strokeWidth: strokeW,
+              strokeWidth: isActive ? 3.5 : imageInset,
               borderRadius: borderRadius,
             ),
           ),

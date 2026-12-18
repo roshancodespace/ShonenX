@@ -21,13 +21,13 @@ class PlainCoverCard extends StatelessWidget {
       height: content.height,
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: content.isActive
-            ? Border.all(
-                color: cs.primary,
-                width: 2.5,
-                strokeAlign: BorderSide.strokeAlignOutside,
-              )
-            : null,
+        border: Border.all(
+          color: content.isActive
+              ? cs.primary
+              : cs.primary.withValues(alpha: 0),
+          width: 2.5,
+          strokeAlign: BorderSide.strokeAlignOutside,
+        ),
       ),
       child: Stack(
         fit: StackFit.expand,

@@ -20,6 +20,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 final _debugSubtitleContentProvider = StateProvider.autoDispose<String>(
   (ref) => _testBasicSrt,
 );

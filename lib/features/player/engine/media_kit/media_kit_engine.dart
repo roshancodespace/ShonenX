@@ -16,7 +16,9 @@ import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/shared/models/video_stream.dart' as shonen_sub;
 import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
-class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
+class MediaKitEngine
+    with VideoEnginePipMixin
+    implements VideoEngine, VideoFrameGeometry {
   static final _log = AppLogger.scope('MediaKitEngine');
 
   late Player _player;
@@ -34,6 +36,8 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
   Completer<void>? _ready;
 
+  @override
+  final ValueNotifier<Size> videoSizeNotifier = ValueNotifier(Size.zero);
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   @override
@@ -207,6 +211,13 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
         vo: prefs.vo != 'auto' ? prefs.vo : null,
       ),
     );
+    final rect = _controller.rect;
+    rect.addListener(() {
+      if (!_disposed && identical(rect, _controller.rect)) {
+        final size = rect.value?.size ?? Size.zero;
+        videoSizeNotifier.value = size.shortestSide > 1 ? size : Size.zero;
+      }
+    });
   }
 
   void _setupSubscriptions() {
@@ -647,6 +658,7 @@ class MediaKitEngine with VideoEnginePipMixin implements VideoEngine {
 
     _playerVersion.dispose();
     positionNotifier.dispose();
+    videoSizeNotifier.dispose();
     durationNotifier.dispose();
     bufferNotifier.dispose();
     statusNotifier.dispose();

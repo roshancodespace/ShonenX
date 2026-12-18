@@ -1,36 +1,24 @@
-import 'package:shonenx/features/player/utils/subtitle_parser.dart';
+import 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
 abstract class BaseSubtitleParser {
   const BaseSubtitleParser();
 
-  /// Parses the raw subtitle content string and returns a list of cues.
   List<SubtitleCue> parse(String content);
 
-  /// Helper to cleanly parse time strings like HH:MM:SS.mmm or MM:SS,mmm
+  (Duration, Duration) cueTimes(RegExpMatch match) => (
+    parseDuration(match[1], match[2], match[3], match[4]),
+    parseDuration(match[5], match[6], match[7], match[8]),
+  );
+
   Duration parseDuration(
-    String? hoursStr,
-    String? minsStr,
-    String? secsStr,
-    String? msStr,
-  ) {
-    final hours = int.tryParse(hoursStr ?? '0') ?? 0;
-    final mins = int.tryParse(minsStr ?? '0') ?? 0;
-    final secs = int.tryParse(secsStr ?? '0') ?? 0;
-    // Pad milliseconds to 3 digits (e.g. .1 -> .100)
-    int ms = 0;
-    if (msStr != null) {
-      if (msStr.length == 1) {
-        msStr += '00';
-      } else if (msStr.length == 2) {
-        msStr += '0';
-      }
-      ms = int.tryParse(msStr) ?? 0;
-    }
-    return Duration(
-      hours: hours,
-      minutes: mins,
-      seconds: secs,
-      milliseconds: ms,
-    );
-  }
+    String? hours,
+    String? minutes,
+    String? seconds,
+    String? fraction,
+  ) => Duration(
+    hours: int.tryParse(hours ?? '') ?? 0,
+    minutes: int.tryParse(minutes ?? '') ?? 0,
+    seconds: int.tryParse(seconds ?? '') ?? 0,
+    milliseconds: int.tryParse(fraction?.padRight(3, '0') ?? '') ?? 0,
+  );
 }

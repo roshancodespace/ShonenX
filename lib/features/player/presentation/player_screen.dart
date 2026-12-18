@@ -543,6 +543,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     builder: (context, isInSystemPip, _) =>
                         CustomSubtitleOverlay(
                           engine: engine,
+                          fit: fit,
                           scaleFactor: isInSystemPip ? pipSubtitleScale : 1.0,
                         ),
                   ),

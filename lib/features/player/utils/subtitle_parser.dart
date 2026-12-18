@@ -1,29 +1,25 @@
-import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/rendering.dart';
-import 'package:shonenx/features/player/utils/parsers/subtitle_parser_base.dart';
-import 'package:shonenx/features/player/utils/parsers/srt_parser.dart';
-import 'package:shonenx/features/player/utils/parsers/ass_parser.dart';
 
-import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shonenx/core/network/http_client.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/features/player/utils/parsers/ass_parser.dart';
+import 'package:shonenx/features/player/utils/parsers/srt_parser.dart';
+import 'package:shonenx/features/player/utils/parsers/vtt_parser.dart';
+import 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
-class SubtitleCue {
-  final Duration start;
-  final Duration end;
-  final String text;
-  final Alignment alignment;
-
-  const SubtitleCue({
-    required this.start,
-    required this.end,
-    required this.text,
-    this.alignment = Alignment.bottomCenter,
-  });
-}
+export 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
 class SubtitleParser {
   static final _log = AppLogger.scope(SubtitleParser);
+  static final _windowsPath = RegExp(r'^[a-zA-Z]:[\\/]');
+  static final _ass = RegExp(
+    r'^\s*\[(?:Script Info|V4\+? Styles|Events)\]\s*$',
+    multiLine: true,
+    caseSensitive: false,
+  );
+  static final _vtt = RegExp(r'^WEBVTT(?:\s|$)');
 
   static Future<List<SubtitleCue>> parseFromUrl(
     String url, {
@@ -31,82 +27,64 @@ class SubtitleParser {
     Map<String, String>? headers,
   }) async {
     try {
-      _log.i('Fetching subtitle from: $url');
       final uri = Uri.tryParse(url);
+      final Uint8List bytes;
       if (uri?.scheme == 'file') {
-        return parseString(await File.fromUri(uri!).readAsString());
-      }
-      if (uri?.hasScheme == false || RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url)) {
-        return parseString(await File(url).readAsString());
-      }
-      final response = await httpClient.get(url, headers: headers);
-      if (response.statusCode == 200) {
-        final content = response.body;
-        return parseString(content);
+        bytes = await File.fromUri(uri!).readAsBytes();
+      } else if (uri?.hasScheme != true || _windowsPath.hasMatch(url)) {
+        bytes = await File(url).readAsBytes();
       } else {
-        _log.w('Failed to fetch subtitle. Status: ${response.statusCode}');
+        final response = await httpClient.get(url, headers: headers);
+        if (response.statusCode != 200) {
+          _log.w('Failed to fetch subtitle. Status: ${response.statusCode}');
+          return const [];
+        }
+        bytes = response.bodyBytes;
       }
+      return await compute(_parseBytes, bytes);
     } catch (e, st) {
       _log.e('Error fetching subtitle', e, st);
+      return const [];
     }
-    return [];
+  }
+
+  static List<SubtitleCue> _parseBytes(Uint8List bytes) {
+    if (bytes.length >= 2) {
+      final bom = (bytes[0] << 8) | bytes[1];
+      if (bom == 0xfffe || bom == 0xfeff) {
+        final data = ByteData.sublistView(bytes);
+        final endian = bom == 0xfffe ? Endian.little : Endian.big;
+        return parseString(
+          String.fromCharCodes([
+            for (var i = 2; i + 1 < bytes.length; i += 2)
+              data.getUint16(i, endian),
+          ]),
+        );
+      }
+    }
+    try {
+      return parseString(utf8.decode(bytes));
+    } on FormatException {
+      return parseString(latin1.decode(bytes));
+    }
   }
 
   static List<SubtitleCue> parseString(String content) {
-    if (content.trim().isEmpty) return [];
-
-    BaseSubtitleParser parser;
-
-    // Detect format
-    if (content.contains('[Script Info]') || content.contains('[V4+ Styles]')) {
-      parser = const AssParser();
-    } else {
-      // Fallback to SRT/VTT parser for standard block formats
-      parser = const SrtParser();
-    }
-
-    return parser.parse(content);
-  }
-
-  static String cleanSubtitleText(String text) {
-    var cleaned = text;
-    // Remove HTML tags
-    cleaned = cleaned.replaceAll(RegExp(r'<[^>]*>'), '');
-    // Remove ASS style/override tags e.g. {\an8}, {\pos(400,500)}
-    cleaned = cleaned.replaceAll(RegExp(r'\{[^}]*\}'), '');
-    // Replace ASS newline \N with actual newline
-    cleaned = cleaned.replaceAll(RegExp(r'\\N', caseSensitive: false), '\n');
-
-    // Fix UTF-8 decoded as Latin-1 Mojibake & common ellipsis symbols
-    cleaned = cleaned
-        .replaceAll('â€¦', '...')
-        .replaceAll('…', '...')
-        .replaceAll('â€™', "'")
-        .replaceAll('â‘', "'")
-        .replaceAll('â€²', "'")
-        .replaceAll('â€œ', '"')
-        .replaceAll('â€', '"')
-        .replaceAll('â€"', '-')
-        .replaceAll('â€”', '-');
-
-    // Decode common HTML entities
-    cleaned = cleaned
-        .replaceAll('&hellip;', '...')
-        .replaceAll('&#8230;', '...')
-        .replaceAll('&#x2026;', '...')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&#38;', '&')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#34;', '"')
-        .replaceAll('&apos;', "'")
-        .replaceAll('&#39;', "'")
-        .replaceAll('&lt;', '<')
-        .replaceAll('&#60;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&#62;', '>')
-        .replaceAll('&nbsp;', ' ')
-        .replaceAll('&#160;', ' ');
-
-    return cleaned.trim();
+    final normalized = content
+        .replaceFirst('\ufeff', '')
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .trimLeft();
+    final parser = _vtt.hasMatch(normalized)
+        ? const VttParser()
+        : _ass.hasMatch(normalized)
+        ? const AssParser()
+        : const SrtParser();
+    final indexed = parser.parse(normalized).indexed.toList();
+    indexed.sort((a, b) {
+      final time = a.$2.start.compareTo(b.$2.start);
+      return time == 0 ? a.$1.compareTo(b.$1) : time;
+    });
+    return List.unmodifiable(indexed.map((entry) => entry.$2));
   }
 }

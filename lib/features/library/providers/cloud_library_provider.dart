@@ -115,8 +115,8 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
         }
       }
     } catch (e, st) {
-      if (operationRef.mounted && revision == _revision) {
-        state = AsyncError<List<LibraryEntry>>(e, st).copyWithPrevious(state);
+      if (operationRef.mounted && revision == _revision && !state.hasValue) {
+        state = AsyncError<List<LibraryEntry>>(e, st);
       }
     } finally {
       if (operationRef.mounted && revision == _revision) {

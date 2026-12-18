@@ -4,6 +4,10 @@ import 'package:shonenx/shared/models/video_stream.dart';
 
 enum PlayerStatus { idle, loading, playing, paused, buffering, ended, error }
 
+abstract interface class VideoFrameGeometry {
+  ValueListenable<Size> get videoSizeNotifier;
+}
+
 abstract class VideoEngine {
   // --- Lifecycle ---
   Future<void> initialize(

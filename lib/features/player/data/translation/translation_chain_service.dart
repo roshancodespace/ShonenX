@@ -46,9 +46,18 @@ class TranslationChainService {
 
     if (cacheKey != null) {
       final cached = await SubtitleCacheService.getCachedCues(cacheKey);
-      if (cached != null && cached.length == cues.length) {
+      if (cached != null &&
+          cached.length == cues.length &&
+          Iterable<int>.generate(cues.length).every(
+            (i) =>
+                cached[i].start == cues[i].start &&
+                cached[i].end == cues[i].end,
+          )) {
         _log.i('Using cached subtitle translation ($targetLanguage)');
-        return cached;
+        return [
+          for (var i = 0; i < cues.length; i++)
+            cues[i].withText(cached[i].text),
+        ];
       }
     }
 
@@ -119,26 +128,18 @@ class TranslationChainService {
     }
 
     if (translatedTexts == null || translatedTexts.isEmpty) {
-      throw Exception('All translation providers in the priority chain failed.');
-    }
-
-    // 5. Recombine translated texts with original timing cues
-    final translatedCues = <SubtitleCue>[];
-    for (int i = 0; i < cues.length; i++) {
-      final text = i < translatedTexts.length
-          ? translatedTexts[i]
-          : cues[i].text;
-      translatedCues.add(
-        SubtitleCue(
-          start: cues[i].start,
-          end: cues[i].end,
-          text: text,
-          alignment: cues[i].alignment,
-        ),
+      throw Exception(
+        'All translation providers in the priority chain failed.',
       );
     }
 
-    // 6. Save to disk cache for instantaneous future loads
+    final translatedCues = [
+      for (var i = 0; i < cues.length; i++)
+        i < translatedTexts.length
+            ? cues[i].withText(translatedTexts[i])
+            : cues[i],
+    ];
+
     if (cacheKey != null) {
       await SubtitleCacheService.saveCachedCues(cacheKey, translatedCues);
     }
@@ -147,4 +148,3 @@ class TranslationChainService {
     return translatedCues;
   }
 }
-

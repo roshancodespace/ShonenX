@@ -10,7 +10,9 @@ import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
 
-class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
+class BetterPlayerEngine
+    with VideoEnginePipMixin
+    implements VideoEngine, VideoFrameGeometry {
   static final _log = AppLogger.scope('BetterPlayerEngine');
 
   BetterPlayerController? _controller;
@@ -23,6 +25,8 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
   bool _disposed = false;
   double _volume = 1.0;
 
+  @override
+  final ValueNotifier<Size> videoSizeNotifier = ValueNotifier(Size.zero);
   @override
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   @override
@@ -143,6 +147,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     if (_disposed) return;
     _currentStream = stream;
     _currentSubtitle = subtitle;
+    videoSizeNotifier.value = Size.zero;
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${stream.url}');
@@ -316,6 +321,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
     final value = _controller?.videoPlayerController?.value;
     if (value == null) return;
 
+    videoSizeNotifier.value = value.size ?? Size.zero;
     positionNotifier.value = value.position;
     final duration = value.duration ?? Duration.zero;
     durationNotifier.value = duration;
@@ -442,6 +448,7 @@ class BetterPlayerEngine with VideoEnginePipMixin implements VideoEngine {
 
     _controllerVersion.dispose();
     positionNotifier.dispose();
+    videoSizeNotifier.dispose();
     durationNotifier.dispose();
     bufferNotifier.dispose();
     statusNotifier.dispose();

@@ -14,10 +14,10 @@ import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
-import 'package:shonenx/shared/widgets/app_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -179,18 +179,17 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         AppGroup.cards(
           padding: EdgeInsets.zero,
           children: [
-            for (final tab in tabs)
-              AppCardSurface(
+            for (final (index, tab) in tabs.indexed)
+              AppSidebarTile(
+                title: tab.label!,
+                icon: tab.isSelected ? tab.activeIcon ?? tab.icon : tab.icon,
+                count: tab.badge == null
+                    ? null
+                    : index == 0
+                    ? queueCount
+                    : offlineCount,
                 selected: tab.isSelected,
                 onTap: tab.onTap,
-                padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: Icon(
-                    tab.isSelected ? tab.activeIcon ?? tab.icon : tab.icon,
-                  ),
-                  title: Text(tab.label!),
-                  trailing: tab.badge == null ? null : Text(tab.badge!),
-                ),
               ),
           ],
         ),
@@ -198,7 +197,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         _DownloadOverview(isOffline: _isOffline),
         const SizedBox(height: 16),
         if (_isOffline) ...[
-          filters,
+          AppSidebarSection(title: l10n.commonFilter, child: filters),
           const SizedBox(height: 12),
           AppButton(
             label: l10n.commonRefresh,
@@ -265,14 +264,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                             selectedFolder: folder,
                             sidebarHeader: sidebarControls,
                           )
-                        : SingleChildScrollView(
-                            padding: EdgeInsetsDirectional.only(
-                              start: padding,
-                              top: AppPageInsets.top,
-                              bottom: AppPageInsets.bottomOf(context),
-                            ),
-                            child: sidebarControls,
-                          ),
+                        : AppSidebar(child: sidebarControls),
                   ),
                   const SizedBox(width: AppPageInsets.paneGap),
                   Expanded(child: content),

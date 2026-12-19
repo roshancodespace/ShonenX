@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class ConfirmationBottomSheet extends StatelessWidget {
@@ -53,23 +53,25 @@ class ConfirmationBottomSheet extends StatelessWidget {
       children: [
         Text(message, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            TextButton(onPressed: () => context.pop(), child: Text(cancelText)),
-            const SizedBox(width: 8),
-            FilledButton(
+            AppButton(
+              label: cancelText,
+              variant: AppButtonVariant.tonal,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            AppButton(
+              label: confirmText,
+              variant: isDestructive
+                  ? AppButtonVariant.destructive
+                  : AppButtonVariant.primary,
               onPressed: () {
-                context.pop();
+                Navigator.of(context).pop();
                 onConfirm();
               },
-              style: isDestructive
-                  ? FilledButton.styleFrom(
-                      backgroundColor: theme.colorScheme.error,
-                      foregroundColor: theme.colorScheme.onError,
-                    )
-                  : null,
-              child: Text(confirmText),
             ),
           ],
         ),

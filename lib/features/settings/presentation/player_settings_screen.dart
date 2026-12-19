@@ -19,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class PlayerSettingsScreen extends ConsumerWidget {
   const PlayerSettingsScreen({super.key});
 
@@ -29,6 +30,9 @@ class PlayerSettingsScreen extends ConsumerWidget {
 
     final aniskipPrefs = ref.watch(aniskipPrefsProvider);
     final aniskipPrefsNotifier = ref.read(aniskipPrefsProvider.notifier);
+
+    final mpvReady =
+        !Platform.isAndroid || ref.watch(mpvEngineProvider).isReady;
 
     final cleanQuality = StreamCleaner.sanitizeDefaultQuality(
       playerPrefs.defaultQuality,
@@ -77,8 +81,11 @@ class PlayerSettingsScreen extends ConsumerWidget {
               SettingsSelectionTile(
                 title: l10n.playerMediaKitTitle,
                 subtitle: l10n.playerMediaKitSubtitle,
-                isSelected: playerPrefs.playerType == PlayerType.mediakit,
-                onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
+                isSelected:
+                    mpvReady && playerPrefs.playerType == PlayerType.mediakit,
+                onSelect: mpvReady
+                    ? () => prefsNotifier.changePlayer(PlayerType.mediakit)
+                    : null,
                 customizeLabel: l10n.settingsAdvancedSettings,
                 customizeIcon: Icons.settings_outlined,
                 onCustomize: () {
@@ -594,8 +601,8 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
       case MpvEngineStatus.notDownloaded:
         subtitle = 'Not downloaded • Required when using MediaKit';
       case MpvEngineStatus.downloading:
-        final receivedMb =
-            (mpvState.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+        final receivedMb = (mpvState.downloadedBytes / (1024 * 1024))
+            .toStringAsFixed(1);
         final totalMb = mpvState.totalBytes > 0
             ? ' / ${(mpvState.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
             : ' MB';

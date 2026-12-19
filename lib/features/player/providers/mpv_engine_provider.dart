@@ -58,8 +58,7 @@ class MpvEngineState {
       progress: clearProgress ? null : (progress ?? this.progress),
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
-      libraryPath:
-          clearLibraryPath ? null : (libraryPath ?? this.libraryPath),
+      libraryPath: clearLibraryPath ? null : (libraryPath ?? this.libraryPath),
       sizeBytes: clearSizeBytes ? null : (sizeBytes ?? this.sizeBytes),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isBundled: isBundled ?? this.isBundled,
@@ -68,7 +67,9 @@ class MpvEngineState {
 }
 
 final mpvEngineProvider =
-    NotifierProvider<MpvEngineNotifier, MpvEngineState>(MpvEngineNotifier.new);
+    NotifierProvider.autoDispose<MpvEngineNotifier, MpvEngineState>(
+      MpvEngineNotifier.new,
+    );
 
 class MpvEngineNotifier extends Notifier<MpvEngineState> {
   final _service = MpvEngineService.instance;
@@ -91,8 +92,10 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
     }
 
     final path = await _service.getDownloadedLibraryPath();
+    if (!ref.mounted) return;
     if (path != null) {
       final size = await _service.getDownloadedSizeBytes();
+      if (!ref.mounted) return;
       state = MpvEngineState(
         status: MpvEngineStatus.ready,
         libraryPath: path,
@@ -122,6 +125,7 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
     try {
       final path = await _service.downloadEngine(
         onProgress: (received, total) {
+          if (!ref.mounted) return;
           state = state.copyWith(
             status: MpvEngineStatus.downloading,
             downloadedBytes: received,
@@ -130,6 +134,7 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
           );
         },
         onExtracting: () {
+          if (!ref.mounted) return;
           state = state.copyWith(
             status: MpvEngineStatus.extracting,
             clearProgress: true,
@@ -138,6 +143,7 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
       );
       await _service.ensureMediaKitInitialized();
       final size = await _service.getDownloadedSizeBytes();
+      if (!ref.mounted) return true;
       state = MpvEngineState(
         status: MpvEngineStatus.ready,
         libraryPath: path,
@@ -145,10 +151,12 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
       );
       return true;
     } catch (e) {
-      state = MpvEngineState(
-        status: MpvEngineStatus.error,
-        errorMessage: e.toString(),
-      );
+      if (ref.mounted) {
+        state = MpvEngineState(
+          status: MpvEngineStatus.error,
+          errorMessage: e.toString(),
+        );
+      }
       return false;
     } finally {
       completer.complete();
@@ -159,6 +167,7 @@ class MpvEngineNotifier extends Notifier<MpvEngineState> {
   Future<void> deleteEngine() async {
     if (_activeDownload != null) return;
     await _service.deleteDownloadedEngine();
+    if (!ref.mounted) return;
     await refreshStatus();
   }
 }

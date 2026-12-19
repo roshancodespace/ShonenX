@@ -29,6 +29,7 @@ import 'package:shonenx/features/player/providers/subtitle_translation_prefs_pro
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/media_kit/media_kit_engine.dart';
+import 'package:shonenx/features/player/engine/media_kit/mpv_engine_service.dart';
 import 'package:shonenx/features/player/engine/better_player/better_player_engine.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
@@ -207,10 +208,16 @@ class PlayerController extends Notifier<PlayerState> {
     );
 
     // The engine belongs to the playback session, including in-app PiP.
-    final playerType = prefs.playerType;
+    final mpvPath = ref.read(mpvEngineProvider).libraryPath;
+    final canUseMediaKit =
+        !Platform.isAndroid ||
+        mpvPath != null ||
+        MpvEngineService.instance.isBundledAvailable();
+    final playerType = prefs.playerType == PlayerType.mediakit && canUseMediaKit
+        ? PlayerType.mediakit
+        : (Platform.isAndroid ? PlayerType.betterPlayer : PlayerType.mediakit);
     if (playerType == PlayerType.mediakit) {
       final prefs = ref.read(mediaKitPrefsProvider);
-      final mpvPath = ref.read(mpvEngineProvider).libraryPath;
       _engine = MediaKitEngine(prefs, libmpvPath: mpvPath);
       ref.listen(mediaKitPrefsProvider, (_, next) {
         unawaited(

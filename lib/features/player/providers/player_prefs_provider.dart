@@ -189,7 +189,7 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
     }
     return PlayerPrefsState(
       playerType: Platform.isAndroid
-          ? PlayerType.mediakit
+          ? PlayerType.betterPlayer
           : PlayerType.mediakit,
     );
   }

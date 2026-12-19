@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/domain/source_media_type_preferences.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
@@ -29,6 +32,55 @@ class ContinueHistoryResolver {
       (e) => e.id == entry.mediaType,
       orElse: () => MediaType.ANIME,
     );
+
+    final localPath = entry.itemId;
+    if (localPath != null &&
+        localPath.isNotEmpty &&
+        (await File(localPath).exists() ||
+            await Directory(localPath).exists())) {
+      final itemTitle = entry.itemTitle ?? p.basenameWithoutExtension(localPath);
+      final ep = UnifiedEpisode(
+        id: localPath,
+        number: entry.itemNumber,
+        season: entry.season,
+        scanlator: entry.scanlator,
+        title: itemTitle,
+      );
+      final media = UnifiedMedia(
+        id: entry.mediaId,
+        idMal: entry.mediaIdMal,
+        externalIds: entry.externalIds,
+        cover: entry.cover,
+        banner: entry.banner,
+        sourceId: entry.sourceId,
+        sourceName: entry.sourceName,
+        providerId: entry.providerId,
+        type: mediaType,
+        title: MediaTitle(english: entry.mediaTitle),
+      );
+      if (mediaType.usesAnimeSources) {
+        return PlayerModeOffline(
+          filePath: localPath,
+          title: itemTitle,
+          media: media,
+          episode: ep,
+          startPosition: entry.progress > 0
+              ? Duration(milliseconds: entry.progress)
+              : null,
+        );
+      }
+      return ReaderModeOffline(
+        filePath: localPath,
+        title: entry.mediaTitle,
+        chapterTitle: itemTitle,
+        media: media,
+        episode: ep,
+        sourceId: entry.sourceId,
+        startPosition: entry.progress > 0 && entry.progress <= entry.total
+            ? entry.progress
+            : 1,
+      );
+    }
 
     // 1. Fetch preferences
     final prefState = await ref.read(

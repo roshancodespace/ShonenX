@@ -96,8 +96,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
       if (!mounted) return;
       if (widget.autoPlayMode is PlayerMode) {
         context.pushPlayer(widget.autoPlayMode as PlayerMode);
-      } else if (widget.autoPlayMode is ReaderModeOnline) {
-        context.pushReader(widget.autoPlayMode as ReaderModeOnline);
+      } else if (widget.autoPlayMode is ReaderMode) {
+        context.pushReader(widget.autoPlayMode as ReaderMode);
       }
     });
   }
@@ -247,8 +247,30 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
               startPosition: Duration.zero,
             ),
           );
-        } else if (mode is PlayerMode) {
-          context.pushPlayer(mode);
+        } else if (mode is PlayerModeOffline) {
+          context.pushPlayer(
+            PlayerModeOffline(
+              filePath: mode.filePath,
+              title: mode.title,
+              media: mode.media,
+              episode: mode.episode,
+              episodes: mode.episodes,
+              episodeFilePaths: mode.episodeFilePaths,
+              startPosition: Duration.zero,
+            ),
+          );
+        } else if (mode is ReaderModeOffline) {
+          context.pushReader(
+            ReaderModeOffline(
+              filePath: mode.filePath,
+              title: mode.title,
+              chapterTitle: mode.chapterTitle,
+              media: mode.media,
+              episode: mode.episode,
+              sourceId: mode.sourceId,
+              startPosition: 1,
+            ),
+          );
         } else if (mode is ReaderMode) {
           context.pushReader(mode);
         }

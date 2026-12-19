@@ -41,11 +41,19 @@ class ReaderModeOffline extends ReaderMode {
   final String filePath;
   final String? title;
   final String? chapterTitle;
+  final UnifiedMedia? media;
+  final UnifiedEpisode? episode;
+  final String? sourceId;
+  final int startPosition;
 
   const ReaderModeOffline({
     required this.filePath,
     this.title,
     this.chapterTitle,
+    this.media,
+    this.episode,
+    this.sourceId,
+    this.startPosition = 1,
   });
 
   @override
@@ -55,9 +63,20 @@ class ReaderModeOffline extends ReaderMode {
           runtimeType == other.runtimeType &&
           filePath == other.filePath &&
           title == other.title &&
-          chapterTitle == other.chapterTitle;
+          chapterTitle == other.chapterTitle &&
+          media?.id == other.media?.id &&
+          episode?.id == other.episode?.id &&
+          sourceId == other.sourceId &&
+          startPosition == other.startPosition;
 
   @override
-  int get hashCode =>
-      filePath.hashCode ^ title.hashCode ^ chapterTitle.hashCode;
+  int get hashCode => Object.hash(
+    filePath,
+    title,
+    chapterTitle,
+    media?.id,
+    episode?.id,
+    sourceId,
+    startPosition,
+  );
 }

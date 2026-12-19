@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_file/open_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -26,21 +28,80 @@ Future<void> openOfflineFile(
   String? folderTitle,
   bool Function()? canOpen,
 }) async {
+  final tasks = await ref.read(downloadRepositoryProvider).getCompletedTasks();
+  if (!context.mounted || canOpen?.call() == false) return;
+  final taskByPath = {
+    for (final t in tasks)
+      if (t.savePath.isNotEmpty) p.normalize(p.absolute(t.savePath)): t,
+  };
+  final normalizedPath = p.normalize(p.absolute(item.entity.path));
+  final matchedTask = taskByPath[normalizedPath];
+
   if (item.mediaType == OfflineMediaType.manga) {
+    FolderMetadata? metadata;
+    try {
+      metadata = await DownloadMetadataStore.readFolderMetadata(
+        Directory(p.dirname(item.entity.path)),
+      );
+    } catch (_) {}
+    if (!context.mounted || canOpen?.call() == false) return;
+
+    final metaTitle = metadata?.title;
+    final metaCover = metadata?.cover;
+    final metaBanner = metadata?.banner;
+    final metaIds = metadata?.ids;
+    final metaMediaId = metaIds?['id'] ??
+        (metaIds != null && metaIds.isNotEmpty ? metaIds.values.first : null);
+
+    final title = matchedTask?.mediaTitle.isNotEmpty == true
+        ? matchedTask!.mediaTitle
+        : (metaTitle?.isNotEmpty == true
+              ? metaTitle!
+              : (folderTitle ?? item.parentTitle ?? item.displayTitle));
+    final chapterTitle = matchedTask?.chapterTitle.isNotEmpty == true
+        ? matchedTask!.chapterTitle
+        : item.displayTitle;
+    final epNum =
+        matchedTask?.episodeNumber ??
+        item.episodeNumber ??
+        _parseEpisodeNumber(item.name, 1);
+    final sourceId = matchedTask?.sourceId.isNotEmpty == true
+        ? matchedTask!.sourceId
+        : null;
+    final resolvedMediaId = matchedTask?.mediaId.isNotEmpty == true
+        ? matchedTask!.mediaId
+        : (metaMediaId?.isNotEmpty == true ? metaMediaId! : null);
+    final media = resolvedMediaId != null
+        ? UnifiedMedia(
+            id: resolvedMediaId,
+            type: item.folderType ?? item.mediaType.defaultType,
+            title: MediaTitle(english: title),
+            cover: metaCover,
+            banner: metaBanner,
+            sourceId: sourceId,
+          )
+        : null;
+    final episode = media != null
+        ? UnifiedEpisode(
+            id: item.entity.path,
+            number: epNum,
+            season: item.season,
+            title: chapterTitle,
+          )
+        : null;
+
     context.pushReader(
       ReaderModeOffline(
         filePath: item.entity.path,
-        title: folderTitle ?? item.parentTitle ?? item.displayTitle,
-        chapterTitle: item.displayTitle,
+        title: title,
+        chapterTitle: chapterTitle,
+        media: media,
+        episode: episode,
+        sourceId: sourceId,
       ),
     );
     return;
   }
-
-  final tasks = await ref.read(downloadRepositoryProvider).getCompletedTasks();
-  if (!context.mounted || canOpen?.call() == false) return;
-  final taskByPath = {for (final t in tasks) t.savePath: t};
-  final matchedTask = taskByPath[item.entity.path];
 
   final files = siblings ?? [item];
   final episodes = <UnifiedEpisode>[];
@@ -49,7 +110,7 @@ Future<void> openOfflineFile(
 
   for (var i = 0; i < files.length; i++) {
     final f = files[i];
-    final t = taskByPath[f.entity.path];
+    final t = taskByPath[p.normalize(p.absolute(f.entity.path))];
     final epNum =
         t?.episodeNumber ??
         f.episodeNumber ??
@@ -74,6 +135,9 @@ Future<void> openOfflineFile(
     id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
     type: item.folderType ?? item.mediaType.defaultType,
     title: MediaTitle(english: title),
+    sourceId: matchedTask?.sourceId.isNotEmpty == true
+        ? matchedTask!.sourceId
+        : null,
   );
 
   context.pushPlayer(

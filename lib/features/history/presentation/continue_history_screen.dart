@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/player/domain/player_mode.dart';
+import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_media_mixin.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/presentation/continue_history_formatters.dart';
@@ -152,6 +154,14 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
               .resolve(entry);
           if (!mounted) return;
           ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+          if (mode is ReaderModeOffline) {
+            context.pushReader(mode);
+            return;
+          }
+          if (mode is PlayerModeOffline) {
+            context.pushPlayer(mode);
+            return;
+          }
           context.pushDetails(
             mediaType: mode.media.type,
             media: mode.media,

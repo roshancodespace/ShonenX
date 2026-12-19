@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_media_mixin.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
@@ -38,6 +39,10 @@ class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
             .read(continueHistoryResolverProvider)
             .resolve(widget.entry);
         if (!mounted) return;
+        if (mode is ReaderModeOffline) {
+          context.pushReader(mode);
+          return;
+        }
         context.pushDetails(
           mediaType: mode.media.type,
           media: mode.media,

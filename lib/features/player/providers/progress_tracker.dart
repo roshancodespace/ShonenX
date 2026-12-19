@@ -107,7 +107,7 @@ class ProgressTracker {
     final activeEpisode = context.activeEpisode;
     final sourceInfo = context.sourceInfo;
 
-    if (media == null || activeEpisode == null || sourceInfo == null) return;
+    if (media == null || activeEpisode == null) return;
     if (_ref.read(securityPrefsProvider).incognitoMode) return;
 
     final engine = context.engine;
@@ -141,8 +141,8 @@ class ProgressTracker {
       ..thumbnailUrl = _cachedThumbnail
       ..progress = position.inMilliseconds
       ..total = duration.inMilliseconds
-      ..sourceId = sourceInfo.id
-      ..sourceName = sourceInfo.name
+      ..sourceId = sourceInfo?.id ?? media.sourceId
+      ..sourceName = sourceInfo?.name ?? media.sourceName
       ..providerId = media.providerId != media.id ? media.providerId : null
       ..season = activeEpisode.season
       ..scanlator = activeEpisode.scanlator

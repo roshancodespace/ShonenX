@@ -41,7 +41,7 @@ class KeyboardShortcutsSheet extends ConsumerWidget {
     ];
 
     final settingsShortcuts = [
-      ('F / Enter', 'Toggle fullscreen'),
+      ('F / F11 / Enter', 'Toggle fullscreen'),
       ('S', 'Cycle aspect ratio'),
       ('] / [', 'Speed ±0.25x'),
       ('Backspace', 'Reset speed 1.0x'),

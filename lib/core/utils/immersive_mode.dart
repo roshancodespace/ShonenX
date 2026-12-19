@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:shonenx/core/utils/desktop_fullscreen_controller.dart';
 
 /// Applies or restores app-wide immersive mode across mobile and desktop.
 Future<void> applyAppImmersiveMode(bool enabled) async {
@@ -23,14 +23,7 @@ Future<void> applyAppImmersiveMode(bool enabled) async {
     return;
   }
 
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    try {
-      final isFull = await windowManager.isFullScreen();
-      if (enabled && !isFull) {
-        await windowManager.setFullScreen(true);
-      } else if (!enabled && isFull) {
-        await windowManager.setFullScreen(false);
-      }
-    } catch (_) {}
+  if (isDesktopWindow) {
+    await desktopFullscreenController.setFullscreen(enabled);
   }
 }

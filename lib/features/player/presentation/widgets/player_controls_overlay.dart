@@ -4,6 +4,7 @@ import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/bottom_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/center_controls.dart';
+import 'package:shonenx/features/player/presentation/widgets/player_controls_viewport.dart';
 import 'package:shonenx/features/player/presentation/widgets/top_controls.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 
@@ -46,16 +47,6 @@ class PlayerControlsOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final width = mediaQuery.size.width;
-
-    double scale = 1.0;
-    if (width > 1200) {
-      scale = 1.2;
-    } else if (width > 800) {
-      scale = 1.1;
-    }
-
     final controls = Stack(
       children: [
         TopControls(
@@ -94,24 +85,6 @@ class PlayerControlsOverlay extends StatelessWidget {
       ],
     );
 
-    if (scale == 1.0) return controls;
-
-    return Center(
-      child: Transform.scale(
-        scale: scale,
-        child: MediaQuery(
-          data: mediaQuery.copyWith(
-            size: Size(width / scale, mediaQuery.size.height / scale),
-            padding: mediaQuery.padding / scale,
-            viewInsets: mediaQuery.viewInsets / scale,
-          ),
-          child: SizedBox(
-            width: width / scale,
-            height: mediaQuery.size.height / scale,
-            child: controls,
-          ),
-        ),
-      ),
-    );
+    return PlayerControlsViewport(child: controls);
   }
 }

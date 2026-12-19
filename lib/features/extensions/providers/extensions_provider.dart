@@ -261,7 +261,7 @@ class ExtensionsController extends Notifier<Set<String>> {
   Future<void> updateVariantGroup(
     BuildContext context,
     String name,
-    fw.MediaType type,
+    List<UnifiedSource> groupSources,
   ) async {
     final service = ShonenXExtensionService.instance;
     if (service == null) return;
@@ -269,10 +269,9 @@ class ExtensionsController extends Notifier<Set<String>> {
       processingKeys: [name],
       action: () async {
         final seenPackages = <String>{};
-        for (final s in service.installedSources.where((e) => e.name == name)) {
-          final pkgKey =
-              '${s.engineId}:${s.metadata['pkgName'] ?? s.metadata['jarName'] ?? s.id}';
-          if (!seenPackages.add(pkgKey)) continue;
+        for (final source in groupSources) {
+          final s = source.bridgeSource;
+          if (s == null || !seenPackages.add(s.packageKey)) continue;
           await service.framework.engines.require(s.engineId).update(s);
         }
         await service.refreshInstalledSources();
@@ -438,24 +437,34 @@ class ExtensionsService {
     if (isInstalled) {
       final sources = switch (type) {
         fw.MediaType.anime || fw.MediaType.video => () {
-          final seen = <String>{};
+          final seen = <(String?, String, SourceType)>{};
           return [
             for (final s in [...videoSources, ...animeSources])
-              if (seen.add(s.id)) s,
+              if (seen.add((s.engineId, s.id, s.type))) s,
           ];
         }(),
         fw.MediaType.manga => mangaSources,
         fw.MediaType.novel => novelSources,
       };
-      final installedMap = {for (final e in installedList) e.id: e};
+      final installedMap = {
+        for (final e in installedList) (e.engineId, e.id): e,
+      };
       final validSources = sources
           .where(
             (s) =>
-                s.type == SourceType.inbuilt || installedMap.containsKey(s.id),
+                s.type == SourceType.inbuilt ||
+                installedMap.containsKey((s.engineId, s.id)),
           )
           .toList();
       unified = validSources
-          .map((s) => UnifiedSource.fromSourceInfo(s, installedMap[s.id]))
+          .map(
+            (s) => UnifiedSource.fromSourceInfo(
+              s,
+              s.type == SourceType.inbuilt
+                  ? null
+                  : installedMap[(s.engineId, s.id)],
+            ),
+          )
           .toList();
     } else {
       final installedKeys = <String>{
@@ -565,63 +574,19 @@ class ExtensionsService {
     bool isInstalled,
     List<String> order,
   ) {
-    final inbuiltGroupedByName = <String, List<UnifiedSource>>{};
-    final extensionGroupedByName = <String, List<UnifiedSource>>{};
-
-    for (final s in filteredSources) {
-      if (s.isInbuilt) {
-        inbuiltGroupedByName.putIfAbsent(s.name, () => []).add(s);
-      } else {
-        extensionGroupedByName.putIfAbsent(s.name, () => []).add(s);
-      }
-    }
-
+    final byRuntimeSource = {
+      for (final source in filteredSources) source.runtimeSource: source,
+    };
     final groupedByLang = <String, Map<String, List<UnifiedSource>>>{};
-    if (inbuiltGroupedByName.isNotEmpty) {
-      groupedByLang['Inbuilt'] = inbuiltGroupedByName;
-    }
-
-    for (final name in extensionGroupedByName.keys) {
-      final sources = extensionGroupedByName[name]!;
-      var groupLang = 'All';
-      if (sources.length > 1) {
-        sources.sort((a, b) {
-          int rank(String? lang) {
-            final l = (lang ?? '').toLowerCase();
-            if (l == 'all' || l == 'multi') return 0;
-            if (l == 'en' || l == 'english') return 1;
-            return 2;
-          }
-
-          final r = rank(a.lang).compareTo(rank(b.lang));
-          if (r != 0) return r;
-          return (a.lang ?? '').compareTo(b.lang ?? '');
-        });
-        final distinctLangs = sources
-            .map((s) => (s.lang ?? 'all').toLowerCase())
-            .toSet();
-        if (distinctLangs.length == 1) {
-          groupLang = sources.first.lang ?? 'All';
-        } else {
-          final allVariant = sources
-              .where(
-                (s) =>
-                    s.lang?.toLowerCase() == 'all' ||
-                    s.lang?.toLowerCase() == 'multi',
-              )
-              .firstOrNull;
-          groupLang = allVariant?.lang ?? 'All';
-        }
-      } else {
-        groupLang = sources.first.lang ?? 'All';
-      }
-
-      final displayLang =
-          (groupLang.toLowerCase() == 'all' ||
-              groupLang.toLowerCase() == 'multi')
-          ? 'All'
-          : groupLang.toUpperCase();
-      groupedByLang.putIfAbsent(displayLang, () => {})[name] = sources;
+    for (final group in fw.ExtensionSource.groupBySource(byRuntimeSource.keys)) {
+      final sources = [
+        for (final source in group.sources) byRuntimeSource[source]!,
+      ];
+      final lang = group.languages.length == 1 ? group.languages.single : 'all';
+      final displayLang = sources.first.isInbuilt
+          ? 'Inbuilt'
+          : (lang == 'all' || lang == 'multi' ? 'All' : lang.toUpperCase());
+      groupedByLang.putIfAbsent(displayLang, () => {})[group.key] = sources;
     }
 
     final sortedLangs = groupedByLang.keys.toList()
@@ -649,7 +614,12 @@ class ExtensionsService {
           return minA.compareTo(minB);
         });
       } else {
-        sortedNames.sort();
+        sortedNames.sort((a, b) {
+          final nameCmp = nameGroups[a]!.first.name.compareTo(
+            nameGroups[b]!.first.name,
+          );
+          return nameCmp != 0 ? nameCmp : a.compareTo(b);
+        });
       }
       sortedResult[lang] = {
         for (final name in sortedNames) name: nameGroups[name]!,

@@ -166,34 +166,17 @@ class DisabledSourcesNotifier extends Notifier<Set<String>> {
   }
 }
 
-/// Groups [sources] by their owning extension package (`SourceInfo.groupKey`)
-/// and orders variants consistently (`en`, `all`/`multi`, then alphabetical).
-List<List<SourceInfo>> groupSourcesByPackage(List<SourceInfo> sources) {
-  final grouped = <String, List<SourceInfo>>{};
-  for (final source in sources) {
-    grouped.putIfAbsent(source.groupKey, () => []).add(source);
-  }
-  for (final variants in grouped.values) {
-    if (variants.length > 1) {
-      variants.sort((a, b) {
-        final rank = _langRank(a.lang).compareTo(_langRank(b.lang));
-        if (rank != 0) return rank;
-        final langCmp = (a.lang ?? '').toLowerCase().compareTo(
-          (b.lang ?? '').toLowerCase(),
-        );
-        if (langCmp != 0) return langCmp;
-        return a.name.compareTo(b.name);
-      });
-    }
-  }
-  return grouped.values.toList();
-}
-
-int _langRank(String? lang) {
-  final l = (lang ?? '').toLowerCase();
-  if (l == 'all' || l == 'multi') return 0;
-  if (l == 'en' || l == 'english') return 1;
-  return 2;
+List<SourceInfoGroup> groupSourcesByProvider(List<SourceInfo> sources) {
+  final byRuntimeSource = {
+    for (final source in sources) source.toRuntimeSource(): source,
+  };
+  return [
+    for (final group in fw.ExtensionSource.groupBySource(byRuntimeSource.keys))
+      SourceInfoGroup(
+        group,
+        [for (final source in group.sources) byRuntimeSource[source]!],
+      ),
+  ];
 }
 
 final installedExtensionCatalogProvider =
@@ -220,22 +203,7 @@ Future<List<SourceInfo>> _buildSourcesList(
         .where((ext) =>
             ext.mediaType == frameworkType && enabledManagers.contains(ext.engineId),
         )
-        .map(
-          (ext) => SourceInfo(
-            id: ext.id,
-            name: ext.name,
-            type: SourceType.extension,
-            mediaType: appType,
-            iconUrl: ext.iconUrl,
-            baseUrl: ext.baseUrl,
-            lang: ext.lang,
-            isNsfw: ext.isNsfw,
-            pkgName:
-                ext.metadata['pkgName']?.toString() ??
-                ext.metadata['jarName']?.toString(),
-            engineId: ext.engineId,
-          ),
-        )
+        .map((ext) => SourceInfo.fromExtension(ext, appType))
         .toList();
 
     final allSources = [...inbuilt, ...extensions];

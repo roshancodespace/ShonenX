@@ -91,7 +91,7 @@ class _TvSourceSelector extends ConsumerWidget {
           );
         }
 
-        final groupList = groupSourcesByPackage(sources);
+        final groupList = groupSourcesByProvider(sources);
 
         return ListView.separated(
           shrinkWrap: true,
@@ -99,7 +99,7 @@ class _TvSourceSelector extends ConsumerWidget {
           itemCount: groupList.length,
           separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
-            final group = groupList[index];
+            final group = groupList[index].sources;
             if (group.length == 1) {
               final source = group.first;
               final isSelected = currentSource?.id == source.id;

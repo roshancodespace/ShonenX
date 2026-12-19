@@ -1,8 +1,50 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_definition.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
+
+class DefinedSettingsPage extends ConsumerWidget {
+  const DefinedSettingsPage({super.key, required this.definition});
+
+  final SettingsPageDefinition definition;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = DefinedSettingsList(sections: definition.sections);
+    return AppScaffold(
+      title: definition.title(context.l10n),
+      body: definition.wrapBody?.call(context, ref, list) ?? list,
+    );
+  }
+}
+
+class DefinedSettingsList extends ConsumerWidget {
+  const DefinedSettingsList({
+    super.key,
+    required this.sections,
+    this.shrinkWrap = false,
+  });
+
+  final List<SettingsSectionDefinition> sections;
+  final bool shrinkWrap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SettingsList(
+    searchable: false,
+    shrinkWrap: shrinkWrap,
+    children: [
+      for (final definition in sections)
+        if (definition.build(context, ref) case final section
+            when section.children!.isNotEmpty)
+          section,
+    ],
+  );
+}
 
 class SettingsList extends StatefulWidget {
   const SettingsList({
@@ -34,10 +76,26 @@ class _SettingsListState extends State<SettingsList> {
     final seed = SettingsSearchSeed.of(context);
     if (_seed == seed) return;
     _seed = seed;
+    final label = _labelForSeed(seed);
     _search.value = TextEditingValue(
-      text: seed,
-      selection: TextSelection.collapsed(offset: seed.length),
+      text: label,
+      selection: TextSelection.collapsed(offset: label.length),
     );
+  }
+
+  String _labelForSeed(String seed) {
+    if (seed.isEmpty) return seed;
+    for (final section in widget.children.whereType<SettingsSection>()) {
+      if (section.key == ValueKey(seed)) return section.title;
+      for (final setting
+          in (section.children ?? const <Widget>[])
+              .whereType<DefinedSetting>()) {
+        if (setting.definition.id == seed) {
+          return setting.definition.title(context.l10n);
+        }
+      }
+    }
+    return seed;
   }
 
   @override
@@ -112,6 +170,7 @@ class _SettingsListState extends State<SettingsList> {
         key: widget.key,
         title: widget.title,
         subtitle: widget.subtitle,
+        flat: widget.flat,
         children: matches,
       );
     }
@@ -129,6 +188,11 @@ class _SettingsListState extends State<SettingsList> {
     List<String?> section = const [],
   ]) {
     final text = switch (widget) {
+      DefinedSetting(:final definition) => [
+        definition.title(context.l10n),
+        definition.subtitle?.call(context.l10n),
+        definition.keywords,
+      ],
       SettingsNavTile(:final title, :final subtitle) => [title, subtitle],
       SettingsSwitchTile(:final title, :final subtitle) => [title, subtitle],
       SettingsActionTile(:final title, :final subtitle) => [title, subtitle],

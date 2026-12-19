@@ -1,3 +1,4 @@
+import 'package:shonenx/features/settings/presentation/settings_routes.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -7,20 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/app_init.dart';
 import 'package:shonenx/core/router/complex_extra_codec.dart';
 import 'package:shonenx/core/shell/app_shell.dart';
-import 'package:shonenx/core/shell/shell_customizer_screen.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/presentation/details_screen.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/source_media_type_gate.dart';
 import 'package:shonenx/features/onboarding/onboarding_screen.dart';
 import 'package:shonenx/features/discovery/presentation/home_screen.dart';
-import 'package:shonenx/features/settings/presentation/discord_settings_screen.dart';
 import 'package:shonenx/features/splash/presentation/splash_screen.dart';
 import 'package:shonenx/features/calendar/presentation/calendar_screen.dart';
 import 'package:shonenx/features/discovery/presentation/discover_screen.dart';
 import 'package:shonenx/features/downloads/presentation/downloads_screen.dart';
-import 'package:shonenx/features/extensions/presentation/extensions_settings_screen.dart';
-import 'package:shonenx/features/extensions/presentation/extension_tester_screen.dart';
-import 'package:shonenx/core/remote_config/ui/remote_config_editor_screen.dart';
 import 'package:shonenx/features/history/presentation/continue_history_screen.dart';
 import 'package:shonenx/features/library/presentation/library_screen.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
@@ -28,34 +24,7 @@ import 'package:shonenx/features/player/presentation/player_screen.dart';
 import 'package:shonenx/features/player/presentation/widgets/android_mpv_player_gate.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/reader/presentation/reader_screen.dart';
-import 'package:shonenx/features/settings/presentation/addons_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/cache_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/download_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/home_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/permissions_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/player_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/gesture_customization_screen.dart';
-import 'package:shonenx/features/settings/presentation/settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/reader_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/theme_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/tracking_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/ui_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/backup_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/import_preview_screen.dart';
-import 'package:shonenx/features/settings/presentation/debug_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/extension_framework_debug_screen.dart';
-import "package:shonenx/features/notifications/presentation/notifications_settings_screen.dart";
-import 'package:shonenx/features/settings/presentation/content_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/logs_screen.dart';
-import 'package:shonenx/features/settings/presentation/about_screen.dart';
-import 'package:shonenx/features/settings/presentation/security_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/update_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/troubleshoot_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/subtitle_debug_screen.dart';
-import 'package:shonenx/features/settings/presentation/tracker_bio_debug_screen.dart';
-import 'package:shonenx/core/services/backup_service.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
@@ -284,177 +253,7 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
         path: '/calendar',
         builder: (context, state) => const CalendarScreen(),
       ),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
-        routes: [
-          GoRoute(
-            path: 'discord',
-            builder: (context, state) => const DiscordSettingsScreen(),
-          ),
-          GoRoute(
-            path: 'downloads',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const DownloadSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'permissions',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const PermissionsSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'notifications',
-            builder: (context, state) => const NotificationsSettingsScreen(),
-          ),
-          GoRoute(
-            path: 'tracking',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const TrackingSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'extensions',
-            builder: (context, state) {
-              final autoAddUrl = state.uri.queryParameters['autoAddUrl'];
-              final autoAddType = state.uri.queryParameters['autoAddType'];
-              final autoAddManager =
-                  state.uri.queryParameters['autoAddManager'];
-              return ExtensionsSettingsScreen(
-                autoAddUrl: autoAddUrl,
-                autoAddType: autoAddType,
-                autoAddManager: autoAddManager,
-              );
-            },
-            routes: [
-              GoRoute(
-                path: 'test',
-                builder: (context, state) => const ExtensionTesterScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'addons',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const AddonsSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'remote_config_editor',
-            builder: (context, state) => const RemoteConfigEditorScreen(),
-          ),
-          GoRoute(
-            path: 'content',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const ContentSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'theme',
-            builder: (context, state) => _settingsSearchPage(
-              state,
-              ThemeSettingsScreen(
-                initialTab:
-                    (int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)
-                        .clamp(0, 2),
-              ),
-            ),
-          ),
-          GoRoute(
-            path: 'home',
-            builder: (context, state) => const HomeSettingsScreen(),
-          ),
-          GoRoute(
-            path: 'player',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const PlayerSettingsScreen()),
-            routes: [
-              GoRoute(
-                path: 'gestures',
-                builder: (context, state) => _settingsSearchPage(
-                  state,
-                  const GestureCustomizationScreen(),
-                ),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'reader',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const ReaderSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'cache',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const CacheSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'ui',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const UiSettingsScreen()),
-            routes: [
-              GoRoute(
-                path: 'shell',
-                builder: (context, state) => const ShellCustomizerScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'backup',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const BackupSettingsScreen()),
-            routes: [
-              GoRoute(
-                path: 'preview',
-                builder: (context, state) {
-                  final manifest = state.extra as BackupManifest;
-                  return ImportPreviewScreen(manifest: manifest);
-                },
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'troubleshoot',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const TroubleshootSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'debug',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const DebugSettingsScreen()),
-            routes: [
-              GoRoute(
-                path: 'subtitles',
-                builder: (context, state) => const SubtitleDebugScreen(),
-              ),
-              GoRoute(
-                path: 'tracker-bio',
-                builder: (context, state) => const TrackerBioDebugScreen(),
-              ),
-              GoRoute(
-                path: 'extension-framework',
-                builder: (context, state) =>
-                    const ExtensionFrameworkDebugScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'logs',
-            builder: (context, state) => const LogsScreen(),
-          ),
-          GoRoute(
-            path: 'updates',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const UpdateSettingsScreen()),
-          ),
-          GoRoute(
-            path: 'about',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const AboutScreen()),
-          ),
-          GoRoute(
-            path: 'security',
-            builder: (context, state) =>
-                _settingsSearchPage(state, const SecuritySettingsScreen()),
-          ),
-        ],
-      ),
+      settingsRoute(),
       GoRoute(
         path: '/category/:name',
         builder: (context, state) {
@@ -497,11 +296,6 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
     ],
   );
 });
-
-Widget _settingsSearchPage(GoRouterState state, Widget child) {
-  final query = state.uri.queryParameters['find'];
-  return query == null ? child : SettingsSearchSeed(query: query, child: child);
-}
 
 Widget _buildDiscoverScreen(BuildContext context, GoRouterState state) {
   final query = state.uri.queryParameters['query'];

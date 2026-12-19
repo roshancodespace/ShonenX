@@ -912,6 +912,42 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsWhatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s new'**
+  String get settingsWhatsNew;
+
+  /// No description provided for @settingsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get settingsNew;
+
+  /// No description provided for @settingsThemeModeColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode & colors'**
+  String get settingsThemeModeColors;
+
+  /// No description provided for @settingsHomeSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Home sections'**
+  String get settingsHomeSections;
+
+  /// No description provided for @settingsThemeResetMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the default theme, colors, effects, and wallpaper?'**
+  String get settingsThemeResetMessage;
+
   /// General settings section title
   ///
   /// In en, this message translates to:

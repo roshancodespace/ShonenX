@@ -23,12 +23,6 @@ const _badgeRadius = 10.0;
 const _groupGap = 2.0;
 const _minTileHeight = 54.0;
 const _morphDuration = Duration(milliseconds: 200);
-const _headerPadding = EdgeInsets.fromLTRB(
-  AppPageInsets.horizontal,
-  AppPageInsets.top,
-  AppPageInsets.horizontal,
-  6,
-);
 
 extension _Responsive on BuildContext {
   double get _width => MediaQuery.sizeOf(this).width;
@@ -105,15 +99,20 @@ TextStyle _sectionLabelStyle(ColorScheme colors) => TextStyle(
 
 class _SettingsStyleScope extends InheritedWidget {
   final SettingsStyle style;
+  final bool flat;
 
-  const _SettingsStyleScope({required this.style, required super.child});
+  const _SettingsStyleScope({
+    required this.style,
+    this.flat = false,
+    required super.child,
+  });
 
   static SettingsStyle? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_SettingsStyleScope>()?.style;
 
   @override
   bool updateShouldNotify(_SettingsStyleScope oldWidget) =>
-      style != oldWidget.style;
+      style != oldWidget.style || flat != oldWidget.flat;
 }
 
 class SettingsIconBadge extends ConsumerWidget {
@@ -209,8 +208,10 @@ class _TileState extends ConsumerState<_Tile> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final cardScope = AppCardScope.maybeOf(context);
+    final settingsScope = context
+        .dependOnInheritedWidgetOfExactType<_SettingsStyleScope>();
     final SettingsStyle style =
-        _SettingsStyleScope.maybeOf(context) ??
+        settingsScope?.style ??
         cardScope?.style ??
         ref.watch(settingsStyleProvider);
     final isClassic = !style.isExpressive;
@@ -222,7 +223,7 @@ class _TileState extends ConsumerState<_Tile> {
             cardScope?.restingRadius ??
             BorderRadius.circular(_outerRadius),
     };
-    final base = isClassic
+    final base = isClassic || settingsScope?.flat == true
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);
 
@@ -382,9 +383,9 @@ class SettingsGroupItem extends ConsumerWidget {
       child: Padding(
         padding:
             padding ??
-            AppPageInsets.sides.copyWith(
-              bottom: !isClassic && index < count - 1 ? _groupGap : 0,
-            ),
+            AppPageInsets.sidesOf(
+              context,
+            ).copyWith(bottom: !isClassic && index < count - 1 ? _groupGap : 0),
         child: _GroupPosition(
           position: AppCardPosition.at(index, count),
           child: child,
@@ -398,12 +399,14 @@ class SettingsGroup extends ConsumerWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry? padding;
   final int? crossAxisCount;
+  final bool flat;
 
   const SettingsGroup({
     super.key,
     required this.children,
     this.padding,
     this.crossAxisCount,
+    this.flat = false,
   });
 
   @override
@@ -455,12 +458,23 @@ class SettingsGroup extends ConsumerWidget {
           ];
     return _SettingsStyleScope(
       style: style,
+      flat: flat,
       child: Padding(
-        padding: padding ?? AppPageInsets.sides,
+        padding: padding ?? AppPageInsets.sidesOf(context),
         child: AppGroup(
           direction: Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           gap: gap,
+          separator: flat
+              ? SizedBox(
+                  height: 1,
+                  child: ColoredBox(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.16),
+                  ),
+                )
+              : null,
           children: items,
         ),
       ),
@@ -474,13 +488,13 @@ class SettingsSectionHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
-    this.padding = _headerPadding,
+    this.padding,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
@@ -504,7 +518,11 @@ class SettingsSectionHeader extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: padding,
+      padding:
+          padding ??
+          AppPageInsets.sidesOf(
+            context,
+          ).copyWith(top: AppPageInsets.top, bottom: 6),
       child: trailing == null
           ? label
           : OverflowBar(
@@ -524,6 +542,7 @@ class SettingsSection extends ConsumerWidget {
   final Widget? child;
   final List<Widget>? children;
   final bool advanced;
+  final bool flat;
 
   const SettingsSection({
     super.key,
@@ -532,6 +551,7 @@ class SettingsSection extends ConsumerWidget {
     this.child,
     this.children,
     this.advanced = false,
+    this.flat = false,
   }) : assert(
          (child != null) ^ (children != null),
          'Provide either child or children, not both.',
@@ -542,7 +562,7 @@ class SettingsSection extends ConsumerWidget {
     final style = ref.watch(settingsStyleProvider);
     final isClassic = !style.isExpressive;
 
-    final content = SettingsGroup(children: children ?? [child!]);
+    final content = SettingsGroup(flat: flat, children: children ?? [child!]);
     return _SettingsStyleScope(
       style: style,
       child: Padding(
@@ -550,7 +570,7 @@ class SettingsSection extends ConsumerWidget {
         child: advanced
             ? ExpansionTile(
                 key: PageStorageKey(title),
-                tilePadding: AppPageInsets.sides,
+                tilePadding: AppPageInsets.sidesOf(context),
                 visualDensity: VisualDensity.compact,
                 shape: const Border(),
                 collapsedShape: const Border(),
@@ -598,9 +618,9 @@ class SettingsGridSection extends ConsumerWidget {
     final isClassic = !style.isExpressive;
 
     final grid = rows != null
-        ? AppCardGrid(padding: AppPageInsets.sides, rows: rows!)
+        ? AppCardGrid(padding: AppPageInsets.sidesOf(context), rows: rows!)
         : AppCardGrid.count(
-            padding: AppPageInsets.sides,
+            padding: AppPageInsets.sidesOf(context),
             crossAxisCount: crossAxisCount,
             items: items!,
           );

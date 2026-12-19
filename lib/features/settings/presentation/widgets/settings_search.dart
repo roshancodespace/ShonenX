@@ -31,7 +31,9 @@ class SettingsSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: AppPageInsets.sides.copyWith(top: AppPageInsets.top, bottom: 8),
+    padding: AppPageInsets.sidesOf(
+      context,
+    ).copyWith(top: AppPageInsets.top, bottom: 8),
     child: AppSearchBar(
       controller: controller,
       autofocus: false,

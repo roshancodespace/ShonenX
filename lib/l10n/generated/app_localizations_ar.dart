@@ -413,6 +413,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsTitle => 'الإعدادات';
 
   @override
+  String get settingsSearchHint => 'Search settings';
+
+  @override
+  String get settingsWhatsNew => 'What’s new';
+
+  @override
+  String get settingsNew => 'New';
+
+  @override
+  String get settingsThemeModeColors => 'Mode & colors';
+
+  @override
+  String get settingsHomeSections => 'Home sections';
+
+  @override
+  String get settingsThemeResetMessage =>
+      'Restore the default theme, colors, effects, and wallpaper?';
+
+  @override
   String get settingsGeneral => 'عام';
 
   @override

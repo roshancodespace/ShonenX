@@ -98,11 +98,12 @@ class AppScaffold extends ConsumerWidget {
           ? null
           : () {
               final shellTop = ShellFloatingInsets.of(context).top;
-              final canPopRoute =
-                  (ModalRoute.of(context)?.canPop ?? false) && context.canPop();
+              final canPopRoute = GoRouter.maybeOf(context)?.canPop() ?? false;
               final bar = AppBar(
                 title: titleWidget ?? defaultTitle,
-                titleSpacing: AppPageInsets.horizontal,
+                titleSpacing: Directionality.of(context) == TextDirection.ltr
+                    ? AppPageInsets.sidesOf(context).left
+                    : AppPageInsets.sidesOf(context).right,
                 bottom: barBottom,
                 centerTitle: centerTitle,
                 elevation: 0,

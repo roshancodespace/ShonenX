@@ -343,10 +343,9 @@ class DiscordSettingsScreen extends ConsumerWidget {
           : SettingsList(
               children: [
                 Padding(
-                  padding: AppPageInsets.sides.copyWith(
-                    top: AppPageInsets.top,
-                    bottom: 8,
-                  ),
+                  padding: AppPageInsets.sidesOf(
+                    context,
+                  ).copyWith(top: AppPageInsets.top, bottom: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

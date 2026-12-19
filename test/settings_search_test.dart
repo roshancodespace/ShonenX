@@ -5,15 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
-import 'package:shonenx/features/settings/presentation/download_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/player_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/settings_catalogue.dart';
-import 'package:shonenx/features/settings/presentation/settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
+import 'package:shonenx/features/settings/presentation/settings_routes.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/l10n/generated/app_localizations.dart';
 import 'package:shonenx/l10n/generated/app_localizations_en.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
 
 class _TestDownloadPrefs extends DownloadPrefsNotifier {
   @override
@@ -33,28 +32,7 @@ void main() {
 
     final router = GoRouter(
       initialLocation: location,
-      routes: [
-        GoRoute(
-          path: '/settings',
-          builder: (_, _) => const SettingsScreen(),
-          routes: [
-            GoRoute(
-              path: 'downloads',
-              builder: (_, state) => SettingsSearchSeed(
-                query: state.uri.queryParameters['find'] ?? '',
-                child: const DownloadSettingsScreen(),
-              ),
-            ),
-            GoRoute(
-              path: 'player',
-              builder: (_, state) => SettingsSearchSeed(
-                query: state.uri.queryParameters['find'] ?? '',
-                child: const PlayerSettingsScreen(),
-              ),
-            ),
-          ],
-        ),
-      ],
+      routes: [settingsRoute()],
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(
@@ -91,7 +69,7 @@ void main() {
       await tester.tap(find.text(l10n.downloadMaxQueue));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/settings/downloads');
-      expect(router.state.uri.queryParameters['find'], l10n.downloadMaxQueue);
+      expect(router.state.uri.queryParameters['find'], 'download-concurrency');
       expect(
         find.widgetWithText(SettingsSliderTile, l10n.downloadMaxQueue),
         findsOneWidget,
@@ -115,13 +93,15 @@ void main() {
   testWidgets(
     'page search reveals advanced controls and filters out unrelated rows',
     (tester) async {
-      await showSettings(tester, location: '/settings/player');
-      expect(find.text(l10n.playerDefaultVideoQuality), findsOneWidget);
-      expect(find.text(l10n.playerMediaKitTitle), findsNothing);
+      await showSettings(tester);
 
       await tester.enterText(
         find.byType(EditableText),
         l10n.playerMediaKitTitle,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(SettingsNavTile, l10n.playerMediaKitTitle),
       );
       await tester.pumpAndSettle();
       expect(
@@ -162,6 +142,67 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Extension Framework Debug'), findsOneWidget);
+  });
+
+  testWidgets('wide settings keeps navigation beside a deep-linked result', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final router = await showSettings(tester);
+    expect(find.byType(AppSidebar), findsNothing);
+    expect(
+      find.widgetWithText(SettingsNavTile, l10n.settingsHome),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(EditableText), 'media title language');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(SettingsNavTile, l10n.settingsTitleLanguage),
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/settings/content');
+    expect(router.state.uri.queryParameters['find'], 'media-title-language');
+    expect(find.byType(AppSidebar), findsNothing);
+    expect(
+      find.widgetWithText(
+        SettingsDropdownTile<TitlePreference>,
+        l10n.settingsTitleLanguage,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.settingsAdultContent), findsNothing);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      'media title language',
+    );
+  });
+
+  testWidgets('theme settings topic opens the Effects tab on a phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 740);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await showSettings(
+      tester,
+      location: '/settings/theme?tab=1&find=blend-level',
+    );
+    expect(find.byType(AppSidebar), findsNothing);
+    expect(find.byTooltip('Theme preview'), findsNothing);
+    expect(
+      find.widgetWithText(SettingsSliderTile, l10n.themeEffectsBlendLevel),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.themeEffectsNoiseOverlay), findsNothing);
   });
 
   test(

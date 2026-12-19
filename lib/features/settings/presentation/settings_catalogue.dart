@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/settings/presentation/definitions/settings_pages.dart';
+import 'package:shonenx/features/settings/presentation/definitions/theme_effects_settings.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_definition.dart';
 import 'package:shonenx/l10n/generated/app_localizations.dart';
 
 class SettingsTopic {
@@ -8,6 +11,7 @@ class SettingsTopic {
     this.section,
     this.path,
     this.tab,
+    this.isNew = false,
   });
 
   final String title;
@@ -15,6 +19,32 @@ class SettingsTopic {
   final String? section;
   final String? path;
   final int? tab;
+
+  final bool isNew;
+
+  factory SettingsTopic.setting(
+    AppLocalizations l10n,
+    SettingsSectionDefinition group,
+    SettingDefinition setting, {
+    int? tab,
+  }) {
+    final title = setting.title(l10n);
+    return SettingsTopic(
+      title,
+      keywords: [
+        setting.keywords,
+        if (setting.subtitle?.call(l10n) case final text?) text,
+      ].join(' '),
+      path: setting.subpage,
+      section: setting.subpage != null
+          ? null
+          : setting.visibleWhen == null
+          ? setting.id
+          : group.id,
+      tab: tab,
+      isNew: setting.isNew,
+    );
+  }
 }
 
 enum SettingsAction { language, support }
@@ -64,6 +94,12 @@ class SettingsCategory {
   final bool advanced;
 }
 
+List<SettingsTopic> _pageTopics(AppLocalizations l10n, String path) => [
+  for (final section in settingsPages[path]!.sections)
+    for (final setting in section.settings)
+      SettingsTopic.setting(l10n, section, setting),
+];
+
 List<SettingsCategory> settingsCatalogue(
   AppLocalizations l10n, {
   required bool android,
@@ -81,7 +117,8 @@ List<SettingsCategory> settingsCatalogue(
       l10n.settingsContentSubtitle,
       Icons.filter_alt_outlined,
       path: 'content',
-      keywords: 'adult 18+ nsfw anime manga content filters',
+      keywords: 'anime manga content filters',
+      topics: _pageTopics(l10n, 'content'),
     ),
     SettingsDestination(
       l10n.settingsNotifications,
@@ -109,6 +146,9 @@ List<SettingsCategory> settingsCatalogue(
           keywords: 'gradients noise blur animations visual effects',
           tab: 1,
         ),
+        for (final section in themeEffectsSettings)
+          for (final setting in section.settings)
+            SettingsTopic.setting(l10n, section, setting, tab: 1),
         SettingsTopic(
           l10n.settingsWallpaper,
           keywords: 'background art image opacity',
@@ -121,33 +161,7 @@ List<SettingsCategory> settingsCatalogue(
       l10n.settingsUiSubtitle,
       Icons.view_comfortable_outlined,
       path: 'ui',
-      topics: [
-        SettingsTopic(
-          'Expressive UI Style',
-          keywords: 'normal classic material animation',
-          section: l10n.uiSettingsLayoutMotion,
-        ),
-        SettingsTopic(
-          l10n.uiSettingsSizingTitle,
-          keywords: 'font size scale roundness padding',
-          section: l10n.uiSettingsLayoutMotion,
-        ),
-        SettingsTopic(
-          l10n.uiSettingsCardStyleTitle,
-          keywords: 'posters grid artwork',
-          section: l10n.uiSettingsMediaCards,
-        ),
-        SettingsTopic(
-          l10n.uiSettingsEpisodeViewTitle,
-          keywords: 'episodes chapters view mode',
-          section: l10n.uiSettingsEpisodeViewTitle,
-        ),
-        SettingsTopic(
-          l10n.uiSettingsNavigationBar,
-          keywords: 'shell bottom sidebar navigation layout',
-          path: 'ui/shell',
-        ),
-      ],
+      topics: _pageTopics(l10n, 'ui'),
     ),
     SettingsDestination(
       l10n.settingsHome,
@@ -163,61 +177,14 @@ List<SettingsCategory> settingsCatalogue(
       l10n.settingsPlayerSubtitle,
       Icons.video_settings_outlined,
       path: 'player',
-      topics: [
-        SettingsTopic(
-          l10n.playerDefaultVideoQuality,
-          keywords: 'resolution 1080p 720p audio default language playback',
-          section: l10n.playerPlaybackDefaultsSection,
-        ),
-        SettingsTopic(
-          l10n.playerVideoEngineSection,
-          keywords: 'mpv mediakit decoder hardware exoplayer',
-          section: l10n.playerVideoEngineSection,
-        ),
-        SettingsTopic(
-          l10n.playerAutoSwitchNextEpisode,
-          keywords: 'autoplay auto next quick skip',
-          section: l10n.playerAutoNextQuickSkipSection,
-        ),
-        SettingsTopic(
-          l10n.playerSubtitleTranslation,
-          keywords: 'translate captions srt font subtitle language',
-          section: l10n.playerSubtitlesGesturesSection,
-        ),
-        const SettingsTopic(
-          'Picture-in-Picture',
-          keywords: 'pip floating player mini player',
-          section: 'Picture-in-Picture',
-        ),
-        SettingsTopic(
-          l10n.playerGestureArea,
-          keywords: 'touch tap seek volume brightness',
-          path: 'player/gestures',
-        ),
-      ],
+      topics: _pageTopics(l10n, 'player'),
     ),
     SettingsDestination(
       l10n.settingsReader,
       l10n.settingsReaderSubtitle,
       Icons.chrome_reader_mode_outlined,
       path: 'reader',
-      topics: [
-        SettingsTopic(
-          l10n.readerBackgroundColor,
-          keywords: 'reading background black white',
-          section: l10n.settingsDisplay,
-        ),
-        SettingsTopic(
-          l10n.readerTapToTurnPages,
-          keywords: 'gestures page turn awake chapter transition',
-          section: l10n.readerControlsBehavior,
-        ),
-        const SettingsTopic(
-          'Page preloading',
-          keywords: 'prefetch pages webtoon manga cache loading',
-          section: 'Preload Pages',
-        ),
-      ],
+      topics: _pageTopics(l10n, 'reader'),
     ),
   ]),
   SettingsCategory(l10n.settingsStorage, [
@@ -247,29 +214,7 @@ List<SettingsCategory> settingsCatalogue(
       l10n.settingsDownloadsSubtitle,
       Icons.download_outlined,
       path: 'downloads',
-      topics: [
-        SettingsTopic(
-          l10n.settingsLocation,
-          keywords:
-              'offline folder directory save path change download location',
-          section: l10n.settingsStorage,
-        ),
-        SettingsTopic(
-          l10n.downloadFileNameFormat,
-          keywords: 'filename template rename naming organize',
-          section: l10n.downloadOrganizationSection,
-        ),
-        SettingsTopic(
-          l10n.downloadWifiOnly,
-          keywords: 'wi fi wifi cellular mobile data 1dm network',
-          section: l10n.downloadNetworkSection,
-        ),
-        SettingsTopic(
-          l10n.downloadMaxQueue,
-          keywords: 'simultaneous concurrent threads queue speed',
-          section: l10n.downloadMaxQueue,
-        ),
-      ],
+      topics: _pageTopics(l10n, 'downloads'),
     ),
     SettingsDestination(
       l10n.settingsCache,
@@ -277,6 +222,7 @@ List<SettingsCategory> settingsCatalogue(
       Icons.storage_outlined,
       path: 'cache',
       keywords: 'disk space images thumbnails clear cache',
+      topics: _pageTopics(l10n, 'cache'),
     ),
   ]),
   SettingsCategory(l10n.settingsDataSync, [

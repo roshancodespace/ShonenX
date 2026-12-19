@@ -164,7 +164,7 @@ class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsSectionHeader(
-              title: 'Home sections',
+              title: l10n.settingsHomeSections,
               trailing: AppButton(
                 label: l10n.homeAddSection,
                 icon: Icons.add_rounded,
@@ -173,7 +173,9 @@ class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
             ),
             if (isSourceMode)
               Padding(
-                padding: AppPageInsets.sides.copyWith(top: 6, bottom: 12),
+                padding: AppPageInsets.sidesOf(
+                  context,
+                ).copyWith(top: 6, bottom: 12),
                 child: SettingsActionTile(
                   icon: Icons.info_outline_rounded,
                   title: l10n.homeSourceModeActive,

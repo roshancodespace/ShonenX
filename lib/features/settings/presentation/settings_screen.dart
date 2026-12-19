@@ -6,14 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/features/settings/presentation/settings_catalogue.dart';
-import 'package:shonenx/features/settings/presentation/widgets/language_selection_sheet.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_workspace.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -38,25 +37,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final locale = ref.read(appLocaleProvider.notifier).currentDisplayName;
     final categories = settingsCatalogue(l10n, android: Platform.isAndroid);
 
-    void open(SettingsDestination destination, [SettingsTopic? topic]) {
-      FocusScope.of(context).unfocus();
-      if (destination.location(topic) case final location?) {
-        context.push(location);
-        return;
-      }
-      switch (destination.action) {
-        case SettingsAction.language:
-          LanguageSelectionSheet.show(context);
-        case SettingsAction.support:
-          launchUrl(
-            Uri.parse('https://buymeacoffee.com/roshan.codespace'),
-            mode: LaunchMode.externalApplication,
-          );
-        case null:
-          break;
-      }
-    }
-
     Widget tile(SettingsDestination destination, [SettingsTopic? topic]) {
       final isLanguage = destination.action == SettingsAction.language;
       final isNotifications = destination.path == 'notifications';
@@ -64,17 +44,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         icon: destination.icon,
         leading: isNotifications ? const _NotificationBadge() : null,
         title: topic?.title ?? destination.title,
-        subtitle: topic != null
+        subtitle: topic?.isNew == true
+            ? '${destination.title} · ${l10n.settingsNew}'
+            : topic != null
             ? destination.title
             : isLanguage
             ? locale
-            : destination.subtitle,
-        onTap: () => open(destination, topic),
+            : null,
+        onTap: () => openSetting(context, destination, topic),
         onLongPress: destination.path == 'extensions'
             ? () => context.push('/settings/remote_config_editor')
             : null,
       );
     }
+
+    Iterable<Widget> matches(
+      SettingsDestination destination,
+      List<String> words,
+    ) sync* {
+      if (words.isEmpty) {
+        yield tile(destination);
+        return;
+      }
+      final topics = destination.topics.where(
+        (topic) => settingsSearchMatches(words, [topic.title, topic.keywords]),
+      );
+      if (topics.isNotEmpty) {
+        yield* topics.map((topic) => tile(destination, topic));
+      } else if (settingsSearchMatches(words, [
+        destination.title,
+        destination.subtitle,
+        destination.keywords,
+      ])) {
+        yield tile(destination);
+      }
+    }
+
+    final recent = [
+      for (final category in categories)
+        for (final destination in category.destinations)
+          for (final topic in destination.topics)
+            if (topic.isNew) tile(destination, topic),
+    ];
 
     return AppScaffold(
       title: l10n.settingsTitle,
@@ -83,7 +94,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsSearchField(
             controller: _search,
             onClear: _search.clear,
-            hint: 'Search settings',
+            hint: l10n.settingsSearchHint,
           ),
           Expanded(
             child: ListenableBuilder(
@@ -93,27 +104,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 final sections = [
                   for (final category in categories)
                     if ([
-                          for (final destination in category.destinations) ...[
-                            if (settingsSearchMatches(words, [
-                              destination.title,
-                              destination.subtitle,
-                              destination.keywords,
-                            ]))
-                              tile(destination),
-                            if (words.isNotEmpty)
-                              for (final topic in destination.topics)
-                                if (settingsSearchMatches(words, [
-                                  topic.title,
-                                  topic.keywords,
-                                ]))
-                                  tile(destination, topic),
-                          ],
+                          for (final destination in category.destinations)
+                            ...matches(destination, words),
                         ]
                         case final items when items.isNotEmpty)
                       SettingsSection(
                         key: ValueKey(category.title),
                         title: category.title,
                         advanced: category.advanced && words.isEmpty,
+                        flat: true,
                         children: items,
                       ),
                 ];
@@ -125,7 +124,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     bottom: AppPageInsets.bottomOf(context),
                   ),
                   children: [
-                    if (sections.isEmpty)
+                    if (words.isEmpty && recent.isNotEmpty)
+                      SettingsSection(
+                        title: l10n.settingsWhatsNew,
+                        flat: true,
+                        children: recent,
+                      ),
+                    if (sections.isEmpty && words.isNotEmpty)
                       const AppEmptyState(
                         icon: Icons.search_off_rounded,
                         title: 'No matching settings',

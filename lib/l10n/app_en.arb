@@ -545,6 +545,12 @@
   "@settingsTitle": {
     "description": "Main settings screen title"
   },
+  "settingsSearchHint": "Search settings",
+  "settingsWhatsNew": "What’s new",
+  "settingsNew": "New",
+  "settingsThemeModeColors": "Mode & colors",
+  "settingsHomeSections": "Home sections",
+  "settingsThemeResetMessage": "Restore the default theme, colors, effects, and wallpaper?",
   "settingsGeneral": "General",
   "@settingsGeneral": {
     "description": "General settings section title"

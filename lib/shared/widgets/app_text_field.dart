@@ -103,9 +103,7 @@ class AppTextField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     final base = decoration ?? const InputDecoration();
     final isBorderless = base.border == InputBorder.none;

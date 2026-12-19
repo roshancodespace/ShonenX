@@ -7,6 +7,7 @@ import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class AppMediaGrid extends ConsumerWidget {
   final int itemCount;
@@ -18,7 +19,7 @@ class AppMediaGrid extends ConsumerWidget {
   final ScrollController? scrollController;
   final ScrollPhysics? physics;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
   final String skeletonTagPrefix;
 
   const AppMediaGrid({
@@ -31,12 +32,15 @@ class AppMediaGrid extends ConsumerWidget {
     this.scrollController,
     this.physics,
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
-    this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 136),
+    this.padding,
     this.skeletonTagPrefix = 'skeleton',
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final insets = (padding ?? AppPageInsets.scroll(context)).resolve(
+      Directionality.of(context),
+    );
     final style = ref.watch(uiPrefsProvider.select((s) => s.cardStyle));
     final isWideMode = ref.watch(
       uiPrefsProvider.select((s) => s.isMediaCardWide(style.name)),
@@ -56,7 +60,12 @@ class AppMediaGrid extends ConsumerWidget {
         children: [
           if (showLoadingIndicator)
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                AppPageInsets.horizontal,
+                0,
+                AppPageInsets.horizontal,
+                8,
+              ),
               child: AppProgressIndicator(type: AppProgressType.linear),
             ),
           Expanded(
@@ -64,7 +73,7 @@ class AppMediaGrid extends ConsumerWidget {
               enabled: true,
               child: GridView.builder(
                 physics: const NeverScrollableScrollPhysics(),
-                padding: padding,
+                padding: insets,
                 gridDelegate: gridDelegate,
                 itemCount: 12,
                 itemBuilder: (context, index) => MediaCard(
@@ -93,7 +102,7 @@ class AppMediaGrid extends ConsumerWidget {
       keyboardDismissBehavior: keyboardDismissBehavior,
       slivers: [
         SliverPadding(
-          padding: padding,
+          padding: isLoadingMore ? insets.copyWith(bottom: 0) : insets,
           sliver: SliverGrid(
             gridDelegate: gridDelegate,
             delegate: SliverChildBuilderDelegate(
@@ -103,10 +112,10 @@ class AppMediaGrid extends ConsumerWidget {
           ),
         ),
         if (isLoadingMore)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
+              padding: EdgeInsets.only(top: 24, bottom: insets.bottom),
+              child: const Center(
                 child: SizedBox(
                   width: 24,
                   height: 24,

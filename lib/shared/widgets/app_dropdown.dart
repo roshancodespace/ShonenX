@@ -151,7 +151,7 @@ class AppDropdownState<T> extends ConsumerState<AppDropdown<T>> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final look = _Look(
-      ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
+      ref.watch(settingsStyleProvider) ==
           SettingsStyle.expressive,
     );
     final selectedIndex = widget.items.indexWhere(

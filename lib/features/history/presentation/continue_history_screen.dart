@@ -19,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -541,7 +542,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final horizontalPad = isWideScreen ? 28.0 : 16.0;
+    const horizontalPad = AppPageInsets.horizontal;
     final threshold = ref.watch(
       trackingPrefsProvider.select((p) => p.syncThreshold),
     );
@@ -712,7 +713,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                     activeHistoryAsync: activeHistoryAsync,
                     filteredList: filteredList,
                     threshold: threshold,
-                    padding: const EdgeInsets.only(top: 4, bottom: 32),
+                    padding: EdgeInsets.only(top: 4, bottom: AppPageInsets.bottomOf(context)),
                   ),
                 ),
               ],
@@ -753,7 +754,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             activeHistoryAsync: activeHistoryAsync,
             filteredList: filteredList,
             threshold: threshold,
-            padding: EdgeInsets.fromLTRB(horizontalPad, 4, horizontalPad, 28),
+            padding: AppPageInsets.scroll(context, top: 4),
           ),
         ),
       ],

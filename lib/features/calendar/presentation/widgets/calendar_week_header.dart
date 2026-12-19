@@ -6,6 +6,7 @@ import 'package:shonenx/features/calendar/providers/calendar_schedule_provider.d
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class CalendarWeekHeader extends ConsumerWidget {
   final int selectedDayIndex;
@@ -133,7 +134,11 @@ class CalendarWeekHeader extends ConsumerWidget {
 
     if (isSidebar) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 10, 12, 24),
+        padding: EdgeInsetsDirectional.only(
+          start: AppPageInsets.horizontal,
+          top: AppPageInsets.top,
+          bottom: AppPageInsets.bottomOf(context),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -158,7 +163,9 @@ class CalendarWeekHeader extends ConsumerWidget {
 
                     return AppCardSurface(
                       selected: isSelected,
-                      selectedColor: cs.primaryContainer.withValues(alpha: 0.78),
+                      selectedColor: cs.primaryContainer.withValues(
+                        alpha: 0.78,
+                      ),
                       enableHaptics: true,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -252,7 +259,7 @@ class CalendarWeekHeader extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      padding: AppPageInsets.sides.copyWith(top: AppPageInsets.top, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -273,8 +280,7 @@ class CalendarWeekHeader extends ConsumerWidget {
                   day.year == now.year &&
                   day.month == now.month &&
                   day.day == now.day;
-              final count =
-                  (dayCounts != null && index < dayCounts!.length)
+              final count = (dayCounts != null && index < dayCounts!.length)
                   ? dayCounts![index]
                   : 0;
 

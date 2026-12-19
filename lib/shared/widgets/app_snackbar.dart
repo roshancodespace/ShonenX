@@ -105,9 +105,7 @@ class _AppSnackbarContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final isExpressive =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.expressive;
+    final isExpressive = ref.watch(settingsStyleProvider).isExpressive;
 
     final (bg, fg, icon) = switch (type) {
       AppSnackbarType.success => (

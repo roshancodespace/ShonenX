@@ -4,6 +4,7 @@ import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class LibraryFiltersWidget extends ConsumerWidget {
   final bool isSidebar;
@@ -16,9 +17,13 @@ class LibraryFiltersWidget extends ConsumerWidget {
     TrackedStatus.planning =>
       selected ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
     TrackedStatus.completed =>
-      selected ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
+      selected
+          ? Icons.check_circle_rounded
+          : Icons.check_circle_outline_rounded,
     TrackedStatus.paused =>
-      selected ? Icons.pause_circle_rounded : Icons.pause_circle_outline_rounded,
+      selected
+          ? Icons.pause_circle_rounded
+          : Icons.pause_circle_outline_rounded,
     TrackedStatus.dropped =>
       selected ? Icons.cancel_rounded : Icons.cancel_outlined,
     TrackedStatus.unknown => Icons.help_outline_rounded,
@@ -39,7 +44,10 @@ class LibraryFiltersWidget extends ConsumerWidget {
       );
 
       return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 10, 12, 24),
+        padding: const EdgeInsetsDirectional.only(
+          start: AppPageInsets.horizontal,
+          top: AppPageInsets.top,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -55,6 +63,9 @@ class LibraryFiltersWidget extends ConsumerWidget {
             const SizedBox(height: 12),
             Expanded(
               child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: AppPageInsets.bottomOf(context),
+                ),
                 physics: const BouncingScrollPhysics(),
                 child: AppCardGroup(
                   padding: EdgeInsets.zero,
@@ -133,7 +144,7 @@ class LibraryFiltersWidget extends ConsumerWidget {
       height: 42,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: AppPageInsets.sides.copyWith(top: 4, bottom: 4),
         physics: const BouncingScrollPhysics(),
         itemCount: statuses.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),

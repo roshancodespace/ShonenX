@@ -17,6 +17,7 @@ import 'package:shonenx/shared/widgets/app_media_grid.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class LibraryGridWidget extends ConsumerWidget {
   const LibraryGridWidget({super.key});
@@ -26,16 +27,14 @@ class LibraryGridWidget extends ConsumerWidget {
     final viewState = ref.watch(libraryViewStateProvider);
     final filteredLibrary = ref.watch(filteredLibraryProvider);
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final hPad = isWideScreen ? 28.0 : 16.0;
-    final leftPad = isWideScreen ? 16.0 : 16.0;
-    final topPad = isWideScreen ? 10.0 : 6.0;
+    final insets = AppPageInsets.scroll(context, besideSidebar: isWideScreen);
 
     return filteredLibrary.when(
       loading: () => AppMediaGrid(
         itemCount: 0,
         isLoading: true,
         showLoadingIndicator: false,
-        padding: EdgeInsets.fromLTRB(leftPad, topPad, hPad, 136),
+        padding: insets,
         skeletonTagPrefix: 'skeleton-lib',
         itemBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
@@ -107,19 +106,12 @@ class LibraryGridWidget extends ConsumerWidget {
                     entries: entries,
                     viewState: viewState,
                     isLoadingMore: isLoadingMore,
-                    leftPadding: leftPad,
-                    rightPadding: hPad,
-                    topPadding: topPad,
+                    padding: insets,
                   )
                 : AppMediaGrid(
                     itemCount: entries.length,
                     isLoadingMore: isLoadingMore,
-                    padding: EdgeInsets.fromLTRB(
-                      leftPad,
-                      topPad,
-                      hPad,
-                      isLoadingMore ? 16 : 136,
-                    ),
+                    padding: insets,
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
@@ -166,17 +158,13 @@ class _LibraryEditorialList extends StatelessWidget {
   final List<LibraryEntry> entries;
   final LibraryViewState viewState;
   final bool isLoadingMore;
-  final double leftPadding;
-  final double rightPadding;
-  final double topPadding;
+  final EdgeInsets padding;
 
   const _LibraryEditorialList({
     required this.entries,
     required this.viewState,
     required this.isLoadingMore,
-    required this.leftPadding,
-    required this.rightPadding,
-    required this.topPadding,
+    required this.padding,
   });
 
   @override
@@ -190,12 +178,7 @@ class _LibraryEditorialList extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
-      padding: EdgeInsets.fromLTRB(
-        leftPadding,
-        topPadding,
-        rightPadding,
-        isLoadingMore ? 24 : 136,
-      ),
+      padding: padding,
       children: [
         StaggeredFadeIn(
           index: 0,

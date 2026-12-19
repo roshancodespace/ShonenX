@@ -20,8 +20,7 @@ class AppEmptyState extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     return Center(
       child: Padding(

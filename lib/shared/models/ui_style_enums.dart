@@ -258,4 +258,6 @@ enum SettingsStyle {
 
   final String displayName;
   const SettingsStyle(this.displayName);
+
+  bool get isExpressive => this == expressive;
 }

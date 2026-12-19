@@ -8,11 +8,12 @@ import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 const _compactBreakpoint = 400.0;
 const _outerRadius = 18.0;
@@ -21,31 +22,18 @@ const _badgeRadius = 10.0;
 const _groupGap = 2.0;
 const _minTileHeight = 54.0;
 const _morphDuration = Duration(milliseconds: 200);
-const _sectionPadding = EdgeInsets.symmetric(horizontal: 12);
-const _headerPadding = EdgeInsets.fromLTRB(20, 14, 20, 6);
+final _headerPadding = AppPageInsets.sides.copyWith(
+  top: AppPageInsets.top,
+  bottom: 6,
+);
 
 extension _Responsive on BuildContext {
   double get _width => MediaQuery.sizeOf(this).width;
   bool get _isCompact => _width < _compactBreakpoint;
 }
 
-enum _Position { single, first, middle, last }
-
-extension _PositionRadius on _Position {
-  BorderRadius get radius {
-    const outer = Radius.circular(_outerRadius);
-    const inner = Radius.circular(_innerRadius);
-    return switch (this) {
-      _Position.single => const BorderRadius.all(outer),
-      _Position.first => const BorderRadius.vertical(top: outer, bottom: inner),
-      _Position.middle => const BorderRadius.all(inner),
-      _Position.last => const BorderRadius.vertical(top: inner, bottom: outer),
-    };
-  }
-}
-
 class _GroupPosition extends InheritedWidget {
-  final _Position position;
+  final AppCardPosition position;
   final BorderRadius? customRadius;
 
   const _GroupPosition({
@@ -54,13 +42,12 @@ class _GroupPosition extends InheritedWidget {
     required super.child,
   });
 
-  static _Position of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GroupPosition>()?.position ??
-      _Position.single;
+  static _GroupPosition? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GroupPosition>();
 
-  static BorderRadius? customRadiusOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<_GroupPosition>()
-      ?.customRadius;
+  BorderRadius get radius =>
+      customRadius ??
+      position.radiusFor(outer: _outerRadius, inner: _innerRadius);
 
   @override
   bool updateShouldNotify(_GroupPosition oldWidget) =>
@@ -219,26 +206,19 @@ class _TileState extends ConsumerState<_Tile> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final cardScope = AppCardScope.maybeOf(context);
-    final style =
+    final SettingsStyle style =
         _SettingsStyleScope.maybeOf(context) ??
         cardScope?.style ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
-    final hasGroupPosition =
-        context.dependOnInheritedWidgetOfExactType<_GroupPosition>() != null;
-    final customRadius = _GroupPosition.customRadiusOf(context);
-    final radius = isClassic
-        ? BorderRadius.circular(10)
-        : (_pressed
-              ? BorderRadius.circular(_outerRadius)
-              : (customRadius ??
-                    (hasGroupPosition
-                        ? _GroupPosition.of(context).radius
-                        : (cardScope?.position.radiusFor(
-                                outer: cardScope.outerRadius,
-                                inner: cardScope.innerRadius,
-                              ) ??
-                              BorderRadius.circular(_outerRadius)))));
+        ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
+    final radius = switch ((isClassic, _pressed)) {
+      (true, _) => BorderRadius.circular(10),
+      (_, true) => BorderRadius.circular(_outerRadius),
+      _ =>
+        _GroupPosition.maybeOf(context)?.radius ??
+            cardScope?.restingRadius ??
+            BorderRadius.circular(_outerRadius),
+    };
     final base = isClassic
         ? (widget.color ?? Colors.transparent)
         : (widget.color ?? colors.surfaceContainerHigh);
@@ -390,32 +370,23 @@ class SettingsGroupItem extends ConsumerWidget {
     this.padding,
   });
 
-  _Position _positionOf() {
-    if (count <= 1) return _Position.single;
-    if (index == 0) return _Position.first;
-    if (index == count - 1) return _Position.last;
-    return _Position.middle;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final style = ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
 
     return _SettingsStyleScope(
       style: style,
       child: Padding(
         padding:
             padding ??
-            (isClassic
-                ? const EdgeInsets.symmetric(horizontal: 10)
-                : EdgeInsets.fromLTRB(
-                    12,
-                    0,
-                    12,
-                    index < count - 1 ? _groupGap : 0,
-                  )),
-        child: _GroupPosition(position: _positionOf(), child: child),
+            AppPageInsets.sides.copyWith(
+              bottom: !isClassic && index < count - 1 ? _groupGap : 0,
+            ),
+        child: _GroupPosition(
+          position: AppCardPosition.at(index, count),
+          child: child,
+        ),
       ),
     );
   }
@@ -433,100 +404,62 @@ class SettingsGroup extends ConsumerWidget {
     this.crossAxisCount,
   });
 
-  _Position _positionOf(int index) {
-    if (children.length == 1) return _Position.single;
-    if (index == 0) return _Position.first;
-    if (index == children.length - 1) return _Position.last;
-    return _Position.middle;
-  }
-
-  BorderRadius _bentoRadius({
-    required int rowIndex,
-    required int rowCount,
-    required int colIndex,
-    required int colCount,
-  }) {
-    final isTop = rowIndex == 0;
-    final isBottom = rowIndex == rowCount - 1;
-    final isLeft = colIndex == 0;
-    final isRight = colIndex == colCount - 1;
-    const outer = Radius.circular(_outerRadius);
-    const inner = Radius.circular(_innerRadius);
-    return BorderRadius.only(
-      topLeft: (isTop && isLeft) ? outer : inner,
-      topRight: (isTop && isRight) ? outer : inner,
-      bottomLeft: (isBottom && isLeft) ? outer : inner,
-      bottomRight: (isBottom && isRight) ? outer : inner,
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (children.isEmpty) return const SizedBox.shrink();
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final style = ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
     final cols = crossAxisCount ?? 1;
 
-    if (cols <= 1) {
-      return _SettingsStyleScope(
-        style: style,
-        child: Padding(
-          padding: padding ?? _sectionPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0 && !isClassic) const SizedBox(height: _groupGap),
-                _GroupPosition(position: _positionOf(i), child: children[i]),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-
-    final rows = <List<Widget>>[];
-    for (var i = 0; i < children.length; i += cols) {
-      final end = (i + cols > children.length) ? children.length : i + cols;
-      rows.add(children.sublist(i, end));
-    }
-    final gap = isClassic ? 6.0 : _groupGap;
-
-    return _SettingsStyleScope(
-      style: style,
-      child: Padding(
-        padding: padding ?? _sectionPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var r = 0; r < rows.length; r++) ...[
-              if (r > 0) SizedBox(height: gap),
+    final rows = [
+      if (cols > 1)
+        for (var index = 0; index < children.length; index += cols)
+          children.sublist(index, (index + cols).clamp(0, children.length)),
+    ];
+    final gap = isClassic ? (cols <= 1 ? 0.0 : 6.0) : _groupGap;
+    final items = cols <= 1
+        ? [
+            for (final (index, child) in children.indexed)
+              _GroupPosition(
+                position: AppCardPosition.at(index, children.length),
+                child: child,
+              ),
+          ]
+        : [
+            for (final (rowIndex, row) in rows.indexed)
               IntrinsicHeight(
-                child: Row(
+                child: AppGroup(
+                  expandItems: true,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  gap: gap,
                   children: [
-                    for (var c = 0; c < rows[r].length; c++) ...[
-                      if (c > 0) SizedBox(width: gap),
-                      Expanded(
-                        child: _GroupPosition(
-                          position: _Position.single,
-                          customRadius: _bentoRadius(
-                            rowIndex: r,
-                            rowCount: rows.length,
-                            colIndex: c,
-                            colCount: rows[r].length,
-                          ),
-                          child: rows[r][c],
+                    for (final (columnIndex, child) in row.indexed)
+                      _GroupPosition(
+                        position: AppCardPosition.single,
+                        customRadius: AppCardGrid.radiusForCell(
+                          isClassic: isClassic,
+                          rowIndex: rowIndex,
+                          rowCount: rows.length,
+                          colIndex: columnIndex,
+                          colCount: row.length,
+                          outerRadius: _outerRadius,
+                          innerRadius: _innerRadius,
                         ),
+                        child: child,
                       ),
-                    ],
                   ],
                 ),
               ),
-            ],
-          ],
+          ];
+    return _SettingsStyleScope(
+      style: style,
+      child: Padding(
+        padding: padding ?? AppPageInsets.sides,
+        child: AppGroup(
+          direction: Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          gap: gap,
+          children: items,
         ),
       ),
     );
@@ -553,8 +486,8 @@ class SettingsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final style = ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
 
     return _SettingsStyleScope(
       style: style,
@@ -563,14 +496,12 @@ class SettingsSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: isClassic
-                  ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
-                  : _headerPadding,
+              padding: _headerPadding,
               child: Text(title, style: _sectionLabelStyle(colors)),
             ),
             if (subtitle != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                padding: AppPageInsets.sides.copyWith(bottom: 8),
                 child: _subtitle(colors, subtitle),
               ),
             SettingsGroup(children: children ?? [child!]),
@@ -604,13 +535,13 @@ class SettingsGridSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final style = ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
 
     final grid = rows != null
-        ? AppCardGrid(padding: _sectionPadding, rows: rows!)
+        ? AppCardGrid(padding: AppPageInsets.sides, rows: rows!)
         : AppCardGrid.count(
-            padding: _sectionPadding,
+            padding: AppPageInsets.sides,
             crossAxisCount: crossAxisCount,
             items: items!,
           );
@@ -621,14 +552,12 @@ class SettingsGridSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: isClassic
-                ? const EdgeInsets.fromLTRB(16, 12, 16, 6)
-                : _headerPadding,
+            padding: _headerPadding,
             child: Text(title, style: _sectionLabelStyle(colors)),
           ),
           if (subtitle != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: AppPageInsets.sides.copyWith(bottom: 8),
               child: _subtitle(colors, subtitle),
             ),
           grid,
@@ -929,10 +858,10 @@ class SettingsSegmentedTile<T> extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final style =
+    final SettingsStyle style =
         _SettingsStyleScope.maybeOf(context) ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+        ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1156,10 +1085,10 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final style =
+    final SettingsStyle style =
         _SettingsStyleScope.maybeOf(context) ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+        ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
 
     final dropdown = isClassic
         ? SizedBox(

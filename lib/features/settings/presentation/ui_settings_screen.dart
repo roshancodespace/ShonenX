@@ -10,6 +10,7 @@ import 'package:shonenx/core/shell/shell_prefs_provider.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class UiSettingsScreen extends ConsumerWidget {
   const UiSettingsScreen({super.key});
@@ -28,7 +29,7 @@ class UiSettingsScreen extends ConsumerWidget {
     return AppScaffold(
       title: context.l10n.settingsUi,
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+        padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
           SettingsSection(
             title: l10n.uiSettingsExperimental,
@@ -49,10 +50,8 @@ class UiSettingsScreen extends ConsumerWidget {
                 icon: Icons.auto_awesome_rounded,
                 title: 'Expressive UI Style',
                 subtitle: 'Current: ${prefs.settingsStyle.displayName}',
-                value: prefs.settingsStyle == SettingsStyle.expressive,
-                onChanged: (enabled) => notifier.updateSettingsStyle(
-                  enabled ? SettingsStyle.expressive : SettingsStyle.classic,
-                ),
+                value: prefs.isExpressive,
+                onChanged: notifier.setExpressiveStyle,
               ),
               SettingsActionTile(
                 icon: Icons.tune_rounded,

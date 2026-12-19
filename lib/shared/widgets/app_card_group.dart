@@ -3,232 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
-enum AppCardPosition {
-  single,
-  first,
-  middle,
-  last;
+import 'package:shonenx/shared/widgets/app_group.dart';
 
-  static AppCardPosition at(int index, int count) {
-    if (count == 1) return single;
-    if (index == 0) return first;
-    if (index == count - 1) return last;
-    return middle;
-  }
-}
+export 'package:shonenx/shared/widgets/app_group.dart'
+    show AppCardPosition, AppCardPositionRadius, AppCardScope;
 
-extension AppCardPositionRadius on AppCardPosition {
-  BorderRadius get expressiveRadius => radiusFor();
-
-  BorderRadius radiusFor({
-    double outer = 24.0,
-    double inner = 8.0,
-    Axis direction = Axis.vertical,
-  }) {
-    final outerR = Radius.circular(outer);
-    final innerR = Radius.circular(inner);
-    if (direction == Axis.horizontal) {
-      return switch (this) {
-        AppCardPosition.single => BorderRadius.all(outerR),
-        AppCardPosition.first => BorderRadius.horizontal(
-          left: outerR,
-          right: innerR,
-        ),
-        AppCardPosition.middle => BorderRadius.all(innerR),
-        AppCardPosition.last => BorderRadius.horizontal(
-          left: innerR,
-          right: outerR,
-        ),
-      };
-    }
-    return switch (this) {
-      AppCardPosition.single => BorderRadius.all(outerR),
-      AppCardPosition.first => BorderRadius.vertical(
-        top: outerR,
-        bottom: innerR,
-      ),
-      AppCardPosition.middle => BorderRadius.all(innerR),
-      AppCardPosition.last => BorderRadius.vertical(
-        top: innerR,
-        bottom: outerR,
-      ),
-    };
-  }
-}
-
-class AppCardScope extends InheritedWidget {
-  final SettingsStyle style;
-  final AppCardPosition position;
-  final Axis direction;
-  final double outerRadius;
-  final double innerRadius;
-  final double pressedRadius;
-  final double selectedRadius;
-
-  const AppCardScope({
-    super.key,
-    required this.style,
-    required this.position,
-    this.direction = Axis.vertical,
-    this.outerRadius = 24.0,
-    this.innerRadius = 8.0,
-    this.pressedRadius = 16.0,
-    this.selectedRadius = 24.0,
-    required super.child,
-  });
-
-  static AppCardScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppCardScope>();
-
-  static BorderRadius radiusOf(
-    BuildContext context, {
-    bool pressed = false,
-    bool selected = false,
-  }) {
-    final scope = maybeOf(context);
-    if (scope?.style == SettingsStyle.classic) {
-      return BorderRadius.circular(10.0);
-    }
-    if (pressed) {
-      return BorderRadius.circular(scope?.pressedRadius ?? 16.0);
-    }
-    if (selected) {
-      return BorderRadius.circular(scope?.selectedRadius ?? 24.0);
-    }
-    return (scope?.position ?? AppCardPosition.single).radiusFor(
-      outer: scope?.outerRadius ?? 24.0,
-      inner: scope?.innerRadius ?? 8.0,
-      direction: scope?.direction ?? Axis.vertical,
-    );
-  }
-
-  @override
-  bool updateShouldNotify(AppCardScope oldWidget) =>
-      style != oldWidget.style ||
-      position != oldWidget.position ||
-      direction != oldWidget.direction ||
-      outerRadius != oldWidget.outerRadius ||
-      innerRadius != oldWidget.innerRadius ||
-      pressedRadius != oldWidget.pressedRadius ||
-      selectedRadius != oldWidget.selectedRadius;
-}
-
-class AppCardGroup extends ConsumerWidget {
-  final List<Widget> children;
-  final Axis direction;
-  final EdgeInsetsGeometry? padding;
-  final double gap;
-  final double outerRadius;
-  final double innerRadius;
-  final double pressedRadius;
-  final double selectedRadius;
-  final double dividerIndent;
-  final Color? dividerColor;
-  final double? maxWidth;
-  final Widget? header;
-  final Widget? footer;
-
+class AppCardGroup extends AppGroup {
   const AppCardGroup({
     super.key,
-    required this.children,
-    this.direction = Axis.vertical,
-    this.padding,
-    this.gap = 2.0,
-    this.outerRadius = 24.0,
-    this.innerRadius = 8.0,
-    this.pressedRadius = 16.0,
-    this.selectedRadius = 24.0,
-    this.dividerIndent = 64.0,
-    this.dividerColor,
-    this.maxWidth,
-    this.header,
-    this.footer,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (children.isEmpty) return const SizedBox.shrink();
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
-    final cs = Theme.of(context).colorScheme;
-    final effectiveDividerColor =
-        dividerColor ?? cs.outlineVariant.withValues(alpha: 0.35);
-
-    Widget content = Padding(
-      padding:
-          padding ??
-          (isClassic
-              ? const EdgeInsets.symmetric(horizontal: 10)
-              : const EdgeInsets.symmetric(horizontal: 12)),
-      child: direction == Axis.horizontal
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (header != null) ...[header!, const SizedBox(height: 8)],
-                Row(
-                  children: [
-                    for (var i = 0; i < children.length; i++) ...[
-                      if (i > 0) SizedBox(width: gap),
-                      Expanded(
-                        child: AppCardScope(
-                          style: style,
-                          position: AppCardPosition.at(i, children.length),
-                          direction: Axis.horizontal,
-                          outerRadius: outerRadius,
-                          innerRadius: innerRadius,
-                          pressedRadius: pressedRadius,
-                          selectedRadius: selectedRadius,
-                          child: children[i],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (footer != null) ...[const SizedBox(height: 8), footer!],
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (header != null) ...[header!, const SizedBox(height: 8)],
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0)
-                    isClassic
-                        ? Divider(
-                            height: 1,
-                            indent: dividerIndent,
-                            color: effectiveDividerColor,
-                          )
-                        : SizedBox(height: gap),
-                  AppCardScope(
-                    style: style,
-                    position: AppCardPosition.at(i, children.length),
-                    direction: Axis.vertical,
-                    outerRadius: outerRadius,
-                    innerRadius: innerRadius,
-                    pressedRadius: pressedRadius,
-                    selectedRadius: selectedRadius,
-                    child: children[i],
-                  ),
-                ],
-                if (footer != null) ...[const SizedBox(height: 8), footer!],
-              ],
-            ),
-    );
-
-    if (maxWidth != null) {
-      content = Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth!),
-          child: content,
-        ),
-      );
-    }
-
-    return content;
-  }
+    required super.children,
+    super.direction,
+    super.padding,
+    super.gap,
+    super.outerRadius,
+    super.innerRadius,
+    super.pressedRadius,
+    super.selectedRadius,
+    super.dividerIndent,
+    super.dividerColor,
+    super.maxWidth,
+    super.header,
+    super.footer,
+  }) : super.cards();
 }
 
 class AppCardSurface extends ConsumerStatefulWidget {
@@ -298,25 +94,25 @@ class _AppCardSurfaceState extends ConsumerState<AppCardSurface> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final scope = AppCardScope.maybeOf(context);
-    final style =
-        scope?.style ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final SettingsStyle style =
+        scope?.style ?? ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
     final interactive =
         widget.enabled && (widget.onTap != null || widget.onLongPress != null);
 
-    final radius = isClassic
-        ? (widget.borderRadius ?? BorderRadius.circular(10.0))
-        : (_pressed
-              ? (widget.pressedBorderRadius ??
-                    BorderRadius.circular(scope?.pressedRadius ?? 16.0))
-              : (widget.borderRadius ??
-                    (widget.selected
-                        ? BorderRadius.circular(scope?.selectedRadius ?? 24.0)
-                        : (scope?.position ?? AppCardPosition.single).radiusFor(
-                            outer: scope?.outerRadius ?? 24.0,
-                            inner: scope?.innerRadius ?? 8.0,
-                          ))));
+    final radius = switch ((isClassic, _pressed, widget.selected)) {
+      (true, _, _) => widget.borderRadius ?? BorderRadius.circular(10),
+      (_, true, _) =>
+        widget.pressedBorderRadius ??
+            BorderRadius.circular(scope?.pressedRadius ?? 16),
+      (_, _, true) =>
+        widget.borderRadius ??
+            BorderRadius.circular(scope?.selectedRadius ?? 24),
+      _ =>
+        widget.borderRadius ??
+            scope?.restingRadius ??
+            BorderRadius.circular(24),
+    };
 
     final base = widget.selected
         ? (widget.selectedColor ??

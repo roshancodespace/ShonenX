@@ -11,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_media_grid.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DiscoverResultsGrid extends ConsumerWidget {
   final AsyncValue<dynamic>? searchState;
@@ -44,9 +45,6 @@ class DiscoverResultsGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final hPad = isWideScreen ? 28.0 : 16.0;
-
     if (error != null) {
       return AppEmptyState(
         icon: Icons.error_outline_rounded,
@@ -88,13 +86,11 @@ class DiscoverResultsGrid extends ConsumerWidget {
             ? _DiscoverEditorialList(
                 items: items,
                 scrollController: scrollController,
-                horizontalPadding: hPad,
               )
             : AppMediaGrid(
                 itemCount: items.length,
                 isLoading: false,
                 isLoadingMore: false,
-                padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 136),
                 scrollController: scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
@@ -115,7 +111,7 @@ class DiscoverResultsGrid extends ConsumerWidget {
         Positioned(
           left: 0,
           right: 0,
-          bottom: MediaQuery.paddingOf(context).bottom + 96,
+          bottom: AppPageInsets.bottomOf(context),
           child: IgnorePointer(
             ignoring: !showBottomLoader,
             child: AnimatedSlide(
@@ -159,12 +155,10 @@ class DiscoverResultsGrid extends ConsumerWidget {
 class _DiscoverEditorialList extends StatelessWidget {
   final List<UnifiedMedia> items;
   final ScrollController scrollController;
-  final double horizontalPadding;
 
   const _DiscoverEditorialList({
     required this.items,
     required this.scrollController,
-    required this.horizontalPadding,
   });
 
   @override
@@ -179,12 +173,7 @@ class _DiscoverEditorialList extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
-      padding: EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        136,
-      ),
+      padding: AppPageInsets.scroll(context),
       children: [
         StaggeredFadeIn(
           index: 0,

@@ -42,6 +42,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_split_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DetailsScreen extends ConsumerStatefulWidget {
   final String tag;
@@ -187,7 +188,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     final isWideScreen = screenWidth >= 840;
     final posterWidth = isWideScreen ? 152.0 : 110.0;
     final expandedHeight = isWideScreen ? 410.0 : 396.0;
-    final hPad = isWideScreen ? 28.0 : 16.0;
+    const hPad = AppPageInsets.horizontal;
 
     final secondaryTitle =
         displayMedia.title.native ?? displayMedia.title.romaji;

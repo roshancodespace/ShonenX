@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 
 class AppCardGridItem {
@@ -151,66 +152,50 @@ class AppCardGrid extends ConsumerWidget {
     );
   }
 
-  BorderRadius _radiusForCell({
-    required bool isClassic,
-    required int rowIndex,
-    required int rowCount,
-    required int colIndex,
-    required int colCount,
-  }) => radiusForCell(
-    isClassic: isClassic,
-    rowIndex: rowIndex,
-    rowCount: rowCount,
-    colIndex: colIndex,
-    colCount: colCount,
-    outerRadius: outerRadius,
-    innerRadius: innerRadius,
-    classicRadius: classicRadius,
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nonEmptyRows = rows.where((r) => r.isNotEmpty).toList();
     if (nonEmptyRows.isEmpty) return const SizedBox.shrink();
 
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final style = ref.watch(settingsStyleProvider);
     final isClassic = style == SettingsStyle.classic;
     final cs = Theme.of(context).colorScheme;
     final effectiveGap = isClassic ? (gap < 6.0 ? 6.0 : gap) : gap;
 
-    Widget content = Column(
-      mainAxisSize: MainAxisSize.min,
+    final content = AppGroup(
+      direction: Axis.vertical,
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      gap: effectiveGap,
       children: [
-        for (var r = 0; r < nonEmptyRows.length; r++) ...[
-          if (r > 0) SizedBox(height: effectiveGap),
+        for (final (rowIndex, row) in nonEmptyRows.indexed)
           IntrinsicHeight(
-            child: Row(
+            child: AppGroup(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              gap: effectiveGap,
               children: [
-                for (var c = 0; c < nonEmptyRows[r].length; c++) ...[
-                  if (c > 0) SizedBox(width: effectiveGap),
+                for (final (columnIndex, item) in row.indexed)
                   Expanded(
-                    flex: nonEmptyRows[r][c].span.clamp(1, 12),
+                    flex: item.span.clamp(1, 12),
                     child: AppCardSurface(
-                      color: nonEmptyRows[r][c].color,
-                      padding:
-                          nonEmptyRows[r][c].padding ??
-                          const EdgeInsets.all(14),
-                      onTap: nonEmptyRows[r][c].onTap,
-                      onLongPress: nonEmptyRows[r][c].onLongPress,
-                      borderRadius: _radiusForCell(
+                      color: item.color,
+                      padding: item.padding ?? const EdgeInsets.all(14),
+                      onTap: item.onTap,
+                      onLongPress: item.onLongPress,
+                      borderRadius: radiusForCell(
                         isClassic: isClassic,
-                        rowIndex: r,
+                        rowIndex: rowIndex,
                         rowCount: nonEmptyRows.length,
-                        colIndex: c,
-                        colCount: nonEmptyRows[r].length,
+                        colIndex: columnIndex,
+                        colCount: row.length,
+                        outerRadius: outerRadius,
+                        innerRadius: innerRadius,
+                        classicRadius: classicRadius,
                       ),
                       pressedBorderRadius: BorderRadius.circular(
                         isClassic ? classicRadius : pressedRadius,
                       ),
                       border:
-                          nonEmptyRows[r][c].border ??
+                          item.border ??
                           (isClassic
                               ? Border.all(
                                   color: cs.outlineVariant.withValues(
@@ -218,20 +203,16 @@ class AppCardGrid extends ConsumerWidget {
                                   ),
                                 )
                               : null),
-                      child: nonEmptyRows[r][c].child,
+                      child: item.child,
                     ),
                   ),
-                ],
               ],
             ),
           ),
-        ],
       ],
     );
-
-    if (padding != null) {
-      content = Padding(padding: padding!, child: content);
-    }
-    return content;
+    return padding == null
+        ? content
+        : Padding(padding: padding!, child: content);
   }
 }

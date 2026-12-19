@@ -22,6 +22,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
   ref,
@@ -498,8 +499,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     }
 
     final showBack = canPop || _hasLocalChanges;
-    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final hPad = isWideScreen ? 28.0 : 16.0;
+
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -514,13 +514,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         body: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                hPad,
-                ShellFloatingInsets.of(context).top > 0
-                    ? ShellFloatingInsets.of(context).top + 10
-                    : 16,
-                hPad,
-                8,
+              padding: AppPageInsets.sides.copyWith(
+                top: ShellFloatingInsets.of(context).top + AppPageInsets.top,
+                bottom: 8,
               ),
               child: AppSearchBar(
                 controller: _searchController,
@@ -607,7 +603,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                       children: [
                         if ((searchState?.value?.items ?? const []).isNotEmpty)
                           Padding(
-                            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 6),
+                            padding: AppPageInsets.sides.copyWith(
+                              top: 2,
+                              bottom: 6,
+                            ),
                             child: Row(
                               children: [
                                 Expanded(

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shonenx/core/shell/app_shell.dart';
+import 'package:shonenx/core/shell/shell_floating_insets.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class AppScaffold extends ConsumerWidget {
   final String? title;
@@ -101,6 +102,7 @@ class AppScaffold extends ConsumerWidget {
                   (ModalRoute.of(context)?.canPop ?? false) && context.canPop();
               final bar = AppBar(
                 title: titleWidget ?? defaultTitle,
+                titleSpacing: AppPageInsets.horizontal,
                 bottom: barBottom,
                 centerTitle: centerTitle,
                 elevation: 0,

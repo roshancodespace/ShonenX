@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 
 enum AppActionGroupVariant { outlined, tonal, filled, surface }
 
@@ -82,9 +83,7 @@ class AppActionButtonGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final variant =
@@ -106,17 +105,17 @@ class AppActionButtonGroup extends ConsumerWidget {
     };
     final outline = borderColor ?? cs.outlineVariant;
     final hasOutline = variant == AppActionGroupVariant.outlined;
-    final row = _groupRow(
-      count: items.length,
-      expand: expandItems,
+    final row = AppGroup(
+      expandItems: expandItems,
+      gap: gap,
       separator: isClassic
           ? SizedBox(
               width: 1,
               height: height,
               child: ColoredBox(color: outline.withValues(alpha: 0.6)),
             )
-          : SizedBox(width: gap),
-      itemBuilder: (index) {
+          : null,
+      children: List.generate(items.length, (index) {
         final item = items[index];
         final isActive = item.effectiveSelected;
         final (bg, fg) = switch (item) {
@@ -144,8 +143,7 @@ class AppActionButtonGroup extends ConsumerWidget {
               item.backgroundColor ??
               (isClassic ? Colors.transparent : backgroundColor ?? bg),
           foreground: item.foregroundColor ?? foregroundColor ?? fg,
-          border:
-              !isClassic && hasOutline && !isActive && !item.isDestructive
+          border: !isClassic && hasOutline && !isActive && !item.isDestructive
               ? outline
               : null,
           padding:
@@ -177,7 +175,7 @@ class AppActionButtonGroup extends ConsumerWidget {
               : null,
           enableHaptics: enableHaptics,
         );
-      },
+      }),
     );
 
     if (!isClassic) return row;
@@ -239,35 +237,25 @@ class AppButtonGroup<T> extends ConsumerWidget {
   });
 
   void _handleSelection(T value, bool isSelected) {
-    if (onSelectionChanged == null) return;
-    if (multiSelectionEnabled) {
-      final next = Set<T>.from(selected);
-      if (isSelected) {
-        if (next.length > 1 || emptySelectionAllowed) {
-          next.remove(value);
-          onSelectionChanged!(next);
-        }
-      } else {
-        next.add(value);
-        onSelectionChanged!(next);
+    final onChange = onSelectionChanged;
+    if (onChange == null) return;
+    if (!multiSelectionEnabled) {
+      if (!isSelected || emptySelectionAllowed) {
+        onChange(isSelected ? <T>{} : {value});
       }
-    } else {
-      if (isSelected) {
-        if (emptySelectionAllowed) {
-          onSelectionChanged!(<T>{});
-        }
-      } else {
-        onSelectionChanged!({value});
-      }
+      return;
     }
+
+    if (isSelected && selected.length == 1 && !emptySelectionAllowed) return;
+    onChange(
+      isSelected ? ({...selected}..remove(value)) : {...selected, value},
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (segments.isEmpty) return const SizedBox.shrink();
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     if (isClassic) {
       final seg = SegmentedButton<T>(
@@ -289,11 +277,10 @@ class AppButtonGroup<T> extends ConsumerWidget {
 
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return _groupRow(
-      count: segments.length,
-      expand: expandSegments,
-      separator: SizedBox(width: gap),
-      itemBuilder: (index) {
+    return AppGroup(
+      expandItems: expandSegments,
+      gap: gap,
+      children: List.generate(segments.length, (index) {
         final segment = segments[index];
         final isSelected = selected.contains(segment.value);
         return _groupButton(
@@ -329,26 +316,9 @@ class AppButtonGroup<T> extends ConsumerWidget {
               : null,
           enableHaptics: enableHaptics,
         );
-      },
+      }),
     );
   }
-}
-
-Widget _groupRow({
-  required int count,
-  required bool expand,
-  required Widget separator,
-  required Widget Function(int index) itemBuilder,
-}) {
-  return Row(
-    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-    children: [
-      for (var index = 0; index < count; index++) ...[
-        if (index > 0) separator,
-        if (expand) Expanded(child: itemBuilder(index)) else itemBuilder(index),
-      ],
-    ],
-  );
 }
 
 Widget _groupButton({

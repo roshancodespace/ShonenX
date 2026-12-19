@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class HorizontalSection<T> extends StatelessWidget {
   final String? title;
@@ -112,8 +113,7 @@ class HorizontalSection<T> extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 clipBehavior: Clip.none,
                 scrollDirection: Axis.horizontal,
-                padding:
-                    listPadding ?? const EdgeInsets.symmetric(horizontal: 12),
+                padding: listPadding ?? AppPageInsets.sides,
                 itemCount: skeletonCount,
                 itemBuilder: (context, index) {
                   if (skeletonItemBuilder != null) {
@@ -157,8 +157,7 @@ class HorizontalSection<T> extends StatelessWidget {
                   physics: const BouncingScrollPhysics(),
                   clipBehavior: Clip.none,
                   scrollDirection: Axis.horizontal,
-                  padding:
-                      listPadding ?? const EdgeInsets.symmetric(horizontal: 12),
+                  padding: listPadding ?? AppPageInsets.sides,
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     return Builder(

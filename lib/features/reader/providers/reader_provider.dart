@@ -45,7 +45,10 @@ class ReaderState {
 
   UnifiedEpisode? get activeEpisode =>
       activeChapter?.episode ??
-      (mode is ReaderModeOnline ? (mode as ReaderModeOnline).episode : null);
+      switch (mode) {
+        ReaderModeOnline(:final episode) => episode,
+        ReaderModeOffline(:final episode) => episode,
+      };
 
   ReaderState copyWith({
     ReaderMode? mode,
@@ -76,9 +79,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
   @override
   ReaderState build() {
     final startPage = switch (arg) {
-      ReaderModeOnline(:final startPosition) =>
+      ReaderModeOnline(:final startPosition) ||
+      ReaderModeOffline(:final startPosition) =>
         startPosition == -1 ? 0 : (startPosition > 0 ? startPosition - 1 : 0),
-      ReaderModeOffline() => 0,
     };
 
     final buildRef = ref;
@@ -118,7 +121,14 @@ class ReaderNotifier extends Notifier<ReaderState> {
           );
           return;
         }
+        final startPage = mode.startPosition == -1
+            ? pageList.length - 1
+            : (mode.startPosition > 0 ? mode.startPosition - 1 : 0).clamp(
+                0,
+                pageList.length - 1,
+              );
         final seg = ChapterSegment(
+          episode: mode.episode,
           label: mode.chapterTitle ?? 'Offline',
           pages: pageList,
           isInitial: true,
@@ -128,8 +138,9 @@ class ReaderNotifier extends Notifier<ReaderState> {
           chapters: [seg],
           activeChapterIndex: 0,
           totalPages: pageList.length,
-          currentPage: 0,
+          currentPage: startPage,
         );
+        _saveHistory(startPage, pageList.length, episode: mode.episode);
         return;
       }
 
@@ -352,8 +363,25 @@ class ReaderNotifier extends Notifier<ReaderState> {
 
   void _saveHistory(int pageIndex, int total, {UnifiedEpisode? episode}) {
     final mode = arg;
-    if (mode is! ReaderModeOnline) return;
-    final ep = episode ?? mode.episode;
+    final UnifiedMedia? media;
+    final UnifiedEpisode? ep;
+    final String? sourceId;
+    final String? sourceName;
+
+    switch (mode) {
+      case ReaderModeOnline():
+        media = mode.media;
+        ep = episode ?? mode.episode;
+        sourceId = mode.sourceInfo.id;
+        sourceName = mode.sourceInfo.name;
+      case ReaderModeOffline():
+        media = mode.media;
+        ep = episode ?? mode.episode;
+        sourceId = mode.sourceId;
+        sourceName = null;
+    }
+
+    if (media == null || ep == null) return;
     if (total == 0) return;
     if (ref.read(securityPrefsProvider).incognitoMode) return;
     final savedPageNumber = pageIndex + 1;
@@ -361,19 +389,17 @@ class ReaderNotifier extends Notifier<ReaderState> {
     final entry = HistoryEntry()
       ..mediaType = MediaType.MANGA.id
       ..itemNumber = ep.number
-      ..mediaId = mode.media.id
-      ..mediaIdMal = mode.media.idMal
-      ..externalIds = mode.media.externalIds
-      ..mediaTitle = mode.media.title.getPreferedTitle
-      ..cover = mode.media.cover
-      ..banner = mode.media.banner
+      ..mediaId = media.id
+      ..mediaIdMal = media.idMal
+      ..externalIds = media.externalIds
+      ..mediaTitle = media.title.getPreferedTitle
+      ..cover = media.cover
+      ..banner = media.banner
       ..progress = savedPageNumber
       ..total = total
-      ..sourceId = mode.sourceInfo.id
-      ..sourceName = mode.sourceInfo.name
-      ..providerId = mode.media.providerId != mode.media.id
-          ? mode.media.providerId
-          : null
+      ..sourceId = sourceId
+      ..sourceName = sourceName
+      ..providerId = media.providerId != media.id ? media.providerId : null
       ..season = ep.season
       ..scanlator = ep.scanlator
       ..itemId = ep.id
@@ -383,7 +409,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
     ref
         .read(syncEngineProvider)
         .processReading(
-          media: mode.media,
+          media: media,
           chapterNumber: ep.number,
           positionPage: savedPageNumber,
           totalPages: total,

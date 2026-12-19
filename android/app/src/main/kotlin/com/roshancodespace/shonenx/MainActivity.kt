@@ -74,6 +74,11 @@ class MainActivity : FlutterFragmentActivity() {
         playerPip?.publishState()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) playerPip?.publishState()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         playerPip?.dispose()
         playerPip = null

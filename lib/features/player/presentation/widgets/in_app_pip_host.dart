@@ -1,17 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:draggable_panel/draggable_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Manages the global in-app Picture-in-Picture [DraggablePanel] state.
+/// Manages the global in-app Picture-in-Picture state.
 class InAppPipManager extends ChangeNotifier {
   InAppPipManager._();
 
   static final InAppPipManager instance = InAppPipManager._();
-
-  final DraggablePanelController panelController = DraggablePanelController(
-    initiallyHidden: true,
-  );
 
   Widget? _content;
   Widget? get content => _content;
@@ -33,44 +28,38 @@ class InAppPipManager extends ChangeNotifier {
     _insetsOwner = null;
   }
 
-  bool get isVisible =>
-      _content != null && panelController.phase != PanelPhase.hidden;
+  bool get isVisible => _content != null;
 
   void show(Widget child) {
     _content = child;
-    panelController.show();
     notifyListeners();
   }
 
   void hide() {
-    panelController.hide();
     _content = null;
     notifyListeners();
   }
 }
 
-/// Hosts the floating in-app PiP [DraggablePanel] above [child].
-class InAppPipHost extends StatelessWidget {
+/// Hosts the floating in-app player above [child].
+class InAppPipHost extends StatefulWidget {
   final Widget child;
 
   const InAppPipHost({super.key, required this.child});
 
-  static const _behavior = PanelBehavior(
-    draggable: true,
-    tapToExpand: false,
-    stashable: false,
-    collapsible: true,
-    collapseOnTapOutside: false,
-    stashOnTapOutside: false,
-    idleStashDelay: null,
-    snapPolicy: PanelSnapPolicy.edges,
-  );
+  @override
+  State<InAppPipHost> createState() => _InAppPipHostState();
+}
+
+class _InAppPipHostState extends State<InAppPipHost> {
+  Offset _placement = const Offset(1, 1);
+  bool _dragging = false;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: InAppPipManager.instance,
-      child: child,
+      child: widget.child,
       builder: (context, appChild) {
         final manager = InAppPipManager.instance;
         final media = MediaQuery.of(context);
@@ -105,32 +94,65 @@ class InAppPipHost extends StatelessWidget {
                           ),
                         ),
                       );
-                      return MediaQuery(
-                        data: media.copyWith(
-                          size: size,
-                          padding: EdgeInsets.zero,
-                          viewPadding: EdgeInsets.zero,
-                          viewInsets: EdgeInsets.zero,
-                        ),
-                        child: DraggablePanel(
-                          controller: manager.panelController,
-                          visible: width >= 120,
-                          behavior: _behavior,
-                          theme: DraggablePanelThemeData(
-                            collapsedSize: Size(width, width * 9 / 16),
-                            margin: const EdgeInsets.all(gap),
-                            surfaceColor: Colors.black,
-                            elevation: 4,
-                            draggingElevation: 8,
-                            collapsedShape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                      if (width < 120) return const SizedBox.shrink();
+                      final height = width * 9 / 16;
+                      final travel = Offset(
+                        size.width - width - gap * 2,
+                        size.height - height - gap * 2,
+                      );
+                      return Stack(
+                        children: [
+                          AnimatedPositioned(
+                            duration: _dragging
+                                ? Duration.zero
+                                : const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                            left: gap + travel.dx * _placement.dx,
+                            top: gap + travel.dy * _placement.dy,
+                            width: width,
+                            height: height,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: (_) =>
+                                  setState(() => _dragging = true),
+                              onPanUpdate: (details) {
+                                setState(() {
+                                  _placement = Offset(
+                                    travel.dx <= 0
+                                        ? _placement.dx
+                                        : (_placement.dx +
+                                                  details.delta.dx / travel.dx)
+                                              .clamp(0.0, 1.0)
+                                              .toDouble(),
+                                    travel.dy <= 0
+                                        ? _placement.dy
+                                        : (_placement.dy +
+                                                  details.delta.dy / travel.dy)
+                                              .clamp(0.0, 1.0)
+                                              .toDouble(),
+                                  );
+                                });
+                              },
+                              onPanEnd: (_) => _snapToEdge(),
+                              onPanCancel: _snapToEdge,
+                              child: Material(
+                                color: Colors.black,
+                                elevation: _dragging ? 8 : 4,
+                                borderRadius: BorderRadius.circular(16),
+                                clipBehavior: Clip.antiAlias,
+                                child: MediaQuery(
+                                  data: media.copyWith(
+                                    size: size,
+                                    padding: EdgeInsets.zero,
+                                    viewPadding: EdgeInsets.zero,
+                                    viewInsets: EdgeInsets.zero,
+                                  ),
+                                  child: manager.content!,
+                                ),
+                              ),
                             ),
-                            clipBehavior: Clip.antiAlias,
                           ),
-                          collapsedBuilder: (_, _) =>
-                              manager.content ?? const SizedBox.shrink(),
-                          expandedBuilder: (_, _) => const SizedBox.shrink(),
-                        ),
+                        ],
                       );
                     },
                   ),
@@ -140,6 +162,13 @@ class InAppPipHost extends StatelessWidget {
         );
       },
     );
+  }
+
+  void _snapToEdge() {
+    setState(() {
+      _dragging = false;
+      _placement = Offset(_placement.dx < 0.5 ? 0 : 1, _placement.dy);
+    });
   }
 }
 

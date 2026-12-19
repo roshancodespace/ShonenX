@@ -30,7 +30,7 @@ internal class PlayerPictureInPicture(
             activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
     private val screenReady: Boolean
-        get() = power.isInteractive && !keyguard.isKeyguardLocked
+        get() = power.isInteractive && (!keyguard.isKeyguardLocked || activity.hasWindowFocus())
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {

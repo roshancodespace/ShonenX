@@ -335,14 +335,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.3"
-  draggable_panel:
-    dependency: "direct main"
-    description:
-      name: draggable_panel
-      sha256: "41f19466ad5e88db5e9586fc432f56fb7ba13689c959a8d5059362f10ce074ef"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.0.0"
   dynamic_color:
     dependency: "direct main"
     description:

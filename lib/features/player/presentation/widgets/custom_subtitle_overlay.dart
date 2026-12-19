@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show Bidi;
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
@@ -32,7 +32,7 @@ class CustomSubtitleOverlay extends ConsumerWidget {
 
     return Positioned.fill(
       child: IgnorePointer(
-        child: _SubtitleView(
+        child: SubtitleCueView(
           engine: engine,
           cues: cues,
           prefs: prefs,
@@ -44,14 +44,15 @@ class CustomSubtitleOverlay extends ConsumerWidget {
   }
 }
 
-class _SubtitleView extends StatefulWidget {
+class SubtitleCueView extends StatefulWidget {
   final VideoEngine engine;
   final List<SubtitleCue> cues;
   final SubtitlePrefs prefs;
   final double scale;
   final BoxFit fit;
 
-  const _SubtitleView({
+  const SubtitleCueView({
+    super.key,
     required this.engine,
     required this.cues,
     required this.prefs,
@@ -60,10 +61,10 @@ class _SubtitleView extends StatefulWidget {
   });
 
   @override
-  State<_SubtitleView> createState() => _SubtitleViewState();
+  State<SubtitleCueView> createState() => _SubtitleViewState();
 }
 
-class _SubtitleViewState extends State<_SubtitleView> {
+class _SubtitleViewState extends State<SubtitleCueView> {
   late SubtitleTimeline _timeline;
   late List<SubtitleCue> _active;
 
@@ -76,7 +77,7 @@ class _SubtitleViewState extends State<_SubtitleView> {
   }
 
   @override
-  void didUpdateWidget(_SubtitleView oldWidget) {
+  void didUpdateWidget(SubtitleCueView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.engine != widget.engine) {
       oldWidget.engine.positionNotifier.removeListener(_positionChanged);
@@ -109,8 +110,9 @@ class _SubtitleViewState extends State<_SubtitleView> {
           prefs.fontSize,
         ) *
         widget.scale;
-    final fill = getSubtitleTextStyle(prefs, fontSize);
-    final stroke = getSubtitleStrokeStyle(prefs, fontSize);
+    final appStyle = Theme.of(context).textTheme.bodyMedium;
+    final fill = getSubtitleTextStyle(prefs, fontSize, appStyle: appStyle);
+    final stroke = getSubtitleStrokeStyle(prefs, fontSize, appStyle: appStyle);
     final directions = [
       for (final cue in _active)
         Bidi.startsWithRtl(cue.text) ? TextDirection.rtl : TextDirection.ltr,

@@ -35,6 +35,7 @@ abstract class VideoEngine {
   Widget buildVideoView({
     BoxFit fit = BoxFit.contain,
     FilterQuality filterQuality = FilterQuality.low,
+    bool inAppPip = false,
   });
 
   // --- Picture-in-Picture ---

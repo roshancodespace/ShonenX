@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -388,7 +389,31 @@ const kSubtitleFonts = [
   'Inter',
 ];
 
-TextStyle getSubtitleTextStyle(SubtitlePrefs prefs, double responsiveFontSize) {
+TextStyle _applySubtitleFont(
+  TextStyle style,
+  SubtitlePrefs prefs,
+  TextStyle? appStyle,
+) {
+  final fallback = style.copyWith(
+    fontFamily: appStyle?.fontFamily,
+    fontFamilyFallback: appStyle?.fontFamilyFallback,
+  );
+  if (prefs.fontFamily == 'Default') return fallback;
+  try {
+    return GoogleFonts.getFont(
+      prefs.fontFamily,
+      textStyle: style,
+    ).copyWith(fontFamilyFallback: appStyle?.fontFamilyFallback);
+  } catch (_) {
+    return fallback;
+  }
+}
+
+TextStyle getSubtitleTextStyle(
+  SubtitlePrefs prefs,
+  double responsiveFontSize, {
+  TextStyle? appStyle,
+}) {
   final baseStyle = TextStyle(
     fontSize: responsiveFontSize,
     color: prefs.color,
@@ -406,24 +431,14 @@ TextStyle getSubtitleTextStyle(SubtitlePrefs prefs, double responsiveFontSize) {
         : getSubtitleShadows(prefs),
   );
 
-  if (prefs.fontFamily == 'Default') {
-    return baseStyle;
-  }
-  try {
-    final googleStyle = GoogleFonts.getFont(prefs.fontFamily);
-    return baseStyle.copyWith(
-      fontFamily: googleStyle.fontFamily,
-      fontFamilyFallback: googleStyle.fontFamilyFallback,
-    );
-  } catch (_) {
-    return baseStyle;
-  }
+  return _applySubtitleFont(baseStyle, prefs, appStyle);
 }
 
 TextStyle? getSubtitleStrokeStyle(
   SubtitlePrefs prefs,
-  double responsiveFontSize,
-) {
+  double responsiveFontSize, {
+  TextStyle? appStyle,
+}) {
   if (prefs.outlineColor == 0x00000000 || prefs.outlineSize <= 0) return null;
 
   final baseStyle = TextStyle(
@@ -446,24 +461,14 @@ TextStyle? getSubtitleStrokeStyle(
       ..color = prefs.outline,
   );
 
-  if (prefs.fontFamily == 'Default') {
-    return baseStyle;
-  }
-  try {
-    final googleStyle = GoogleFonts.getFont(prefs.fontFamily);
-    return baseStyle.copyWith(
-      fontFamily: googleStyle.fontFamily,
-      fontFamilyFallback: googleStyle.fontFamilyFallback,
-    );
-  } catch (_) {
-    return baseStyle;
-  }
+  return _applySubtitleFont(baseStyle, prefs, appStyle);
 }
 
 TextStyle getSubtitleStrokeStyleInShadowForm(
   SubtitlePrefs prefs,
-  double responsiveFontSize,
-) {
+  double responsiveFontSize, {
+  TextStyle? appStyle,
+}) {
   final dropShadows = getSubtitleShadows(prefs) ?? [];
   final strokeShadows = getSubtitleStrokeShadows(prefs) ?? [];
   final combinedShadows = <Shadow>[...dropShadows, ...strokeShadows];
@@ -484,16 +489,5 @@ TextStyle getSubtitleStrokeStyleInShadowForm(
     backgroundColor: Color(prefs.backgroundColor),
   );
 
-  if (prefs.fontFamily == 'Default') {
-    return baseStyle;
-  }
-  try {
-    final googleStyle = GoogleFonts.getFont(prefs.fontFamily);
-    return baseStyle.copyWith(
-      fontFamily: googleStyle.fontFamily,
-      fontFamilyFallback: googleStyle.fontFamilyFallback,
-    );
-  } catch (_) {
-    return baseStyle;
-  }
+  return _applySubtitleFont(baseStyle, prefs, appStyle);
 }

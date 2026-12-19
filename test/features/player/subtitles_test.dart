@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
@@ -23,6 +23,25 @@ const _vtt =
     'Dialogue';
 
 void main() {
+  test('default subtitle fill and outline use the app font and fallbacks', () {
+    const appStyle = TextStyle(
+      fontFamily: 'AppFont',
+      fontFamilyFallback: ['FallbackFont'],
+    );
+    const prefs = SubtitlePrefs();
+    final styles = [
+      getSubtitleTextStyle(prefs, 24, appStyle: appStyle),
+      getSubtitleStrokeStyle(prefs, 24, appStyle: appStyle)!,
+      getSubtitleStrokeStyleInShadowForm(prefs, 24, appStyle: appStyle),
+    ];
+    for (final style in styles) {
+      expect(style.fontFamily, 'AppFont');
+      expect(style.fontFamilyFallback, ['FallbackFont']);
+      expect(style.fontSize, 24);
+      expect(style.fontWeight, FontWeight.w700);
+    }
+  });
+
   test('WebVTT keeps timing, spacing, markup, and cue box settings', () {
     final cues = SubtitleParser.parseString(_vtt);
     expect(cues, hasLength(2));

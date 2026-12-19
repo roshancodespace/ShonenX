@@ -225,8 +225,13 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
 
   Widget _buildPreviewText(SubtitlePrefs prefs, double responsiveFontSize) {
     final fontSize = responsiveFontSize.clamp(10.0, 100.0);
-    final strokeStyle = getSubtitleStrokeStyle(prefs, fontSize);
-    final textStyle = getSubtitleTextStyle(prefs, fontSize);
+    final appStyle = Theme.of(context).textTheme.bodyMedium;
+    final strokeStyle = getSubtitleStrokeStyle(
+      prefs,
+      fontSize,
+      appStyle: appStyle,
+    );
+    final textStyle = getSubtitleTextStyle(prefs, fontSize, appStyle: appStyle);
 
     return Column(
       mainAxisSize: MainAxisSize.min,

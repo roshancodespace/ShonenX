@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_file/open_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
@@ -19,6 +21,16 @@ double _parseEpisodeNumber(String name, int fallback) {
   return double.tryParse(match?.group(1) ?? '') ?? fallback.toDouble();
 }
 
+Future<Map<String, dynamic>?> _readFolderMetadata(String itemPath) async {
+  final file = File(p.join(p.dirname(itemPath), '.metadata.json'));
+  if (!await file.exists()) return null;
+  try {
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is Map<String, dynamic>) return decoded;
+  } catch (_) {}
+  return null;
+}
+
 Future<void> openOfflineFile(
   BuildContext context,
   WidgetRef ref,
@@ -26,23 +38,81 @@ Future<void> openOfflineFile(
   List<OfflineFile>? siblings,
   String? folderTitle,
 }) async {
-  if (item.mediaType == OfflineMediaType.manga) {
-    context.pushReader(
-      ReaderModeOffline(
-        filePath: item.entity.path,
-        title: folderTitle ?? item.parentTitle ?? item.displayTitle,
-        chapterTitle: item.displayTitle,
-      ),
-    );
-    return;
-  }
-
   final tasks = await ref
       .read(downloadRepositoryProvider)
       .getCompletedTasks();
   if (!context.mounted) return;
-  final taskByPath = {for (final t in tasks) t.savePath: t};
-  final matchedTask = taskByPath[item.entity.path];
+  final taskByPath = {
+    for (final t in tasks)
+      if (t.savePath.isNotEmpty) p.normalize(p.absolute(t.savePath)): t,
+  };
+  final normalizedPath = p.normalize(p.absolute(item.entity.path));
+  final matchedTask = taskByPath[normalizedPath];
+
+  if (item.mediaType == OfflineMediaType.manga) {
+    final metadata = await _readFolderMetadata(item.entity.path);
+    if (!context.mounted) return;
+
+    final metaTitle = metadata?['title'] as String?;
+    final metaCover = metadata?['cover'] as String?;
+    final metaBanner = metadata?['banner'] as String?;
+    final metaIds = metadata?['ids'] is Map
+        ? Map<String, dynamic>.from(metadata!['ids'] as Map)
+        : null;
+    final metaMediaId = metaIds?['id']?.toString() ??
+        (metaIds != null && metaIds.isNotEmpty
+            ? metaIds.values.first?.toString()
+            : null);
+
+    final title = matchedTask?.mediaTitle.isNotEmpty == true
+        ? matchedTask!.mediaTitle
+        : (metaTitle?.isNotEmpty == true
+              ? metaTitle!
+              : (folderTitle ?? item.parentTitle ?? item.displayTitle));
+    final chapterTitle = matchedTask?.chapterTitle.isNotEmpty == true
+        ? matchedTask!.chapterTitle
+        : item.displayTitle;
+    final epNum =
+        matchedTask?.episodeNumber ??
+        item.episodeNumber ??
+        _parseEpisodeNumber(item.name, 1);
+    final sourceId = matchedTask?.sourceId.isNotEmpty == true
+        ? matchedTask!.sourceId
+        : null;
+    final resolvedMediaId = matchedTask?.mediaId.isNotEmpty == true
+        ? matchedTask!.mediaId
+        : (metaMediaId?.isNotEmpty == true ? metaMediaId! : null);
+    final media = resolvedMediaId != null
+        ? UnifiedMedia(
+            id: resolvedMediaId,
+            type: item.folderType ?? item.mediaType.defaultType,
+            title: MediaTitle(english: title),
+            cover: metaCover,
+            banner: metaBanner,
+            sourceId: sourceId,
+          )
+        : null;
+    final episode = media != null
+        ? UnifiedEpisode(
+            id: item.entity.path,
+            number: epNum,
+            season: item.season,
+            title: chapterTitle,
+          )
+        : null;
+
+    context.pushReader(
+      ReaderModeOffline(
+        filePath: item.entity.path,
+        title: title,
+        chapterTitle: chapterTitle,
+        media: media,
+        episode: episode,
+        sourceId: sourceId,
+      ),
+    );
+    return;
+  }
 
   final files = siblings ?? [item];
   final episodes = <UnifiedEpisode>[];

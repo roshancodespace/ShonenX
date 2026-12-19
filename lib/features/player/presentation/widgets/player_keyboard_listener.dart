@@ -100,6 +100,7 @@ class _PlayerKeyboardListenerState
       widget.onUserInteraction();
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.keyF ||
+        key == LogicalKeyboardKey.f11 ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       if (event is KeyDownEvent) {

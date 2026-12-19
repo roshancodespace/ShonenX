@@ -196,11 +196,13 @@ class ShonenXApp extends ConsumerWidget {
             GlobalUI.uiScaleFactor = themePrefs.uiScaleFactor;
             GlobalUI.uiRoundness = themePrefs.uiRoundness;
 
-            final textScaledChild = MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(themePrefs.fontScaleFactor),
+            final textScaledChild = Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(themePrefs.fontScaleFactor),
+                ),
+                child: child,
               ),
-              child: child,
             );
 
             return RemoteConfigListener(

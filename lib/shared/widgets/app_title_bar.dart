@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shonenx/core/utils/desktop_fullscreen_controller.dart';
+import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
 bool _detectTilingWm() {
   if (!Platform.isLinux) return false;
@@ -47,30 +51,96 @@ final showCustomTitleBarProvider = Provider.autoDispose<bool>((ref) {
       !_detectTilingWm();
 });
 
-final desktopFullScreenNotifier = ValueNotifier<bool>(false);
-
 const _barHeight = 36.0;
 const _buttonWidth = 46.0;
 const _macTrafficLightsWidth = 72.0;
 
-class AppWindowFrame extends ConsumerWidget {
+class AppWindowFrame extends ConsumerStatefulWidget {
   final Widget child;
 
   const AppWindowFrame({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(showCustomTitleBarProvider)) return child;
+  ConsumerState<AppWindowFrame> createState() => _AppWindowFrameState();
+}
 
-    final framed = Column(
-      children: [
-        const AppTitleBar(),
-        Expanded(child: child),
-      ],
+class _AppWindowFrameState extends ConsumerState<AppWindowFrame> {
+  @override
+  void initState() {
+    super.initState();
+    if (isDesktopWindow) {
+      desktopFullscreenController.addListener(_onFullscreenChanged);
+      desktopFullscreenController.attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (isDesktopWindow) {
+      desktopFullscreenController.removeListener(_onFullscreenChanged);
+      desktopFullscreenController.detach();
+    }
+    super.dispose();
+  }
+
+  void _onFullscreenChanged() {
+    if (mounted && !desktopFullscreenController.value) {
+      ref.read(uiPrefsProvider.notifier).clearImmersiveModeOnWindowExit();
+    }
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.f11) {
+      unawaited(desktopFullscreenController.toggle());
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        desktopFullscreenController.value) {
+      unawaited(desktopFullscreenController.setFullscreen(false));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content = widget.child;
+    if (ref.watch(showCustomTitleBarProvider)) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppTitleBar(),
+          Expanded(child: WindowContentViewport(child: content)),
+        ],
+      );
+      if (Platform.isLinux) {
+        content = DragToResizeArea(child: content);
+      }
+    }
+    if (!isDesktopWindow) return content;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKeyEvent,
+      child: content,
     );
+  }
+}
 
-    if (!Platform.isLinux) return framed;
-    return DragToResizeArea(child: framed);
+/// Exposes the content area rather than the full native window size.
+class WindowContentViewport extends StatelessWidget {
+  const WindowContentViewport({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(size: constraints.biggest),
+        child: child,
+      ),
+    );
   }
 }
 
@@ -83,101 +153,50 @@ class AppTitleBar extends StatefulWidget {
 
 class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
   bool _isMaximized = false;
-  bool _isFullScreen = false;
-  bool _isSyncingFullScreen = false;
 
   @override
   void initState() {
     super.initState();
-    windowManager.addListener(this);
-    desktopFullScreenNotifier.addListener(_onFullScreenNotifierChanged);
-    _syncState();
+    if (isDesktopWindow) {
+      windowManager.addListener(this);
+      unawaited(_syncMaximized());
+    }
   }
 
   @override
   void dispose() {
-    desktopFullScreenNotifier.removeListener(_onFullScreenNotifierChanged);
-    windowManager.removeListener(this);
+    if (isDesktopWindow) windowManager.removeListener(this);
     super.dispose();
   }
 
-  void _onFullScreenNotifierChanged() {
-    _setFullScreen(desktopFullScreenNotifier.value);
-  }
-
-  Future<void> _syncState() async {
-    final (maximized, fullScreen) = await (
-      windowManager.isMaximized(),
-      windowManager.isFullScreen(),
-    ).wait;
-    if (!mounted) return;
-    desktopFullScreenNotifier.value = fullScreen;
-    setState(() {
-      _isMaximized = maximized;
-      _isFullScreen = fullScreen;
-    });
-  }
-
-  Future<void> _syncFullScreen() async {
-    if (_isSyncingFullScreen) return;
-    _isSyncingFullScreen = true;
+  Future<void> _syncMaximized() async {
     try {
-      final fullScreen = await windowManager.isFullScreen();
-      if (!mounted) return;
-      _setFullScreen(fullScreen);
-    } finally {
-      _isSyncingFullScreen = false;
-    }
-  }
-
-  void _setMaximized(bool value) {
-    if (mounted && _isMaximized != value) {
-      setState(() => _isMaximized = value);
-    }
-  }
-
-  void _setFullScreen(bool value) {
-    if (desktopFullScreenNotifier.value != value) {
-      desktopFullScreenNotifier.value = value;
-    }
-    if (mounted && _isFullScreen != value) {
-      setState(() => _isFullScreen = value);
-    }
+      final maximized = await windowManager.isMaximized();
+      if (mounted) setState(() => _isMaximized = maximized);
+    } catch (_) {}
   }
 
   @override
   void onWindowMaximize() {
-    _setMaximized(true);
-    _syncFullScreen();
+    if (mounted) setState(() => _isMaximized = true);
   }
 
   @override
   void onWindowUnmaximize() {
-    _setMaximized(false);
-    _syncFullScreen();
+    if (mounted) setState(() => _isMaximized = false);
   }
 
   @override
-  void onWindowRestore() => _syncFullScreen();
+  void onWindowRestore() => unawaited(_syncMaximized());
 
   @override
-  void onWindowResize() {
-    if (_isFullScreen) _syncFullScreen();
-  }
-
-  @override
-  void onWindowEnterFullScreen() => _setFullScreen(true);
-
-  @override
-  void onWindowLeaveFullScreen() => _setFullScreen(false);
+  void onWindowLeaveFullScreen() => unawaited(_syncMaximized());
 
   Future<void> _toggleMaximize() =>
       _isMaximized ? windowManager.unmaximize() : windowManager.maximize();
 
   @override
   Widget build(BuildContext context) {
-    if (_isFullScreen) return const SizedBox.shrink();
-
     final isMac = Platform.isMacOS;
     final colors = Theme.of(context).colorScheme;
 
@@ -189,7 +208,7 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
       ),
     );
 
-    return Material(
+    final bar = Material(
       type: MaterialType.transparency,
       child: SizedBox(
         height: _barHeight,
@@ -234,6 +253,12 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
           ],
         ),
       ),
+    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: desktopFullscreenController,
+      builder: (context, fullscreen, child) =>
+          fullscreen ? const SizedBox.shrink() : child!,
+      child: bar,
     );
   }
 }

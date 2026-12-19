@@ -312,6 +312,12 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
     applyAppImmersiveMode(enabled);
   }
 
+  void clearImmersiveModeOnWindowExit() {
+    if (!state.immersiveMode) return;
+    state = state.copyWith(immersiveMode: false);
+    _saveDb();
+  }
+
   void setSheetPhysics(bool value) {
     if (state.sheetPhysics == value) return;
     state = state.copyWith(sheetPhysics: value);

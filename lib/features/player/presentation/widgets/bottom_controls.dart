@@ -311,7 +311,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           icon: widget.isFullScreen
               ? Icons.fullscreen_exit_rounded
               : Icons.fullscreen_rounded,
-          tooltip: 'Fullscreen',
+          tooltip: widget.isFullScreen ? 'Exit fullscreen' : 'Fullscreen',
           onTap: widget.onToggleFullScreen,
         ),
     ];

@@ -1,7 +1,7 @@
 import 'package:shonenx/core/utils/immersive_mode.dart';
+import 'package:shonenx/core/utils/desktop_fullscreen_controller.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_list_panel.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
@@ -50,6 +49,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Timer? _lockedIconTimer;
 
   bool _isFullScreen = false;
+  bool _ownsDesktopFullscreen = false;
+  bool _togglingFullscreen = false;
   bool _appImmersive = false;
   bool _isEpisodePanelOpen = false;
   Offset? _lastHoverPosition;
@@ -67,6 +68,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     super.initState();
     _controller = ref.read(playerControllerProvider.notifier);
     _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
+    ref.listenManual(
+      uiPrefsProvider.select((prefs) => prefs.immersiveMode),
+      (_, immersive) => _appImmersive = immersive,
+    );
     _initSystemUI();
     _initDesktopWindowState();
 
@@ -84,18 +89,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   void _initSystemUI() {
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.immersiveSticky,
-      overlays: [],
-    );
+    if (!isDesktopWindow) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.immersiveSticky,
+        overlays: [],
+      );
+    }
     unawaited(PlayerOrientation.setLandscape());
   }
 
   void _initDesktopWindowState() {
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      windowManager.isFullScreen().then((isFull) {
-        if (mounted) setState(() => _isFullScreen = isFull);
-      });
+    if (!isDesktopWindow) return;
+    _isFullScreen = desktopFullscreenController.value;
+    desktopFullscreenController.addListener(_onDesktopFullscreenChanged);
+    unawaited(desktopFullscreenController.refresh());
+  }
+
+  void _onDesktopFullscreenChanged() {
+    final fullscreen = desktopFullscreenController.value;
+    if (!fullscreen) _ownsDesktopFullscreen = false;
+    if (mounted && _isFullScreen != fullscreen) {
+      setState(() => _isFullScreen = fullscreen);
     }
   }
 
@@ -119,6 +133,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _controlsVisible.dispose();
     _tapSequenceActive.dispose();
     _lockedIconTimer?.cancel();
+    if (isDesktopWindow) {
+      desktopFullscreenController.removeListener(_onDesktopFullscreenChanged);
+    }
     _disposeSystemUI();
 
     try {
@@ -136,7 +153,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   void _disposeSystemUI() {
     unawaited(PlayerOrientation.reset());
-    applyAppImmersiveMode(_appImmersive);
+    if (isDesktopWindow) {
+      if (_ownsDesktopFullscreen && !_appImmersive) {
+        unawaited(desktopFullscreenController.setFullscreen(false));
+      }
+    } else {
+      unawaited(applyAppImmersiveMode(_appImmersive));
+    }
   }
 
   void _startLockedIconTimer() {
@@ -209,15 +232,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   Future<void> _toggleFullScreen() async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) return;
-
-    final isFull = await windowManager.isFullScreen();
-    if (isFull) {
-      await windowManager.setFullScreen(false);
-      if (mounted) setState(() => _isFullScreen = false);
-    } else {
-      await windowManager.setFullScreen(true);
-      if (mounted) setState(() => _isFullScreen = true);
+    if (!isDesktopWindow || _togglingFullscreen) return;
+    _togglingFullscreen = true;
+    final entering = !desktopFullscreenController.value;
+    if (entering) _ownsDesktopFullscreen = true;
+    try {
+      await desktopFullscreenController.toggle();
+    } finally {
+      _togglingFullscreen = false;
+      if (!desktopFullscreenController.value) _ownsDesktopFullscreen = false;
     }
   }
 
@@ -513,7 +536,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           onExit: () {
             if (_isEpisodePanelOpen) {
               Navigator.of(context).pop();
-            } else if (_isFullScreen) {
+            } else if (isDesktopWindow && desktopFullscreenController.value) {
               _toggleFullScreen();
             } else {
               _handlePop(false, controller);
@@ -529,6 +552,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               child: child,
             ),
             child: Stack(
+              fit: StackFit.expand,
               children: [
                 _buildVideoLayer(engine, playerState),
                 if (playerState.activeSubtitle != null)
@@ -548,6 +572,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       visible: !isInSystemPip,
                       maintainState: true,
                       child: Stack(
+                        fit: StackFit.expand,
                         children: [
                           Positioned.fill(
                             child: PlayerGestureOverlay(

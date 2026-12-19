@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shonenx/core/utils/immersive_mode.dart';
+import 'package:shonenx/core/utils/desktop_fullscreen_controller.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -126,6 +127,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _enableImmersiveMode() {
+    if (isDesktopWindow) return;
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.immersiveSticky,
       overlays: [],
@@ -133,6 +135,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _disableImmersiveMode() {
+    if (isDesktopWindow) return;
     applyAppImmersiveMode(_appImmersive);
   }
 
@@ -212,6 +215,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final prefs = ref.read(readerPrefsProvider);
     final state = ref.read(readerProvider(widget.mode));
     final key = event.logicalKey;
+    if (isDesktopWindow &&
+        (key == LogicalKeyboardKey.f11 ||
+            (key == LogicalKeyboardKey.escape &&
+                desktopFullscreenController.value))) {
+      return false;
+    }
 
     if (prefs.direction == ReaderDirection.webtoon) {
       final vh = MediaQuery.sizeOf(context).height;

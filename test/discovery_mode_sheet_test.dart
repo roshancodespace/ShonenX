@@ -97,7 +97,86 @@ void main() {
     expect(find.byType(DiscoveryModeSheet), findsNothing);
   });
 
-  testWidgets('Multi-language package groups expand and toggle variants cleanly', (
+  testWidgets('CloudStream providers in one archive remain selectable', (
+    tester,
+  ) async {
+    const sources = [
+      SourceInfo(
+        id: 'vega',
+        name: 'VegaMovies',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        lang: 'hi',
+        pkgName: 'VegaMovies',
+        engineId: 'cloudstream',
+      ),
+      SourceInfo(
+        id: 'rog',
+        name: 'Rogmovies',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        lang: 'hi',
+        pkgName: 'VegaMovies',
+        engineId: 'cloudstream',
+      ),
+      SourceInfo(
+        id: 'goku',
+        name: 'GokuHD',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        lang: 'hi',
+        pkgName: 'VegaMovies',
+        engineId: 'cloudstream',
+      ),
+    ];
+    SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        availableAnimeSourcesProvider.overrideWith((ref) async => []),
+        availableMangaSourcesProvider.overrideWith((ref) async => []),
+        availableNovelSourcesProvider.overrideWith((ref) async => []),
+        availableVideoSourcesProvider.overrideWith((ref) async => sources),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => DiscoveryModeSheet.show(context),
+                child: const Text('Open discovery mode'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open discovery mode'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Video sources'));
+    await tester.pumpAndSettle();
+
+    for (final source in sources) {
+      expect(find.text(source.name), findsOneWidget);
+    }
+    expect(find.text('CloudStream • 3 languages'), findsNothing);
+    expect(find.text('CloudStream • HI'), findsNWidgets(3));
+
+    await tester.ensureVisible(find.text('Rogmovies'));
+    await tester.tap(find.text('Rogmovies'));
+    await tester.pumpAndSettle();
+
+    expect(preferences.getStringList('discovery_active_sources'), ['rog']);
+  });
+
+  testWidgets('Multi-language provider groups expand and toggle variants cleanly', (
     tester,
   ) async {
     const pkgAll = SourceInfo(

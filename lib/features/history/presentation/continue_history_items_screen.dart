@@ -19,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
@@ -96,7 +97,7 @@ class _ContinueHistoryItemsScreenState
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final horizontalPad = isWideScreen ? 28.0 : 16.0;
+    const horizontalPad = AppPageInsets.horizontal;
     final threshold = ref.watch(
       trackingPrefsProvider.select((p) => p.syncThreshold),
     );

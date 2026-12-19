@@ -34,6 +34,7 @@ import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'profile_panel.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 part 'local_profile_editor.dart';
 part 'profile_overview.dart';
@@ -161,7 +162,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(width: 12),
       ],
       body: Padding(
-        padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
+        padding: AppPageInsets.sides,
         child: Builder(
           builder: (_) {
             if (!canAccess) {

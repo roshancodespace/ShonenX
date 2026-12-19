@@ -112,9 +112,7 @@ class _AppExpandableState extends ConsumerState<AppExpandable> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cardScope = AppCardScope.maybeOf(context);
-    final style =
-        cardScope?.style ??
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final style = cardScope?.style ?? ref.watch(settingsStyleProvider);
     final isClassic = style == SettingsStyle.classic;
     final isExpanded = _isExpanded;
 

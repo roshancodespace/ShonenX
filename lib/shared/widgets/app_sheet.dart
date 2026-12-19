@@ -368,9 +368,7 @@ class AppSheet extends ConsumerWidget {
         (enableTilt ??
                 ref.watch(uiPrefsProvider.select((p) => p.sheetPhysics))) ==
             true;
-    final isExpressive =
-        ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
-        SettingsStyle.expressive;
+    final isExpressive = ref.watch(settingsStyleProvider).isExpressive;
 
     final effectiveFloating =
         isFloating ||

@@ -141,8 +141,8 @@ class ProgressTracker {
       ..thumbnailUrl = _cachedThumbnail
       ..progress = position.inMilliseconds
       ..total = duration.inMilliseconds
-      ..sourceId = sourceInfo?.id
-      ..sourceName = sourceInfo?.name
+      ..sourceId = sourceInfo?.id ?? media.sourceId
+      ..sourceName = sourceInfo?.name ?? media.sourceName
       ..providerId = media.providerId != media.id ? media.providerId : null
       ..season = activeEpisode.season
       ..scanlator = activeEpisode.scanlator

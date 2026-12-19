@@ -86,7 +86,7 @@ class AppSlider extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final uiStyle = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final uiStyle = ref.watch(settingsStyleProvider);
     final useExpressive = switch (style) {
       AppSliderStyle.adaptive => uiStyle == SettingsStyle.expressive,
       AppSliderStyle.expressive => true,

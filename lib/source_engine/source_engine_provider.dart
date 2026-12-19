@@ -80,20 +80,7 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
   final session = service.framework.openSession(ext);
   ref.onDispose(() => unawaited(session.dispose()));
   return AnimeSourceAdapter(
-    sourceInfo: SourceInfo(
-      id: ext.id,
-      name: ext.name,
-      type: SourceType.extension,
-      lang: ext.lang,
-      isNsfw: ext.isNsfw,
-      mediaType: MediaType.ANIME,
-      iconUrl: ext.iconUrl,
-      baseUrl: ext.baseUrl,
-      pkgName:
-          ext.metadata['pkgName']?.toString() ??
-          ext.metadata['jarName']?.toString(),
-      engineId: ext.engineId,
-    ),
+    sourceInfo: SourceInfo.fromExtension(ext, MediaType.ANIME),
     source: ext,
     session: session,
   );
@@ -134,21 +121,9 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
   final session = service.framework.openSession(ext);
   ref.onDispose(() => unawaited(session.dispose()));
   return MangaSourceAdapter(
-    sourceInfo: SourceInfo(
-      id: ext.id,
-      name: ext.name,
-      type: SourceType.extension,
-      lang: ext.lang,
-      isNsfw: ext.isNsfw,
-      mediaType: ext.mediaType == fw.MediaType.novel
-          ? MediaType.NOVEL
-          : MediaType.MANGA,
-      iconUrl: ext.iconUrl,
-      baseUrl: ext.baseUrl,
-      pkgName:
-          ext.metadata['pkgName']?.toString() ??
-          ext.metadata['jarName']?.toString(),
-      engineId: ext.engineId,
+    sourceInfo: SourceInfo.fromExtension(
+      ext,
+      ext.mediaType == fw.MediaType.novel ? MediaType.NOVEL : MediaType.MANGA,
     ),
     source: ext,
     session: session,

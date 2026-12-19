@@ -43,6 +43,8 @@ class UiPrefState {
     this.immersiveMode = false,
   });
 
+  bool get isExpressive => settingsStyle.isExpressive;
+
   bool isWideCardMode(String key) => cardStyleWideModes[key] ?? false;
 
   bool isMediaCardWide(String styleName) => isWideCardMode('media_$styleName');
@@ -294,7 +296,12 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
     _saveDb();
   }
 
+  void setExpressiveStyle(bool enabled) => updateSettingsStyle(
+    enabled ? SettingsStyle.expressive : SettingsStyle.classic,
+  );
+
   void updateSettingsStyle(SettingsStyle style) {
+    if (state.settingsStyle == style) return;
     state = state.copyWith(settingsStyle: style);
     _saveDb();
   }
@@ -322,6 +329,11 @@ class UiPrefsNotifier extends Notifier<UiPrefState> {
   void _saveDb() => _writer.schedule(jsonEncode(state.toJson()));
 }
 
-final uiPrefsProvider = NotifierProvider.autoDispose<UiPrefsNotifier, UiPrefState>(
-  UiPrefsNotifier.new,
+final uiPrefsProvider =
+    NotifierProvider.autoDispose<UiPrefsNotifier, UiPrefState>(
+      UiPrefsNotifier.new,
+    );
+
+final settingsStyleProvider = Provider.autoDispose<SettingsStyle>(
+  (ref) => ref.watch(uiPrefsProvider.select((prefs) => prefs.settingsStyle)),
 );

@@ -113,9 +113,7 @@ class _AppButtonState extends ConsumerState<AppButton> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
     final enabled = widget.onPressed != null && !widget.isLoading;
 
     final (

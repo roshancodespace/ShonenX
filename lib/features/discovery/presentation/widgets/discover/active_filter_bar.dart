@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class ActiveFilterBar extends StatelessWidget {
   final String? category;
@@ -62,13 +63,11 @@ class ActiveFilterBar extends StatelessWidget {
 
     if (chips.isEmpty) return const SizedBox.shrink();
 
-    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-
     return SizedBox(
       height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: isWideScreen ? 28 : 16),
+        padding: AppPageInsets.sides,
         physics: const BouncingScrollPhysics(),
         itemCount: chips.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 6),

@@ -13,6 +13,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -201,7 +202,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             },
           ),
         ],
-        const SizedBox(width: 12),
+        const SizedBox(width: AppPageInsets.horizontal),
       ],
       body: Column(
         children: [
@@ -210,11 +211,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             curve: Curves.easeOutCubic,
             child: _isSearchOpen
                 ? Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isWideScreen ? 24 : 16,
-                      4,
-                      isWideScreen ? 24 : 16,
-                      6,
+                    padding: AppPageInsets.sides.copyWith(
+                      top: AppPageInsets.top,
+                      bottom: 6,
                     ),
                     child: AppSearchBar(
                       controller: _searchController,
@@ -251,6 +250,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         width: 280,
                         child: LibraryFiltersWidget(isSidebar: true),
                       ),
+                      SizedBox(width: AppPageInsets.paneGap),
                       Expanded(child: LibraryGridWidget()),
                     ],
                   )

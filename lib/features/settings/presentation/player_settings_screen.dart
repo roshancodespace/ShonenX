@@ -19,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class PlayerSettingsScreen extends ConsumerWidget {
   const PlayerSettingsScreen({super.key});
 
@@ -594,8 +595,8 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
       case MpvEngineStatus.notDownloaded:
         subtitle = 'Not downloaded • Required when using MediaKit';
       case MpvEngineStatus.downloading:
-        final receivedMb =
-            (mpvState.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+        final receivedMb = (mpvState.downloadedBytes / (1024 * 1024))
+            .toStringAsFixed(1);
         final totalMb = mpvState.totalBytes > 0
             ? ' / ${(mpvState.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
             : ' MB';

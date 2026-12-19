@@ -109,9 +109,7 @@ class AppDialog extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final size = MediaQuery.of(context).size;
-    final isExpressive =
-        ref.watch(uiPrefsProvider.select((p) => p.settingsStyle)) ==
-        SettingsStyle.expressive;
+    final isExpressive = ref.watch(settingsStyleProvider).isExpressive;
     final radius = isExpressive
         ? GlobalUI.uiRoundness.clamp(22.0, 28.0)
         : GlobalUI.uiRoundness;

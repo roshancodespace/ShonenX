@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -61,15 +62,20 @@ void main(List<String> args) async {
   };
 
   final log = _log.child('main');
+  final sw = Stopwatch()..start();
   try {
-    await AppLogger.init();
+    unawaited(AppLogger.init());
 
     log.i('App starting');
     log.i('Args: $args');
 
-    final sharedPreference = await SharedPreferences.getInstance();
-    final init = await AppInit().init();
-    log.i('AppInit and SharedPreferences ready');
+    final prefsFuture = SharedPreferences.getInstance();
+    final init = AppInit();
+    final sharedPreference = (await Future.wait<Object>([
+      prefsFuture,
+      init.init(prefsFuture: prefsFuture),
+    ]))[0] as SharedPreferences;
+    log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
     SessionManager().initWithPrefs(sharedPreference);
 

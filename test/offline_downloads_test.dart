@@ -3,11 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/presentation/downloads_screen.dart';
+import 'package:shonenx/features/downloads/presentation/offline_folder_view.dart';
+import 'package:shonenx/features/downloads/presentation/offline_library.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
@@ -125,17 +128,17 @@ void main() {
       await container.read(offlineDownloadsProvider.future);
       await container.read(downloadManagerProvider.future);
     });
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const DownloadsScreen())],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: MaterialApp.router(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => const DownloadsScreen(),
-            ),
-          ),
+          routerConfig: router,
         ),
       ),
     );
@@ -216,4 +219,135 @@ void main() {
       },
     );
   }
+
+  for (final (width, type, extension, title, unit) in [
+    (800.0, 'Anime', 'mp4', 'Episode 1', 'episode'),
+    (1280.0, 'Manga', 'cbz', 'Chapter 1', 'chapter'),
+  ]) {
+    testWidgets('offline $type opens inline and can go back', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 700);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final isWide = width >= 840;
+      final file =
+          File(p.join(root.path, type, 'Example Series', '$title.$extension'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('offline');
+      if (isWide) {
+        File(p.join(root.path, type, 'Other Series', 'Chapter 99.cbz'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync('offline');
+      }
+      final episodeCount = type == 'Anime' ? 24 : 1;
+      for (var number = 2; number <= episodeCount; number++) {
+        File(
+          p.join(file.parent.path, 'Episode $number.$extension'),
+        ).writeAsStringSync('offline');
+      }
+      await openDownloads(tester);
+      final downloads = find.byType(DownloadsScreen);
+      final route = ModalRoute.of(tester.element(downloads));
+      final details = find.byType(OfflineFolderView);
+      expect(find.byType(SliverGrid), isWide ? findsOneWidget : findsNothing);
+
+      await tester.tap(find.text('Example Series'));
+      await tester.pumpAndSettle();
+
+      expect(ModalRoute.of(tester.element(details)), same(route));
+      expect(
+        find.descendant(of: details, matching: find.text('Example Series')),
+        findsOneWidget,
+      );
+      final summary = episodeCount == 1 ? '1 $unit' : '$episodeCount ${unit}s';
+      expect(
+        find.descendant(of: details, matching: find.text('$summary · 0.0 MB')),
+        findsOneWidget,
+      );
+      expect(find.text(title), findsOneWidget);
+      final backButton = find.byIcon(Icons.arrow_back_ios_new);
+      expect(backButton, findsOneWidget);
+      final hero = find.byType(FlexibleSpaceBar);
+      expect(tester.getSize(hero).height, greaterThan(kToolbarHeight));
+      if (isWide) {
+        final sidebar = find.byType(OfflineLibrary);
+        await tester.tap(
+          find.descendant(of: sidebar, matching: find.text('Other Series')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Chapter 99'), findsOneWidget);
+        expect(find.text(title), findsNothing);
+        await tester.tap(
+          find.descendant(of: sidebar, matching: find.text('Example Series')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+        await tester.binding.handlePopRoute();
+      } else {
+        final scroll = find.descendant(
+          of: details,
+          matching: find.byType(CustomScrollView),
+        );
+        await tester.drag(scroll, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(hero).height, kToolbarHeight);
+        expect(backButton.hitTestable(), findsOneWidget);
+        await tester.tap(backButton);
+      }
+      await tester.pumpAndSettle();
+      expect(details, findsNothing);
+      expect(downloads, findsOneWidget);
+
+      await tester.tap(find.text('Example Series'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await pumpUntil(
+        tester,
+        () =>
+            details.evaluate().isEmpty &&
+            find.text('Example Series').evaluate().isEmpty,
+      );
+      expect(file.existsSync(), isFalse);
+      expect(downloads, findsOneWidget);
+    });
+  }
+
+  testWidgets(
+    'closing an offline folder preserves the library scroll position',
+    (tester) async {
+      for (var index = 0; index < 30; index++) {
+        final name = index.toString().padLeft(2, '0');
+        File(p.join(root.path, 'Anime', 'Series $name', 'Episode 1.mp4'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync('offline');
+      }
+      await openDownloads(tester);
+      final libraryScroll = find.descendant(
+        of: find.byType(OfflineLibrary),
+        matching: find.byType(Scrollable),
+      );
+      final folder = find.text('Series 16');
+      await tester.scrollUntilVisible(folder, 320, scrollable: libraryScroll);
+      await tester.ensureVisible(folder);
+      await tester.pumpAndSettle();
+      final offset = tester
+          .state<ScrollableState>(libraryScroll)
+          .position
+          .pixels;
+      expect(offset, greaterThan(0));
+
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineFolderView), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineFolderView), findsNothing);
+      expect(
+        tester.state<ScrollableState>(libraryScroll).position.pixels,
+        offset,
+      );
+    },
+  );
 }

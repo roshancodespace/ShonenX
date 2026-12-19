@@ -42,6 +42,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_split_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DetailsScreen extends ConsumerStatefulWidget {
   final String tag;
@@ -95,8 +96,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
       if (!mounted) return;
       if (widget.autoPlayMode is PlayerMode) {
         context.pushPlayer(widget.autoPlayMode as PlayerMode);
-      } else if (widget.autoPlayMode is ReaderModeOnline) {
-        context.pushReader(widget.autoPlayMode as ReaderModeOnline);
+      } else if (widget.autoPlayMode is ReaderMode) {
+        context.pushReader(widget.autoPlayMode as ReaderMode);
       }
     });
   }
@@ -187,7 +188,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     final isWideScreen = screenWidth >= 840;
     final posterWidth = isWideScreen ? 152.0 : 110.0;
     final expandedHeight = isWideScreen ? 410.0 : 396.0;
-    final hPad = isWideScreen ? 28.0 : 16.0;
+    const hPad = AppPageInsets.horizontal;
 
     final secondaryTitle =
         displayMedia.title.native ?? displayMedia.title.romaji;
@@ -246,8 +247,30 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
               startPosition: Duration.zero,
             ),
           );
-        } else if (mode is PlayerMode) {
-          context.pushPlayer(mode);
+        } else if (mode is PlayerModeOffline) {
+          context.pushPlayer(
+            PlayerModeOffline(
+              filePath: mode.filePath,
+              title: mode.title,
+              media: mode.media,
+              episode: mode.episode,
+              episodes: mode.episodes,
+              episodeFilePaths: mode.episodeFilePaths,
+              startPosition: Duration.zero,
+            ),
+          );
+        } else if (mode is ReaderModeOffline) {
+          context.pushReader(
+            ReaderModeOffline(
+              filePath: mode.filePath,
+              title: mode.title,
+              chapterTitle: mode.chapterTitle,
+              media: mode.media,
+              episode: mode.episode,
+              sourceId: mode.sourceId,
+              startPosition: 1,
+            ),
+          );
         } else if (mode is ReaderMode) {
           context.pushReader(mode);
         }

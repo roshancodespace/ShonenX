@@ -149,9 +149,7 @@ class _AppSearchBarState extends ConsumerState<AppSearchBar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     final outerR = widget.outerRadius ?? (isClassic ? 12.0 : widget.height / 2);
     final innerR = widget.innerRadius ?? (isClassic ? 4.0 : 8.0);

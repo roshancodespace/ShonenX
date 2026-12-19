@@ -12,6 +12,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DiscoverGroupedResults extends ConsumerWidget {
   final MultiSourceSearchState state;
@@ -122,7 +123,10 @@ class DiscoverGroupedResults extends ConsumerWidget {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.only(top: 4, bottom: 136),
+          padding: EdgeInsets.only(
+            top: 4,
+            bottom: AppPageInsets.bottomOf(context),
+          ),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
@@ -135,11 +139,10 @@ class DiscoverGroupedResults extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: HorizontalSection<UnifiedMedia>(
                     height: rowHeight,
-                    headerPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                    headerPadding: AppPageInsets.sides.copyWith(
+                      top: 8,
+                      bottom: 8,
                     ),
-                    listPadding: const EdgeInsets.symmetric(horizontal: 16),
                     titleWidget: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

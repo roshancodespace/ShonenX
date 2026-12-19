@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,9 +187,7 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
       } catch (_) {}
     }
     return PlayerPrefsState(
-      playerType: Platform.isAndroid
-          ? PlayerType.mediakit
-          : PlayerType.mediakit,
+      playerType: PlayerType.mediakit,
     );
   }
 

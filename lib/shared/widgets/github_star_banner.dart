@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 const String _kGithubStarDismissedKey =
     'github_star_recovery_banner_dismissed_v1';
@@ -230,7 +231,12 @@ class GithubStarBanner extends ConsumerWidget {
                     child: child,
                   ),
                   child: Padding(
-                    padding: margin ?? const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    padding:
+                        margin ??
+                        AppPageInsets.sides.copyWith(
+                          top: AppPageInsets.top,
+                          bottom: 12,
+                        ),
                     child: Material(
                       color: colors.container,
                       elevation: 0,

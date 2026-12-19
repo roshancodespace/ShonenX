@@ -16,6 +16,9 @@ import 'package:shonenx/features/tv_mode/presentation/tv_shell.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/core/shell/shell_floating_insets.dart';
+
+export 'package:shonenx/core/shell/shell_floating_insets.dart';
 
 final _shellBreakpoints = ResponsiveBreakpoints.defaults.copyWith(
   heightNormal: 750,
@@ -119,26 +122,6 @@ class ShellBranchPage extends StatelessWidget {
       child: child,
     );
   }
-}
-
-class ShellFloatingInsets extends InheritedWidget {
-  final EdgeInsets insets;
-
-  const ShellFloatingInsets({
-    super.key,
-    required this.insets,
-    required super.child,
-  });
-
-  static EdgeInsets of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<ShellFloatingInsets>()
-          ?.insets ??
-      EdgeInsets.zero;
-
-  @override
-  bool updateShouldNotify(ShellFloatingInsets oldWidget) =>
-      insets != oldWidget.insets;
 }
 
 class ShellFrame extends ConsumerStatefulWidget {

@@ -196,8 +196,7 @@ class _ThemePaletteCardState extends ConsumerState<ThemePaletteCard> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     final radius = isClassic ? 10.0 : (_pressed ? 24.0 : 20.0);
     final baseColor = isClassic
@@ -329,8 +328,7 @@ class ThemePaletteTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
     final radius = isClassic ? 10.0 : 20.0;
 
     return Padding(
@@ -443,8 +441,7 @@ class ThemePaletteShelf extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
-    final isClassic = style == SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     if (items.isEmpty) return const SizedBox.shrink();
 

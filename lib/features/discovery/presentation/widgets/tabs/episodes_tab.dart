@@ -36,6 +36,7 @@ import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 bool _isReadable(MediaType type) =>
     type == MediaType.MANGA || type == MediaType.NOVEL;
@@ -635,7 +636,7 @@ class _EpisodesHeader extends ConsumerWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: AppPageInsets.sides.copyWith(top: 10, bottom: 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth >= 600) {

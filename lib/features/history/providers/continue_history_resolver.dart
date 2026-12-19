@@ -38,7 +38,7 @@ class ContinueHistoryResolver {
         localPath.isNotEmpty &&
         (await File(localPath).exists() ||
             await Directory(localPath).exists())) {
-      final itemTitle = p.basenameWithoutExtension(localPath);
+      final itemTitle = entry.itemTitle ?? p.basenameWithoutExtension(localPath);
       final ep = UnifiedEpisode(
         id: localPath,
         number: entry.itemNumber,

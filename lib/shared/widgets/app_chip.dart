@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 
 class AppChip extends ConsumerStatefulWidget {
   final String label;
@@ -38,16 +39,13 @@ class AppChip extends ConsumerStatefulWidget {
 }
 
 class _AppChipState extends ConsumerState<AppChip> {
-  final bool _pressed = false;
   bool _hovered = false;
   bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
+    final isClassic = !ref.watch(settingsStyleProvider).isExpressive;
 
     final isFilter = widget.selected != null;
     final isSelected = widget.selected ?? false;
@@ -73,7 +71,7 @@ class _AppChipState extends ConsumerState<AppChip> {
 
     final radius = isClassic
         ? BorderRadius.circular(8)
-        : BorderRadius.circular(_pressed ? 8 : (isSelected ? 10 : 999));
+        : BorderRadius.circular(isSelected ? 10 : 999);
 
     Widget? leading = widget.avatar;
     if (leading == null) {
@@ -116,28 +114,28 @@ class _AppChipState extends ConsumerState<AppChip> {
         onHoverChange: interactive ? (v) => setState(() => _hovered = v) : null,
         onFocusChange: interactive ? (v) => setState(() => _focused = v) : null,
         child: Padding(
-            padding:
-                widget.padding ??
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (leading != null) ...[leading, const SizedBox(width: 6)],
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: widget.enabled ? fg : fg.withValues(alpha: 0.45),
-                  ),
+          padding:
+              widget.padding ??
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[leading, const SizedBox(width: 6)],
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: widget.enabled ? fg : fg.withValues(alpha: 0.45),
                 ),
-                if (widget.onDeleted != null) ...[
-                  const SizedBox(width: 4),
-                  Icon(Icons.close_rounded, size: 15, color: iconColor),
-                ],
+              ),
+              if (widget.onDeleted != null) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.close_rounded, size: 15, color: iconColor),
               ],
-            ),
+            ],
           ),
+        ),
       ),
     );
 
@@ -149,73 +147,14 @@ class _AppChipState extends ConsumerState<AppChip> {
   }
 }
 
-/// Groups [AppChip] widgets in a responsive [Wrap], optionally inside a styled
-/// container card with an optional section [title].
-class AppChipGroup extends ConsumerWidget {
-  final List<Widget> children;
-  final String? title;
-  final bool grouped;
-  final double spacing;
-  final double runSpacing;
-  final WrapAlignment alignment;
-
+class AppChipGroup extends AppGroup {
   const AppChipGroup({
     super.key,
-    required this.children,
-    this.title,
-    this.grouped = false,
-    this.spacing = 8,
-    this.runSpacing = 8,
-    this.alignment = WrapAlignment.start,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (children.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isClassic =
-        ref.watch(uiPrefsProvider.select((s) => s.settingsStyle)) ==
-        SettingsStyle.classic;
-
-    final wrap = Wrap(
-      spacing: spacing,
-      runSpacing: runSpacing,
-      alignment: alignment,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: children,
-    );
-
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (title != null) ...[
-          Text(
-            title!,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: cs.primary,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        wrap,
-      ],
-    );
-
-    if (!grouped) return content;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(isClassic ? 10 : 20),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
-      ),
-      child: content,
-    );
-  }
+    required super.children,
+    super.title,
+    super.grouped,
+    super.spacing,
+    super.runSpacing,
+    super.alignment,
+  }) : super.chips();
 }

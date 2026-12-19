@@ -579,7 +579,7 @@ class ExtensionGroupTile extends ConsumerWidget {
                 variant: AppButtonVariant.tonal,
                 size: AppButtonSize.small,
                 onPressed: () =>
-                    controller.updateVariantGroup(context, name, type),
+                    controller.updateVariantGroup(context, name, groupSources),
               ),
             ),
           AppIconButton(

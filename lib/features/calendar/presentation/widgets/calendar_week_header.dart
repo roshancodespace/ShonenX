@@ -6,6 +6,9 @@ import 'package:shonenx/features/calendar/providers/calendar_schedule_provider.d
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 
 class CalendarWeekHeader extends ConsumerWidget {
   final int selectedDayIndex;
@@ -132,127 +135,46 @@ class CalendarWeekHeader extends ConsumerWidget {
     ];
 
     if (isSidebar) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 10, 12, 24),
+      return AppSidebar(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             weekRangeRow,
             const SizedBox(height: 16),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: AppCardGroup(
-                  padding: EdgeInsets.zero,
-                  children: List.generate(7, (index) {
-                    final day = weekStart.add(Duration(days: index));
-                    final isSelected = index == selectedDayIndex;
-                    final isToday =
-                        day.year == now.year &&
-                        day.month == now.month &&
-                        day.day == now.day;
-                    final count =
-                        (dayCounts != null && index < dayCounts!.length)
-                        ? dayCounts![index]
-                        : null;
-
-                    return AppCardSurface(
-                      selected: isSelected,
-                      selectedColor: cs.primaryContainer.withValues(alpha: 0.78),
-                      enableHaptics: true,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      onTap: onDayTap != null ? () => onDayTap!(index) : null,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.only(right: 10),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isToday
-                                  ? cs.primary
-                                  : isSelected
-                                  ? cs.onPrimaryContainer.withValues(alpha: 0.6)
-                                  : Colors.transparent,
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  DateFormat('EEEE', localeStr).format(day),
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: isSelected || isToday
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: isSelected
-                                        ? cs.onPrimaryContainer
-                                        : isToday
-                                        ? cs.primary
-                                        : cs.onSurface,
-                                  ),
-                                ),
-                                Text(
-                                  DateFormat('MMM d', localeStr).format(day),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: isSelected
-                                        ? cs.onPrimaryContainer.withValues(
-                                            alpha: 0.78,
-                                          )
-                                        : cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (count != null)
-                            Text(
-                              '$count',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                                color: isSelected
-                                    ? cs.onPrimaryContainer
-                                    : count > 0
-                                    ? cs.onSurfaceVariant
-                                    : cs.onSurfaceVariant.withValues(
-                                        alpha: 0.4,
-                                      ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  }),
-                ),
+            AppSidebarSection.items(
+              title: 'DAYS',
+              items: List.generate(7, (index) {
+                final day = weekStart.add(Duration(days: index));
+                final isToday = DateUtils.isSameDay(day, now);
+                return AppSidebarTile(
+                  title: DateFormat('EEEE', localeStr).format(day),
+                  subtitle: DateFormat('MMM d', localeStr).format(day),
+                  icon: isToday
+                      ? Icons.today_rounded
+                      : Icons.calendar_today_outlined,
+                  count: dayCounts?[index],
+                  selected: index == selectedDayIndex,
+                  highlighted: isToday,
+                  onTap: onDayTap == null ? null : () => onDayTap!(index),
+                );
+              }),
+            ),
+            const SizedBox(height: 16),
+            AppSidebarSection(
+              title: 'FILTERS',
+              child: AppGroup.chips(
+                spacing: 6,
+                runSpacing: 6,
+                children: filterChips,
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'FILTERS',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: filterChips),
           ],
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      padding: AppPageInsets.sides.copyWith(top: AppPageInsets.top, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -273,8 +195,7 @@ class CalendarWeekHeader extends ConsumerWidget {
                   day.year == now.year &&
                   day.month == now.month &&
                   day.day == now.day;
-              final count =
-                  (dayCounts != null && index < dayCounts!.length)
+              final count = (dayCounts != null && index < dayCounts!.length)
                   ? dayCounts![index]
                   : 0;
 

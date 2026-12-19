@@ -19,6 +19,8 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
 
 class DiscoverLandingView extends ConsumerStatefulWidget {
   final MediaType selectedType;
@@ -83,7 +85,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
     );
 
     return filtersAsync.when(
-      loading: () => _buildSkeleton(),
+      loading: () => _buildSkeleton(context),
       error: (_, __) => AppEmptyState(
         icon: Icons.category_outlined,
         title: 'Failed to load filters from ${tracker.type.displayName}',
@@ -126,73 +128,21 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
             children: [
               SizedBox(
                 width: 280,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 6, 12, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'CATEGORIES',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.9,
-                          color: cs.onSurfaceVariant,
+                child: AppSidebar(
+                  child: AppSidebarSection.items(
+                    title: 'CATEGORIES',
+                    items: [
+                      for (final category in categories)
+                        AppSidebarTile(
+                          title: category.id,
+                          icon: _categoryIcon(category.id),
+                          onTap: () => widget.onCategoryTap(category),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: AppCardGroup(
-                            padding: EdgeInsets.zero,
-                            children: [
-                              for (final cat in categories)
-                                AppCardSurface(
-                                  enableHaptics: true,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  onTap: () => widget.onCategoryTap(cat),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _categoryIcon(cat.id),
-                                        size: 18,
-                                        color: cs.primary,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          cat.id,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: cs.onSurface,
-                                              ),
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: cs.onSurfaceVariant.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ),
+              const SizedBox(width: AppPageInsets.paneGap),
               Expanded(
                 child: activeGroup == null
                     ? const SizedBox.shrink()
@@ -203,11 +153,10 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                         slivers: [
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                6,
-                                28,
-                                12,
+                              padding: const EdgeInsetsDirectional.only(
+                                end: AppPageInsets.horizontal,
+                                top: AppPageInsets.top,
+                                bottom: 12,
                               ),
                               child: Row(
                                 children: [
@@ -252,7 +201,11 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                             ),
                           ),
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 28, 136),
+                            padding: AppPageInsets.scroll(
+                              context,
+                              top: 0,
+                              besideSidebar: true,
+                            ),
                             sliver: SliverToBoxAdapter(
                               child: AppChipGroup(
                                 spacing: 8,
@@ -287,7 +240,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
           slivers: [
             if (categories.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: AppPageInsets.sides.copyWith(top: 4, bottom: 12),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +317,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
             if (activeGroup != null) ...[
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  padding: AppPageInsets.sides.copyWith(top: 4, bottom: 12),
                   child: Row(
                     children: [
                       Text(
@@ -405,7 +358,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 136),
+                padding: AppPageInsets.scroll(context, top: 0),
                 sliver: SliverToBoxAdapter(
                   child: AppChipGroup(
                     spacing: 8,
@@ -432,7 +385,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
     );
   }
 
-  Widget _buildSkeleton() {
+  Widget _buildSkeleton(BuildContext context) {
     const dummy = [
       'Action',
       'Adventure',
@@ -450,7 +403,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
     return Skeletonizer(
       enabled: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 136),
+        padding: AppPageInsets.scroll(context, top: 12),
         child: AppChipGroup(
           title: 'Genres',
           children: dummy.map((e) => AppChip(label: e)).toList(),
@@ -514,7 +467,9 @@ class _SourceLandingView extends ConsumerWidget {
           );
         }
 
-        final packageGroups = groupSourcesByPackage(sources);
+        final packageGroups = groupSourcesByProvider(sources)
+            .map((group) => group.sources)
+            .toList();
         final duplicateNames = _findDuplicatePackageNames(packageGroups);
 
         return CustomScrollView(
@@ -522,7 +477,7 @@ class _SourceLandingView extends ConsumerWidget {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
+              padding: AppPageInsets.scroll(context),
               sliver: SliverToBoxAdapter(
                 child: AppChipGroup(
                   title: 'Sources',
@@ -589,7 +544,7 @@ class SourceFilterBar extends ConsumerWidget {
 
         if (sources.isEmpty) {
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: AppPageInsets.sides,
             child: Align(
               alignment: Alignment.centerLeft,
               child: AppChip(
@@ -602,14 +557,16 @@ class SourceFilterBar extends ConsumerWidget {
           );
         }
 
-        final packageGroups = groupSourcesByPackage(sources);
+        final packageGroups = groupSourcesByProvider(sources)
+            .map((group) => group.sources)
+            .toList();
         final duplicateNames = _findDuplicatePackageNames(packageGroups);
 
         return SizedBox(
           height: 38,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: AppPageInsets.sides,
             physics: const BouncingScrollPhysics(),
             children: [
               if (selectedSources.isNotEmpty) ...[

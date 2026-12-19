@@ -42,7 +42,7 @@ class AppProgressIndicator extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final uiStyle = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final uiStyle = ref.watch(settingsStyleProvider);
     final useWavy = switch (style) {
       AppProgressStyle.adaptive => uiStyle == SettingsStyle.expressive,
       AppProgressStyle.wavy => true,

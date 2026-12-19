@@ -12,6 +12,7 @@ import 'package:shonenx/features/notifications/providers/notification_center_pro
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -26,7 +27,7 @@ class SettingsScreen extends ConsumerWidget {
     return AppScaffold(
       title: l10n.settingsTitle,
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+        padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
           SettingsSection(
             title: l10n.settingsGeneral,

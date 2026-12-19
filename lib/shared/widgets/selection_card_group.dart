@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 
 class _SelectionGroupScope extends InheritedWidget {
   final SettingsStyle style;
@@ -43,8 +43,24 @@ class SelectionCardGroup extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final style = ref.watch(uiPrefsProvider.select((s) => s.settingsStyle));
+    final style = ref.watch(settingsStyleProvider);
     final isClassic = style == SettingsStyle.classic;
+
+    final tiles = AppGroup(
+      direction: Axis.vertical,
+      crossAxisAlignment: isClassic
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.stretch,
+      gap: isClassic ? 0 : 3,
+      children: [
+        for (final (index, child) in children.indexed)
+          _SelectionGroupScope(
+            style: style,
+            position: AppCardPosition.at(index, children.length),
+            child: child,
+          ),
+      ],
+    );
 
     return Padding(
       padding: padding,
@@ -99,33 +115,10 @@ class SelectionCardGroup extends ConsumerWidget {
                   width: 1.0,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < children.length; i++)
-                    _SelectionGroupScope(
-                      style: style,
-                      position: AppCardPosition.at(i, children.length),
-                      child: children[i],
-                    ),
-                ],
-              ),
+              child: tiles,
             )
           else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 3),
-                  _SelectionGroupScope(
-                    style: style,
-                    position: AppCardPosition.at(i, children.length),
-                    child: children[i],
-                  ),
-                ],
-              ],
-            ),
+            tiles,
         ],
       ),
     );
@@ -164,7 +157,9 @@ class SelectionCardTile extends StatelessWidget {
     final isClassic =
         (selectionScope?.style ?? cardScope?.style) == SettingsStyle.classic;
     final position =
-        selectionScope?.position ?? cardScope?.position ?? AppCardPosition.single;
+        selectionScope?.position ??
+        cardScope?.position ??
+        AppCardPosition.single;
     final radius = position.radiusFor(
       outer: cardScope?.outerRadius ?? 20,
       inner: cardScope?.innerRadius ?? 8,

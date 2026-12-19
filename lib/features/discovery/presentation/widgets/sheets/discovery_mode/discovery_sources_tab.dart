@@ -192,7 +192,7 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
   @override
   Widget build(BuildContext context) {
     final expanded = widget.forceExpanded || _expanded;
-    final packageGroups = groupSourcesByPackage(widget.entry.sources);
+    final sourceGroups = groupSourcesByProvider(widget.entry.sources);
     final activeCount = widget.entry.sources
         .where((source) => widget.activeIds.contains(source.id))
         .length;
@@ -210,18 +210,19 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
           ? null
           : (val) => setState(() => _expanded = val),
       children: [
-        for (final group in packageGroups)
-          if (group.length == 1)
+        for (final group in sourceGroups)
+          if (group.sources.length == 1)
             DiscoverySourceTile(
-              key: ValueKey(group.first.groupKey),
-              source: group.first,
-              isSelected: widget.activeIds.contains(group.first.id),
-              onTap: () => widget.onToggle(group.first.id),
+              key: ValueKey(group.key),
+              source: group.sources.first,
+              isSelected: widget.activeIds.contains(group.sources.first.id),
+              onTap: () => widget.onToggle(group.sources.first.id),
             )
           else
             DiscoveryPackageGroupTile(
-              key: ValueKey(group.first.groupKey),
-              variants: group,
+              key: ValueKey(group.key),
+              variants: group.sources,
+              variantLabel: group.variantLabel,
               activeIds: widget.activeIds,
               onToggle: widget.onToggle,
             ),

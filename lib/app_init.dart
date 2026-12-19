@@ -8,6 +8,7 @@ import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rhttp/rhttp.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/caching/cache_manager.dart';
 import 'package:shonenx/core/caching/domain/cache_entry.dart';
 import 'package:shonenx/core/services/legacy_cleanup_service.dart';
@@ -36,21 +37,23 @@ class AppInit {
   late final CacheManager cacheManager;
   late final Isar isar;
 
-  Future<AppInit> init() async {
+  static const _legacyMigrationsDoneKey = 'db_legacy_migrations_v1_done';
+
+  Future<AppInit> init({Future<SharedPreferences>? prefsFuture}) async {
     final log = _log.child('init');
 
     log.section('START');
 
-    await Rhttp.init();
-    log.s('Rhttp initialized');
-
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      await _initWindowManager();
-      log.s('Window manager initialized');
-    }
-
-    await _initDatabase();
-    log.s('Database initialized');
+    final isDesktop =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    await Future.wait([
+      Rhttp.init().then((_) => log.s('Rhttp initialized')),
+      if (isDesktop)
+        _initWindowManager().then((_) => log.s('Window manager initialized')),
+      _initDatabase(prefsFuture: prefsFuture).then(
+        (_) => log.s('Database initialized'),
+      ),
+    ]);
 
     unawaited(LegacyCleanupService.run());
     unawaited(_initNotifications());
@@ -113,7 +116,7 @@ class AppInit {
     }
   }
 
-  Future<void> _initDatabase() async {
+  Future<void> _initDatabase({Future<SharedPreferences>? prefsFuture}) async {
     final log = _log.child('_initDatabase');
 
     try {
@@ -138,110 +141,122 @@ class AppInit {
         maxSizeMiB: 4096,
       );
 
-      // Perform migration from MediaSourcePreference to MediaPreference
-      final hasOldPrefs =
-          await isar.mediaSourcePreferences.where().findFirst() != null;
-      if (hasOldPrefs) {
-        final oldPrefs = await isar.mediaSourcePreferences.where().findAll();
-        log.i(
-          'Migrating ${oldPrefs.length} MediaSourcePreferences to MediaPreferences...',
-        );
+      final prefs = prefsFuture != null ? await prefsFuture : null;
+      final alreadyMigrated =
+          prefs?.getBool(_legacyMigrationsDoneKey) ?? false;
 
-        final newPrefs = oldPrefs
-            .map(
-              (old) => MediaPreference()
-                ..mediaTitle = old.mediaTitle
-                ..preferredSourceId = old.preferredSourceId
-                ..preferredSourceName = old.preferredSourceName
-                ..preferredSourceType = old.preferredSourceType
-                ..matchedMediaId = old.manualOverrideId
-                ..matchedMediaTitle = old.manualOverrideTitle,
-            )
-            .toList();
-
-        await isar.writeTxn(() async {
-          await isar.mediaPreferences.putAll(newPrefs);
-          await isar.mediaSourcePreferences.clear();
-        });
-        log.s('Migration complete');
-      }
-
-      // Perform migration from WatchHistoryEntry and ReadHistoryEntry to HistoryEntry
-      final hasOldWatch =
-          await isar.watchHistoryEntrys.where().findFirst() != null;
-      final hasOldRead =
-          await isar.readHistoryEntrys.where().findFirst() != null;
-      if (hasOldWatch || hasOldRead) {
-        final watchEntries = await isar.watchHistoryEntrys.where().findAll();
-        final readEntries = await isar.readHistoryEntrys.where().findAll();
-        log.i(
-          'Migrating ${watchEntries.length} WatchHistory and ${readEntries.length} ReadHistory to HistoryEntry...',
-        );
-
-        final newHistoryEntries = <HistoryEntry>[];
-        for (final entry in watchEntries) {
-          newHistoryEntries.add(
-            HistoryEntry()
-              ..mediaType = MediaType.ANIME.id
-              ..mediaId = entry.animeId
-              ..mediaIdMal = entry.animeIdMal
-              ..mediaTitle = entry.animeTitle
-              ..cover = entry.cover
-              ..banner = entry.banner
-              ..thumbnailUrl = entry.thumbnailUrl
-              ..itemNumber = entry.episodeNumber
-              ..itemTitle = entry.episodeTitle
-              ..totalItems = entry.totalEpisodes
-              ..progress = Duration(
-                milliseconds: entry.positionInMilliseconds,
-              ).inSeconds
-              ..total = Duration(
-                milliseconds: entry.durationInMilliseconds,
-              ).inSeconds
-              ..sourceId = entry.sourceId
-              ..sourceName = entry.sourceName
-              ..providerId = entry.providerId
-              ..externalIdsJson = entry.externalIdsJson
-              ..lastUpdated = entry.lastUpdated,
+      if (!alreadyMigrated) {
+        // Perform migration from MediaSourcePreference to MediaPreference
+        final hasOldPrefs =
+            await isar.mediaSourcePreferences.where().findFirst() != null;
+        if (hasOldPrefs) {
+          final oldPrefs = await isar.mediaSourcePreferences.where().findAll();
+          log.i(
+            'Migrating ${oldPrefs.length} MediaSourcePreferences to MediaPreferences...',
           );
-        }
-        for (final entry in readEntries) {
-          newHistoryEntries.add(
-            HistoryEntry()
-              ..mediaType = MediaType.MANGA.id
-              ..mediaId = entry.mangaId
-              ..mediaIdMal = entry.mangaIdMal
-              ..mediaTitle = entry.mangaTitle
-              ..cover = entry.cover
-              ..banner = entry.banner
-              ..thumbnailUrl = null
-              ..itemNumber = entry.chapterNumber
-              ..itemTitle = entry.chapterTitle
-              ..totalItems = null
-              ..progress = entry.positionPage.toInt()
-              ..total = entry.totalPages.toInt()
-              ..sourceId = entry.sourceId
-              ..sourceName = entry.sourceName
-              ..providerId = entry.providerId
-              ..externalIdsJson = entry.externalIdsJson
-              ..lastUpdated = entry.lastUpdated,
-          );
-        }
 
-        for (var i = 0; i < newHistoryEntries.length; i += 100) {
-          final end = (i + 100 < newHistoryEntries.length)
-              ? i + 100
-              : newHistoryEntries.length;
+          final newPrefs = oldPrefs
+              .map(
+                (old) => MediaPreference()
+                  ..mediaTitle = old.mediaTitle
+                  ..preferredSourceId = old.preferredSourceId
+                  ..preferredSourceName = old.preferredSourceName
+                  ..preferredSourceType = old.preferredSourceType
+                  ..matchedMediaId = old.manualOverrideId
+                  ..matchedMediaTitle = old.manualOverrideTitle,
+              )
+              .toList();
+
           await isar.writeTxn(() async {
-            await isar.historyEntrys.putAll(newHistoryEntries.sublist(i, end));
+            await isar.mediaPreferences.putAll(newPrefs);
+            await isar.mediaSourcePreferences.clear();
           });
+          log.s('Migration complete');
         }
 
-        await isar.writeTxn(() async {
-          await isar.watchHistoryEntrys.clear();
-          await isar.readHistoryEntrys.clear();
-        });
-        log.s('History Migration complete');
+        // Perform migration from WatchHistoryEntry and ReadHistoryEntry to HistoryEntry
+        final hasOldWatch =
+            await isar.watchHistoryEntrys.where().findFirst() != null;
+        final hasOldRead =
+            await isar.readHistoryEntrys.where().findFirst() != null;
+        if (hasOldWatch || hasOldRead) {
+          final watchEntries = await isar.watchHistoryEntrys.where().findAll();
+          final readEntries = await isar.readHistoryEntrys.where().findAll();
+          log.i(
+            'Migrating ${watchEntries.length} WatchHistory and ${readEntries.length} ReadHistory to HistoryEntry...',
+          );
+
+          final newHistoryEntries = <HistoryEntry>[];
+          for (final entry in watchEntries) {
+            newHistoryEntries.add(
+              HistoryEntry()
+                ..mediaType = MediaType.ANIME.id
+                ..mediaId = entry.animeId
+                ..mediaIdMal = entry.animeIdMal
+                ..mediaTitle = entry.animeTitle
+                ..cover = entry.cover
+                ..banner = entry.banner
+                ..thumbnailUrl = entry.thumbnailUrl
+                ..itemNumber = entry.episodeNumber
+                ..itemTitle = entry.episodeTitle
+                ..totalItems = entry.totalEpisodes
+                ..progress = Duration(
+                  milliseconds: entry.positionInMilliseconds,
+                ).inSeconds
+                ..total = Duration(
+                  milliseconds: entry.durationInMilliseconds,
+                ).inSeconds
+                ..sourceId = entry.sourceId
+                ..sourceName = entry.sourceName
+                ..providerId = entry.providerId
+                ..externalIdsJson = entry.externalIdsJson
+                ..lastUpdated = entry.lastUpdated,
+            );
+          }
+          for (final entry in readEntries) {
+            newHistoryEntries.add(
+              HistoryEntry()
+                ..mediaType = MediaType.MANGA.id
+                ..mediaId = entry.mangaId
+                ..mediaIdMal = entry.mangaIdMal
+                ..mediaTitle = entry.mangaTitle
+                ..cover = entry.cover
+                ..banner = entry.banner
+                ..thumbnailUrl = null
+                ..itemNumber = entry.chapterNumber
+                ..itemTitle = entry.chapterTitle
+                ..totalItems = null
+                ..progress = entry.positionPage.toInt()
+                ..total = entry.totalPages.toInt()
+                ..sourceId = entry.sourceId
+                ..sourceName = entry.sourceName
+                ..providerId = entry.providerId
+                ..externalIdsJson = entry.externalIdsJson
+                ..lastUpdated = entry.lastUpdated,
+            );
+          }
+
+          for (var i = 0; i < newHistoryEntries.length; i += 100) {
+            final end = (i + 100 < newHistoryEntries.length)
+                ? i + 100
+                : newHistoryEntries.length;
+            await isar.writeTxn(() async {
+              await isar.historyEntrys.putAll(
+                newHistoryEntries.sublist(i, end),
+              );
+            });
+          }
+
+          await isar.writeTxn(() async {
+            await isar.watchHistoryEntrys.clear();
+            await isar.readHistoryEntrys.clear();
+          });
+          log.s('History Migration complete');
+        }
+
+        if (prefs != null) {
+          unawaited(prefs.setBool(_legacyMigrationsDoneKey, true));
+        }
       }
 
       log.s('Isar opened');

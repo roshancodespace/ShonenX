@@ -11,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class CalendarTimelineList extends ConsumerStatefulWidget {
   final DateTime date;
@@ -146,7 +147,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
 
     if (isLoading) {
       return ListView(
-        padding: padding ?? const EdgeInsets.fromLTRB(16, 6, 16, 40),
+        padding: padding ?? AppPageInsets.scroll(context),
         children: [
           header,
           AppCardGroup(
@@ -165,7 +166,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: padding ?? const EdgeInsets.fromLTRB(16, 6, 16, 40),
+        padding: padding ?? AppPageInsets.scroll(context),
         children: [
           header,
           const SizedBox(height: 24),
@@ -183,7 +184,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
-      padding: padding ?? const EdgeInsets.fromLTRB(16, 6, 16, 40),
+      padding: padding ?? AppPageInsets.scroll(context),
       children: [
         header,
         StaggeredFadeIn(
@@ -490,7 +491,9 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
                           color: isLive
                               ? cs.error
                               : isAired
-                              ? cs.surfaceContainerHighest.withValues(alpha: 0.7)
+                              ? cs.surfaceContainerHighest.withValues(
+                                  alpha: 0.7,
+                                )
                               : isNextUp
                               ? cs.primary
                               : cs.primaryContainer.withValues(alpha: 0.8),

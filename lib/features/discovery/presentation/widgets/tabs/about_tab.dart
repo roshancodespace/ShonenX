@@ -19,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 abstract final class _Space {
   static const double sm = 8;
@@ -200,7 +201,7 @@ class _AboutTabWidgetState extends ConsumerState<AboutTabWidget>
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 28),
+                  padding: const EdgeInsets.only(left: AppPageInsets.paneGap),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -255,8 +256,10 @@ class _AboutTabWidgetState extends ConsumerState<AboutTabWidget>
         _RecommendationsList(recommendations: media.recommendations!),
     ];
 
-    final bottomPadding = widget.hasFloatingAction ? 88.0 : _Space.xxl;
-    final horizontalPadding = isWideScreen ? 28.0 : _Space.lg;
+    final bottomPadding = widget.hasFloatingAction
+        ? 88.0
+        : AppPageInsets.bottomOf(context);
+    const horizontalPadding = AppPageInsets.horizontal;
 
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(

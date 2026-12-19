@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,27 +7,17 @@ import 'package:path/path.dart' as p;
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 
 double _parseEpisodeNumber(String name, int fallback) {
   final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(name);
   return double.tryParse(match?.group(1) ?? '') ?? fallback.toDouble();
-}
-
-Future<Map<String, dynamic>?> _readFolderMetadata(String itemPath) async {
-  final file = File(p.join(p.dirname(itemPath), '.metadata.json'));
-  if (!await file.exists()) return null;
-  try {
-    final decoded = jsonDecode(await file.readAsString());
-    if (decoded is Map<String, dynamic>) return decoded;
-  } catch (_) {}
-  return null;
 }
 
 Future<void> openOfflineFile(
@@ -37,11 +26,10 @@ Future<void> openOfflineFile(
   OfflineFile item, {
   List<OfflineFile>? siblings,
   String? folderTitle,
+  bool Function()? canOpen,
 }) async {
-  final tasks = await ref
-      .read(downloadRepositoryProvider)
-      .getCompletedTasks();
-  if (!context.mounted) return;
+  final tasks = await ref.read(downloadRepositoryProvider).getCompletedTasks();
+  if (!context.mounted || canOpen?.call() == false) return;
   final taskByPath = {
     for (final t in tasks)
       if (t.savePath.isNotEmpty) p.normalize(p.absolute(t.savePath)): t,
@@ -50,19 +38,20 @@ Future<void> openOfflineFile(
   final matchedTask = taskByPath[normalizedPath];
 
   if (item.mediaType == OfflineMediaType.manga) {
-    final metadata = await _readFolderMetadata(item.entity.path);
-    if (!context.mounted) return;
+    FolderMetadata? metadata;
+    try {
+      metadata = await DownloadMetadataStore.readFolderMetadata(
+        Directory(p.dirname(item.entity.path)),
+      );
+    } catch (_) {}
+    if (!context.mounted || canOpen?.call() == false) return;
 
-    final metaTitle = metadata?['title'] as String?;
-    final metaCover = metadata?['cover'] as String?;
-    final metaBanner = metadata?['banner'] as String?;
-    final metaIds = metadata?['ids'] is Map
-        ? Map<String, dynamic>.from(metadata!['ids'] as Map)
-        : null;
-    final metaMediaId = metaIds?['id']?.toString() ??
-        (metaIds != null && metaIds.isNotEmpty
-            ? metaIds.values.first?.toString()
-            : null);
+    final metaTitle = metadata?.title;
+    final metaCover = metadata?.cover;
+    final metaBanner = metadata?.banner;
+    final metaIds = metadata?.ids;
+    final metaMediaId = metaIds?['id'] ??
+        (metaIds != null && metaIds.isNotEmpty ? metaIds.values.first : null);
 
     final title = matchedTask?.mediaTitle.isNotEmpty == true
         ? matchedTask!.mediaTitle
@@ -121,9 +110,11 @@ Future<void> openOfflineFile(
 
   for (var i = 0; i < files.length; i++) {
     final f = files[i];
-    final t = taskByPath[f.entity.path];
+    final t = taskByPath[p.normalize(p.absolute(f.entity.path))];
     final epNum =
-        t?.episodeNumber ?? f.episodeNumber ?? _parseEpisodeNumber(f.name, i + 1);
+        t?.episodeNumber ??
+        f.episodeNumber ??
+        _parseEpisodeNumber(f.name, i + 1);
     final epTitle = (t?.chapterTitle.isNotEmpty == true)
         ? t!.chapterTitle
         : f.displayTitle;
@@ -144,6 +135,9 @@ Future<void> openOfflineFile(
     id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
     type: item.folderType ?? item.mediaType.defaultType,
     title: MediaTitle(english: title),
+    sourceId: matchedTask?.sourceId.isNotEmpty == true
+        ? matchedTask!.sourceId
+        : null,
   );
 
   context.pushPlayer(
@@ -167,59 +161,48 @@ Future<void> openOfflineExternal(BuildContext context, File file) async {
   }
 }
 
-Future<bool> confirmDeleteOfflineItem(
+Future<void> confirmDeleteOfflineItem(
   BuildContext context,
-  WidgetRef ref,
-  OfflineItem item, {
-  required String title,
-  required String message,
-}) async {
-  final delete = await AppSheet.show<bool>(
-    context: context,
-    title: title,
-    child: Builder(
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(message, style: Theme.of(sheetContext).textTheme.bodyMedium),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Cancel',
-                  variant: AppButtonVariant.tonal,
-                  isExpanded: true,
-                  onPressed: () => Navigator.of(sheetContext).pop(false),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppButton(
-                  label: 'Delete',
-                  variant: AppButtonVariant.destructive,
-                  isExpanded: true,
-                  onPressed: () => Navigator.of(sheetContext).pop(true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-  if (!context.mounted || delete != true) return false;
+  OfflineItem item,
+) async {
+  final isFolder = item is OfflineFolder;
+  final kind = isFolder
+      ? 'Folder'
+      : item.mediaType == OfflineMediaType.manga
+      ? 'Chapter'
+      : 'Episode';
 
+  final container = ProviderScope.containerOf(context, listen: false);
+  Future<void>? deletion;
+  await ConfirmationBottomSheet.show(
+    context,
+    title: 'Delete $kind?',
+    message:
+        'This will permanently remove ${item.displayTitle}'
+        '${isFolder ? ' and all of its files' : ''}.',
+    confirmText: 'Delete',
+    isDestructive: true,
+    onConfirm: () => deletion = _deleteOfflineItem(context, container, item),
+  );
+  await deletion;
+}
+
+Future<void> _deleteOfflineItem(
+  BuildContext context,
+  ProviderContainer container,
+  OfflineItem item,
+) async {
   try {
     await item.entity.delete(recursive: true);
-    ref.invalidate(offlineDownloadsProvider);
-    await ref.read(offlineDownloadsProvider.future);
-    return true;
   } catch (error) {
-    if (context.mounted) {
-      AppSnackbar.info(context, 'Failed to delete: $error');
-    }
-    return false;
+    if (context.mounted) AppSnackbar.info(context, 'Failed to delete: $error');
+    return;
   }
+
+  if (context.mounted) {
+    AppSnackbar.success(context, 'Deleted ${item.displayTitle}');
+  }
+  try {
+    await container.refresh(offlineDownloadsProvider.future);
+  } catch (_) {}
 }

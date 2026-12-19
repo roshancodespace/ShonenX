@@ -13,6 +13,7 @@ import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -208,11 +209,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             curve: Curves.easeOutCubic,
             child: _isSearchOpen
                 ? Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isWideScreen ? 24 : 16,
-                      4,
-                      isWideScreen ? 24 : 16,
-                      6,
+                    padding: AppPageInsets.sides.copyWith(
+                      top: AppPageInsets.top,
+                      bottom: 6,
                     ),
                     child: AppSearchBar(
                       controller: _searchController,
@@ -254,10 +253,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           onDayTap: _selectDay,
                         ),
                       ),
+                      const SizedBox(width: AppPageInsets.paneGap),
                       Expanded(
                         child: buildDayTimeline(
                           _selectedDayIndex,
-                          padding: const EdgeInsets.fromLTRB(16, 10, 28, 40),
+                          padding: AppPageInsets.scroll(
+                            context,
+                            besideSidebar: true,
+                          ),
                         ),
                       ),
                     ],
@@ -278,7 +281,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               setState(() => _selectedDayIndex = index);
                             }
                           },
-                          itemBuilder: (context, index) => buildDayTimeline(index),
+                          itemBuilder: (context, index) =>
+                              buildDayTimeline(index),
                         ),
                       ),
                     ],

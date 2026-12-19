@@ -25,6 +25,7 @@ import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -203,9 +204,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
 
             SliverToBoxAdapter(
-              child: SizedBox(
-                height: shellInsets.bottom > 0 ? shellInsets.bottom + 24 : 32,
-              ),
+              child: SizedBox(height: AppPageInsets.bottomOf(context)),
             ),
           ],
         ),

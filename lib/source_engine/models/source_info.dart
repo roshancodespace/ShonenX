@@ -1,4 +1,5 @@
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 enum SourceType { inbuilt, extension }
 
@@ -13,6 +14,8 @@ class SourceInfo {
   final bool isNsfw;
   final String? pkgName;
   final String? engineId;
+  final String? sourceGroupId;
+  final fw.MediaType? runtimeMediaType;
 
   const SourceInfo({
     required this.id,
@@ -25,14 +28,49 @@ class SourceInfo {
     this.isNsfw = false,
     this.pkgName,
     this.engineId,
+    this.sourceGroupId,
+    this.runtimeMediaType,
   });
 
-  /// Stable key identifying the owning extension package (or inbuilt source).
-  String get groupKey {
-    if (type == SourceType.inbuilt) return 'inbuilt:$id';
-    final pkg = (pkgName != null && pkgName!.isNotEmpty) ? pkgName! : name;
-    return '${engineId ?? ''}:$pkg';
-  }
+  factory SourceInfo.fromExtension(
+    fw.ExtensionSource source,
+    MediaType mediaType,
+  ) => SourceInfo(
+    id: source.id,
+    name: source.name,
+    type: SourceType.extension,
+    mediaType: mediaType,
+    iconUrl: source.iconUrl,
+    baseUrl: source.baseUrl,
+    lang: source.lang,
+    isNsfw: source.isNsfw,
+    pkgName: source.packageName,
+    engineId: source.engineId,
+    sourceGroupId: source.metadata['sourceGroupId']?.toString(),
+    runtimeMediaType: source.mediaType,
+  );
+
+  fw.ExtensionSource toRuntimeSource() => fw.ExtensionSource(
+    id: id,
+    name: name,
+    engineId: type == SourceType.inbuilt ? 'inbuilt' : engineId ?? '',
+    mediaType: runtimeMediaType ?? (switch (mediaType) {
+      MediaType.ANIME => fw.MediaType.anime,
+      MediaType.MANGA => fw.MediaType.manga,
+      MediaType.NOVEL => fw.MediaType.novel,
+      MediaType.MOVIE || MediaType.TV => fw.MediaType.video,
+    }),
+    iconUrl: iconUrl,
+    baseUrl: baseUrl,
+    lang: lang ?? 'all',
+    isNsfw: isNsfw,
+    metadata: {
+      if (pkgName != null) 'pkgName': pkgName,
+      if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
+    },
+  );
+
+  String get groupKey => toRuntimeSource().sourceGroupKey;
 
   String get displayLang {
     if (lang != null && lang!.isNotEmpty) return lang!.toUpperCase();
@@ -62,6 +100,8 @@ class SourceInfo {
     'isNsfw': isNsfw,
     'pkgName': pkgName,
     'engineId': engineId,
+    if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
+    if (runtimeMediaType != null) 'runtimeMediaType': runtimeMediaType!.name,
   };
 
   factory SourceInfo.fromMap(Map<String, dynamic> map) {
@@ -79,6 +119,24 @@ class SourceInfo {
       isNsfw: map['isNsfw'] ?? false,
       pkgName: map['pkgName'],
       engineId: map['engineId'],
+      sourceGroupId: map['sourceGroupId'],
+      runtimeMediaType: fw.MediaType.values
+          .where((type) => type.name == map['runtimeMediaType'])
+          .firstOrNull,
     );
   }
+}
+
+class SourceInfoGroup {
+  final fw.ExtensionSourceGroup runtimeGroup;
+  final List<SourceInfo> sources;
+
+  const SourceInfoGroup(this.runtimeGroup, this.sources);
+
+  String get key => runtimeGroup.key;
+  String get variantLabel =>
+      runtimeGroup.isMultiLanguage &&
+          runtimeGroup.languages.length == sources.length
+      ? '${runtimeGroup.languages.length} languages'
+      : '${sources.length} variants';
 }

@@ -467,7 +467,9 @@ class _SourceLandingView extends ConsumerWidget {
           );
         }
 
-        final packageGroups = groupSourcesByPackage(sources);
+        final packageGroups = groupSourcesByProvider(sources)
+            .map((group) => group.sources)
+            .toList();
         final duplicateNames = _findDuplicatePackageNames(packageGroups);
 
         return CustomScrollView(
@@ -555,7 +557,9 @@ class SourceFilterBar extends ConsumerWidget {
           );
         }
 
-        final packageGroups = groupSourcesByPackage(sources);
+        final packageGroups = groupSourcesByProvider(sources)
+            .map((group) => group.sources)
+            .toList();
         final duplicateNames = _findDuplicatePackageNames(packageGroups);
 
         return SizedBox(

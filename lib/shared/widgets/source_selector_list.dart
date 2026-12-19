@@ -49,7 +49,7 @@ class SourceSelectorList extends ConsumerWidget {
       );
     }
 
-    final groupedList = groupSourcesByPackage(availableSources);
+    final groupedList = groupSourcesByProvider(availableSources);
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -84,10 +84,11 @@ class SourceSelectorList extends ConsumerWidget {
               ),
             ),
             children: [
-              for (final (index, sources) in groupedList.indexed)
+              for (final (index, group) in groupedList.indexed)
                 _SourceGroupCardTile(
-                  key: ValueKey(sources.first.groupKey),
-                  sources: sources,
+                  key: ValueKey(group.key),
+                  sources: group.sources,
+                  variantLabel: group.variantLabel,
                   currentSource: currentSource,
                   mediaType: mediaType,
                   isLastGroup: index == groupedList.length - 1,
@@ -123,6 +124,7 @@ class SourceSelectorList extends ConsumerWidget {
 
 class _SourceGroupCardTile extends ConsumerWidget {
   final List<SourceInfo> sources;
+  final String variantLabel;
   final SourceInfo? currentSource;
   final MediaType mediaType;
   final bool isLastGroup;
@@ -132,6 +134,7 @@ class _SourceGroupCardTile extends ConsumerWidget {
   const _SourceGroupCardTile({
     super.key,
     required this.sources,
+    required this.variantLabel,
     required this.currentSource,
     required this.mediaType,
     required this.isLastGroup,
@@ -164,8 +167,8 @@ class _SourceGroupCardTile extends ConsumerWidget {
     return AppExpandable(
       selected: hasSelectedVariant,
       onHeaderTap: () => onSourceSelected(context, activeVariant),
-      expandTooltip: 'Expand languages',
-      collapseTooltip: 'Collapse languages',
+      expandTooltip: 'Expand variants',
+      collapseTooltip: 'Collapse variants',
       leading: _buildIcon(
         cs,
         activeVariant.iconUrl?.isNotEmpty == true
@@ -174,7 +177,7 @@ class _SourceGroupCardTile extends ConsumerWidget {
         size: 24,
       ),
       title: activeVariant.name,
-      subtitle: '${sources.length} languages • ${activeVariant.displayLang}',
+      subtitle: '$variantLabel • ${activeVariant.displayLang}',
       trailing: _buildSettingsButton(context, ref, activeVariant),
       headerPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       childrenPadding: const EdgeInsets.fromLTRB(10, 2, 10, 10),

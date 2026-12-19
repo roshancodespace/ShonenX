@@ -152,12 +152,14 @@ class DiscoverySourceTile extends StatelessWidget {
 
 class DiscoveryPackageGroupTile extends StatelessWidget {
   final List<SourceInfo> variants;
+  final String variantLabel;
   final Set<String> activeIds;
   final ValueChanged<String> onToggle;
 
   const DiscoveryPackageGroupTile({
     super.key,
     required this.variants,
+    required this.variantLabel,
     required this.activeIds,
     required this.onToggle,
   });
@@ -213,7 +215,7 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
       subtitleWidget: Padding(
         padding: const EdgeInsets.only(top: 1),
         child: Text(
-          '$engineLabel • ${variants.length} languages',
+          '$engineLabel • $variantLabel',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

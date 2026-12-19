@@ -293,10 +293,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final outdatedSources = widget.isInstalled
         ? sources.where((s) => s.hasUpdate).toList()
         : <UnifiedSource>[];
-    final outdatedGroups = <String, List<UnifiedSource>>{};
-    for (final s in outdatedSources) {
-      outdatedGroups.putIfAbsent(s.name, () => []).add(s);
-    }
+    final outdatedGroups = {
+      for (final groups in ExtensionsService.groupSourcesByLanguage(
+        outdatedSources,
+        true,
+        order,
+      ).values)
+        ...groups,
+    };
 
     final sectionWidgets = <Widget>[
       if (widget.isInstalled && outdatedSources.isNotEmpty)
@@ -349,7 +353,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         for (final entry in outdatedGroups.entries)
           _buildSourceEntry(
             '__UPDATE_GROUP__${entry.key}',
-            entry.key,
+            entry.value.first.name,
             entry.value,
           ),
       ],
@@ -377,7 +381,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       },
       children: [
         for (final entry in nameGroups.entries)
-          _buildSourceEntry('${lang}_${entry.key}', entry.key, entry.value),
+          _buildSourceEntry(
+            '${lang}_${entry.key}',
+            entry.value.first.name,
+            entry.value,
+          ),
       ],
     );
   }

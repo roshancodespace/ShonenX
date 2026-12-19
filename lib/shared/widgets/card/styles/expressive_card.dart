@@ -154,13 +154,17 @@ class ExpressiveCard extends StatelessWidget {
 
   BoxDecoration _decoration(ColorScheme colors) {
     final radius = GlobalUI.uiRoundness;
+    final isLight = colors.brightness == Brightness.light;
+    final baseColor = isLight
+        ? colors.surfaceContainer
+        : colors.surfaceContainerLow;
     return BoxDecoration(
       color: content.isActive
           ? Color.alphaBlend(
               colors.primary.withValues(alpha: UiAlpha.chip),
-              colors.surfaceContainerLow,
+              baseColor,
             )
-          : colors.surfaceContainerLow,
+          : baseColor,
       borderRadius: BorderRadius.only(
         topLeft: Radius.circular(radius * 1.65),
         topRight: Radius.circular(radius * 0.75),
@@ -170,8 +174,10 @@ class ExpressiveCard extends StatelessWidget {
       border: Border.all(
         color: content.isActive
             ? colors.primary
+            : isLight
+            ? colors.outlineVariant.withValues(alpha: UiAlpha.outline)
             : colors.primary.withValues(alpha: 0),
-        width: 2,
+        width: content.isActive ? 2 : 1,
         strokeAlign: BorderSide.strokeAlignOutside,
       ),
     );

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -28,11 +29,25 @@ bool _detectTilingWm() {
   );
 }
 
-final showCustomTitleBarProvider = Provider.autoDispose<bool>(
-  (ref) =>
-      (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
-      !_detectTilingWm(),
-);
+class DebugForceCustomTitleBarNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setEnabled(bool value) => state = value;
+}
+
+final debugForceCustomTitleBarProvider =
+    NotifierProvider<DebugForceCustomTitleBarNotifier, bool>(
+      DebugForceCustomTitleBarNotifier.new,
+    );
+
+final showCustomTitleBarProvider = Provider.autoDispose<bool>((ref) {
+  if (kDebugMode && ref.watch(debugForceCustomTitleBarProvider)) return true;
+  return (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
+      !_detectTilingWm();
+});
+
+final desktopFullScreenNotifier = ValueNotifier<bool>(false);
 
 const _barHeight = 36.0;
 const _buttonWidth = 46.0;
@@ -69,18 +84,25 @@ class AppTitleBar extends StatefulWidget {
 class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
   bool _isMaximized = false;
   bool _isFullScreen = false;
+  bool _isSyncingFullScreen = false;
 
   @override
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    desktopFullScreenNotifier.addListener(_onFullScreenNotifierChanged);
     _syncState();
   }
 
   @override
   void dispose() {
+    desktopFullScreenNotifier.removeListener(_onFullScreenNotifierChanged);
     windowManager.removeListener(this);
     super.dispose();
+  }
+
+  void _onFullScreenNotifierChanged() {
+    _setFullScreen(desktopFullScreenNotifier.value);
   }
 
   Future<void> _syncState() async {
@@ -89,25 +111,59 @@ class _AppTitleBarState extends State<AppTitleBar> with WindowListener {
       windowManager.isFullScreen(),
     ).wait;
     if (!mounted) return;
+    desktopFullScreenNotifier.value = fullScreen;
     setState(() {
       _isMaximized = maximized;
       _isFullScreen = fullScreen;
     });
   }
 
+  Future<void> _syncFullScreen() async {
+    if (_isSyncingFullScreen) return;
+    _isSyncingFullScreen = true;
+    try {
+      final fullScreen = await windowManager.isFullScreen();
+      if (!mounted) return;
+      _setFullScreen(fullScreen);
+    } finally {
+      _isSyncingFullScreen = false;
+    }
+  }
+
   void _setMaximized(bool value) {
-    if (mounted) setState(() => _isMaximized = value);
+    if (mounted && _isMaximized != value) {
+      setState(() => _isMaximized = value);
+    }
   }
 
   void _setFullScreen(bool value) {
-    if (mounted) setState(() => _isFullScreen = value);
+    if (desktopFullScreenNotifier.value != value) {
+      desktopFullScreenNotifier.value = value;
+    }
+    if (mounted && _isFullScreen != value) {
+      setState(() => _isFullScreen = value);
+    }
   }
 
   @override
-  void onWindowMaximize() => _setMaximized(true);
+  void onWindowMaximize() {
+    _setMaximized(true);
+    _syncFullScreen();
+  }
 
   @override
-  void onWindowUnmaximize() => _setMaximized(false);
+  void onWindowUnmaximize() {
+    _setMaximized(false);
+    _syncFullScreen();
+  }
+
+  @override
+  void onWindowRestore() => _syncFullScreen();
+
+  @override
+  void onWindowResize() {
+    if (_isFullScreen) _syncFullScreen();
+  }
 
   @override
   void onWindowEnterFullScreen() => _setFullScreen(true);

@@ -14,6 +14,7 @@ import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
 import 'package:shonenx/features/onboarding/onboarding_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_title_bar.dart';
 import 'package:shonenx/shared/widgets/privacy_policy_dialog.dart';
 
 class DebugSettingsScreen extends ConsumerWidget {
@@ -103,6 +104,16 @@ class DebugSettingsScreen extends ConsumerWidget {
                   );
                 },
               ),
+              if (kDebugMode)
+                SettingsSwitchTile(
+                  icon: Icons.web_asset_rounded,
+                  title: 'Force Custom Title Bar',
+                  subtitle: 'Override tiling WM detection live for testing',
+                  value: ref.watch(debugForceCustomTitleBarProvider),
+                  onChanged: ref
+                      .read(debugForceCustomTitleBarProvider.notifier)
+                      .setEnabled,
+                ),
               if (kDebugMode)
                 SettingsActionTile(
                   icon: Icons.privacy_tip_outlined,

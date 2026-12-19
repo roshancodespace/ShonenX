@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/shell/shell_floating_insets.dart';
+import 'package:shonenx/features/calendar/presentation/widgets/calendar_week_header.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_results_grid.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
@@ -13,6 +14,7 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/l10n/generated/app_localizations.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
 
 class _Tracker extends Fake implements TrackingService {
   @override
@@ -110,4 +112,42 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'Calendar sidebar fits a short window and keeps filters reachable',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      int? selectedDay;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 330,
+                height: 300,
+                child: CalendarWeekHeader(
+                  isSidebar: true,
+                  selectedDayIndex: 0,
+                  dayCounts: const [2, 4, 0, 0, 1, 0, 1],
+                  onDayTap: (index) => selectedDay = index,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final rows = find.byType(AppSidebarTile);
+      expect(rows, findsNWidgets(7));
+      await tester.tap(rows.at(1));
+      expect(selectedDay, 1);
+
+      final filters = find.text('Hide Aired');
+      await tester.ensureVisible(filters);
+      await tester.pumpAndSettle();
+      expect(filters.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

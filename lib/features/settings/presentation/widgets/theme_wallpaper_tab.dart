@@ -10,6 +10,7 @@ import 'package:shonenx/features/settings/presentation/widgets/wallpaper_color_s
 import 'package:shonenx/features/settings/presentation/widgets/wallpaper_customization_sheet.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class ThemeWallpaperTab extends ConsumerWidget {
   const ThemeWallpaperTab({super.key});
@@ -21,8 +22,7 @@ class ThemeWallpaperTab extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = context.l10n;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 50),
+    return SettingsList(
       children: [
         // Wallpaper
         SettingsSection(
@@ -39,8 +39,9 @@ class ThemeWallpaperTab extends ConsumerWidget {
               onTap: themePrefs.useAmoled
                   ? null
                   : () async {
-                      final result = await FilePicker.platform
-                          .pickFiles(type: FileType.image);
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.image,
+                      );
                       if (result != null && result.files.single.path != null) {
                         final selectedPath = result.files.single.path!;
 
@@ -65,9 +66,7 @@ class ThemeWallpaperTab extends ConsumerWidget {
             ),
             if (themePrefs.customBackgroundImagePath != null &&
                 !themePrefs.useAmoled &&
-                !themePrefs.customBackgroundImagePath!.startsWith(
-                  'http',
-                )) ...[
+                !themePrefs.customBackgroundImagePath!.startsWith('http')) ...[
               SettingsActionTile(
                 icon: Icons.tune_rounded,
                 title: l10n.themeWallpaperCustomizeTitle,
@@ -93,9 +92,8 @@ class ThemeWallpaperTab extends ConsumerWidget {
                 title: l10n.themeWallpaperUseColors,
                 subtitle: l10n.themeWallpaperUseColorsSubtitle,
                 value: themePrefs.useImageColors,
-                onChanged: (v) => notifier.updateTheme(
-                  (p) => p.copyWith(useImageColors: v),
-                ),
+                onChanged: (v) =>
+                    notifier.updateTheme((p) => p.copyWith(useImageColors: v)),
               ),
               SettingsActionTile(
                 icon: Icons.delete_outline_rounded,
@@ -110,17 +108,14 @@ class ThemeWallpaperTab extends ConsumerWidget {
                       useImageColors: false,
                     ),
                   );
-                  final docDir =
-                      await getApplicationDocumentsDirectory();
+                  final docDir = await getApplicationDocumentsDirectory();
                   final dir = Directory(docDir.path);
                   try {
                     final files = dir.listSync();
                     for (final file in files) {
                       if (file is File &&
                           (file.path.contains('blurred_wallpaper_') ||
-                              file.path.contains(
-                                'original_wallpaper.png',
-                              ))) {
+                              file.path.contains('original_wallpaper.png'))) {
                         await file.delete();
                       }
                     }

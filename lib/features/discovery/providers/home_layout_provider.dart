@@ -33,7 +33,7 @@ class UserHomeLayoutNotifier extends Notifier<List<HomeSection>> {
     final key = _dataKey;
     final json = _storage.getStringList(key);
 
-    if (json != null && json.isNotEmpty) {
+    if (json != null) {
       final saved = json.map((e) => HomeSection.fromJson(e)).toList();
       if (tracker != null) {
         return saved.where((s) {
@@ -128,8 +128,6 @@ class UserHomeLayoutNotifier extends Notifier<List<HomeSection>> {
   }
 
   void reorder(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) newIndex--;
-
     final list = [...state];
     final item = list.removeAt(oldIndex);
     list.insert(newIndex, item);

@@ -4,6 +4,7 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class ReaderSettingsScreen extends StatelessWidget {
   const ReaderSettingsScreen({super.key});
@@ -26,9 +27,8 @@ class ReaderSettingsContent extends ConsumerWidget {
     final prefsNotifier = ref.read(readerPrefsProvider.notifier);
     final l10n = context.l10n;
 
-    return ListView(
+    return SettingsList(
       shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 50),
       children: [
         SettingsSection(
           title: l10n.settingsDisplay,
@@ -198,7 +198,8 @@ class ReaderSettingsContent extends ConsumerWidget {
               max: 8,
               divisions: 7,
               label: '${readerPrefs.preloadPagesCount} pages',
-              onChanged: (v) => prefsNotifier.updatePreloadPagesCount(v.toInt()),
+              onChanged: (v) =>
+                  prefsNotifier.updatePreloadPagesCount(v.toInt()),
             ),
             SettingsSwitchTile(
               icon: Icons.donut_large_rounded,

@@ -9,6 +9,7 @@ import 'package:shonenx/features/updates/ui/update_ui.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class UpdateSettingsScreen extends ConsumerStatefulWidget {
   const UpdateSettingsScreen({super.key});
@@ -95,8 +96,7 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
           ref.invalidate(releasesListProvider);
           await ref.read(releasesListProvider.future);
         },
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 50),
+        child: SettingsList(
           children: [
             if (Platform.isLinux)
               SettingsSection(
@@ -118,7 +118,10 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                     ? const SizedBox(
                         width: 24,
                         height: 24,
-                        child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2.5),
+                        child: AppProgressIndicator(
+                          type: AppProgressType.circular,
+                          strokeWidth: 2.5,
+                        ),
                       )
                     : FilledButton.icon(
                         onPressed: _manualCheck,
@@ -138,7 +141,10 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                   value: prefs.includePrerelease,
                   segments: const [
                     ButtonSegment<bool>(value: false, label: Text('Stable')),
-                    ButtonSegment<bool>(value: true, label: Text('Pre-release')),
+                    ButtonSegment<bool>(
+                      value: true,
+                      label: Text('Pre-release'),
+                    ),
                   ],
                   onChanged: notifier.setIncludePrerelease,
                 ),
@@ -158,7 +164,11 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                 loading: () => const [
                   Padding(
                     padding: EdgeInsets.all(24.0),
-                    child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+                    child: Center(
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
+                    ),
                   ),
                 ],
                 error: (err, _) => [

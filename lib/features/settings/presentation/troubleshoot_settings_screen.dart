@@ -27,6 +27,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class _CleanupItem {
   final String id;
@@ -1165,8 +1166,7 @@ class _TroubleshootSettingsScreenState
           ? const Center(
               child: AppProgressIndicator(type: AppProgressType.circular),
             )
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 50),
+          : SettingsList(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -1251,6 +1251,7 @@ class _TroubleshootSettingsScreenState
 
                 // Extensions & Repositories
                 SettingsSection(
+                  advanced: true,
                   title: l10n.troubleshootExtensionsReposSection,
                   children: [
                     SettingsActionTile(
@@ -1306,6 +1307,7 @@ class _TroubleshootSettingsScreenState
 
                 // Reset & Data Management (Danger Zone)
                 SettingsSection(
+                  advanced: true,
                   title: l10n.troubleshootDataMgmtSection,
                   children: [
                     SettingsActionTile(

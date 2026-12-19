@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class ThemeEffectsTab extends ConsumerWidget {
   const ThemeEffectsTab({super.key});
@@ -13,8 +14,7 @@ class ThemeEffectsTab extends ConsumerWidget {
     final notifier = ref.read(themePrefsProvider.notifier);
     final l10n = context.l10n;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 50),
+    return SettingsList(
       children: [
         // Blend & Gradients
         SettingsSection(
@@ -62,14 +62,11 @@ class ThemeEffectsTab extends ConsumerWidget {
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
-                      notifier.updateTheme(
-                        (p) => p.copyWith(gradientStyle: v),
-                      );
+                      notifier.updateTheme((p) => p.copyWith(gradientStyle: v));
                     }
                   },
                 ),
-                if (themePrefs.gradientStyle ==
-                    BackgroundGradientStyle.linear)
+                if (themePrefs.gradientStyle == BackgroundGradientStyle.linear)
                   SettingsDropdownTile<BackgroundGradientDirection>(
                     icon: Icons.explore_outlined,
                     title: l10n.themeEffectsGradientAngle,
@@ -118,8 +115,7 @@ class ThemeEffectsTab extends ConsumerWidget {
                   min: 0.05,
                   max: 1.0,
                   divisions: 19,
-                  label:
-                      '${(themePrefs.gradientIntensity * 100).toInt()}%',
+                  label: '${(themePrefs.gradientIntensity * 100).toInt()}%',
                   onChanged: (v) => notifier.updateTheme(
                     (p) => p.copyWith(gradientIntensity: v),
                   ),
@@ -158,9 +154,8 @@ class ThemeEffectsTab extends ConsumerWidget {
                 max: 0.15,
                 divisions: 15,
                 label: '${(themePrefs.noiseOpacity * 100).toInt()}%',
-                onChanged: (v) => notifier.updateTheme(
-                  (p) => p.copyWith(noiseOpacity: v),
-                ),
+                onChanged: (v) =>
+                    notifier.updateTheme((p) => p.copyWith(noiseOpacity: v)),
               ),
           ],
         ),

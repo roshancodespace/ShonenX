@@ -9,6 +9,7 @@ import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class GestureCustomizationScreen extends ConsumerStatefulWidget {
   const GestureCustomizationScreen({super.key});
@@ -642,8 +643,7 @@ class _GestureSettingsList extends StatelessWidget {
     final l10n = context.l10n;
     final p = prefs;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 40),
+    return SettingsList(
       children: [
         SettingsSection(
           title: 'Gestures',
@@ -723,8 +723,9 @@ class _GestureSettingsList extends StatelessWidget {
                   ),
                 ],
                 onChanged: (v) {
-                  if (v != null)
+                  if (v != null) {
                     onChanged(p.copyWith(centerDoubleTapAction: v));
+                  }
                 },
               ),
               if (advanced) ...[

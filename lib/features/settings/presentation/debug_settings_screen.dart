@@ -16,6 +16,7 @@ import 'package:shonenx/features/settings/presentation/widgets/settings_ui_compo
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_title_bar.dart';
 import 'package:shonenx/shared/widgets/privacy_policy_dialog.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class DebugSettingsScreen extends ConsumerWidget {
   const DebugSettingsScreen({super.key});
@@ -24,10 +25,10 @@ class DebugSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AppScaffold(
       title: 'Debug Settings',
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           SettingsSection(
+            advanced: true,
             title: 'Web & Webview Debug',
             child: SettingsActionTile(
               icon: Icons.discord,
@@ -48,6 +49,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'Media Player Debug',
             child: SettingsActionTile(
               icon: Icons.subtitles_outlined,
@@ -60,6 +62,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'Tracker Debug',
             child: SettingsActionTile(
               icon: Icons.person_search_outlined,
@@ -72,6 +75,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'Extension Framework Debug',
             child: SettingsActionTile(
               icon: Icons.extension_outlined,
@@ -85,6 +89,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'App State & Onboarding',
             children: [
               SettingsActionTile(
@@ -142,6 +147,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'UI Feedback',
             child: SettingsActionTile(
               icon: Icons.notifications_active_outlined,
@@ -159,6 +165,7 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            advanced: true,
             title: 'System Notifications',
             children: [
               SettingsActionTile(
@@ -238,6 +245,7 @@ class DebugSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
+            advanced: true,
             title: 'Updater UI Previews (Debug)',
             children: [
               SettingsActionTile(

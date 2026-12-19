@@ -11,6 +11,7 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class UiSettingsScreen extends ConsumerWidget {
   const UiSettingsScreen({super.key});
@@ -28,20 +29,9 @@ class UiSettingsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: context.l10n.settingsUi,
-      body: ListView(
+      body: SettingsList(
         padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
-          SettingsSection(
-            title: l10n.uiSettingsExperimental,
-            child: SettingsSwitchTile(
-              icon: Icons.tv_rounded,
-              title: l10n.uiSettingsExperimentalTvTitle,
-              subtitle: l10n.uiSettingsExperimentalTvSubtitle,
-              value: prefs.useNewUi,
-              onChanged: notifier.setUseNewUi,
-            ),
-          ),
-
           SettingsSection(
             title: l10n.uiSettingsLayoutMotion,
             subtitle: l10n.uiSettingsLayoutMotionSubtitle,
@@ -140,6 +130,17 @@ class UiSettingsScreen extends ConsumerWidget {
                     '${ref.watch(shellPrefsProvider.select((p) => p.layoutMode.label))} • ${ref.watch(shellPrefsProvider.select((p) => p.style.label))}',
               ),
               onTap: () => context.pushSettingsShellCustomizer(),
+            ),
+          ),
+          SettingsSection(
+            advanced: true,
+            title: l10n.uiSettingsExperimental,
+            child: SettingsSwitchTile(
+              icon: Icons.tv_rounded,
+              title: l10n.uiSettingsExperimentalTvTitle,
+              subtitle: l10n.uiSettingsExperimentalTvSubtitle,
+              value: prefs.useNewUi,
+              onChanged: notifier.setUseNewUi,
             ),
           ),
         ],

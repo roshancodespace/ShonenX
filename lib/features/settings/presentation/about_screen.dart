@@ -11,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class GithubContributor {
   final String login;
@@ -70,8 +71,7 @@ class AboutScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: context.l10n.settingsAbout,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           Column(
             children: [

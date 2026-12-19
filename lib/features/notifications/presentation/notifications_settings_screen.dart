@@ -14,6 +14,9 @@ import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
+import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class NotificationsSettingsScreen extends ConsumerStatefulWidget {
   const NotificationsSettingsScreen({super.key});
@@ -26,13 +29,23 @@ class NotificationsSettingsScreen extends ConsumerStatefulWidget {
 class _NotificationsSettingsScreenState
     extends ConsumerState<NotificationsSettingsScreen> {
   int _tab = 0;
+  final _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _search.addListener(_refreshSearch);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(notificationCenterProvider.notifier).reconcileDue();
     });
+  }
+
+  void _refreshSearch() => setState(() {});
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -48,6 +61,33 @@ class _NotificationsSettingsScreenState
     final inboxItems = items.where((e) => e.isUnread || e.isHistory).toList();
     final upcomingItems = items.where((e) => e.isScheduledFuture).toList()
       ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+
+    final words = settingsSearchWords(_search.text);
+    List<AppNotificationItem> matching(List<AppNotificationItem> source) =>
+        source
+            .where(
+              (item) => settingsSearchMatches(words, [
+                item.title,
+                item.body,
+                item.category.label,
+              ]),
+            )
+            .toList();
+    final visibleInbox = matching(inboxItems);
+    final visibleUpcoming = matching(upcomingItems);
+    final visibleSubscriptions = subscriptions
+        .where((item) => settingsSearchMatches(words, [item.title]))
+        .toList();
+    final count = switch (_tab) {
+      0 => inboxItems.length,
+      1 => upcomingItems.length,
+      _ => subscriptions.length,
+    };
+    final visibleCount = switch (_tab) {
+      0 => visibleInbox.length,
+      1 => visibleUpcoming.length,
+      _ => visibleSubscriptions.length,
+    };
 
     return AppScaffold(
       title: l10n.settingsNotifications,
@@ -70,15 +110,30 @@ class _NotificationsSettingsScreenState
               color: Theme.of(context).colorScheme.error,
             ),
             tooltip: 'Clear history',
-            onPressed: () =>
-                ref.read(notificationCenterProvider.notifier).clearHistory(),
+            onPressed: () => ConfirmationBottomSheet.show(
+              context,
+              title: 'Clear notification history?',
+              message:
+                  'Read and dismissed notifications will be removed from the inbox.',
+              confirmText: l10n.commonClear,
+              cancelText: l10n.commonCancel,
+              isDestructive: true,
+              onConfirm: () {
+                if (mounted) {
+                  ref.read(notificationCenterProvider.notifier).clearHistory();
+                }
+              },
+            ),
           ),
         const SizedBox(width: 12),
       ],
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: AppPageInsets.sides.copyWith(
+              top: AppPageInsets.top,
+              bottom: 8,
+            ),
             child: AppButtonGroup<int>(
               expandSegments: true,
               selected: {_tab},
@@ -104,12 +159,24 @@ class _NotificationsSettingsScreenState
               },
             ),
           ),
+          if (count >= 6 || words.isNotEmpty)
+            SettingsSearchField(
+              controller: _search,
+              onClear: _search.clear,
+              hint: 'Search notifications',
+            ),
           Expanded(
-            child: switch (_tab) {
-              0 => _InboxTab(items: inboxItems),
-              1 => _UpcomingTab(items: upcomingItems),
-              _ => _SubscriptionsTab(subscriptions: subscriptions),
-            },
+            child: words.isNotEmpty && visibleCount == 0
+                ? const AppEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matching notifications',
+                    subtitle: 'Try a different term or clear the search.',
+                  )
+                : switch (_tab) {
+                    0 => _InboxTab(items: visibleInbox),
+                    1 => _UpcomingTab(items: visibleUpcoming),
+                    _ => _SubscriptionsTab(subscriptions: visibleSubscriptions),
+                  },
           ),
         ],
       ),

@@ -14,6 +14,7 @@ import 'package:shonenx/core/services/backup_service.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class BackupSettingsScreen extends ConsumerStatefulWidget {
   const BackupSettingsScreen({super.key});
@@ -206,8 +207,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
 
     return AppScaffold(
       title: l10n.settingsBackup,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           // ── Restore ──
           SettingsSection(
@@ -221,7 +221,10 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     )
                   : Icon(
                       Icons.chevron_right,
@@ -305,7 +308,11 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, color: Colors.white),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.save_outlined),
                     label: Text(

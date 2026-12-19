@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class PermissionsSettingsScreen extends ConsumerStatefulWidget {
   const PermissionsSettingsScreen({super.key});
@@ -152,8 +153,7 @@ class _PermissionsSettingsScreenState
 
     return AppScaffold(
       title: l10n.settingsPermissions,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           SettingsSection(
             title: l10n.permissionsSystemSection,

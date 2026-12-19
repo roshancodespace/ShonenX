@@ -17,6 +17,7 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class SecuritySettingsScreen extends ConsumerWidget {
   const SecuritySettingsScreen({super.key});
@@ -32,7 +33,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: context.l10n.settingsSecurity,
-      body: ListView(
+      body: SettingsList(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 50),
         children: [
           AppCardGroup(
@@ -262,6 +263,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
 
           SettingsSection(
             title: context.l10n.securityNetworkDnsSection,
+            advanced: true,
             child: SettingsDropdownTile<DohProvider>(
               icon: Icons.dns_outlined,
               title: context.l10n.securityDohTitle,
@@ -282,6 +284,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
           if (prefs.isAppLockEnabled)
             SettingsSection(
               title: context.l10n.securityActionsSection,
+              advanced: true,
               children: [
                 SettingsActionTile(
                   icon: Icons.lock_clock_outlined,

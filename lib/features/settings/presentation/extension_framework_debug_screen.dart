@@ -12,6 +12,8 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
+
 /// Tabbed debug workbench for testing all [ExtensionFramework] features
 /// using ShonenX's shared M3 Expressive UI components.
 class ExtensionFrameworkDebugScreen extends ConsumerStatefulWidget {
@@ -249,8 +251,7 @@ class _ExtensionFrameworkDebugScreenState
     final engines = service.framework.engines.all;
     final currentEngine = service.framework.engines.find(_selectedEngineId);
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return SettingsList(
       children: [
         SettingsSection(
           title: 'JVM Runtime',
@@ -383,8 +384,7 @@ class _ExtensionFrameworkDebugScreenState
       return s.name.toLowerCase().contains(q) || s.id.toLowerCase().contains(q);
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return SettingsList(
       children: [
         SettingsSection(
           title: 'Repositories',
@@ -663,8 +663,7 @@ class _ExtensionFrameworkDebugScreenState
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return SettingsList(
       children: [
         SettingsSection(
           title: 'Query: ${source.name}',

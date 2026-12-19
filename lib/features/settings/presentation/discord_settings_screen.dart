@@ -12,7 +12,6 @@ import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -20,6 +19,8 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DiscordSettingsScreen extends ConsumerWidget {
   const DiscordSettingsScreen({super.key});
@@ -192,171 +193,116 @@ class DiscordSettingsScreen extends ConsumerWidget {
       settings: settings,
     );
 
-    final policyGrid = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _MicroLabel('UPDATE POLICY'),
-        const SizedBox(height: 8),
-        AppCardGrid.count(
-          crossAxisCount: 2,
-          gap: 3,
-          items: [
-            for (final policy in DiscordRpcUpdatePolicy.values)
-              AppCardGridItem(
-                color: settings.updatePolicy == policy
-                    ? cs.primaryContainer
-                    : cs.surfaceContainerLow,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                onTap: () => notifier.updateCustomSettings(
-                  settings.copyWith(updatePolicy: policy),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            policy.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: settings.updatePolicy == policy
-                                  ? cs.onPrimaryContainer
-                                  : cs.onSurface,
-                            ),
-                          ),
-                        ),
-                        if (settings.updatePolicy == policy)
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 16,
-                            color: cs.onPrimaryContainer,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      policy.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11.5,
-                        color: settings.updatePolicy == policy
-                            ? cs.onPrimaryContainer.withValues(alpha: 0.78)
-                            : cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        policyGrid,
-        const SizedBox(height: 20),
-        const _MicroLabel('ACTIVITY BROADCASTING'),
-        const SizedBox(height: 8),
-        AppCardGroup(
-          padding: EdgeInsets.zero,
-          children: [
-            SettingsSwitchTile(
-              icon: Icons.art_track_rounded,
-              title: l10n.discordShowDetailsActivity,
-              subtitle: l10n.discordShowDetailsActivitySubtitle('{Title}'),
-              value: settings.enableDetailsPresence,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(enableDetailsPresence: val),
-              ),
+    final controls = [
+      SettingsSection(
+        title: 'Update policy',
+        children: [
+          for (final policy in DiscordRpcUpdatePolicy.values)
+            SettingsRadioTile(
+              title: policy.label,
+              subtitle: policy.subtitle,
+              value: policy,
+              groupValue: settings.updatePolicy,
+              onChanged: (next) {
+                if (next != null) {
+                  notifier.updateCustomSettings(
+                    settings.copyWith(updatePolicy: next),
+                  );
+                }
+              },
             ),
-            SettingsSwitchTile(
-              icon: Icons.play_circle_outline_rounded,
-              title: l10n.discordShowPlayerActivity,
-              subtitle: l10n.discordShowPlayerActivitySubtitle,
-              value: settings.enablePlayerPresence,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(enablePlayerPresence: val),
-              ),
+        ],
+      ),
+      SettingsSection(
+        title: 'Activity broadcasting',
+        children: [
+          SettingsSwitchTile(
+            icon: Icons.art_track_rounded,
+            title: l10n.discordShowDetailsActivity,
+            subtitle: l10n.discordShowDetailsActivitySubtitle('{Title}'),
+            value: settings.enableDetailsPresence,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(enableDetailsPresence: val),
             ),
-            SettingsSwitchTile(
-              icon: Icons.menu_book_rounded,
-              title: l10n.discordShowReaderActivity,
-              subtitle: l10n.discordShowReaderActivitySubtitle,
-              value: settings.enableReaderPresence,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(enableReaderPresence: val),
-              ),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.play_circle_outline_rounded,
+            title: l10n.discordShowPlayerActivity,
+            subtitle: l10n.discordShowPlayerActivitySubtitle,
+            value: settings.enablePlayerPresence,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(enablePlayerPresence: val),
             ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const _MicroLabel('PRESENCE CUSTOMIZATION'),
-        const SizedBox(height: 8),
-        AppCardGroup(
-          padding: EdgeInsets.zero,
-          children: [
-            SettingsActionTile(
-              icon: Icons.edit_note_rounded,
-              title: l10n.discordIdleActivityStatus,
-              subtitle: '${settings.idleActivity} · ${settings.idleDetails}',
-              onTap: () => _showEditIdleSheet(context, ref, settings),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.menu_book_rounded,
+            title: l10n.discordShowReaderActivity,
+            subtitle: l10n.discordShowReaderActivitySubtitle,
+            value: settings.enableReaderPresence,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(enableReaderPresence: val),
             ),
-            SettingsSwitchTile(
-              icon: Icons.numbers_rounded,
-              title: l10n.discordShowEpisodeNumbers,
-              subtitle: l10n.discordShowEpisodeNumbersSubtitle,
-              value: settings.showEpisodeNumber,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(showEpisodeNumber: val),
-              ),
+          ),
+        ],
+      ),
+      SettingsSection(
+        title: 'Presence customization',
+        children: [
+          SettingsActionTile(
+            icon: Icons.edit_note_rounded,
+            title: l10n.discordIdleActivityStatus,
+            subtitle: '${settings.idleActivity} · ${settings.idleDetails}',
+            onTap: () => _showEditIdleSheet(context, ref, settings),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.numbers_rounded,
+            title: l10n.discordShowEpisodeNumbers,
+            subtitle: l10n.discordShowEpisodeNumbersSubtitle,
+            value: settings.showEpisodeNumber,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(showEpisodeNumber: val),
             ),
-            SettingsSwitchTile(
-              icon: Icons.timer_outlined,
-              title: l10n.discordShowProgress,
-              subtitle: l10n.discordShowProgressSubtitle,
-              value: settings.showProgress,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(showProgress: val),
-              ),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.timer_outlined,
+            title: l10n.discordShowProgress,
+            subtitle: l10n.discordShowProgressSubtitle,
+            value: settings.showProgress,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(showProgress: val),
             ),
-            SettingsSwitchTile(
-              icon: Icons.image_outlined,
-              title: l10n.discordShowMediaImages,
-              subtitle: l10n.discordShowMediaImagesSubtitle,
-              value: settings.showMediaImage,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(showMediaImage: val),
-              ),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.image_outlined,
+            title: l10n.discordShowMediaImages,
+            subtitle: l10n.discordShowMediaImagesSubtitle,
+            value: settings.showMediaImage,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(showMediaImage: val),
             ),
-            SettingsSwitchTile(
-              icon: Icons.smart_button_rounded,
-              title: l10n.discordShowViewButtons,
-              subtitle: l10n.discordShowViewButtonsSubtitle,
-              value: settings.showButtons,
-              onChanged: (val) => notifier.updateCustomSettings(
-                settings.copyWith(showButtons: val),
-              ),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.smart_button_rounded,
+            title: l10n.discordShowViewButtons,
+            subtitle: l10n.discordShowViewButtonsSubtitle,
+            value: settings.showButtons,
+            onChanged: (val) => notifier.updateCustomSettings(
+              settings.copyWith(showButtons: val),
             ),
-          ],
-        ),
-      ],
-    );
+          ),
+        ],
+      ),
+    ];
 
     return AppScaffold(
       title: l10n.settingsDiscordRpc,
       subtitle: l10n.settingsDiscordRpcSubtitle,
       body: isWide
           ? Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+              padding: const EdgeInsetsDirectional.only(
+                start: AppPageInsets.horizontal,
+                top: AppPageInsets.top,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -371,7 +317,10 @@ class DiscordSettingsScreen extends ConsumerWidget {
                             errorBanner,
                             const SizedBox(height: 12),
                           ],
-                          AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
+                          AppCardGroup(
+                            padding: EdgeInsets.zero,
+                            children: [accountCard, enableTile],
+                          ),
                           if (rpcState.isEnabled) ...[
                             const SizedBox(height: 16),
                             const _MicroLabel('LIVE PREVIEW'),
@@ -382,35 +331,43 @@ class DiscordSettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 32),
+                  const SizedBox(width: AppPageInsets.paneGap),
                   Expanded(
                     child: rpcState.isEnabled
-                        ? SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.only(bottom: 40),
-                            child: controls,
-                          )
+                        ? SettingsList(children: controls)
                         : const SizedBox.shrink(),
                   ),
                 ],
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 56),
+          : SettingsList(
               children: [
-                if (errorBanner != null) ...[
-                  errorBanner,
-                  const SizedBox(height: 12),
-                ],
-                AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
-                if (rpcState.isEnabled) ...[
-                  const SizedBox(height: 16),
-                  const _MicroLabel('LIVE PREVIEW'),
-                  const SizedBox(height: 8),
-                  preview,
-                  const SizedBox(height: 20),
-                  controls,
-                ],
+                Padding(
+                  padding: AppPageInsets.sides.copyWith(
+                    top: AppPageInsets.top,
+                    bottom: 8,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (errorBanner != null) ...[
+                        errorBanner,
+                        const SizedBox(height: 12),
+                      ],
+                      AppCardGroup(
+                        padding: EdgeInsets.zero,
+                        children: [accountCard, enableTile],
+                      ),
+                      if (rpcState.isEnabled) ...[
+                        const SizedBox(height: 16),
+                        const _MicroLabel('LIVE PREVIEW'),
+                        const SizedBox(height: 8),
+                        preview,
+                      ],
+                    ],
+                  ),
+                ),
+                if (rpcState.isEnabled) ...controls,
               ],
             ),
     );
@@ -438,8 +395,7 @@ class _AccountCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final l10n = context.l10n;
     final isDesktop =
-        !kIsWeb &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
     return AppCardSurface(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

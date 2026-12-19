@@ -12,6 +12,7 @@ import 'package:shonenx/features/settings/presentation/widgets/theme_color_picke
 import 'package:shonenx/features/settings/presentation/widgets/theme_palette_showcase.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_variant_swatch_preview.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class ThemeModeColorsTab extends ConsumerWidget {
   const ThemeModeColorsTab({super.key});
@@ -34,16 +35,14 @@ class ThemeModeColorsTab extends ConsumerWidget {
       ThemeColorSource.dynamic => context.l10n.settingsDynamicColor,
       ThemeColorSource.exclusive =>
         exclusiveSchemes[themePrefs.exclusiveScheme]!.name,
-      ThemeColorSource.appScheme =>
-        themePrefs.flexScheme.displayName,
+      ThemeColorSource.appScheme => themePrefs.flexScheme.displayName,
       ThemeColorSource.wallpaperImageSeed ||
       ThemeColorSource.customSeed ||
       ThemeColorSource.customPrimary =>
         '#${(resolved.primaryKey.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
     };
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 50),
+    return SettingsList(
       children: [
         SettingsSection(
           title: context.l10n.settingsMode,

@@ -20,6 +20,7 @@ import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
+import 'package:shonenx/shared/widgets/app_sidebar.dart';
 
 class DiscoverLandingView extends ConsumerStatefulWidget {
   final MediaType selectedType;
@@ -127,75 +128,16 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
             children: [
               SizedBox(
                 width: 280,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppPageInsets.horizontal,
-                    top: AppPageInsets.top,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'CATEGORIES',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.9,
-                          color: cs.onSurfaceVariant,
+                child: AppSidebar(
+                  child: AppSidebarSection.items(
+                    title: 'CATEGORIES',
+                    items: [
+                      for (final category in categories)
+                        AppSidebarTile(
+                          title: category.id,
+                          icon: _categoryIcon(category.id),
+                          onTap: () => widget.onCategoryTap(category),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.only(
-                            bottom: AppPageInsets.bottomOf(context),
-                          ),
-                          physics: const BouncingScrollPhysics(),
-                          child: AppCardGroup(
-                            padding: EdgeInsets.zero,
-                            children: [
-                              for (final cat in categories)
-                                AppCardSurface(
-                                  enableHaptics: true,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  onTap: () => widget.onCategoryTap(cat),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _categoryIcon(cat.id),
-                                        size: 18,
-                                        color: cs.primary,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          cat.id,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: cs.onSurface,
-                                              ),
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: cs.onSurfaceVariant.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),

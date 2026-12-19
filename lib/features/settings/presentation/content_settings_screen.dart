@@ -8,6 +8,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class ContentSettingsScreen extends ConsumerWidget {
   const ContentSettingsScreen({super.key});
@@ -18,8 +19,7 @@ class ContentSettingsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: context.l10n.settingsContent,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           SettingsSection(
             title: context.l10n.settingsFilters,

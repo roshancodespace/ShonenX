@@ -22,6 +22,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
+
 class TrackingSettingsScreen extends ConsumerStatefulWidget {
   const TrackingSettingsScreen({super.key});
 
@@ -189,8 +191,7 @@ class _TrackingSettingsScreenState
 
     return AppScaffold(
       title: l10n.trackingSyncTitle,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           SettingsSection(
             title: l10n.settingsGeneral,

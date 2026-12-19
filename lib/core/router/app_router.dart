@@ -55,6 +55,7 @@ import 'package:shonenx/features/settings/presentation/subtitle_debug_screen.dar
 import 'package:shonenx/features/settings/presentation/tracker_bio_debug_screen.dart';
 import 'package:shonenx/core/services/backup_service.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
@@ -293,11 +294,13 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'downloads',
-            builder: (context, state) => const DownloadSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const DownloadSettingsScreen()),
           ),
           GoRoute(
             path: 'permissions',
-            builder: (context, state) => const PermissionsSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const PermissionsSettingsScreen()),
           ),
           GoRoute(
             path: 'notifications',
@@ -305,7 +308,8 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'tracking',
-            builder: (context, state) => const TrackingSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const TrackingSettingsScreen()),
           ),
           GoRoute(
             path: 'extensions',
@@ -329,7 +333,8 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'addons',
-            builder: (context, state) => const AddonsSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const AddonsSettingsScreen()),
           ),
           GoRoute(
             path: 'remote_config_editor',
@@ -337,11 +342,19 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'content',
-            builder: (context, state) => const ContentSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const ContentSettingsScreen()),
           ),
           GoRoute(
             path: 'theme',
-            builder: (context, state) => const ThemeSettingsScreen(),
+            builder: (context, state) => _settingsSearchPage(
+              state,
+              ThemeSettingsScreen(
+                initialTab:
+                    (int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)
+                        .clamp(0, 2),
+              ),
+            ),
           ),
           GoRoute(
             path: 'home',
@@ -349,25 +362,32 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'player',
-            builder: (context, state) => const PlayerSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const PlayerSettingsScreen()),
             routes: [
               GoRoute(
                 path: 'gestures',
-                builder: (context, state) => const GestureCustomizationScreen(),
+                builder: (context, state) => _settingsSearchPage(
+                  state,
+                  const GestureCustomizationScreen(),
+                ),
               ),
             ],
           ),
           GoRoute(
             path: 'reader',
-            builder: (context, state) => const ReaderSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const ReaderSettingsScreen()),
           ),
           GoRoute(
             path: 'cache',
-            builder: (context, state) => const CacheSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const CacheSettingsScreen()),
           ),
           GoRoute(
             path: 'ui',
-            builder: (context, state) => const UiSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const UiSettingsScreen()),
             routes: [
               GoRoute(
                 path: 'shell',
@@ -377,7 +397,8 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'backup',
-            builder: (context, state) => const BackupSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const BackupSettingsScreen()),
             routes: [
               GoRoute(
                 path: 'preview',
@@ -390,11 +411,13 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'troubleshoot',
-            builder: (context, state) => const TroubleshootSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const TroubleshootSettingsScreen()),
           ),
           GoRoute(
             path: 'debug',
-            builder: (context, state) => const DebugSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const DebugSettingsScreen()),
             routes: [
               GoRoute(
                 path: 'subtitles',
@@ -417,15 +440,18 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'updates',
-            builder: (context, state) => const UpdateSettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const UpdateSettingsScreen()),
           ),
           GoRoute(
             path: 'about',
-            builder: (context, state) => const AboutScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const AboutScreen()),
           ),
           GoRoute(
             path: 'security',
-            builder: (context, state) => const SecuritySettingsScreen(),
+            builder: (context, state) =>
+                _settingsSearchPage(state, const SecuritySettingsScreen()),
           ),
         ],
       ),
@@ -471,6 +497,11 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
     ],
   );
 });
+
+Widget _settingsSearchPage(GoRouterState state, Widget child) {
+  final query = state.uri.queryParameters['find'];
+  return query == null ? child : SettingsSearchSeed(query: query, child: child);
+}
 
 Widget _buildDiscoverScreen(BuildContext context, GoRouterState state) {
   final query = state.uri.queryParameters['query'];

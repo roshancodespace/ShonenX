@@ -19,6 +19,8 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
+
 class PlayerSettingsScreen extends ConsumerWidget {
   const PlayerSettingsScreen({super.key});
 
@@ -43,74 +45,8 @@ class PlayerSettingsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: l10n.settingsPlayer,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
-          SettingsSection(
-            title: 'Aniskip',
-            children: SkipType.values
-                .map(
-                  (s) => SettingsDropdownTile(
-                    icon: _icon(s),
-                    title: _capitalize(s.name),
-                    value: aniskipPrefs.mode(s),
-                    items: SkipMode.values
-                        .map(
-                          (m) => DropdownMenuItem(
-                            value: m,
-                            child: Text(_capitalize(m.name)),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        aniskipPrefsNotifier.setMode(s, value);
-                      }
-                    },
-                  ),
-                )
-                .toList(),
-          ),
-          SettingsSection(
-            title: l10n.playerVideoEngineSection,
-            children: [
-              SettingsSelectionTile(
-                title: l10n.playerMediaKitTitle,
-                subtitle: l10n.playerMediaKitSubtitle,
-                isSelected: playerPrefs.playerType == PlayerType.mediakit,
-                onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
-                customizeLabel: l10n.settingsAdvancedSettings,
-                customizeIcon: Icons.settings_outlined,
-                onCustomize: () {
-                  AppSheet.show(
-                    context: context,
-                    title: l10n.playerMediaKitTitle,
-                    titleIcon: Icons.tune_rounded,
-                    child: const MediaKitAdvancedSettings(),
-                  );
-                },
-              ),
-              if (Platform.isAndroid)
-                SettingsSelectionTile(
-                  title: l10n.playerBetterPlayerTitle,
-                  subtitle: l10n.playerBetterPlayerSubtitle,
-                  isSelected: playerPrefs.playerType == PlayerType.betterPlayer,
-                  onSelect: () =>
-                      prefsNotifier.changePlayer(PlayerType.betterPlayer),
-                  customizeLabel: l10n.settingsAdvancedSettings,
-                  customizeIcon: Icons.settings_outlined,
-                  onCustomize: () => AppSheet.show(
-                    context: context,
-                    title: l10n.playerBetterPlayerTitle,
-                    titleIcon: Icons.tune_rounded,
-                    child: const SingleChildScrollView(
-                      child: BetterPlayerSettingsContent(),
-                    ),
-                  ),
-                ),
-              if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
-            ],
-          ),
           SettingsSection(
             title: l10n.playerPlaybackDefaultsSection,
             children: [
@@ -416,6 +352,73 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          SettingsSection(
+            advanced: true,
+            title: 'Aniskip',
+            children: SkipType.values
+                .map(
+                  (s) => SettingsDropdownTile(
+                    icon: _icon(s),
+                    title: _capitalize(s.name),
+                    value: aniskipPrefs.mode(s),
+                    items: SkipMode.values
+                        .map(
+                          (m) => DropdownMenuItem(
+                            value: m,
+                            child: Text(_capitalize(m.name)),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        aniskipPrefsNotifier.setMode(s, value);
+                      }
+                    },
+                  ),
+                )
+                .toList(),
+          ),
+          SettingsSection(
+            advanced: true,
+            title: l10n.playerVideoEngineSection,
+            children: [
+              SettingsSelectionTile(
+                title: l10n.playerMediaKitTitle,
+                subtitle: l10n.playerMediaKitSubtitle,
+                isSelected: playerPrefs.playerType == PlayerType.mediakit,
+                onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
+                customizeLabel: l10n.settingsAdvancedSettings,
+                customizeIcon: Icons.settings_outlined,
+                onCustomize: () {
+                  AppSheet.show(
+                    context: context,
+                    title: l10n.playerMediaKitTitle,
+                    titleIcon: Icons.tune_rounded,
+                    child: const MediaKitAdvancedSettings(),
+                  );
+                },
+              ),
+              if (Platform.isAndroid)
+                SettingsSelectionTile(
+                  title: l10n.playerBetterPlayerTitle,
+                  subtitle: l10n.playerBetterPlayerSubtitle,
+                  isSelected: playerPrefs.playerType == PlayerType.betterPlayer,
+                  onSelect: () =>
+                      prefsNotifier.changePlayer(PlayerType.betterPlayer),
+                  customizeLabel: l10n.settingsAdvancedSettings,
+                  customizeIcon: Icons.settings_outlined,
+                  onCustomize: () => AppSheet.show(
+                    context: context,
+                    title: l10n.playerBetterPlayerTitle,
+                    titleIcon: Icons.tune_rounded,
+                    child: const SingleChildScrollView(
+                      child: BetterPlayerSettingsContent(),
+                    ),
+                  ),
+                ),
+              if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
+            ],
+          ),
         ],
       ),
     );
@@ -594,8 +597,8 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
       case MpvEngineStatus.notDownloaded:
         subtitle = 'Not downloaded • Required when using MediaKit';
       case MpvEngineStatus.downloading:
-        final receivedMb =
-            (mpvState.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+        final receivedMb = (mpvState.downloadedBytes / (1024 * 1024))
+            .toStringAsFixed(1);
         final totalMb = mpvState.totalBytes > 0
             ? ' / ${(mpvState.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
             : ' MB';

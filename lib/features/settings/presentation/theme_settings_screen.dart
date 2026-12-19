@@ -7,14 +7,18 @@ import 'package:shonenx/features/settings/presentation/widgets/theme_wallpaper_t
 import 'package:shonenx/shared/providers/preset_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
 
 class ThemeSettingsScreen extends ConsumerWidget {
-  const ThemeSettingsScreen({super.key});
+  const ThemeSettingsScreen({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
       length: 3,
+      initialIndex: initialTab,
       child: AppScaffold(
         title: context.l10n.settingsAppearance,
         barBottom: PreferredSize(
@@ -53,9 +57,17 @@ class ThemeSettingsScreen extends ConsumerWidget {
         ],
         body: TabBarView(
           children: [
-            const ThemeModeColorsTab(),
-            const ThemeEffectsTab(),
-            const ThemeWallpaperTab(),
+            for (final (index, tab) in const <Widget>[
+              ThemeModeColorsTab(),
+              ThemeEffectsTab(),
+              ThemeWallpaperTab(),
+            ].indexed)
+              SettingsSearchSeed(
+                query: index == initialTab
+                    ? SettingsSearchSeed.of(context)
+                    : '',
+                child: tab,
+              ),
           ],
         ),
       ),

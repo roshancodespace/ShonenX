@@ -13,6 +13,9 @@ import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
+
 class DownloadSettingsScreen extends ConsumerWidget {
   const DownloadSettingsScreen({super.key});
 
@@ -25,8 +28,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
     return AppScaffold(
       title: context.l10n.settingsDownloads,
       body: prefsAsync.when(
-        data: (prefs) => ListView(
-          padding: const EdgeInsets.only(bottom: 50),
+        data: (prefs) => SettingsList(
           children: [
             SettingsSection(
               title: context.l10n.settingsStorage,
@@ -199,6 +201,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
             ),
             SettingsSection(
               title: context.l10n.downloadPerformanceSection,
+              advanced: true,
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
@@ -418,8 +421,9 @@ class DownloadSettingsScreen extends ConsumerWidget {
   }
 }
 
-class _DisableWhen extends StatelessWidget {
+class _DisableWhen extends StatelessWidget implements SettingsSearchProxy {
   final bool disabled;
+  @override
   final Widget child;
 
   const _DisableWhen({required this.disabled, required this.child});

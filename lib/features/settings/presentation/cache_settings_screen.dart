@@ -6,6 +6,7 @@ import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_list.dart';
 
 class CacheSettingsScreen extends ConsumerStatefulWidget {
   const CacheSettingsScreen({super.key});
@@ -74,8 +75,7 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
 
     return AppScaffold(
       title: context.l10n.settingsCache,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+      body: SettingsList(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -98,7 +98,13 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
                           return SizedBox(
                             height: 70,
                             width: 70,
-                            child: AppProgressIndicator(type: AppProgressType.circular, value: value, strokeWidth: 6, trackColor: cs.surfaceContainerHighest, color: value > 0.85 ? cs.error : cs.primary,),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              value: value,
+                              strokeWidth: 6,
+                              trackColor: cs.surfaceContainerHighest,
+                              color: value > 0.85 ? cs.error : cs.primary,
+                            ),
                           );
                         },
                       ),

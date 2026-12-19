@@ -1,7 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -11,262 +9,293 @@ import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/app_page_insets.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
-class HomeSettingsScreen extends ConsumerWidget {
+import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_search.dart';
+
+enum _SectionAction { edit, delete }
+
+class HomeSettingsScreen extends ConsumerStatefulWidget {
   const HomeSettingsScreen({super.key});
 
-  Widget _buildSourceModeBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: theme.colorScheme.tertiary.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: theme.colorScheme.tertiary,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.homeSourceModeActive,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  context.l10n.homeSourceModeBannerDesc,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer.withValues(
-                      alpha: 0.9,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final homeSections = ref.watch(userHomeLayoutProvider);
-    final isSourceMode = ref.watch(
-      discoveryPrefsProvider.select((p) => p.mode == MetadataMode.source),
-    );
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-
-    return AppScaffold(
-      title: l10n.homeSettingsTitle,
-      body: Column(
-        children: [
-          if (isSourceMode) _buildSourceModeBanner(context),
-          Expanded(
-            child: ReorderableListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              buildDefaultDragHandles: false,
-              itemCount: homeSections.length,
-              onReorder: (oldIndex, newIndex) {
-                ref
-                    .read(userHomeLayoutProvider.notifier)
-                    .reorder(oldIndex, newIndex);
-              },
-              itemBuilder: (context, index) {
-                final section = homeSections[index];
-                final isDisabled = section.disabled;
-                final mediaType = section.targetMediaType ?? MediaType.ANIME;
-
-                IconData getSectionIcon() {
-                  switch (section.type) {
-                    case HomeSectionType.continueMedia:
-                      return (mediaType == MediaType.MANGA ||
-                              mediaType == MediaType.NOVEL)
-                          ? Icons.menu_book_rounded
-                          : Icons.play_circle_outline_rounded;
-                    case HomeSectionType.libraryStatus:
-                      return Icons.collections_bookmark_outlined;
-                    case HomeSectionType.discovery:
-                      switch (section.trackerCategory) {
-                        case TrackerCategory.popular:
-                        case TrackerCategory.popularThisSeason:
-                          return Icons.star_outline_rounded;
-                        case TrackerCategory.topRated:
-                          return Icons.emoji_events_outlined;
-                        case TrackerCategory.upcoming:
-                          return Icons.upcoming_outlined;
-                        case TrackerCategory.recentlyUpdated:
-                          return Icons.update_rounded;
-                        case TrackerCategory.trending:
-                        default:
-                          return Icons.whatshot_outlined;
-                      }
-                  }
-                }
-
-                String getSubtitle() {
-                  switch (section.type) {
-                    case HomeSectionType.continueMedia:
-                      return l10n.homeContinueProgressSubtitle(
-                        mediaType.displayName,
-                      );
-                    case HomeSectionType.libraryStatus:
-                      final statusLabel =
-                          section.libraryStatus?.getLabelForMedia(mediaType) ??
-                          l10n.navLibrary;
-                      final trackerName =
-                          section.targetTracker?.displayName ??
-                          l10n.homeAutoSource;
-                      return '${mediaType.displayName} • $statusLabel ($trackerName)';
-                    case HomeSectionType.discovery:
-                      final catLabel =
-                          section.trackerCategory?.label ?? 'Trending';
-                      return '${mediaType.displayName} • $catLabel';
-                  }
-                }
-
-                return SettingsGroupItem(
-                  key: ValueKey(section.id),
-                  index: index,
-                  count: homeSections.length,
-                  child: SettingsSwitchTile(
-                    leading: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ReorderableDragStartListener(
-                          index: index,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: Icon(
-                              Icons.drag_indicator_rounded,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          getSectionIcon(),
-                          color: isDisabled
-                              ? theme.colorScheme.onSurfaceVariant.withValues(
-                                  alpha: 0.5,
-                                )
-                              : theme.colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                    title: section.title,
-                    subtitle: getSubtitle(),
-                    value: !isDisabled,
-                    onChanged: (value) => ref
-                        .read(userHomeLayoutProvider.notifier)
-                        .updateSection(section.copyWith(disabled: !value)),
-                    onInfoCallback: () {
-                      AppSheet.showContent(
-                        context: context,
-                        useRootNavigator: false,
-                        builder: (_) => _SectionOptionsSheet(
-                          section: section,
-                          existingSections: homeSections,
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          onPressed: () {
-            ref.read(userHomeLayoutProvider.notifier).reset();
-          },
-          icon: const Icon(Icons.restore_rounded),
-          tooltip: l10n.commonReset,
-        ),
-        IconButton(
-          onPressed: () {
-            AppSheet.showContent(
-              context: context,
-              useRootNavigator: false,
-              builder: (_) => _SectionFormSheet(existingSections: homeSections),
-            );
-          },
-          icon: const Icon(Icons.add_rounded),
-          tooltip: l10n.homeAddSection,
-        ),
-        const SizedBox(width: 8),
-      ],
-    );
-  }
+  ConsumerState<HomeSettingsScreen> createState() => _HomeSettingsScreenState();
 }
 
-class _SectionOptionsSheet extends ConsumerWidget {
-  final HomeSection section;
-  final List<HomeSection> existingSections;
-
-  const _SectionOptionsSheet({
-    required this.section,
-    required this.existingSections,
-  });
+class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
+  final _search = TextEditingController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _search.addListener(_refreshSearch);
+  }
+
+  void _refreshSearch() => setState(() {});
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showOptions(
+    BuildContext context,
+    WidgetRef ref,
+    HomeSection section,
+    List<HomeSection> sections,
+  ) async {
     final l10n = context.l10n;
-    return AppSheet(
-      title: l10n.homeSectionOptions,
-      child: SettingsGroup(
-        padding: EdgeInsets.zero,
-        children: [
-          SettingsActionTile(
-            icon: Icons.edit_rounded,
-            title: l10n.commonEdit,
-            onTap: () {
-              context.pop();
-              AppSheet.showContent(
-                context: context,
-                useRootNavigator: false,
-                builder: (_) => _SectionFormSheet(
-                  existingSections: existingSections,
-                  sectionToEdit: section,
-                ),
-              );
-            },
-          ),
-          SettingsActionTile(
-            icon: Icons.delete_outline_rounded,
-            title: l10n.commonDelete,
-            isDestructive: true,
-            onTap: () {
-              context.pop();
+    final action = await AppSheet.show<_SectionAction>(
+      context: context,
+      title: section.title,
+      child: Builder(
+        builder: (sheetContext) => SettingsGroup(
+          padding: EdgeInsets.zero,
+          children: [
+            SettingsActionTile(
+              icon: Icons.edit_rounded,
+              title: l10n.commonEdit,
+              onTap: () => Navigator.of(sheetContext).pop(_SectionAction.edit),
+            ),
+            SettingsActionTile(
+              icon: Icons.delete_outline_rounded,
+              title: l10n.commonDelete,
+              isDestructive: true,
+              onTap: () =>
+                  Navigator.of(sheetContext).pop(_SectionAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (action) {
+      case _SectionAction.edit:
+        await _showEditor(context, sections, section: section);
+      case _SectionAction.delete:
+        await ConfirmationBottomSheet.show(
+          context,
+          title: l10n.commonDelete,
+          message: 'Remove “${section.title}” from Home?',
+          confirmText: l10n.commonDelete,
+          cancelText: l10n.commonCancel,
+          isDestructive: true,
+          onConfirm: () {
+            if (context.mounted) {
               ref
                   .read(userHomeLayoutProvider.notifier)
                   .removeSection(section.id);
-            },
-          ),
-        ],
+            }
+          },
+        );
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _showEditor(
+    BuildContext context,
+    List<HomeSection> sections, {
+    HomeSection? section,
+  }) => AppSheet.showContent<void>(
+    context: context,
+    builder: (_) =>
+        _SectionFormSheet(existingSections: sections, sectionToEdit: section),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = ref.watch(userHomeLayoutProvider);
+    final isSourceMode = ref.watch(
+      discoveryPrefsProvider.select(
+        (prefs) => prefs.mode == MetadataMode.source,
       ),
     );
+    final notifier = ref.read(userHomeLayoutProvider.notifier);
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final words = settingsSearchWords(_search.text);
+    final visible = words.isEmpty
+        ? sections
+        : sections
+              .where(
+                (section) => settingsSearchMatches(words, [
+                  section.title,
+                  _sectionSubtitle(
+                    context,
+                    section,
+                    section.targetMediaType ?? MediaType.ANIME,
+                  ),
+                ]),
+              )
+              .toList();
+
+    return AppScaffold(
+      title: l10n.homeSettingsTitle,
+      actions: [
+        AppIconButton(
+          tooltip: l10n.settingsResetDefaults,
+          icon: const Icon(Icons.restore_rounded),
+          onPressed: () => ConfirmationBottomSheet.show(
+            context,
+            title: l10n.settingsResetDefaults,
+            message:
+                'Replace your Home sections and their order with the default layout?',
+            confirmText: l10n.commonReset,
+            cancelText: l10n.commonCancel,
+            isDestructive: true,
+            onConfirm: notifier.reset,
+          ),
+        ),
+        const SizedBox(width: AppPageInsets.horizontal),
+      ],
+      body: ReorderableListView.builder(
+        padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
+        buildDefaultDragHandles: false,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSectionHeader(
+              title: 'Home sections',
+              trailing: AppButton(
+                label: l10n.homeAddSection,
+                icon: Icons.add_rounded,
+                onPressed: () => _showEditor(context, sections),
+              ),
+            ),
+            if (isSourceMode)
+              Padding(
+                padding: AppPageInsets.sides.copyWith(top: 6, bottom: 12),
+                child: SettingsActionTile(
+                  icon: Icons.info_outline_rounded,
+                  title: l10n.homeSourceModeActive,
+                  subtitle: l10n.homeSourceModeBannerDesc,
+                  titleMaxLines: null,
+                  foregroundColor: colors.onTertiaryContainer,
+                  tileColor: colors.tertiaryContainer,
+                ),
+              ),
+            if (sections.length >= 6 || words.isNotEmpty)
+              SettingsSearchField(
+                controller: _search,
+                onClear: _search.clear,
+                hint: 'Search Home sections',
+              ),
+            const SizedBox(height: 8),
+            if (visible.isEmpty && words.isNotEmpty)
+              const AppEmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No matching sections',
+                subtitle: 'Try a different term or clear the search.',
+              ),
+            if (sections.isEmpty)
+              AppEmptyState(
+                icon: Icons.view_agenda_outlined,
+                title: l10n.homeNoActiveSections,
+                subtitle: 'Add a section to choose what appears on Home.',
+              ),
+          ],
+        ),
+        onReorderItem: (oldIndex, newIndex) {
+          if (words.isEmpty) notifier.reorder(oldIndex, newIndex);
+        },
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final section = visible[index];
+          final mediaType = section.targetMediaType ?? MediaType.ANIME;
+          return SettingsGroupItem(
+            key: ValueKey(section.id),
+            index: index,
+            count: visible.length,
+            child: SettingsSwitchTile(
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (words.isEmpty)
+                    ReorderableDragStartListener(
+                      index: index,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: Tooltip(
+                          message: 'Drag to reorder',
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: Icon(
+                              Icons.drag_indicator_rounded,
+                              size: 20,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Icon(
+                    _sectionIcon(section, mediaType),
+                    size: 20,
+                    color: section.disabled
+                        ? colors.onSurfaceVariant
+                        : colors.primary,
+                  ),
+                ],
+              ),
+              title: section.title,
+              subtitle: _sectionSubtitle(context, section, mediaType),
+              value: !section.disabled,
+              onChanged: (enabled) =>
+                  notifier.updateSection(section.copyWith(disabled: !enabled)),
+              trailingAction: AppIconButton(
+                tooltip: l10n.homeSectionOptions,
+                icon: const Icon(Icons.more_vert_rounded),
+                onPressed: () => _showOptions(context, ref, section, sections),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  IconData _sectionIcon(HomeSection section, MediaType type) =>
+      switch (section.type) {
+        HomeSectionType.continueMedia =>
+          type == MediaType.MANGA || type == MediaType.NOVEL
+              ? Icons.menu_book_rounded
+              : Icons.play_circle_outline_rounded,
+        HomeSectionType.libraryStatus => Icons.collections_bookmark_outlined,
+        HomeSectionType.discovery => switch (section.trackerCategory) {
+          TrackerCategory.popular ||
+          TrackerCategory.popularThisSeason => Icons.star_outline_rounded,
+          TrackerCategory.topRated => Icons.emoji_events_outlined,
+          TrackerCategory.upcoming => Icons.upcoming_outlined,
+          TrackerCategory.recentlyUpdated => Icons.update_rounded,
+          _ => Icons.whatshot_outlined,
+        },
+      };
+
+  String _sectionSubtitle(
+    BuildContext context,
+    HomeSection section,
+    MediaType type,
+  ) {
+    final l10n = context.l10n;
+    return switch (section.type) {
+      HomeSectionType.continueMedia => l10n.homeContinueProgressSubtitle(
+        type.displayName,
+      ),
+      HomeSectionType.libraryStatus =>
+        '${type.displayName} · ${section.libraryStatus?.getLabelForMedia(type) ?? l10n.navLibrary} · '
+            '${section.targetTracker?.displayName ?? l10n.homeAutoSource}',
+      HomeSectionType.discovery =>
+        '${type.displayName} · ${(section.trackerCategory ?? TrackerCategory.trending).label}',
+    };
   }
 }
 
@@ -292,11 +321,11 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
   bool get _isEditing => widget.sectionToEdit != null;
 
   List<TrackerCategory> get _availableCategories {
-    final isSourceMode = ref.watch(
+    final isSourceMode = ref.read(
       discoveryPrefsProvider.select((p) => p.mode == MetadataMode.source),
     );
     final activeTracker = !isSourceMode
-        ? ref.watch(metadataSourceProvider)
+        ? ref.read(metadataSourceProvider)
         : null;
 
     if (isSourceMode) {
@@ -438,8 +467,8 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
   }
 
   void _submit() {
+    if (!_canSubmit) return;
     final title = _titleController.text.trim();
-    if (title.isEmpty) return;
 
     if (_isEditing) {
       ref
@@ -470,8 +499,21 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
             ),
           );
     }
-    context.pop();
+    Navigator.of(context).pop();
   }
+
+  bool get _canSubmit =>
+      _titleController.text.trim().isNotEmpty &&
+      (_isEditing ||
+          switch (_selectedType) {
+            HomeSectionType.discovery => _availableCategories.contains(
+              _selectedCategory,
+            ),
+            HomeSectionType.libraryStatus => _availableStatuses.contains(
+              _selectedStatus,
+            ),
+            HomeSectionType.continueMedia => _isContinueMediaAvailable,
+          });
 
   @override
   Widget build(BuildContext context) {
@@ -485,24 +527,17 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
         ? [MediaType.ANIME, MediaType.MANGA]
         : (activeTracker?.supportedMediaTypes ?? MediaType.values);
 
-    final isDiscovery = _selectedType == HomeSectionType.discovery;
-    final isLibrary = _selectedType == HomeSectionType.libraryStatus;
-    final isContinue = _selectedType == HomeSectionType.continueMedia;
-
     final availableCats = _availableCategories;
     final availableStats = _availableStatuses;
-    final isContinueValid = _isContinueMediaAvailable;
-
-    final bool canSubmit =
-        _titleController.text.trim().isNotEmpty &&
-        (_isEditing ||
-            (isDiscovery && availableCats.isNotEmpty) ||
-            (isLibrary && availableStats.isNotEmpty) ||
-            (isContinue && isContinueValid));
-
     final l10n = context.l10n;
     return AppSheet(
       title: _isEditing ? l10n.homeEditSection : l10n.homeAddSection,
+      footer: AppButton(
+        label: _isEditing ? l10n.commonSave : l10n.homeAddSection,
+        icon: _isEditing ? Icons.check_rounded : Icons.add_rounded,
+        isExpanded: true,
+        onPressed: _canSubmit ? _submit : null,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -516,54 +551,16 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                   title: l10n.homeSectionType,
                   value: _selectedType,
                   items: [
-                    DropdownMenuItem(
-                      value: HomeSectionType.discovery,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.explore_outlined, size: 18),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              l10n.homeDiscoveryFeed,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                    for (final type in HomeSectionType.values)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Text(switch (type) {
+                          HomeSectionType.discovery => l10n.homeDiscoveryFeed,
+                          HomeSectionType.continueMedia =>
+                            l10n.homeContinueProgress,
+                          HomeSectionType.libraryStatus => l10n.homeLibraryList,
+                        }),
                       ),
-                    ),
-                    DropdownMenuItem(
-                      value: HomeSectionType.continueMedia,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.play_circle_outline, size: 18),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              l10n.homeContinueProgress,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: HomeSectionType.libraryStatus,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.collections_bookmark_outlined,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              l10n.homeLibraryList,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                   onChanged: (val) {
                     if (val != null) {
@@ -663,49 +660,16 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                   onChanged: (val) => setState(() => _targetTracker = val),
                 ),
               ],
-              SettingsCustomTile(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: AppTextField(
-                  controller: _titleController,
-                  decoration: InputDecoration(
-                    labelText: l10n.homeSectionTitle,
-                    border: InputBorder.none,
-                    isDense: true,
-                    suffixIcon: _titleController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 20),
-                            onPressed: () {
-                              _titleController.clear();
-                              setState(() => _titleModified = true);
-                            },
-                          )
-                        : null,
-                  ),
-                  onChanged: (_) => setState(() => _titleModified = true),
-                  onSubmitted: (_) => _submit(),
-                ),
-              ),
             ],
           ),
-
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: canSubmit ? _submit : null,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: Text(
-                _isEditing ? l10n.discordSaveChanges : l10n.homeAddSection,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
+          const SizedBox(height: 12),
+          AppTextField(
+            controller: _titleController,
+            labelText: l10n.homeSectionTitle,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() => _titleModified = true),
+            onSubmitted: (_) => _submit(),
           ),
         ],
       ),

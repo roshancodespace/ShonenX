@@ -11,9 +11,13 @@ mixin VideoEnginePipMixin implements VideoEngine {
   final _systemPip = ValueNotifier(false);
   StreamSubscription<AndroidPipState>? _androidPipState;
   ScreenshotController? _pipScreenshot;
-  bool _inAppPipActive = false;
+  final _inAppPipActive = ValueNotifier(false);
+
   bool _visibleInPip = false;
   bool _pipDisposed = false;
+
+  @protected
+  ValueListenable<bool> get inAppPipListenable => _inAppPipActive;
 
   @override
   ValueListenable<bool> get isInSystemPipNotifier => _systemPip;
@@ -22,7 +26,7 @@ mixin VideoEnginePipMixin implements VideoEngine {
   bool get isInSystemPip => _systemPip.value;
 
   @override
-  bool get isInAppPip => _inAppPipActive;
+  bool get isInAppPip => _inAppPipActive.value;
 
   @protected
   void onPipVisibilityChanged(bool inPip) {}
@@ -73,7 +77,7 @@ mixin VideoEnginePipMixin implements VideoEngine {
     required Future<void> Function() onClose,
   }) {
     if (_pipDisposed || isInAppPip) return;
-    _inAppPipActive = true;
+    _inAppPipActive.value = true;
     final screenshot = _pipScreenshot = ScreenshotController();
     _updateVisibility();
     InAppPipManager.instance.show(
@@ -89,7 +93,7 @@ mixin VideoEnginePipMixin implements VideoEngine {
   @override
   void hideInAppPip() {
     if (!isInAppPip) return;
-    _inAppPipActive = false;
+    _inAppPipActive.value = false;
     _pipScreenshot = null;
     _updateVisibility();
     InAppPipManager.instance.hide();
@@ -103,5 +107,6 @@ mixin VideoEnginePipMixin implements VideoEngine {
     await _androidPipState?.cancel();
     await disable;
     _systemPip.dispose();
+    _inAppPipActive.dispose();
   }
 }

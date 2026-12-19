@@ -28,10 +28,17 @@ void main() {
         ),
       ),
     );
-    manager.show(const ColoredBox(key: panelKey, color: Colors.black));
+    manager.show(
+      const ColoredBox(
+        key: panelKey,
+        color: Colors.black,
+        child: Texture(textureId: 17),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final panel = find.byKey(panelKey);
+    final texture = tester.element(find.byType(Texture));
     final startingRect = tester.getRect(panel);
     expect(startingRect.right, lessThan(800 - insets.right));
     expect(startingRect.bottom, lessThan(600 - insets.bottom));
@@ -45,6 +52,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
+    expect(tester.element(find.byType(Texture)), same(texture));
     final movedRect = tester.getRect(panel);
     expect(movedRect.right, closeTo(startingRect.right, 1));
     expect(movedRect.top, greaterThan(insets.top + 20));

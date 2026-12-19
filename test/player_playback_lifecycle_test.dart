@@ -143,4 +143,35 @@ void main() {
     expect(engine.statusNotifier.value, PlayerStatus.paused);
     _resume(tester);
   });
+
+  testWidgets('foreground playback can resume without an unlock broadcast', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final engine = _Engine();
+    final screenStates = StreamController<AndroidPipState>.broadcast();
+    final lifecycle = PlayerPlaybackLifecycle(
+      engine: engine,
+      prefs: const PlayerPrefsState(),
+      flushProgress: () async {},
+      androidStates: screenStates.stream,
+    );
+    addTearDown(engine.disposeNotifiers);
+    addTearDown(screenStates.close);
+    addTearDown(lifecycle.dispose);
+    lifecycle.setPlayerVisible(Object(), true);
+
+    _background(tester);
+    screenStates.add((inPip: false, screenReady: false));
+    await tester.pump();
+    expect(engine.pauses, 1);
+
+    _resume(tester);
+    expect(engine.statusNotifier.value, PlayerStatus.paused);
+    engine.statusNotifier.value = PlayerStatus.playing;
+    await tester.pump();
+    expect(engine.pauses, 1);
+    expect(engine.statusNotifier.value, PlayerStatus.playing);
+    expect(engine.automaticChanges.last, isTrue);
+  });
 }

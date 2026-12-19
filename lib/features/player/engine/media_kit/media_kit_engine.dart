@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -240,20 +241,19 @@ class MediaKitEngine
       _player.stream.playing.listen((playing) {
         if (!_disposed) {
           statusNotifier.value = playing
-              ? PlayerStatus.playing
+              ? (_player.state.buffering
+                    ? PlayerStatus.buffering
+                    : PlayerStatus.playing)
               : PlayerStatus.paused;
         }
       }),
       _player.stream.buffering.listen((buffering) {
-        if (!_disposed) {
-          if (buffering) {
-            statusNotifier.value = PlayerStatus.buffering;
-          } else if (statusNotifier.value != PlayerStatus.ended &&
-              statusNotifier.value != PlayerStatus.error) {
-            statusNotifier.value = _player.state.playing
-                ? PlayerStatus.playing
-                : PlayerStatus.paused;
-          }
+        if (!_disposed &&
+            statusNotifier.value != PlayerStatus.ended &&
+            statusNotifier.value != PlayerStatus.error) {
+          statusNotifier.value = !_player.state.playing
+              ? PlayerStatus.paused
+              : (buffering ? PlayerStatus.buffering : PlayerStatus.playing);
         }
       }),
       _player.stream.completed.listen((completed) {
@@ -391,6 +391,7 @@ class MediaKitEngine
   Widget buildVideoView({
     BoxFit fit = BoxFit.contain,
     FilterQuality filterQuality = FilterQuality.low,
+    bool inAppPip = false,
   }) {
     return Consumer(
       builder: (context, ref, _) {
@@ -433,6 +434,7 @@ class MediaKitEngine
                       style: getSubtitleStrokeStyleInShadowForm(
                         subtitlePrefs,
                         responsiveFontSize,
+                        appStyle: Theme.of(context).textTheme.bodyMedium,
                       ),
                     )
                   : const SubtitleViewConfiguration(visible: false),
@@ -466,7 +468,7 @@ class MediaKitEngine
     if (_disposed) return;
     if (_player.state.completed) {
       statusNotifier.value = PlayerStatus.ended;
-    } else if (_player.state.buffering) {
+    } else if (_player.state.playing && _player.state.buffering) {
       statusNotifier.value = PlayerStatus.buffering;
     } else {
       statusNotifier.value = _player.state.playing

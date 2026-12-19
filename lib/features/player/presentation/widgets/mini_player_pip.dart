@@ -94,6 +94,7 @@ class _MiniPlayerPipState extends ConsumerState<MiniPlayerPip> {
               child: engine.buildVideoView(
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.none,
+                inAppPip: true,
               ),
             ),
             Consumer(

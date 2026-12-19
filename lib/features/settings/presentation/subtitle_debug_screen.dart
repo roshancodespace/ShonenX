@@ -305,6 +305,7 @@ class _MockVideoEngine with VideoEnginePipMixin implements VideoEngine {
   Widget buildVideoView({
     BoxFit fit = BoxFit.contain,
     FilterQuality filterQuality = FilterQuality.low,
+    bool inAppPip = false,
   }) {
     return const SizedBox.shrink();
   }

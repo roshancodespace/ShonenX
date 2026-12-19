@@ -508,7 +508,7 @@ class PlayerPlayPauseButton extends StatelessWidget {
           child: Icon(
             isPlaying ? Icons.pause : Icons.play_arrow,
             key: ValueKey(isPlaying),
-            size: 100,
+            size: 92,
           ),
         ),
       ),
@@ -534,7 +534,7 @@ class PlayerEpisodeNavButton extends StatelessWidget {
     return PlayerIconButton(
       onTap: isEnabled ? onTap : null,
       icon: isNext ? Icons.skip_next_outlined : Icons.skip_previous_outlined,
-      size: 60,
+      size: 52,
       color: isEnabled ? Colors.white : Colors.grey,
     );
   }

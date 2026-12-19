@@ -75,6 +75,8 @@ class PlayerPlaybackLifecycle {
   void _onAppState(AppLifecycleState state) {
     _appState = state;
     if (state == AppLifecycleState.resumed) {
+      // A focused Flutter activity is ready even if Android missed an unlock broadcast.
+      _screenReady = true;
       _backgroundTimer?.cancel();
       _backgroundTimer = null;
       _engine.syncState();

@@ -61,7 +61,7 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
               Center(
                 child: AppProgressIndicator(
                   type: AppProgressType.circular,
-                  size: 80,
+                  size: 72,
                   strokeWidth: 5,
                   color: theme.colorScheme.primary,
                 ),

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
@@ -9,6 +11,12 @@ import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
+import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_overlay.dart';
+import 'package:shonenx/features/player/providers/player_controller.dart';
+import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
+import 'package:shonenx/features/player/utils/parsers/subtitle_markup.dart';
+import 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
 class BetterPlayerEngine
     with VideoEnginePipMixin
@@ -280,22 +288,73 @@ class BetterPlayerEngine
   Widget buildVideoView({
     BoxFit fit = BoxFit.contain,
     FilterQuality filterQuality = FilterQuality.low,
+    bool inAppPip = false,
   }) {
-    return ValueListenableBuilder<int>(
-      valueListenable: _controllerVersion,
-      builder: (context, version, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_controllerVersion, inAppPipListenable]),
+      builder: (context, _) {
         final controller = _controller;
+        final video = controller?.videoPlayerController;
         if (controller == null ||
-            controller.videoPlayerController?.value.initialized != true) {
+            video == null ||
+            !video.value.initialized ||
+            isInAppPip != inAppPip) {
           return const ColoredBox(color: Colors.black);
         }
+
+        if (Platform.isAndroid) {
+          final textureId = video.textureId;
+          if (textureId == null) {
+            return const ColoredBox(color: Colors.black);
+          }
+          // Render the existing ExoPlayer texture once, without remounting
+          // BetterPlayer's route and visibility infrastructure in PiP.
+          return ColoredBox(
+            color: Colors.black,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ValueListenableBuilder<Size>(
+                  valueListenable: videoSizeNotifier,
+                  builder: (context, size, child) {
+                    if (size.isEmpty) return const SizedBox.shrink();
+                    return ClipRect(
+                      child: FittedBox(
+                        fit: fit,
+                        child: SizedBox(
+                          width: size.width,
+                          height: size.height,
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Texture(
+                    textureId: textureId,
+                    filterQuality: filterQuality,
+                  ),
+                ),
+                _BetterPlayerSubtitleView(
+                  engine: this,
+                  controller: controller,
+                  fit: fit,
+                  inAppPip: inAppPip,
+                ),
+              ],
+            ),
+          );
+        }
+
         if (_lastFit != fit) {
           _lastFit = fit;
           controller.setOverriddenFit(fit);
         }
         return ColoredBox(
           color: Colors.black,
-          child: BetterPlayer(key: ValueKey(version), controller: controller),
+          child: BetterPlayer(
+            key: ValueKey(_controllerVersion.value),
+            controller: controller,
+          ),
         );
       },
     );
@@ -327,10 +386,16 @@ class BetterPlayerEngine
     durationNotifier.value = duration;
     bufferNotifier.value = value.buffered.lastOrNull?.end ?? Duration.zero;
 
-    statusNotifier.value = switch (value) {
+    statusNotifier.value = statusFromValue(value);
+  }
+
+  @visibleForTesting
+  static PlayerStatus statusFromValue(VideoPlayerValue value) {
+    final duration = value.duration ?? Duration.zero;
+    return switch (value) {
       _ when value.hasError => PlayerStatus.error,
       _ when !value.initialized => PlayerStatus.loading,
-      _ when value.isBuffering => PlayerStatus.buffering,
+      _ when value.isPlaying && value.isBuffering => PlayerStatus.buffering,
       _ when value.isPlaying => PlayerStatus.playing,
       _ when duration > Duration.zero && value.position >= duration =>
         PlayerStatus.ended,
@@ -364,22 +429,24 @@ class BetterPlayerEngine
 
   @override
   Future<void> setSubtitle(SubtitleTrack? subtitle) async {
-    if (_controller == null) return;
+    final controller = _controller;
+    if (controller == null) return;
     _currentSubtitle = subtitle;
     if (subtitle == null || subtitle.url.isEmpty) {
       _log.d('Disabling subtitle');
-      await _controller?.setupSubtitleSource(
+      await controller.setupSubtitleSource(
         BetterPlayerSubtitlesSource(type: BetterPlayerSubtitlesSourceType.none),
       );
-      return;
-    }
-    if (subtitle.url.startsWith('internal:')) {
+    } else if (subtitle.url.startsWith('internal:')) {
       _log.d('Internal subtitles are not supported in BetterPlayerEngine');
       return;
+    } else {
+      _log.d('Setting subtitle: ${subtitle.url}');
+      await controller.setupSubtitleSource(_subtitleSource(subtitle));
     }
-
-    _log.d('Setting subtitle: ${subtitle.url}');
-    await _controller?.setupSubtitleSource(_subtitleSource(subtitle));
+    if (!_disposed && identical(_controller, controller)) {
+      _controllerVersion.value++;
+    }
   }
 
   @override
@@ -465,4 +532,74 @@ class BetterPlayerEngine
   @override
   Duration get currentDuration =>
       _controller?.videoPlayerController?.value.duration ?? Duration.zero;
+}
+
+/// Uses BetterPlayer's parsed tracks with ShonenX's live subtitle styling.
+class _BetterPlayerSubtitleView extends ConsumerWidget {
+  const _BetterPlayerSubtitleView({
+    required this.engine,
+    required this.controller,
+    required this.fit,
+    required this.inAppPip,
+  });
+
+  final BetterPlayerEngine engine;
+  final BetterPlayerController controller;
+  final BoxFit fit;
+  final bool inAppPip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(subtitlePrefsProvider);
+    final active = ref.watch(
+      playerControllerProvider.select((state) => state.activeSubtitle),
+    );
+    if (prefs.useCustomSubtitle &&
+        active != null &&
+        active.url.isNotEmpty &&
+        !active.url.startsWith('internal:')) {
+      return const SizedBox.shrink();
+    }
+
+    final scale = inAppPip
+        ? ref.watch(playerPrefsProvider.select((s) => s.pipSubtitleScale)) *
+              0.72
+        : 1.0;
+    return IgnorePointer(
+      child: ValueListenableBuilder<Duration>(
+        valueListenable: engine.positionNotifier,
+        builder: (context, position, _) {
+          final cues = <SubtitleCue>[];
+          for (final subtitle in controller.subtitlesLines) {
+            final start = subtitle.start;
+            final end = subtitle.end;
+            final texts = subtitle.texts;
+            if (start == null ||
+                end == null ||
+                texts == null ||
+                position < start ||
+                position >= end) {
+              continue;
+            }
+            final parsed = parseCueText(texts.join('\n'));
+            cues.add(
+              SubtitleCue(
+                start: start,
+                end: end,
+                text: parsed.text,
+                runs: parsed.runs,
+              ),
+            );
+          }
+          return SubtitleCueView(
+            engine: engine,
+            cues: cues,
+            prefs: prefs,
+            scale: scale,
+            fit: fit,
+          );
+        },
+      ),
+    );
+  }
 }

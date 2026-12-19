@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/engine/media_kit/mpv_engine_service.dart';
 import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 /// Ensures the Android `libmpv.so` engine is downloaded before mounting [child]
 /// when [PlayerType.mediakit] is active.
@@ -31,115 +34,101 @@ class AndroidMpvPlayerGate extends ConsumerWidget {
     final spec = MpvEngineService.instance.currentSpec;
     final notifier = ref.read(mpvEngineProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text('Video Engine Required'),
-      ),
+    final isChecking = mpvState.status == MpvEngineStatus.checking;
+    final isDownloading = mpvState.status == MpvEngineStatus.downloading;
+    final isExtracting = mpvState.status == MpvEngineStatus.extracting;
+    final isBusy = isDownloading || isExtracting;
+    final isError = mpvState.status == MpvEngineStatus.error;
+
+    return AppScaffold(
+      title: 'Video Engine Required',
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.downloading_rounded,
-                    size: 56,
-                    color: colorScheme.primary,
+        child: AppEmptyState(
+          icon: isError
+              ? Icons.error_outline_rounded
+              : isBusy
+              ? Icons.downloading_rounded
+              : Icons.play_circle_outline_rounded,
+          title: isChecking
+              ? 'Checking Video Engine'
+              : isBusy
+              ? (isExtracting ? 'Extracting libmpv…' : 'Downloading MediaKit…')
+              : 'MediaKit Engine Required',
+          subtitle: isChecking
+              ? 'Checking if libmpv is installed on this device.'
+              : isBusy
+              ? _formatDownloadProgress(
+                  mpvState.downloadedBytes,
+                  mpvState.totalBytes,
+                  isExtracting: isExtracting,
+                )
+              : 'MediaKit (libmpv${spec != null ? ' • ${spec.abi}' : ''}) is downloaded on demand to keep the app lightweight. Download it once or switch to BetterPlayer.',
+          action: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isChecking) ...[
+                  const Center(
+                    child: AppProgressIndicator(
+                      type: AppProgressType.circular,
+                      size: 32,
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Download MPV Video Engine',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
+                ] else if (isBusy) ...[
+                  AppProgressIndicator(
+                    type: AppProgressType.linear,
+                    value: isExtracting ? null : mpvState.progress,
+                    height: 4,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'MediaKit (libmpv${spec != null ? ' • ${spec.abi}' : ''}) is downloaded on demand to keep the app lightweight.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  if (mpvState.status == MpvEngineStatus.checking) ...[
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Checking video engine...',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ] else if (mpvState.status == MpvEngineStatus.downloading ||
-                      mpvState.status == MpvEngineStatus.extracting) ...[
-                    LinearProgressIndicator(value: mpvState.progress),
-                    const SizedBox(height: 12),
-                    Text(
-                      mpvState.status == MpvEngineStatus.extracting
-                          ? 'Extracting libmpv...'
-                          : _formatDownloadProgress(
-                              mpvState.downloadedBytes,
-                              mpvState.totalBytes,
-                            ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ] else ...[
-                    if (mpvState.status == MpvEngineStatus.error &&
-                        mpvState.errorMessage != null) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 16),
+                ] else ...[
+                  if (isError && mpvState.errorMessage != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          mpvState.errorMessage!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onErrorContainer,
+                          color: colorScheme.errorContainer.withValues(
+                            alpha: 0.85,
                           ),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                      ),
-                    ],
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: notifier.downloadEngine,
-                        icon: const Icon(Icons.download_rounded),
-                        label: Text(
-                          mpvState.status == MpvEngineStatus.error
-                              ? 'Retry Download'
-                              : 'Download Engine',
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            mpvState.errorMessage!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onErrorContainer,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          ref
-                              .read(playerPrefsProvider.notifier)
-                              .changePlayer(PlayerType.betterPlayer);
-                        },
-                        child: const Text('Use BetterPlayer Instead'),
                       ),
                     ),
                   ],
+                  AppButton(
+                    label: isError ? 'Retry Download' : 'Download Engine',
+                    icon: Icons.download_rounded,
+                    variant: AppButtonVariant.primary,
+                    isExpanded: true,
+                    onPressed: notifier.downloadEngine,
+                  ),
+                  const SizedBox(height: 10),
+                  AppButton(
+                    label: 'Use BetterPlayer Instead',
+                    icon: Icons.swap_horiz_rounded,
+                    variant: AppButtonVariant.tonal,
+                    isExpanded: true,
+                    onPressed: () {
+                      ref
+                          .read(playerPrefsProvider.notifier)
+                          .changePlayer(PlayerType.betterPlayer);
+                    },
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -147,7 +136,14 @@ class AndroidMpvPlayerGate extends ConsumerWidget {
     );
   }
 
-  static String _formatDownloadProgress(int received, int total) {
+  static String _formatDownloadProgress(
+    int received,
+    int total, {
+    required bool isExtracting,
+  }) {
+    if (isExtracting) {
+      return 'Unpacking native library, this only takes a moment.';
+    }
     final receivedMb = (received / (1024 * 1024)).toStringAsFixed(1);
     if (total > 0) {
       final totalMb = (total / (1024 * 1024)).toStringAsFixed(1);

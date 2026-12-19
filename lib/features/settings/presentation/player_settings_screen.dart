@@ -31,9 +31,6 @@ class PlayerSettingsScreen extends ConsumerWidget {
     final aniskipPrefs = ref.watch(aniskipPrefsProvider);
     final aniskipPrefsNotifier = ref.read(aniskipPrefsProvider.notifier);
 
-    final mpvReady =
-        !Platform.isAndroid || ref.watch(mpvEngineProvider).isReady;
-
     final cleanQuality = StreamCleaner.sanitizeDefaultQuality(
       playerPrefs.defaultQuality,
     );
@@ -81,11 +78,8 @@ class PlayerSettingsScreen extends ConsumerWidget {
               SettingsSelectionTile(
                 title: l10n.playerMediaKitTitle,
                 subtitle: l10n.playerMediaKitSubtitle,
-                isSelected:
-                    mpvReady && playerPrefs.playerType == PlayerType.mediakit,
-                onSelect: mpvReady
-                    ? () => prefsNotifier.changePlayer(PlayerType.mediakit)
-                    : null,
+                isSelected: playerPrefs.playerType == PlayerType.mediakit,
+                onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
                 customizeLabel: l10n.settingsAdvancedSettings,
                 customizeIcon: Icons.settings_outlined,
                 onCustomize: () {

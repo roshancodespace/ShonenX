@@ -2,6 +2,7 @@ part of 'profile_screen.dart';
 
 class _Overview extends ConsumerWidget {
   const _Overview({
+    super.key,
     required this.subject,
     required this.type,
     required this.sections,
@@ -19,11 +20,7 @@ class _Overview extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final profile = subject.profile;
-    final stats =
-        profile.animeCount != null ||
-        profile.mangaCount != null ||
-        profile.episodesWatched != null ||
-        profile.minutesWatched != null;
+    final stats = profile.hasStatistics;
     final favorites = [...?profile.favorites, ...?profile.mangaFavorites];
 
     return Column(
@@ -39,7 +36,7 @@ class _Overview extends ConsumerWidget {
               profile: profile,
             ),
           ),
-        if (type == TrackerType.local) ...[
+        if (adapter.hasLocalOverview) ...[
           if (stats) const SizedBox(height: 22),
           StaggeredFadeIn(
             index: 1,
@@ -271,12 +268,13 @@ class _Overview extends ConsumerWidget {
             ),
           ),
         ],
-        if (sections.contains(ProfileSection.activity))
-          _OverviewActivity(
-            key: ValueKey((type, profile.id)),
+        for (final section in adapter.overviewSections(subject))
+          _OverviewPreview(
+            key: ValueKey(section),
             subject: subject,
             adapter: adapter,
-            onOpen: () => onSection(ProfileSection.activity),
+            section: section,
+            onOpen: () => onSection(section),
           ),
         const SizedBox(height: 24),
       ],
@@ -284,25 +282,29 @@ class _Overview extends ConsumerWidget {
   }
 }
 
-class _OverviewActivity extends StatefulWidget {
-  const _OverviewActivity({
+class _OverviewPreview extends StatefulWidget {
+  const _OverviewPreview({
     super.key,
     required this.subject,
     required this.adapter,
     required this.onOpen,
+    required this.section,
   });
   final ProfileSubject subject;
   final ProfileAdapter adapter;
   final VoidCallback onOpen;
+  final ProfileSection section;
 
   @override
-  State<_OverviewActivity> createState() => _OverviewActivityState();
+  State<_OverviewPreview> createState() => _OverviewPreviewState();
 }
 
-class _OverviewActivityState extends State<_OverviewActivity> {
-  late final _future = widget.adapter.load(
+class _OverviewPreviewState extends State<_OverviewPreview> {
+  late Future<ProfilePage> _future = _load();
+
+  Future<ProfilePage> _load() => widget.adapter.loadSection(
     widget.subject,
-    ProfileSection.activity,
+    widget.section,
     page: 1,
   );
 
@@ -315,7 +317,29 @@ class _OverviewActivityState extends State<_OverviewActivity> {
       builder: (_, snapshot) {
         final items =
             snapshot.data?.items.take(3).toList() ?? const <ProfileItem>[];
-        if (items.isEmpty) return const SizedBox.shrink();
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: AppProgressIndicator(type: AppProgressType.linear),
+          );
+        }
+        if (snapshot.hasError) {
+          return AppEmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Couldn’t load ${widget.section.label.toLowerCase()}',
+            subtitle: profileError(snapshot.error!),
+            action: AppButton(
+              label: 'Retry',
+              onPressed: () => setState(() => _future = _load()),
+            ),
+          );
+        }
+        if (items.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Text('No ${widget.section.label.toLowerCase()} yet'),
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -324,7 +348,9 @@ class _OverviewActivityState extends State<_OverviewActivity> {
               children: [
                 Expanded(
                   child: Text(
-                    'RECENT ACTIVITY',
+                    widget.section == ProfileSection.stats
+                        ? 'STATISTICS'
+                        : 'RECENT ${widget.section.label.toUpperCase()}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -376,8 +402,10 @@ class _OverviewActivityState extends State<_OverviewActivity> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item.body?.replaceAll(RegExp(r'\s+'), ' ') ??
-                                    item.title,
+                                item.showSpoiler
+                                    ? 'Spoiler · View details'
+                                    : item.body?.replaceAll(RegExp(r'\s+'), ' ') ??
+                                        item.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(

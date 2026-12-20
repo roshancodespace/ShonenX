@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Manages the global in-app Picture-in-Picture state.
@@ -9,6 +11,8 @@ class InAppPipManager extends ChangeNotifier {
   static final InAppPipManager instance = InAppPipManager._();
 
   Widget? _content;
+  Future<void> Function()? _onDismiss;
+  bool _dismissing = false;
   Widget? get content => _content;
 
   Object? _insetsOwner;
@@ -30,13 +34,30 @@ class InAppPipManager extends ChangeNotifier {
 
   bool get isVisible => _content != null;
 
-  void show(Widget child) {
+  void show(Widget child, {Future<void> Function()? onDismiss}) {
     _content = child;
+    _onDismiss = onDismiss;
     notifyListeners();
+  }
+
+  Future<void> dismiss() async {
+    if (!isVisible || _dismissing) return;
+    _dismissing = true;
+    try {
+      final onDismiss = _onDismiss;
+      if (onDismiss == null) {
+        hide();
+      } else {
+        await onDismiss();
+      }
+    } finally {
+      _dismissing = false;
+    }
   }
 
   void hide() {
     _content = null;
+    _onDismiss = null;
     notifyListeners();
   }
 }
@@ -54,6 +75,26 @@ class InAppPipHost extends StatefulWidget {
 class _InAppPipHostState extends State<InAppPipHost> {
   Offset _placement = const Offset(1, 1);
   bool _dragging = false;
+  bool _overDismiss = false;
+  bool _dragReleased = false;
+
+  @override
+  void initState() {
+    super.initState();
+    InAppPipManager.instance.addListener(_onVisibilityChanged);
+  }
+
+  void _onVisibilityChanged() {
+    if (!InAppPipManager.instance.isVisible && _dragging) {
+      _snapToEdge();
+    }
+  }
+
+  @override
+  void dispose() {
+    InAppPipManager.instance.removeListener(_onVisibilityChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +141,19 @@ class _InAppPipHostState extends State<InAppPipHost> {
                         size.width - width - gap * 2,
                         size.height - height - gap * 2,
                       );
+                      const targetSize = 64.0;
+                      final target = Rect.fromLTWH(
+                        (size.width - targetSize) / 2,
+                        size.height - targetSize - gap,
+                        targetSize,
+                        targetSize,
+                      );
+                      final panel = Rect.fromLTWH(
+                        gap + travel.dx * _placement.dx,
+                        gap + travel.dy * _placement.dy,
+                        width,
+                        height,
+                      );
                       return Stack(
                         children: [
                           AnimatedPositioned(
@@ -107,14 +161,17 @@ class _InAppPipHostState extends State<InAppPipHost> {
                                 ? Duration.zero
                                 : const Duration(milliseconds: 180),
                             curve: Curves.easeOutCubic,
-                            left: gap + travel.dx * _placement.dx,
-                            top: gap + travel.dy * _placement.dy,
+                            left: panel.left,
+                            top: panel.top,
                             width: width,
                             height: height,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onPanStart: (_) =>
-                                  setState(() => _dragging = true),
+                              onPanStart: (_) => setState(() {
+                                _dragging = true;
+                                _overDismiss = false;
+                                _dragReleased = false;
+                              }),
                               onPanUpdate: (details) {
                                 setState(() {
                                   _placement = Offset(
@@ -131,27 +188,62 @@ class _InAppPipHostState extends State<InAppPipHost> {
                                               .clamp(0.0, 1.0)
                                               .toDouble(),
                                   );
+                                  final moved = Rect.fromLTWH(
+                                    gap + travel.dx * _placement.dx,
+                                    gap + travel.dy * _placement.dy,
+                                    width,
+                                    height,
+                                  );
+                                  final overDismiss =
+                                      (moved.center.dx - target.center.dx)
+                                              .abs() <=
+                                          targetSize / 2 + 20 &&
+                                      moved.bottom >= target.center.dy;
+                                  if (overDismiss && !_overDismiss) {
+                                    HapticFeedback.selectionClick();
+                                  }
+                                  _overDismiss = overDismiss;
                                 });
                               },
-                              onPanEnd: (_) => _snapToEdge(),
+                              onPanEnd: (_) {
+                                if (_dragReleased && _overDismiss) {
+                                  unawaited(_dismissAtTarget(manager));
+                                } else {
+                                  _snapToEdge();
+                                }
+                              },
                               onPanCancel: _snapToEdge,
-                              child: Material(
-                                color: Colors.black,
-                                elevation: _dragging ? 8 : 4,
-                                borderRadius: BorderRadius.circular(16),
-                                clipBehavior: Clip.antiAlias,
-                                child: MediaQuery(
-                                  data: media.copyWith(
-                                    size: size,
-                                    padding: EdgeInsets.zero,
-                                    viewPadding: EdgeInsets.zero,
-                                    viewInsets: EdgeInsets.zero,
+                              child: Listener(
+                                behavior: HitTestBehavior.opaque,
+                                // Accepted pans can end on pointer cancellation.
+                                onPointerUp: (_) => _dragReleased = true,
+                                onPointerPanZoomEnd: (_) => _dragReleased = true,
+                                onPointerCancel: (_) => _dragReleased = false,
+                                child: Material(
+                                  color: Colors.black,
+                                  elevation: _dragging ? 8 : 4,
+                                  borderRadius: BorderRadius.circular(16),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: MediaQuery(
+                                    data: media.copyWith(
+                                      size: size,
+                                      padding: EdgeInsets.zero,
+                                      viewPadding: EdgeInsets.zero,
+                                      viewInsets: EdgeInsets.zero,
+                                    ),
+                                    child: manager.content!,
                                   ),
-                                  child: manager.content!,
                                 ),
                               ),
                             ),
                           ),
+                          if (_dragging)
+                            Positioned.fromRect(
+                              rect: target,
+                              child: IgnorePointer(
+                                child: _PipDismissTarget(active: _overDismiss),
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -164,11 +256,66 @@ class _InAppPipHostState extends State<InAppPipHost> {
     );
   }
 
+  Future<void> _dismissAtTarget(InAppPipManager manager) async {
+    final content = manager.content;
+    setState(() {
+      _dragging = false;
+      _overDismiss = false;
+      _dragReleased = false;
+      _placement = const Offset(0.5, 1);
+    });
+    try {
+      await manager.dismiss();
+    } finally {
+      if (mounted && identical(manager.content, content)) _snapToEdge();
+      if (mounted && !manager.isVisible) {
+        _placement = const Offset(1, 1);
+      }
+    }
+  }
+
   void _snapToEdge() {
     setState(() {
       _dragging = false;
+      _overDismiss = false;
+      _dragReleased = false;
       _placement = Offset(_placement.dx < 0.5 ? 0 : 1, _placement.dy);
     });
+  }
+}
+
+class _PipDismissTarget extends StatelessWidget {
+  const _PipDismissTarget({required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AnimatedScale(
+      scale: active ? 1.15 : 1,
+      duration: const Duration(milliseconds: 150),
+      child: AnimatedContainer(
+        key: const ValueKey('pip-dismiss-target'),
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active ? colors.error : colors.surfaceContainerHigh,
+          border: Border.all(
+            color: active ? colors.onError : colors.outline,
+            width: active ? 2 : 1,
+          ),
+          boxShadow: const [
+            BoxShadow(color: Colors.black26, blurRadius: 12),
+          ],
+        ),
+        child: Icon(
+          Icons.close_rounded,
+          size: 30,
+          color: active ? colors.onError : colors.onSurface,
+        ),
+      ),
+    );
   }
 }
 

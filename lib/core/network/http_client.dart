@@ -342,6 +342,8 @@ class HTTP {
     final responseHeaders = <String, String>{
       if (lowerHeaders['content-type'] case final ct?) 'content-type': ct,
       if (lowerHeaders['set-cookie'] case final sc?) 'set-cookie': sc,
+      for (final entry in lowerHeaders.entries)
+        if (entry.key.startsWith('x-pagination-')) entry.key: entry.value,
     };
 
     var response = HttpResponse(

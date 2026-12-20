@@ -8,6 +8,7 @@ import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/features/tracking/engine/trackers/mangabaka/mangabaka_tracker.dart';
 import 'package:shonenx/features/tracking/providers/tracker_link_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -141,18 +142,22 @@ Future<void> autoLinkTrackers({
   final toSave = <TrackerType, TrackerMapping>{};
 
   for (final tracker in allTrackers) {
-    if (tracker.type == TrackerType.local) continue;
+    if (tracker.type == TrackerType.local || !tracker.supportsMediaType(media.type)) continue;
     if (!prefs.isTrackerEnabled(tracker.type)) continue;
     if (!(await tracker.isAuthenticated)) continue;
     if (isMounted != null && !isMounted()) return;
     if (currentLinks.containsKey(tracker.type)) continue;
 
-    final trackingId = resolveTrackingIdFromMedia(
+    var trackingId = resolveTrackingIdFromMedia(
       trackerType: tracker.type,
       media: media,
       links: currentLinks,
     );
 
+    if (trackingId == null && tracker is MangaBakaTracker) {
+      trackingId = await tracker.resolveExternalId(media);
+      if (isMounted != null && !isMounted()) return;
+    }
     if (trackingId != null && trackingId.isNotEmpty) {
       toSave[tracker.type] = TrackerMapping()
         ..trackerId = tracker.type.id

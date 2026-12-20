@@ -22,6 +22,8 @@ class TrackerRegistry {
         return SimklTracker(ref);
       case TrackerType.trakt:
         return TraktTracker(ref);
+      case TrackerType.mangabaka:
+        return MangaBakaTracker(ref);
       case TrackerType.local:
         return LocalTracker(ref.watch(databaseProvider));
     }

@@ -414,13 +414,10 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
 
   Widget _buildProfile(TrackerProfile profile) {
     final subject = _subject(profile);
-    final sections = [
-      ProfileSection.overview,
-      ...widget.adapter.sections(subject),
-    ];
+    final sections = widget.adapter.navigationSections(subject);
     final section = sections.contains(widget.section)
         ? widget.section
-        : ProfileSection.overview;
+        : sections.firstOrNull;
     final uri = Uri.tryParse(profile.profileUrl ?? '');
     final canOpenWeb =
         uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
@@ -505,7 +502,9 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
       ],
     );
     final cs = Theme.of(context).colorScheme;
-    final tabs = Padding(
+    final tabs = sections.length <= 1
+        ? const SizedBox.shrink()
+        : Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 14),
       child: Align(
         alignment: Alignment.centerLeft,
@@ -547,8 +546,13 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
       ),
     );
     Widget content({required bool scrolling}) {
+      if (section == null) {
+        const empty = SizedBox.shrink();
+        return scrolling ? empty : const SliverToBoxAdapter(child: empty);
+      }
       if (section == ProfileSection.overview) {
         final overview = _Overview(
+          key: ValueKey((widget.type, profile.id, widget.revision)),
           subject: subject,
           type: widget.type,
           sections: sections,
@@ -567,7 +571,7 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
         searchLabel: search?.label,
         searchFilter: search?.filter,
         scrollable: scrolling,
-        load: (page, filter, query) => widget.adapter.load(
+        load: (page, filter, query) => widget.adapter.loadSection(
           subject,
           section,
           page: page,

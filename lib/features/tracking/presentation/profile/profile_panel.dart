@@ -295,7 +295,9 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
           icon: _isSearchMode ? Icons.search_rounded : Icons.inbox_outlined,
           title: _isSearchMode && _submittedQuery.isEmpty
               ? widget.searchLabel!
-              : 'Nothing here yet',
+              : _isSearchMode && _submittedQuery.isNotEmpty
+                  ? 'No results found'
+                  : 'Nothing here yet',
           subtitle: _isSearchMode && _submittedQuery.isEmpty
               ? 'Enter a search and press Return.'
               : 'There are no entries to display.',

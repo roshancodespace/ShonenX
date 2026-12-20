@@ -47,6 +47,10 @@ class TrackerProfileCapabilities {
         primaryMediaLabel: 'Shows',
         secondaryMediaLabel: 'Movies',
       ),
+      TrackerType.mangabaka => const TrackerProfileCapabilities(
+        type: TrackerType.mangabaka,
+        primaryMediaLabel: 'Manga',
+      ),
       TrackerType.local => const TrackerProfileCapabilities(
         type: TrackerType.local,
         primaryMediaLabel: 'Tracked',
@@ -60,7 +64,10 @@ class TrackerProfileCapabilities {
           profile.chaptersRead != null ||
           (profile.mangaStatusCounts?.isNotEmpty ?? false));
 
+  bool get primaryIsManga => type == TrackerType.mangabaka;
+
   List<ProfileStat> buildPrimaryStats(TrackerProfile profile) {
+    if (primaryIsManga) return buildSecondaryStats(profile);
     return [
       if (profile.animeCount != null)
         (value: '${profile.animeCount}', label: primaryMediaLabel),
@@ -78,8 +85,8 @@ class TrackerProfileCapabilities {
 
   List<ProfileStat> buildSecondaryStats(TrackerProfile profile) {
     return [
-      if (profile.mangaCount != null && secondaryMediaLabel != null)
-        (value: '${profile.mangaCount}', label: secondaryMediaLabel!),
+      if (profile.mangaCount != null && (secondaryMediaLabel != null || primaryIsManga))
+        (value: '${profile.mangaCount}', label: secondaryMediaLabel ?? primaryMediaLabel),
       if (profile.chaptersRead != null)
         (value: '${profile.chaptersRead}', label: 'Chapters'),
       if ((profile.mangaMeanScore ?? 0) > 0)

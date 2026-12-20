@@ -23,6 +23,9 @@ class Env {
 
   static const TRAKT_CLIENT_ID = String.fromEnvironment('TRAKT_CLIENT_ID');
 
+  static const MANGABAKA_CLIENT_ID = String.fromEnvironment('MANGABAKA_CLIENT_ID');
+  static const MANGABAKA_CLIENT_SECRET = String.fromEnvironment('MANGABAKA_CLIENT_SECRET');
+
   // helpers
   static List<String> get ANILIST_CLIENT_ID_LIST =>
       ANILIST_CLIENT_ID.split('|');

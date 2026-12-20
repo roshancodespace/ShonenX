@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ShonenX — Trakt Authorization</title>
+  <title>ShonenX — Tracker Authorization</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -52,7 +52,7 @@
 <body>
   <div class="card">
     <h1 id="title">Returning to ShonenX…</h1>
-    <p id="desc">Completing your Trakt sign-in. If the app does not open automatically, tap the button below.</p>
+    <p id="desc">Completing your tracker sign-in. If the app does not open automatically, tap the button below.</p>
     <a id="fallback" class="btn" href="shonenx://callback">Open ShonenX</a>
   </div>
   <script>
@@ -64,7 +64,7 @@
 
       if (error) {
         document.getElementById('title').textContent = 'Authorization Cancelled';
-        document.getElementById('desc').textContent = params.get('error_description') || 'Trakt authorization was not completed.';
+        document.getElementById('desc').textContent = params.get('error_description') || 'Tracker authorization was not completed.';
       }
 
       var target = state.indexOf('desktop_') === 0

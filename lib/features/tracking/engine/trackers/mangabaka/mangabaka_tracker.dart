@@ -85,6 +85,37 @@ class MangaBakaTracker extends BaseTracker
         .toList();
   }
 
+  /// Resolve an existing catalog ID without fuzzy title matching.
+  Future<String?> resolveExternalId(UnifiedMedia media) async {
+    if (!supportsMediaType(media.type)) return null;
+    for (final (source, id) in [
+      ('anilist', media.externalIds.anilist),
+      ('my-anime-list', media.idMal),
+      ('kitsu', media.externalIds.kitsu),
+    ]) {
+      if (id == null || int.tryParse(id) == null) continue;
+      try {
+        final response = await http.get(
+          '$mangaBakaApi/v1/source/$source/$id',
+          cacheDuration: const Duration(days: 1),
+        );
+        if (response.statusCode == 404) continue;
+        final data = (response.json as Map)['data'] as Map;
+        final matches = (data['series'] as List? ?? [])
+            .whereType<Map>()
+            .where(
+              (series) =>
+                  series['state'] == 'active' && series['type'] != 'novel',
+            )
+            .toList();
+        if (matches.length == 1) return matches.single['id']?.toString();
+      } catch (_) {
+        // A failed lookup must not block other tracker links.
+      }
+    }
+    return null;
+  }
+
   static String stateFor(TrackedStatus status) => switch (status) {
     TrackedStatus.watching => 'reading',
     TrackedStatus.planning => 'plan_to_read',

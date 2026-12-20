@@ -15,18 +15,11 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/preset_provider.dart';
 
 mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
-  late final AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
   final _themeFilesInFlight = <Uri>{};
 
   void initNavDeepLinks() {
-    _appLinks = AppLinks();
-    _linkSubscription = _appLinks.uriLinkStream.listen((uri) {
-      handleDeepLink(uri);
-    });
-    _appLinks.getInitialLink().then((uri) {
-      if (uri != null) handleDeepLink(uri);
-    });
+    _linkSubscription = AppLinks().uriLinkStream.listen(handleDeepLink);
 
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       FlutterSingleInstance.onFocus = (metadata) {
@@ -48,6 +41,9 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
     final host = uri.host.toLowerCase();
 
     if (isThemeFileUri(uri)) {
+      if (AppInit.pendingThemeFileUri == uri) {
+        AppInit.pendingThemeFileUri = null;
+      }
       unawaited(_handleThemeFileUri(uri));
       return;
     }

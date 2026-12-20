@@ -76,6 +76,7 @@ class _InAppPipHostState extends State<InAppPipHost> {
   Offset _placement = const Offset(1, 1);
   bool _dragging = false;
   bool _overDismiss = false;
+  bool _dragReleased = false;
 
   @override
   void initState() {
@@ -169,6 +170,7 @@ class _InAppPipHostState extends State<InAppPipHost> {
                               onPanStart: (_) => setState(() {
                                 _dragging = true;
                                 _overDismiss = false;
+                                _dragReleased = false;
                               }),
                               onPanUpdate: (details) {
                                 setState(() {
@@ -204,26 +206,33 @@ class _InAppPipHostState extends State<InAppPipHost> {
                                 });
                               },
                               onPanEnd: (_) {
-                                if (_overDismiss) {
+                                if (_dragReleased && _overDismiss) {
                                   unawaited(_dismissAtTarget(manager));
                                 } else {
                                   _snapToEdge();
                                 }
                               },
                               onPanCancel: _snapToEdge,
-                              child: Material(
-                                color: Colors.black,
-                                elevation: _dragging ? 8 : 4,
-                                borderRadius: BorderRadius.circular(16),
-                                clipBehavior: Clip.antiAlias,
-                                child: MediaQuery(
-                                  data: media.copyWith(
-                                    size: size,
-                                    padding: EdgeInsets.zero,
-                                    viewPadding: EdgeInsets.zero,
-                                    viewInsets: EdgeInsets.zero,
+                              child: Listener(
+                                behavior: HitTestBehavior.opaque,
+                                // Accepted pans can end on pointer cancellation.
+                                onPointerUp: (_) => _dragReleased = true,
+                                onPointerPanZoomEnd: (_) => _dragReleased = true,
+                                onPointerCancel: (_) => _dragReleased = false,
+                                child: Material(
+                                  color: Colors.black,
+                                  elevation: _dragging ? 8 : 4,
+                                  borderRadius: BorderRadius.circular(16),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: MediaQuery(
+                                    data: media.copyWith(
+                                      size: size,
+                                      padding: EdgeInsets.zero,
+                                      viewPadding: EdgeInsets.zero,
+                                      viewInsets: EdgeInsets.zero,
+                                    ),
+                                    child: manager.content!,
                                   ),
-                                  child: manager.content!,
                                 ),
                               ),
                             ),
@@ -252,6 +261,7 @@ class _InAppPipHostState extends State<InAppPipHost> {
     setState(() {
       _dragging = false;
       _overDismiss = false;
+      _dragReleased = false;
       _placement = const Offset(0.5, 1);
     });
     try {
@@ -268,6 +278,7 @@ class _InAppPipHostState extends State<InAppPipHost> {
     setState(() {
       _dragging = false;
       _overDismiss = false;
+      _dragReleased = false;
       _placement = Offset(_placement.dx < 0.5 ? 0 : 1, _placement.dy);
     });
   }

@@ -490,7 +490,7 @@ class _SubtitleDebugView extends ConsumerWidget {
           ? fileName.split('.').last.toLowerCase()
           : '';
       if (!_allowedExtensions.contains(ext)) {
-        throw Exception('Unsupported subtitle file type: .');
+        throw Exception('Unsupported subtitle file type: .$ext');
       }
       final file = File(resolvedPath);
       if (await file.length() > _maxSubtitleBytes) {

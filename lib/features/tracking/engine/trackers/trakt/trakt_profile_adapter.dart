@@ -18,6 +18,14 @@ class TraktProfileAdapter extends ProfileAdapter {
   bool get supportsPeople => true;
 
   @override
+  ({String label, String? filter})? search(
+    ProfileSection section,
+    ProfileSubject subject,
+  ) => section == ProfileSection.people
+      ? (label: 'Find exact Trakt username', filter: 'Search')
+      : null;
+
+  @override
   Set<ProfileSection> sections(ProfileSubject subject) => {
     ProfileSection.history,
     ProfileSection.lists,
@@ -62,11 +70,12 @@ class TraktProfileAdapter extends ProfileAdapter {
     'https://api.trakt.tv$path',
     headers: await _headers(),
     queryParameters: {
-      if (extended) 'extended': 'full,images',
+      if (extended) 'extended': 'full',
       if (page != null) 'page': '$page',
       if (page != null) 'limit': '$_limit',
     },
     suppressLogs: true,
+    forceRefresh: true,
   );
 
   Future<void> _write(String method, String path, [_Json? data]) async {
@@ -86,13 +95,23 @@ class TraktProfileAdapter extends ProfileAdapter {
   @override
   Future<TrackerProfile> loadPerson(String id) async {
     final response = await _get('/users/${Uri.encodeComponent(id)}');
-    return _profile(response.json as _Json);
+    final profile = _profile(response.json);
+    if (profile == null) {
+      throw const FormatException('Trakt returned no valid user profile.');
+    }
+    return profile;
   }
 
-  TrackerProfile _profile(_Json row) {
-    final username = row['username'] as String? ?? 'Trakt user';
-    final id = (row['ids']?['slug'] ?? row['ids']?['uuid'] ?? username)
-        .toString();
+  TrackerProfile? _profile(dynamic value) {
+    if (value is! _Json) return null;
+    final row = value;
+    final username = row['username'];
+    final ids = row['ids'];
+    if (username is! String || username.trim().isEmpty || ids is! Map) {
+      return null;
+    }
+    final id = (ids['slug'] ?? ids['uuid'])?.toString();
+    if (id == null || id.trim().isEmpty) return null;
     return TrackerProfile(
       id: id,
       username: username,
@@ -115,11 +134,11 @@ class TraktProfileAdapter extends ProfileAdapter {
     final following = await _get('/users/me/following', extended: false);
     final follows = _rows(
       following.json,
-    ).any((row) => _profile((row['user'] ?? row) as _Json).id == id);
+    ).any((row) => _profile(row['user'] ?? row)?.id == id);
     final blocked = await _get('/users/blocked', extended: false);
     final isBlocked = _rows(
       blocked.json,
-    ).any((row) => _profile((row['user'] ?? row) as _Json).id == id);
+    ).any((row) => _profile(row['user'] ?? row)?.id == id);
     return [
       if (!isBlocked)
         profileAction(
@@ -159,11 +178,12 @@ class TraktProfileAdapter extends ProfileAdapter {
         'Watched shows' => '$base/watched/shows',
         'Watched movies' => '$base/watched/movies',
         'Personal lists' => '$base/lists',
-        _ => '$base/watchlist',
+        _ => '$base/watchlist/movie,show/rank',
       },
-      ProfileSection.favorites => '$base/favorites$suffix',
+      ProfileSection.favorites =>
+        '$base/favorites/${suffix.isEmpty ? 'media' : content}/rank',
       ProfileSection.ratings => '$base/ratings$suffix',
-      ProfileSection.discussions => '$base/comments/all',
+      ProfileSection.discussions => '$base/comments/all/all',
       _ => null,
     };
     if (path == null) return const ProfilePage();
@@ -197,8 +217,17 @@ class TraktProfileAdapter extends ProfileAdapter {
     String query,
   ) async {
     if (filter == 'Search') {
-      if (query.isEmpty) return const ProfilePage();
-      final person = await loadPerson(query);
+      final username = query.trim();
+      if (username.isEmpty || page != 1) return const ProfilePage();
+      final response = await _get('/users/${Uri.encodeComponent(username)}');
+      if (response.statusCode == 404) return const ProfilePage();
+      final person = _profile(response.json);
+      final match = username.toLowerCase();
+      if (person == null ||
+          (person.id.toLowerCase() != match &&
+              person.username.toLowerCase() != match)) {
+        return const ProfilePage();
+      }
       return ProfilePage(items: [_personItem(person)]);
     }
     final base = _userPath(subject);
@@ -210,11 +239,12 @@ class TraktProfileAdapter extends ProfileAdapter {
       'Blocked' => '/users/blocked',
       _ => '$base/following',
     };
-    final response = await _get(path, page: page, extended: false);
+    final response = await _get(path, page: page);
     return ProfilePage(
       items: [
         for (final row in _rows(response.json))
-          _personItem(_profile((row['user'] ?? row) as _Json), [
+          if (_profile(row['user'] ?? row) case final person?)
+            _personItem(person, [
             if (filter == 'Follow requests' && row['id'] != null) ...[
               profileAction(
                 ProfileActionKind.approve,
@@ -233,7 +263,7 @@ class TraktProfileAdapter extends ProfileAdapter {
                 'Unblock',
                 (_) => _write(
                   'DELETE',
-                  '/users/${Uri.encodeComponent(_profile((row['user'] ?? row) as _Json).id)}/block',
+                  '/users/${Uri.encodeComponent(person.id)}/block',
                 ),
               ),
           ]),
@@ -259,7 +289,8 @@ class TraktProfileAdapter extends ProfileAdapter {
     return ProfilePage(
       items: [
         for (final group in data.entries)
-          if (group.value is Map)
+          if (group.key.isNotEmpty && group.value is Map &&
+              (group.value as Map).values.any((value) => value is num))
             ProfileItem(
               title: group.key[0].toUpperCase() + group.key.substring(1),
               subtitle: (group.value as Map).entries
@@ -282,7 +313,7 @@ class TraktProfileAdapter extends ProfileAdapter {
       subtitle: '${row['item_count'] ?? 0} titles · ${row['privacy'] ?? ''}',
       body: row['description'] as String?,
       detail: (page) async {
-        final res = await _get('$base/items', page: page);
+        final res = await _get('$base/items/movie,show', page: page);
         return ProfilePage(
           items: [
             for (final entry in _rows(res.json))
@@ -458,8 +489,8 @@ class TraktProfileAdapter extends ProfileAdapter {
   }
 
   UnifiedMedia? _media(_Json row) {
-    final value = (row['movie'] ?? row['show']) as _Json?;
-    if (value == null) return null;
+    final value = row['movie'] ?? row['show'];
+    if (value is! _Json) return null;
     final ids = value['ids'] as Map? ?? const {};
     final id = ids['trakt']?.toString();
     if (id == null) return null;

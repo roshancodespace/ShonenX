@@ -62,4 +62,77 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  testWidgets('drag target highlights, cancels safely and uses close callback', (
+    tester,
+  ) async {
+    final manager = InAppPipManager.instance;
+    addTearDown(manager.hide);
+    const panelKey = ValueKey('dismissable-player');
+    const targetKey = ValueKey('pip-dismiss-target');
+    const insets = EdgeInsets.fromLTRB(32, 40, 32, 100);
+    var dismissCount = 0;
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: InAppPipHost(
+          child: InAppPipBounds(
+            active: true,
+            insets: insets,
+            child: SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    manager.show(
+      const ColoredBox(key: panelKey, color: Colors.black),
+      onDismiss: () async {
+        dismissCount++;
+        manager.hide();
+      },
+    );
+    await tester.pumpAndSettle();
+
+    final panel = find.byKey(panelKey);
+    final target = find.byKey(targetKey);
+    expect(target, findsNothing);
+
+    Future<TestGesture> dragIntoTarget() async {
+      final gesture = await tester.startGesture(tester.getCenter(panel));
+      await gesture.moveBy(const Offset(-24, 0));
+      await tester.pump();
+      expect(target, findsOneWidget);
+      final targetRect = tester.getRect(target);
+      expect(targetRect.bottom, lessThan(600 - insets.bottom));
+      await gesture.moveBy(Offset(
+        targetRect.center.dx - tester.getCenter(panel).dx,
+        0,
+      ));
+      await tester.pumpAndSettle();
+      final decoration =
+          tester.widget<AnimatedContainer>(target).decoration as BoxDecoration;
+      final colors = Theme.of(tester.element(target)).colorScheme;
+      expect(decoration.color, colors.error);
+      return gesture;
+    }
+
+    final canceled = await dragIntoTarget();
+    await canceled.cancel();
+    await tester.pumpAndSettle();
+    expect(dismissCount, 0);
+    expect(manager.isVisible, true);
+    expect(target, findsNothing);
+
+    final released = await dragIntoTarget();
+    await released.up();
+    await tester.pumpAndSettle();
+    expect(dismissCount, 1);
+    expect(manager.isVisible, false);
+    expect(target, findsNothing);
+    expect(panel, findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }

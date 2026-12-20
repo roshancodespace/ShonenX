@@ -80,13 +80,15 @@ mixin VideoEnginePipMixin implements VideoEngine {
     _inAppPipActive.value = true;
     final screenshot = _pipScreenshot = ScreenshotController();
     _updateVisibility();
-    InAppPipManager.instance.show(
+    final manager = InAppPipManager.instance;
+    manager.show(
       MiniPlayerPip(
         engine: this,
         screenshotController: screenshot,
         onExpand: onExpand,
-        onClose: onClose,
+        onClose: manager.dismiss,
       ),
+      onDismiss: onClose,
     );
   }
 

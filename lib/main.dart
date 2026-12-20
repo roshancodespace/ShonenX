@@ -21,6 +21,7 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/core/router/app_launch_uri.dart';
 import 'package:shonenx/core/router/app_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
@@ -38,13 +39,33 @@ final _riverpodLog = AppLogger.scope('RiverpodObserver');
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final launchUri = findAppLaunchUri(args, windows: Platform.isWindows);
+  final themeUri = launchUri != null && isThemeFileUri(launchUri)
+      ? Uri.base.resolveUri(launchUri)
+      : null;
+  final startupUri = themeUri == null ? launchUri : null;
+  AppInit.pendingThemeFileUri = themeUri;
+
   PaintingBinding.instance.imageCache.maximumSize = 250;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     if (!await FlutterSingleInstance().isFirstInstance()) {
-      await FlutterSingleInstance().focus({"args": args});
+      await FlutterSingleInstance().focus({
+        'args': themeUri == null ? args : [themeUri.toString()],
+      });
       exit(0);
     }
+    FlutterSingleInstance.onFocus = (metadata) {
+      final arguments = metadata['args'];
+      if (arguments is! List) return;
+      final uri = findAppLaunchUri(
+        arguments.whereType<String>(),
+        windows: Platform.isWindows,
+      );
+      if (uri != null && isThemeFileUri(uri)) {
+        AppInit.pendingThemeFileUri = uri;
+      }
+    };
   }
 
   FlutterError.onError = (details) {
@@ -78,16 +99,6 @@ void main(List<String> args) async {
     log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
     SessionManager().initWithPrefs(sharedPreference);
-
-    Uri? startupUri;
-
-    for (final arg in args) {
-      final uri = Uri.tryParse(arg);
-      if (uri != null && uri.scheme.isNotEmpty) {
-        startupUri = uri;
-        break;
-      }
-    }
 
     runApp(
       ProviderScope(

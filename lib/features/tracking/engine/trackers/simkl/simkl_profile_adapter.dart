@@ -119,10 +119,12 @@ class SimklProfileAdapter extends ProfileAdapter {
         if (headers['simkl-api-key'] case final client?) 'client_id': client,
       },
       suppressLogs: true,
+      forceRefresh: true,
     );
     final data = response.json as Map;
     return ProfilePage(
       items: [
+        if (data['total_mins'] is num)
         ProfileItem(
           title: 'Total watch time',
           subtitle: _time(data['total_mins']),

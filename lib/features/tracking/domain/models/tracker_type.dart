@@ -14,7 +14,8 @@ enum TrackerType {
   kitsu('Kitsu'),
   simkl('Simkl'),
   trakt('Trakt'),
-  local('Local');
+  local('Local'),
+  mangabaka('MangaBaka');
 
   final String displayName;
   const TrackerType(this.displayName);
@@ -45,6 +46,9 @@ extension TrackerTypeX on TrackerType {
       TrackerRegistry.createTracker(this, ref);
 
   Widget getIconWidget({double size = 24, Color? color}) {
+    if (this == TrackerType.mangabaka) {
+      return Icon(Icons.menu_book_rounded, size: size, color: color);
+    }
     if (this == TrackerType.local) {
       return Icon(Icons.folder_special_rounded, size: size, color: color);
     }

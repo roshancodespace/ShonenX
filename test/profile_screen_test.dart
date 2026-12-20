@@ -115,6 +115,7 @@ void main() {
     expect(find.text('My account'), findsOneWidget);
     expect(find.byKey(const ValueKey(ProfileSection.notifications)), findsOneWidget);
     expect(find.byKey(const ValueKey(ProfileSection.activity)), findsNothing);
+    expect(find.byKey(const ValueKey(ProfileSection.overview)), findsNothing);
 
     await tester.tap(find.text('AniList').first);
     await tester.pumpAndSettle();

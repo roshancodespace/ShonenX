@@ -55,6 +55,7 @@ class KitsuProfileAdapter extends ProfileAdapter {
       headers: await _headers(),
       queryParameters: query,
       suppressLogs: true,
+      forceRefresh: true,
     );
     final result = response.json as _Json;
     if (result['errors'] != null) {
@@ -94,11 +95,16 @@ class KitsuProfileAdapter extends ProfileAdapter {
 
   static TrackerProfile profileFromData(Map<String, dynamic> row, {bool viewer = false}) {
     final attributes = _attributes(row);
+    final id = row['id']?.toString();
+    final username = attributes['name'];
+    if (id == null || id.isEmpty || username is! String || username.trim().isEmpty) {
+      throw const FormatException('Kitsu returned no valid user profile.');
+    }
     final slug = attributes['slug']?.toString();
     final spent = (attributes['lifeSpentOnAnime'] as num?)?.toInt();
     return TrackerProfile(
-      id: row['id'].toString(),
-      username: attributes['name'] as String? ?? 'Kitsu user',
+      id: id,
+      username: username,
       avatarUrl: _image(attributes['avatar']),
       bannerUrl: _image(attributes['coverImage']),
       bio: attributes['about'] as String?,
@@ -167,7 +173,7 @@ class KitsuProfileAdapter extends ProfileAdapter {
         ..._paging(page),
       });
       return ProfilePage(
-        items: _values(result['data']).map(_person).toList(),
+        items: _values(result['data']).map(_person).whereType<ProfileItem>().toList(),
         hasNextPage: _next(result),
       );
     }
@@ -183,13 +189,17 @@ class KitsuProfileAdapter extends ProfileAdapter {
       items: [
         for (final row in _values(result['data']))
           if (_included(result, _linked(row, to)) case final user?)
-            _person(user),
+            if (_person(user) case final person?) person,
       ],
       hasNextPage: _next(result),
     );
   }
 
-  ProfileItem _person(_Json row) {
+  ProfileItem? _person(_Json row) {
+    final name = _attributes(row)['name'];
+    if (row['id'] == null || name is! String || name.trim().isEmpty) {
+      return null;
+    }
     final profile = profileFromData(row);
     return ProfileItem(
       title: profile.username,

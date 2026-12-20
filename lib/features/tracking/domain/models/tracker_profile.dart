@@ -39,6 +39,17 @@ class TrackerProfile {
     this.mangaFavorites,
   });
 
+  bool get hasStatistics =>
+      animeCount != null ||
+      episodesWatched != null ||
+      minutesWatched != null ||
+      meanScore != null ||
+      mangaCount != null ||
+      chaptersRead != null ||
+      mangaMeanScore != null ||
+      (statusCounts?.isNotEmpty ?? false) ||
+      (mangaStatusCounts?.isNotEmpty ?? false);
+
   TrackerProfile copyWith({
     String? id,
     String? username,

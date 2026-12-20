@@ -77,7 +77,7 @@ class TrackerProfileHeader extends StatelessWidget {
     final cs = theme.colorScheme;
     final name =
         profile?.username ?? (isRemote ? trackerType.displayName : 'Guest');
-    final rank = profile?.episodesWatched != null
+    final rank = !isRemote && profile?.episodesWatched != null
         ? TrackerProfileCapabilities.rankForEpisodes(profile!.episodesWatched!)
         : null;
 
@@ -215,14 +215,6 @@ class TrackerProfileHeader extends StatelessWidget {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    if (isPrimary) ...[
-                                      const SizedBox(width: 6),
-                                      Icon(
-                                        Icons.verified_rounded,
-                                        size: 16,
-                                        color: cs.primaryFixed,
-                                      ),
-                                    ],
                                   ],
                                 ),
                                 const SizedBox(height: 3),

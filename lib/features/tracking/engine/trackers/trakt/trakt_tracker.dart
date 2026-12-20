@@ -140,17 +140,24 @@ class TraktTracker extends BaseTracker
       final res = await _http.get(
         'https://api.trakt.tv/users/settings',
         headers: _authHeaders(token),
+        forceRefresh: true,
       );
 
       final data = res.json as Map? ?? {};
       final user = data['user'] as Map? ?? {};
       final ids = user['ids'] as Map? ?? {};
       final avatar = user['images']?['avatar']?['full']?.toString();
+      final username = user['username']?.toString();
+      final id = (ids['slug'] ?? ids['uuid'])?.toString();
+      if (username == null || username.trim().isEmpty ||
+          id == null || id.trim().isEmpty) {
+        throw const FormatException('Trakt returned no valid user profile.');
+      }
 
       return TrackerProfile(
-        id: ids['slug']?.toString() ?? ids['uuid']?.toString() ?? '',
-        username: user['username']?.toString() ?? 'User',
-        avatarUrl: avatar,
+        id: id,
+        username: username,
+        avatarUrl: TraktMetadata.normalizeTraktImageUrl(avatar),
         bio: user['about'] as String?,
         profileUrl: ids['slug'] == null ? null : 'https://trakt.tv/users/${Uri.encodeComponent(ids['slug'].toString())}',
         lastSyncedAt: DateTime.now(),

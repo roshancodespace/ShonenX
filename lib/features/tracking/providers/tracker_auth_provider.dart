@@ -86,9 +86,13 @@ class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
       var bundle = entry.value;
 
       if (bundle.isExpired && bundle.canRefresh) {
-        final refreshed = await _tryRefresh(type, bundle);
-        if (refreshed != null) {
-          bundle = refreshed;
+        try {
+          final refreshed = await _tryRefresh(type, bundle);
+          if (refreshed != null) {
+            bundle = refreshed;
+          }
+        } on RefreshTokenRejected {
+          continue;
         }
       }
 
@@ -115,6 +119,10 @@ class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
         await _persistBundle(type, refreshed);
         return refreshed;
       }
+    } on RefreshTokenRejected {
+      await _storage.delete(key: '$_bundlePrefix${type.id}');
+      await _storage.delete(key: '$_tokenPrefix${type.id}');
+      rethrow;
     } catch (e) {
       AppLogger.w('AuthTokensNotifier', 'Refresh failed for ${type.id}: $e');
     }
@@ -132,7 +140,24 @@ class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
     );
   }
 
+  final _pendingRefreshes = <TrackerType, Future<String?>>{};
+
   Future<String?> refreshIfNeeded(
+    TrackerType type, {
+    bool force = false,
+  }) {
+    final pending = _pendingRefreshes[type];
+    if (pending != null) return pending;
+    final keepAlive = ref.keepAlive();
+    final request = _refreshIfNeeded(type, force: force).whenComplete(() {
+      _pendingRefreshes.remove(type);
+      keepAlive.close();
+    });
+    _pendingRefreshes[type] = request;
+    return request;
+  }
+
+  Future<String?> _refreshIfNeeded(
     TrackerType type, {
     bool force = false,
   }) async {
@@ -142,10 +167,14 @@ class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
     if (!force && !bundle.isExpired) return bundle.accessToken;
     if (!bundle.canRefresh) return bundle.accessToken;
 
-    final refreshed = await _tryRefresh(type, bundle);
-    if (refreshed != null) {
-      state = AsyncData({..._current(), type: refreshed.accessToken});
-      return refreshed.accessToken;
+    try {
+      final refreshed = await _tryRefresh(type, bundle);
+      if (refreshed != null) {
+        state = AsyncData({..._current(), type: refreshed.accessToken});
+        return refreshed.accessToken;
+      }
+    } on RefreshTokenRejected {
+      state = AsyncData({..._current()}..remove(type));
     }
     return null;
   }

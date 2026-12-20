@@ -6,5 +6,7 @@
     "SIMKL_CLIENT_ID": "mobile|desktop",
     "SIMKL_CLIENT_SECRET": "mobile|desktop",
     "TRAKT_CLIENT_ID": "mobile|desktop",
+    "MANGABAKA_CLIENT_ID": "",
+    "MANGABAKA_CLIENT_SECRET": "",
     "COMMENTUM_API_URL": ""
 }

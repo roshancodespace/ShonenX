@@ -43,7 +43,7 @@ class _TrackerProfileStatsSectionState
     final stats = effectiveTab == 0
         ? caps.buildPrimaryStats(widget.profile)
         : caps.buildSecondaryStats(widget.profile);
-    final distCounts = effectiveTab == 0
+    final distCounts = effectiveTab == 0 && !caps.primaryIsManga
         ? widget.profile.statusCounts
         : widget.profile.mangaStatusCounts;
     final distTitle = effectiveTab == 0
@@ -54,7 +54,7 @@ class _TrackerProfileStatsSectionState
       return const SizedBox.shrink();
     }
 
-    final meanScore = effectiveTab == 0
+    final meanScore = effectiveTab == 0 && !caps.primaryIsManga
         ? widget.profile.meanScore
         : widget.profile.mangaMeanScore;
 

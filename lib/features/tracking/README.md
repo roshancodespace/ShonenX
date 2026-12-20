@@ -100,3 +100,16 @@ class TrackerRegistry {
 ```
 
 That's it! The Riverpod providers (`availableTrackersProvider`, `primaryTrackerProvider`, `activeTrackersProvider`) will automatically recognize and include your new tracker throughout the app UI and background sync engine.
+
+### MangaBaka
+
+MangaBaka provides manga catalog metadata and reading-list synchronization.
+Catalog data is provided by [MangaBaka](https://mangabaka.org/) and its
+[source providers](https://mangabaka.org/developers/concepts/data-and-sources);
+see its [license and attribution](https://mangabaka.org/developers/concepts/license-and-attribution).
+
+Use one OAuth client ID for all platforms, with the registered redirect
+`https://roshancodespace.github.io/ShonenX/oauth/trakt/callback`.
+Public/native clients should leave the secret empty and use PKCE. A secret
+embedded in a distributed native build is extractable; do not use a confidential
+credential for public builds.

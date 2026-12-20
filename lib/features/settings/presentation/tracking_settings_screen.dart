@@ -45,6 +45,8 @@ class _TrackingSettingsScreenState
         return Env.MAL_CLIENT_ID.isNotEmpty;
       case TrackerType.simkl:
         return Env.SIMKL_CLIENT_ID.isNotEmpty;
+      case TrackerType.mangabaka:
+        return Env.MANGABAKA_CLIENT_ID.isNotEmpty;
       case TrackerType.trakt:
         return Env.TRAKT_CLIENT_ID.isNotEmpty;
       default:
@@ -95,7 +97,7 @@ class _TrackingSettingsScreenState
                 ),
                 const SizedBox(height: 2),
                 SelectableText(
-                  type == TrackerType.trakt
+                  (type == TrackerType.trakt || type == TrackerType.mangabaka)
                       ? 'https://roshancodespace.github.io/ShonenX/oauth/trakt/callback'
                       : (prefs.authMode == TrackerAuthMode.browser ||
                                 (prefs.authMode == TrackerAuthMode.auto &&

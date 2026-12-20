@@ -73,3 +73,8 @@ abstract class Authenticator {
 
   Future<AuthTokenBundle?> refreshToken(AuthTokenBundle current) async => null;
 }
+
+/// The refresh token is permanently invalid and requires a new login.
+class RefreshTokenRejected implements Exception {
+  const RefreshTokenRejected();
+}

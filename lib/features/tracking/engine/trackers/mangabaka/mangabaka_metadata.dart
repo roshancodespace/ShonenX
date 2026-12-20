@@ -39,7 +39,7 @@ UnifiedMedia mangaBakaMedia(Map data) {
       kitsu: source['kitsu']?['id']?.toString(),
       extra: {'mangabaka': id},
     ),
-    cover: cover?.replaceAll('{width}', '480').replaceAll('{format}', 'webp'),
+    cover: cover?.replaceAll('{width}', '480').replaceAll('{format}', 'jpg'),
     description: data['description'] as String?,
     format: data['type']?.toString().toUpperCase(),
     score: (data['rating'] as num?)?.toDouble() == null

@@ -5,9 +5,7 @@ import 'package:shonenx/features/library/presentation/widgets/library_filters.da
 import 'package:shonenx/features/library/presentation/widgets/library_grid.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -23,20 +21,18 @@ class LibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
-  List<MediaType> _supportedMediaTypes = [];
   bool _isSearchOpen = false;
   late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
-    _supportedMediaTypes = ref.read(primaryTrackerProvider).supportedMediaTypes;
     _searchController = TextEditingController(
       text: ref.read(libraryViewStateProvider).searchQuery,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _syncNavSelectables(ref.read(libraryViewStateProvider).mediaType);
+        _syncNavSelectables();
       }
     });
   }
@@ -49,13 +45,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     MediaType.MOVIE => Icons.local_movies_outlined,
   };
 
-  void _syncNavSelectables(MediaType selectedType, {LibraryMode? mode}) {
-    final effectiveMode = mode ?? ref.read(libraryViewStateProvider).mode;
-    final types = effectiveMode == LibraryMode.local
-        ? MediaType.values
-        : _supportedMediaTypes;
+  void _syncNavSelectables() {
     Future.microtask(() {
       if (!mounted) return;
+      final types = ref.read(libraryMediaTypesProvider);
+      final selectedType = ref.read(libraryViewStateProvider).mediaType;
       try {
         ref
             .read(navBarProvider.notifier)
@@ -103,29 +97,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final viewState = ref.watch(libraryViewStateProvider);
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
 
-    ref.listen(primaryTrackerProvider, (previous, next) {
-      if (previous?.supportedMediaTypes != next.supportedMediaTypes) {
-        setState(() => _supportedMediaTypes = next.supportedMediaTypes);
-        _syncNavSelectables(viewState.mediaType);
-      }
-    });
-    ref.listen(libraryViewStateProvider.select((s) => s.mediaType), (
-      prev,
-      next,
-    ) {
-      if (prev != next) _syncNavSelectables(next);
-    });
-    ref.listen(libraryViewStateProvider.select((s) => s.mode), (prev, next) {
-      if (prev != next) _syncNavSelectables(viewState.mediaType, mode: next);
-    });
-
+    ref.listen(libraryMediaTypesProvider, (_, _) => _syncNavSelectables());
+    ref.listen(
+      libraryViewStateProvider.select((s) => s.mediaType),
+      (_, _) => _syncNavSelectables(),
+    );
     final hasRemoteTracker =
-        ref.watch(trackingPrefsProvider.select((s) => s.primaryTracker)) !=
-            TrackerType.local &&
-        ref.watch(trackerProfileProvider)[ref.watch(
-              trackingPrefsProvider.select((s) => s.primaryTracker),
-            )] !=
-            null;
+        ref.watch(primaryTrackerProvider).type != TrackerType.local;
 
     return AppScaffold(
       showBackButton: false,

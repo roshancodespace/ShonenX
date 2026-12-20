@@ -45,10 +45,9 @@ class MangaBakaTracker extends BaseTracker
   late final profileAdapter = MangaBakaProfileAdapter(this);
 
   Future<String?> _token() async {
-    final notifier = ref.read(authTokensProvider.notifier);
     final tokens = await ref.read(authTokensProvider.future);
-    if (tokens[type] == null) return null;
-    return notifier.refreshIfNeeded(type);
+    if (!ref.mounted || tokens[type] == null) return null;
+    return ref.read(authTokensProvider.notifier).refreshIfNeeded(type);
   }
 
   Future<Map<String, String>> _headers() async {
@@ -212,52 +211,76 @@ class MangaBakaTracker extends BaseTracker
     }
   }
 
+  static Uri libraryUri({
+    required int page,
+    TrackedStatus? status,
+    bool recent = false,
+  }) => Uri.parse('$mangaBakaApi/v2/my/library').replace(
+    queryParameters: <String, dynamic>{
+      'page': '$page',
+      'limit': '50',
+      'type_not': 'novel',
+      'schema': 'full',
+      if (status != null)
+        'state': switch (status) {
+          TrackedStatus.watching => ['reading', 'rereading'],
+          TrackedStatus.planning => ['plan_to_read', 'considering'],
+          _ => stateFor(status),
+        },
+      'sort_by': recent ? 'updated_at_desc' : 'title_asc',
+    },
+  );
+
   Future<Map> libraryPage({
     required int page,
     TrackedStatus? status,
     bool recent = false,
   }) async {
-    final url = Uri.parse('$mangaBakaApi/v2/my/library').replace(
-      queryParameters: <String, dynamic>{
-        'page': '$page',
-        'limit': '50',
-        'type_not': 'novel',
-        if (status != null)
-          'state': switch (status) {
-            TrackedStatus.watching => ['reading', 'rereading'],
-            TrackedStatus.planning => ['plan_to_read', 'considering'],
-            _ => stateFor(status),
-          },
-        'sort_by': recent ? 'updated_at_desc' : 'title_asc',
-      },
-    );
+    final url = libraryUri(page: page, status: status, recent: recent);
     final response = await http.get(
       url.toString(),
       headers: await _headers(),
       forceRefresh: true,
     );
-    return response.json as Map;
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw StateError('Reconnect MangaBaka in Tracking settings.');
+    }
+    final body = response.json;
+    if (body is! Map || body['data'] is! List) {
+      throw const FormatException('Invalid MangaBaka library response.');
+    }
+    return body;
   }
 
   @override
   Future<List<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
-    MediaType mediaType = MediaType.ANIME,
+    MediaType mediaType = MediaType.MANGA,
     int page = 1,
   }) async {
     if (!supportsMediaType(mediaType)) return [];
     final body = await libraryPage(page: page, status: status);
+    return decodeLibraryEntries(body);
+  }
+
+  static List<LibraryEntry> decodeLibraryEntries(Map body) {
+    final rows = body['data'];
+    if (rows is! List) {
+      throw const FormatException('Invalid MangaBaka library response.');
+    }
     return [
-      for (final item in (body['data'] as List).whereType<Map>())
-        if (item['series'] is Map && item['entry'] is Map)
+      for (final item in rows)
+        if (item is Map && item['series'] is Map && item['entry'] is Map)
           _libraryEntry(
             mangaBakaMedia(item['series'] as Map),
             item['entry'] as Map,
-          ),
+          )
+        else
+          throw const FormatException('Invalid MangaBaka library entry.'),
     ];
   }
 
-  LibraryEntry _libraryEntry(UnifiedMedia media, Map data) {
+  static LibraryEntry _libraryEntry(UnifiedMedia media, Map data) {
     final tracked = listItem(data);
     return LibraryEntry()
       ..providerId = media.id
@@ -269,7 +292,11 @@ class MangaBakaTracker extends BaseTracker
       ..score = tracked.score
       ..episodes = media.chapters
       ..episodesWatched = tracked.progress.toInt()
-      ..externalIds = media.externalIds;
+      ..externalIds = media.externalIds
+      ..description = media.description
+      ..genres = media.genres
+      ..year = media.year
+      ..isAdult = media.isAdult;
   }
 
   Iterable<Map> _profileBlocks(Object? raw) sync* {

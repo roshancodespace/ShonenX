@@ -40,6 +40,8 @@ class AuthTokensNotifier extends AsyncNotifier<Map<TrackerType, String>> {
 
   @override
   Future<Map<TrackerType, String>> build() async {
+    // Trackers can read tokens without an active UI listener.
+    ref.keepAlive();
     final prefs = ref.read(sharedPreferencesProvider);
     final onboardingComplete = prefs.getBool('onboarding_complete') ?? false;
     final allKeys = await _storage.readAll();

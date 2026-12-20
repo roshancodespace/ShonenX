@@ -17,6 +17,7 @@ typedef CloudLibraryParams = ({
 final cloudLibraryProvider = AsyncNotifierProvider.autoDispose
     .family<CloudLibraryNotifier, List<LibraryEntry>, CloudLibraryParams>(
       CloudLibraryNotifier.new,
+      retry: (_, _) => null,
     );
 
 final cloudLibraryLoadingMoreProvider = NotifierProvider.autoDispose
@@ -73,7 +74,12 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
             .setLoading(false);
       }
     });
-    final entries = await _fetchPage(_tracker(buildRef, watch: true), 1);
+    final entries = await _fetchPage(
+      buildRef,
+      _tracker(buildRef, watch: true),
+      1,
+      revision,
+    );
     if (!buildRef.mounted || revision != _revision) return [];
     if (entries.length < 50) {
       _hasMore = false;
@@ -82,7 +88,9 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
   }
 
   Future<void> loadMore() async {
-    if (!_hasMore || _isLoadingMore || state.isLoading) return;
+    if (!_hasMore || _isLoadingMore || state.isLoading || !state.hasValue) {
+      return;
+    }
     final operationRef = ref;
     final revision = _revision;
 
@@ -91,7 +99,12 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     final nextPage = _page + 1;
 
     try {
-      final newEntries = await _fetchPage(_tracker(operationRef), nextPage);
+      final newEntries = await _fetchPage(
+        operationRef,
+        _tracker(operationRef),
+        nextPage,
+        revision,
+      );
       if (!operationRef.mounted || revision != _revision) return;
       if (newEntries.isEmpty) {
         _hasMore = false;
@@ -140,14 +153,29 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     return trackers.firstWhere((t) => t.type == params.trackerType);
   }
 
-  Future<List<LibraryEntry>> _fetchPage(TrackingService tracker, int page) async {
-    if (!(await tracker.isAuthenticated)) return [];
-
-    return await tracker.fetchUserLibrary(
-      status: params.status,
-      page: page,
-      mediaType: params.mediaType,
+  Future<List<LibraryEntry>> _fetchPage(
+    Ref requestRef,
+    TrackingService tracker,
+    int page,
+    int revision,
+  ) async {
+    if (!tracker.supportsMediaType(params.mediaType)) return [];
+    final authenticated = await tracker.isAuthenticated.timeout(
+      const Duration(seconds: 30),
     );
+    if (!requestRef.mounted || revision != _revision) return [];
+    if (!authenticated) {
+      throw StateError(
+        'Reconnect ${tracker.type.displayName} in Tracking settings.',
+      );
+    }
+    return tracker
+        .fetchUserLibrary(
+          status: params.status,
+          page: page,
+          mediaType: params.mediaType,
+        )
+        .timeout(const Duration(seconds: 45));
   }
 
   Future<void> removeEntry(String providerId, MediaType mediaType) async {
@@ -156,17 +184,21 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     final tracker = _tracker(operationRef);
 
     if (!(await tracker.isAuthenticated)) return;
+    if (!operationRef.mounted || revision != _revision) return;
 
     await tracker.removeEntry(trackingId: providerId, mediaType: mediaType);
     if (!operationRef.mounted || revision != _revision) return;
 
     final currentList = state.value ?? [];
     state = AsyncData(
-      currentList.where((e) => e.providerId != providerId || e.type != mediaType).toList(),
+      currentList
+          .where((e) => e.providerId != providerId || e.type != mediaType.id)
+          .toList(),
     );
   }
 
   Future<void> refresh() async {
+    if (state.isLoading) return;
     final operationRef = ref;
     final revision = ++_revision;
     _page = 1;
@@ -175,7 +207,12 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     operationRef.read(cloudLibraryLoadingMoreProvider(params).notifier).setLoading(false);
     state = const AsyncLoading();
     try {
-      final entries = await _fetchPage(_tracker(operationRef), 1);
+      final entries = await _fetchPage(
+        operationRef,
+        _tracker(operationRef),
+        1,
+        revision,
+      );
       if (!operationRef.mounted || revision != _revision) return;
       _hasMore = entries.length >= 50;
       state = AsyncData(_deduplicateEntries(entries));

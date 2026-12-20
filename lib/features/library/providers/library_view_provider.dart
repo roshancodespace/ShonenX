@@ -4,8 +4,8 @@ import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
-import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
+import 'package:shonenx/features/tracking/engine/tracking_service.dart';
+import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 
@@ -59,11 +59,24 @@ class LibraryViewState {
 class LibraryViewNotifier extends Notifier<LibraryViewState> {
   @override
   LibraryViewState build() {
-    return LibraryViewState();
+    ref.listen(primaryTrackerProvider, (_, tracker) {
+      state = _normalize(state, tracker);
+    });
+    return _normalize(LibraryViewState(), ref.read(primaryTrackerProvider));
+  }
+
+  LibraryViewState _normalize(LibraryViewState view, TrackingService tracker) {
+    final types = libraryMediaTypes(view.mode, tracker);
+    return types.contains(view.mediaType) || types.isEmpty
+        ? view
+        : view.copyWith(mediaType: types.first);
   }
 
   void setMode(LibraryMode mode) {
-    state = state.copyWith(mode: mode);
+    state = _normalize(
+      state.copyWith(mode: mode),
+      ref.read(primaryTrackerProvider),
+    );
   }
 
   void setStatus(TrackedStatus status) {
@@ -71,7 +84,12 @@ class LibraryViewNotifier extends Notifier<LibraryViewState> {
   }
 
   void setMediaType(MediaType mediaType) {
-    state = state.copyWith(mediaType: mediaType);
+    if (libraryMediaTypes(
+      state.mode,
+      ref.read(primaryTrackerProvider),
+    ).contains(mediaType)) {
+      state = state.copyWith(mediaType: mediaType);
+    }
   }
 
   void setLayout(LibraryLayout layout) {
@@ -96,33 +114,42 @@ final libraryViewStateProvider =
       LibraryViewNotifier.new,
     );
 
+List<MediaType> libraryMediaTypes(LibraryMode mode, TrackingService tracker) =>
+    mode == LibraryMode.local || tracker.type == TrackerType.local
+        ? MediaType.values
+        : tracker.supportedMediaTypes;
+
+final libraryMediaTypesProvider = Provider.autoDispose<List<MediaType>>((ref) {
+  final mode = ref.watch(libraryViewStateProvider.select((s) => s.mode));
+  return libraryMediaTypes(mode, ref.watch(primaryTrackerProvider));
+});
+
+final libraryCloudParamsProvider = Provider.autoDispose<CloudLibraryParams?>(
+  (ref) {
+    final view = ref.watch(libraryViewStateProvider);
+    final tracker = ref.watch(primaryTrackerProvider);
+    if (view.mode == LibraryMode.local || tracker.type == TrackerType.local) {
+      return null;
+    }
+    final mediaTypes = libraryMediaTypes(view.mode, tracker);
+    if (mediaTypes.isEmpty) return null;
+    final type = mediaTypes.contains(view.mediaType)
+        ? view.mediaType
+        : mediaTypes.first;
+    return (status: view.status, trackerType: null, mediaType: type);
+  },
+);
+
 final dynamicLibraryProvider =
     Provider.autoDispose<AsyncValue<List<LibraryEntry>>>((ref) {
-      final primaryTrackerType = ref.watch(
-        trackingPrefsProvider.select((s) => s.primaryTracker),
-      );
-      final libraryView = ref.watch(libraryViewStateProvider);
-      final isCloudLoggedIn =
-          ref.watch(trackerProfileProvider)[primaryTrackerType] != null;
-
-      if (libraryView.mode == LibraryMode.local ||
-          primaryTrackerType == TrackerType.local ||
-          !isCloudLoggedIn) {
-        return ref.watch(
-          localLibraryListProvider((
-            status: libraryView.status,
-            mediaType: libraryView.mediaType,
-          )),
-        );
-      } else {
-        return ref.watch(
-          cloudLibraryProvider((
-            status: libraryView.status,
-            trackerType: null,
-            mediaType: libraryView.mediaType,
-          )),
-        );
+      final cloudParams = ref.watch(libraryCloudParamsProvider);
+      if (cloudParams != null) {
+        return ref.watch(cloudLibraryProvider(cloudParams));
       }
+      final view = ref.watch(libraryViewStateProvider);
+      return ref.watch(
+        localLibraryListProvider((status: view.status, mediaType: view.mediaType)),
+      );
     });
 
 final filteredLibraryProvider =

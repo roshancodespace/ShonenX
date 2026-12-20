@@ -201,7 +201,6 @@ jobs:
             "SIMKL_CLIENT_SECRET": "${{ secrets.SIMKL_CLIENT_SECRET }}",
             "TRAKT_CLIENT_ID": "${{ secrets.TRAKT_CLIENT_ID }}",
             "MANGABAKA_CLIENT_ID": "${{ secrets.MANGABAKA_CLIENT_ID }}",
-            "MANGABAKA_CLIENT_SECRET": "${{ secrets.MANGABAKA_CLIENT_SECRET }}",
             "COMMENTUM_API_URL": "${{ secrets.COMMENTUM_API_URL }}",
             "RELEASE_REPO": "roshancodespace/ShonenX"
           }
@@ -364,7 +363,6 @@ jobs:
             "SIMKL_CLIENT_SECRET": "${{ secrets.SIMKL_CLIENT_SECRET }}",
             "TRAKT_CLIENT_ID": "${{ secrets.TRAKT_CLIENT_ID }}",
             "MANGABAKA_CLIENT_ID": "${{ secrets.MANGABAKA_CLIENT_ID }}",
-            "MANGABAKA_CLIENT_SECRET": "${{ secrets.MANGABAKA_CLIENT_SECRET }}",
             "COMMENTUM_API_URL": "${{ secrets.COMMENTUM_API_URL }}",
             "RELEASE_REPO": "roshancodespace/ShonenX"
           }
@@ -677,7 +675,6 @@ jobs:
             "SIMKL_CLIENT_SECRET": "${{ secrets.SIMKL_CLIENT_SECRET }}",
             "TRAKT_CLIENT_ID": "${{ secrets.TRAKT_CLIENT_ID }}",
             "MANGABAKA_CLIENT_ID": "${{ secrets.MANGABAKA_CLIENT_ID }}",
-            "MANGABAKA_CLIENT_SECRET": "${{ secrets.MANGABAKA_CLIENT_SECRET }}",
             "COMMENTUM_API_URL": "${{ secrets.COMMENTUM_API_URL }}",
             "RELEASE_REPO": "roshancodespace/ShonenX"
           }
@@ -797,7 +794,6 @@ jobs:
             "SIMKL_CLIENT_SECRET": "${{ secrets.SIMKL_CLIENT_SECRET }}",
             "TRAKT_CLIENT_ID": "${{ secrets.TRAKT_CLIENT_ID }}",
             "MANGABAKA_CLIENT_ID": "${{ secrets.MANGABAKA_CLIENT_ID }}",
-            "MANGABAKA_CLIENT_SECRET": "${{ secrets.MANGABAKA_CLIENT_SECRET }}",
             "COMMENTUM_API_URL": "${{ secrets.COMMENTUM_API_URL }}",
             "RELEASE_REPO": "roshancodespace/ShonenX"
           }
@@ -896,7 +892,6 @@ jobs:
             "SIMKL_CLIENT_SECRET": "${{ secrets.SIMKL_CLIENT_SECRET }}",
             "TRAKT_CLIENT_ID": "${{ secrets.TRAKT_CLIENT_ID }}",
             "MANGABAKA_CLIENT_ID": "${{ secrets.MANGABAKA_CLIENT_ID }}",
-            "MANGABAKA_CLIENT_SECRET": "${{ secrets.MANGABAKA_CLIENT_SECRET }}",
             "COMMENTUM_API_URL": "${{ secrets.COMMENTUM_API_URL }}",
             "RELEASE_REPO": "roshancodespace/ShonenX"
           }

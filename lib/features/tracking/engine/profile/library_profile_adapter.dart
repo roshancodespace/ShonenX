@@ -1,6 +1,7 @@
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/profile/profile_adapter.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -13,8 +14,11 @@ class LibraryProfileAdapter extends ProfileAdapter {
   final TrackingService tracker;
 
   @override
+  bool get hasLocalOverview => tracker.type == TrackerType.local;
+
+  @override
   Set<ProfileSection> sections(ProfileSubject subject) => {
-    if (subject.isViewer) ProfileSection.lists,
+    if (subject.isViewer && mediaTypes.isNotEmpty) ProfileSection.lists,
   };
 
   List<MediaType> get mediaTypes => tracker.supportedMediaTypes;

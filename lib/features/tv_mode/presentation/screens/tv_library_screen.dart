@@ -6,9 +6,7 @@ import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_home_screen.dart';
 import 'package:shonenx/features/tv_mode/presentation/tv_scale.dart';
 import 'package:shonenx/features/tv_mode/presentation/widgets/tv_backdrop_background.dart';
@@ -45,27 +43,9 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     if (!_scrollController.hasClients) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
-      final viewState = ref.read(libraryViewStateProvider);
-      final primaryTracker = ref.read(
-        trackingPrefsProvider.select((s) => s.primaryTracker),
-      );
-      final isCloudLoggedIn =
-          ref.read(trackerProfileProvider)[primaryTracker] != null;
-      final isCloud =
-          viewState.mode == LibraryMode.cloud &&
-          primaryTracker != TrackerType.local &&
-          isCloudLoggedIn;
-
-      if (isCloud) {
-        ref
-            .read(
-              cloudLibraryProvider((
-                status: viewState.status,
-                trackerType: null,
-                mediaType: viewState.mediaType,
-              )).notifier,
-            )
-            .loadMore();
+      final params = ref.read(libraryCloudParamsProvider);
+      if (params != null) {
+        ref.read(cloudLibraryProvider(params).notifier).loadMore();
       }
     }
   }
@@ -79,12 +59,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     final dynamicLibrary = ref.watch(dynamicLibraryProvider);
 
     final primaryTracker = ref.watch(primaryTrackerProvider);
-    final isCloudLoggedIn =
-        ref.watch(trackerProfileProvider)[primaryTracker.type] != null;
-    final canToggleCloud =
-        primaryTracker.type != TrackerType.local && isCloudLoggedIn;
-
-    final supportedMediaTypes = primaryTracker.supportedMediaTypes;
+    final canToggleCloud = primaryTracker.type != TrackerType.local;
+    final supportedMediaTypes = ref.watch(libraryMediaTypesProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -192,7 +168,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
               mainAxisSize: MainAxisSize.min,
               children: supportedMediaTypes.map((type) {
                 final isSelected = viewState.mediaType == type;
-                final isAnime = type == MediaType.ANIME;
+                final isAnime =
+                    type != MediaType.MANGA && type != MediaType.NOVEL;
                 return AppFocusHover(
                   onTap: () {
                     ref
@@ -231,7 +208,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            isAnime ? 'Anime' : 'Manga',
+                            type.displayName,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -306,7 +283,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     LibraryViewState viewState,
   ) {
     final radius = GlobalUI.uiRoundness;
-    final isManga = viewState.mediaType == MediaType.MANGA;
+    final isManga = viewState.mediaType == MediaType.MANGA ||
+        viewState.mediaType == MediaType.NOVEL;
     final statuses = TrackedStatus.values
         .where((s) => s != TrackedStatus.unknown)
         .toList();
@@ -432,26 +410,9 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
               const SizedBox(height: 14),
               AppFocusHover(
                 onTap: () {
-                  final primaryTracker = ref.read(
-                    trackingPrefsProvider.select((s) => s.primaryTracker),
-                  );
-                  final isCloudLoggedIn =
-                      ref.read(trackerProfileProvider)[primaryTracker] != null;
-                  final isCloud =
-                      viewState.mode == LibraryMode.cloud &&
-                      primaryTracker != TrackerType.local &&
-                      isCloudLoggedIn;
-
-                  if (isCloud) {
-                    ref
-                        .read(
-                          cloudLibraryProvider((
-                            status: viewState.status,
-                            trackerType: null,
-                            mediaType: viewState.mediaType,
-                          )).notifier,
-                        )
-                        .refresh();
+                  final params = ref.read(libraryCloudParamsProvider);
+                  if (params != null) {
+                    ref.read(cloudLibraryProvider(params).notifier).refresh();
                   } else {
                     ref.invalidate(
                       localLibraryListProvider((
@@ -489,7 +450,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
       ),
       data: (entries) {
         if (entries.isEmpty) {
-          final isManga = viewState.mediaType == MediaType.MANGA;
+          final isManga = viewState.mediaType == MediaType.MANGA ||
+              viewState.mediaType == MediaType.NOVEL;
           final label = viewState.status.getLabel(isManga);
           return SliverFillRemaining(
             child: Center(
@@ -535,7 +497,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
               final mediaType = entry.type != null
                   ? MediaType.fromId(entry.type!)
                   : viewState.mediaType;
-              final isAnime = mediaType == MediaType.ANIME;
+              final isAnime = mediaType != MediaType.MANGA &&
+                  mediaType != MediaType.NOVEL;
               final unit = isAnime ? 'EP' : 'CH';
               final watched = entry.episodesWatched;
               final total = entry.episodes;

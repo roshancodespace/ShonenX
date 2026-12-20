@@ -9,12 +9,16 @@ import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/library/presentation/library_screen.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/l10n/generated/app_localizations.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 
 class _Tracker extends Fake implements TrackingService {
+  @override
+  TrackerType get type => TrackerType.anilist;
+
   @override
   List<MediaType> get supportedMediaTypes => [MediaType.ANIME];
 }

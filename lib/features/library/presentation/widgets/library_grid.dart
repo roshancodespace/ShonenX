@@ -7,9 +7,6 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
-import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -29,6 +26,21 @@ class LibraryGridWidget extends ConsumerWidget {
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
     final insets = AppPageInsets.scroll(context, besideSidebar: isWideScreen);
 
+    final cloudParams = ref.watch(libraryCloudParamsProvider);
+
+    Future<void> onRefresh() async {
+      if (cloudParams != null) {
+        await ref.read(cloudLibraryProvider(cloudParams).notifier).refresh();
+      } else {
+        ref.invalidate(
+          localLibraryListProvider((
+            status: viewState.status,
+            mediaType: viewState.mediaType,
+          )),
+        );
+      }
+    }
+
     return filteredLibrary.when(
       loading: () => AppMediaGrid(
         itemCount: 0,
@@ -42,6 +54,7 @@ class LibraryGridWidget extends ConsumerWidget {
         icon: Icons.error_outline_rounded,
         title: 'Failed to load library',
         subtitle: '$err',
+        action: FilledButton(onPressed: onRefresh, child: const Text('Retry')),
       ),
       data: (entries) {
         if (entries.isEmpty) {
@@ -56,43 +69,19 @@ class LibraryGridWidget extends ConsumerWidget {
             subtitle: hasSearch
                 ? 'Try a different title or clear your search filter.'
                 : 'Items you track or save will appear here.',
+            action: hasSearch
+                ? null
+                : TextButton(onPressed: onRefresh, child: const Text('Refresh')),
           );
         }
 
-        final primaryTracker = ref.watch(
-          trackingPrefsProvider.select((s) => s.primaryTracker),
-        );
-        final isCloudLoggedIn =
-            ref.watch(trackerProfileProvider)[primaryTracker] != null;
-        final isCloud =
-            viewState.mode == LibraryMode.cloud &&
-            primaryTracker != TrackerType.local &&
-            isCloudLoggedIn;
-        final cloudParams = (
-          status: viewState.status,
-          trackerType: null,
-          mediaType: viewState.mediaType,
-        );
-        final isLoadingMore = isCloud
+        final isLoadingMore = cloudParams != null
             ? ref.watch(cloudLibraryLoadingMoreProvider(cloudParams))
             : false;
 
-        Future<void> onRefresh() async {
-          if (isCloud) {
-            ref.read(cloudLibraryProvider(cloudParams).notifier).refresh();
-          } else {
-            ref.invalidate(
-              localLibraryListProvider((
-                status: viewState.status,
-                mediaType: viewState.mediaType,
-              )),
-            );
-          }
-        }
-
         return NotificationListener<ScrollNotification>(
           onNotification: (ScrollNotification scrollInfo) {
-            if (isCloud &&
+            if (cloudParams != null &&
                 scrollInfo.metrics.pixels >=
                     scrollInfo.metrics.maxScrollExtent - 200) {
               ref.read(cloudLibraryProvider(cloudParams).notifier).loadMore();
@@ -120,7 +109,8 @@ class LibraryGridWidget extends ConsumerWidget {
                       final mediaType = entry.type != null
                           ? MediaType.fromId(entry.type!)
                           : viewState.mediaType;
-                      final isAnime = mediaType == MediaType.ANIME;
+                      final isAnime = mediaType != MediaType.MANGA &&
+                          mediaType != MediaType.NOVEL;
                       final unit = isAnime ? 'EP' : 'CH';
                       final watched = entry.episodesWatched;
                       final total = entry.episodes;
@@ -219,7 +209,9 @@ class _LibraryEditorialList extends StatelessWidget {
     final mediaType = entry.type != null
         ? MediaType.fromId(entry.type!)
         : viewState.mediaType;
-    final unit = mediaType == MediaType.ANIME ? 'EP' : 'CH';
+    final unit = mediaType == MediaType.MANGA || mediaType == MediaType.NOVEL
+        ? 'CH'
+        : 'EP';
     final watched = entry.episodesWatched;
     final total = entry.episodes;
     final progress = (total != null && total > 0 && watched > 0)

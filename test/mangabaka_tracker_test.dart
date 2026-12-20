@@ -35,7 +35,7 @@ void main() {
     expect(media.externalIds.anilist, '118586');
     expect(media.externalIds.mal, '126287');
     expect(media.title.romaji, 'Sousou no Frieren');
-    expect(media.cover, 'https://example.org/480.webp');
+    expect(media.cover, 'https://example.org/480.jpg');
     expect(media.chapters, 147);
     expect(media.score, 8.7);
   });
@@ -52,6 +52,61 @@ void main() {
     expect(entry.progress, 12.5);
     expect(entry.score, 8.5);
     expect(MangaBakaTracker.statusFor('considering'), TrackedStatus.planning);
+  });
+
+  test('library query uses API state filters and pagination', () {
+    final uri = MangaBakaTracker.libraryUri(
+      page: 2,
+      status: TrackedStatus.watching,
+    );
+    expect(uri.path, '/v2/my/library');
+    expect(uri.queryParameters['page'], '2');
+    expect(uri.queryParameters['limit'], '50');
+    expect(uri.queryParametersAll['state'], ['reading', 'rereading']);
+    expect(uri.queryParameters['type_not'], 'novel');
+    expect(uri.queryParameters['schema'], 'full');
+  });
+
+  test('library decodes the v2 entry and series envelope', () {
+    final entries = MangaBakaTracker.decodeLibraryEntries({
+      'data': [
+        {
+          'entry': {
+            'id': 42,
+            'series_id': 1995,
+            'state': 'reading',
+            'progress_chapter': 12.5,
+            'rating': 80,
+          },
+          'lists': [],
+          'series': {
+            'id': 1995,
+            'type': 'manga',
+            'titles': [
+              {'language': 'en', 'title': 'Test manga'},
+            ],
+            'content_rating': 'safe',
+            'total_chapters': 24,
+            'published': {'start_date': '2021-01-01'},
+          },
+        },
+      ],
+    });
+    final entry = entries.single;
+    expect(entry.providerId, '1995');
+    expect(entry.title, 'Test manga');
+    expect(entry.type, MediaType.MANGA.id);
+    expect(entry.status, TrackedStatus.watching.id);
+    expect(entry.episodes, 24);
+    expect(entry.episodesWatched, 12);
+    expect(entry.score, 8);
+    expect(entry.isAdult, false);
+    expect(entry.year, 2021);
+    expect(MangaBakaTracker.decodeLibraryEntries({'data': []}), isEmpty);
+    expect(
+      () => MangaBakaTracker.decodeLibraryEntries({'data': null}),
+      throwsFormatException,
+    );
   });
 
   test('MangaBaka profile has no anime stats tab', () {

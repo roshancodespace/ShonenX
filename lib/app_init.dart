@@ -31,6 +31,7 @@ import 'package:window_manager/window_manager.dart';
 class AppInit {
   static bool isBridgeInitialized = false;
   static String? pendingDeepLink;
+  static Uri? pendingThemeFileUri;
 
   late final ScopedLogger _log = AppLogger.scope(AppInit);
 

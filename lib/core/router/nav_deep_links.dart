@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_single_instance/flutter_single_instance.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shonenx/app_init.dart';
+import 'package:shonenx/core/router/app_launch_uri.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/preset_provider.dart';
@@ -16,6 +17,7 @@ import 'package:shonenx/shared/providers/preset_provider.dart';
 mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   late final AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
+  final _themeFilesInFlight = <Uri>{};
 
   void initNavDeepLinks() {
     _appLinks = AppLinks();
@@ -28,33 +30,28 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
 
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       FlutterSingleInstance.onFocus = (metadata) {
-        if (metadata.containsKey('args')) {
-          final argsList = metadata['args'] as List<dynamic>?;
-          if (argsList != null && argsList.isNotEmpty) {
-            for (final arg in argsList) {
-              final uri = Uri.tryParse(arg.toString());
-              if (uri != null && uri.scheme.isNotEmpty) {
-                handleDeepLink(uri);
-                break;
-              }
-            }
-          }
-        }
+        final args = metadata['args'];
+        if (!mounted || args is! List) return;
+        final uri = findAppLaunchUri(
+          args.whereType<String>(),
+          windows: Platform.isWindows,
+        );
+        if (uri != null) handleDeepLink(uri);
       };
     }
   }
 
   @protected
   void handleDeepLink(Uri uri) {
+    if (!mounted) return;
     final scheme = uri.scheme.toLowerCase();
     final host = uri.host.toLowerCase();
 
-    if (scheme == 'file' ||
-        scheme == 'content' ||
-        uri.path.toLowerCase().endsWith('.sxtheme')) {
+    if (isThemeFileUri(uri)) {
       unawaited(_handleThemeFileUri(uri));
       return;
     }
+    if (uri.isScheme('file')) return;
 
     if (host == 'anilist.co' ||
         host == 'myanimelist.net' ||
@@ -182,6 +179,15 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   }
 
   void checkPendingDeepLink() {
+    final themeUri = AppInit.pendingThemeFileUri;
+    if (themeUri != null) {
+      AppInit.pendingThemeFileUri = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) handleDeepLink(themeUri);
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+
     final pendingLink = AppInit.pendingDeepLink;
     if (pendingLink != null) {
       AppInit.pendingDeepLink = null;
@@ -198,6 +204,7 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> _handleThemeFileUri(Uri uri) async {
+    if (!_themeFilesInFlight.add(uri)) return;
     try {
       Uint8List? bytes;
       if (uri.scheme.toLowerCase() == 'content') {
@@ -230,7 +237,7 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
           : await notifier.importPresetFromJson(utf8.decode(bytes));
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text('Imported & applied "${preset.name}"'),
           behavior: SnackBarBehavior.floating,
@@ -238,12 +245,14 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         const SnackBar(
           content: Text('Could not open ShonenX theme file'),
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } finally {
+      _themeFilesInFlight.remove(uri);
     }
   }
 

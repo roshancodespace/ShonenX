@@ -126,30 +126,6 @@ static bool _isPrivateOrReservedAddress(InternetAddress addr) {
 Future<String> _loadUrl(String urlString) async {
   final uri = Uri.parse(urlString);
 
-  // Scheme allowlist: only http/https.
-  final scheme = uri.scheme.toLowerCase();
-  if (scheme != 'http' && scheme != 'https') {
-    throw Exception(
-      'Only http:// and https:// subtitle URLs are allowed.',
-    );
-  }
-  if (uri.host.isEmpty) {
-    throw Exception('Subtitle URL must include a valid host.');
-  }
-
-  // Resolve host and reject private/resolved addresses (fail closed).
-  final addresses = await InternetAddress.lookup(uri.host);
-  if (addresses.isEmpty) {
-    throw Exception('Could not resolve host: ${uri.host}');
-  }
-  for (final addr in addresses) {
-    if (_isPrivateOrReservedAddress(addr)) {
-      throw Exception(
-        'Subtitle URL host resolves to a private or reserved address: $addr',
-      );
-    }
-  }
-
   // Create rhttp client with redirects disabled for per-hop validation.
   final client = rhttp.RhttpClient.createSync(
     settings: rhttp.ClientSettings(
@@ -166,13 +142,37 @@ Future<String> _loadUrl(String urlString) async {
   try {
     var currentUri = uri;
     for (var hop = 0; hop <= _maxRedirects; hop++) {
+      // Scheme allowlist: only http/https on every hop (fail closed).
+      final scheme = currentUri.scheme.toLowerCase();
+      if (scheme != 'http' && scheme != 'https') {
+        throw Exception(
+          'Only http:// and https:// subtitle URLs are allowed.',
+        );
+      }
+      if (currentUri.host.isEmpty) {
+        throw Exception('Subtitle URL must include a valid host.');
+      }
+
+      // Resolve host and reject private/resolved addresses on every hop.
+      final addresses = await InternetAddress.lookup(currentUri.host);
+      if (addresses.isEmpty) {
+        throw Exception('Could not resolve host: ${currentUri.host}');
+      }
+      for (final addr in addresses) {
+        if (_isPrivateOrReservedAddress(addr)) {
+          throw Exception(
+            'Subtitle URL host resolves to a private or reserved address: $addr',
+          );
+        }
+      }
+
       final response = await client.requestBytes(
         method: rhttp.HttpMethod.get,
         url: currentUri,
       );
 
       if (response.statusCode >= 300 && response.statusCode < 400) {
-        // Manual redirect: validate and follow.
+        // Manual redirect: validate and follow, then re-validate next hop.
         final location = response.headers['location'];
         if (location == null || location.isEmpty) {
           await response.stream.drain<void>();
@@ -182,7 +182,7 @@ Future<String> _loadUrl(String urlString) async {
         }
         await response.stream.drain<void>();
         currentUri = currentUri.resolve(location);
-        continue; // Re-validate in next iteration.
+        continue; // Loop continues; host re-validated at next iteration.
       }
 
       if (response.statusCode != 200) {

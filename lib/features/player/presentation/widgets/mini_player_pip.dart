@@ -8,10 +8,8 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_overlay.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
-import 'package:shonenx/shared/widgets/app_button_group.dart';
 
 const _controlsHideDelay = Duration(seconds: 3);
-const _controlsFadeDuration = Duration(milliseconds: 160);
 const _subtitleScaleMultiplier = 0.72;
 
 class MiniPlayerPip extends ConsumerStatefulWidget {
@@ -108,7 +106,7 @@ class _MiniPlayerPipState extends ConsumerState<MiniPlayerPip> {
                 );
               },
             ),
-            _PipControls(
+            InAppPipControls(
               visible: _controlsVisible,
               engine: engine,
               onClose: widget.onClose,
@@ -121,13 +119,14 @@ class _MiniPlayerPipState extends ConsumerState<MiniPlayerPip> {
   }
 }
 
-class _PipControls extends StatelessWidget {
+class InAppPipControls extends StatelessWidget {
   final ValueListenable<bool> visible;
   final VideoEngine engine;
   final VoidCallback onClose;
   final VoidCallback onExpand;
 
-  const _PipControls({
+  const InAppPipControls({
+    super.key,
     required this.visible,
     required this.engine,
     required this.onClose,
@@ -136,55 +135,63 @@ class _PipControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: visible,
-      builder: (context, isVisible, child) => AnimatedOpacity(
-        opacity: isVisible ? 1.0 : 0.0,
-        duration: _controlsFadeDuration,
-        child: IgnorePointer(ignoring: !isVisible, child: child),
-      ),
-      child: Center(
-        child: DecoratedBox(
-          decoration: const ShapeDecoration(
-            color: Color(0xC9000000),
-            shape: StadiumBorder(),
-          ),
-          child: ValueListenableBuilder<PlaybackControlState>(
-            valueListenable: engine.playbackNotifier,
-            builder: (context, status, _) {
-              final isPlaying = status.playWhenReady;
-              return AppActionButtonGroup(
-                outlined: false,
-                height: 34,
-                gap: 0,
-                iconSize: 17,
-                backgroundColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                borderColor: Colors.transparent,
-                items: [
-                  AppActionItem(
-                    icon: isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    tooltip: isPlaying ? 'Pause' : 'Play',
-                    onTap: engine.togglePlayback,
-                  ),
-                  AppActionItem(
-                    icon: Icons.open_in_full_rounded,
-                    tooltip: 'Expand player',
-                    onTap: onExpand,
-                  ),
-                  AppActionItem(
-                    icon: Icons.close_rounded,
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
-                    onTap: onClose,
-                  ),
-                ],
-              );
-            },
+    return Center(
+      child: ValueListenableBuilder<bool>(
+        valueListenable: visible,
+        builder: (context, isVisible, child) =>
+            isVisible ? child! : const SizedBox.shrink(),
+        child: RepaintBoundary(
+          child: Material(
+            color: const Color(0xD9000000),
+            surfaceTintColor: Colors.transparent,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: ValueListenableBuilder<PlaybackControlState>(
+              valueListenable: engine.playbackNotifier,
+              builder: (context, playback, _) {
+                final playing = playback.playWhenReady;
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _control(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      playing ? 'Pause' : 'Play',
+                      engine.togglePlayback,
+                    ),
+                    _control(
+                      Icons.open_in_full_rounded,
+                      'Expand player',
+                      onExpand,
+                    ),
+                    _control(
+                      Icons.close_rounded,
+                      MaterialLocalizations.of(context).closeButtonTooltip,
+                      onClose,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _control(IconData icon, String tooltip, VoidCallback onPressed) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon),
+      style: IconButton.styleFrom(
+        foregroundColor: Colors.white,
+        hoverColor: Colors.white12,
+        highlightColor: Colors.white24,
+        minimumSize: const Size.square(36),
+        maximumSize: const Size.square(36),
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }

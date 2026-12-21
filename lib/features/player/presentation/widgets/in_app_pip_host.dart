@@ -141,12 +141,13 @@ class _InAppPipHostState extends State<InAppPipHost> {
                         size.width - width - gap * 2,
                         size.height - height - gap * 2,
                       );
-                      const targetSize = 64.0;
+                      final targetWidth = math.min(192.0, size.width - gap * 2);
+                      const targetHeight = 52.0;
                       final target = Rect.fromLTWH(
-                        (size.width - targetSize) / 2,
-                        size.height - targetSize - gap,
-                        targetSize,
-                        targetSize,
+                        (size.width - targetWidth) / 2,
+                        size.height - targetHeight - gap,
+                        targetWidth,
+                        targetHeight,
                       );
                       final panel = Rect.fromLTWH(
                         gap + travel.dx * _placement.dx,
@@ -195,9 +196,8 @@ class _InAppPipHostState extends State<InAppPipHost> {
                                     height,
                                   );
                                   final overDismiss =
-                                      (moved.center.dx - target.center.dx)
-                                              .abs() <=
-                                          targetSize / 2 + 20 &&
+                                      moved.center.dx >= target.left &&
+                                      moved.center.dx <= target.right &&
                                       moved.bottom >= target.center.dy;
                                   if (overDismiss && !_overDismiss) {
                                     HapticFeedback.selectionClick();
@@ -217,21 +217,37 @@ class _InAppPipHostState extends State<InAppPipHost> {
                                 behavior: HitTestBehavior.opaque,
                                 // Accepted pans can end on pointer cancellation.
                                 onPointerUp: (_) => _dragReleased = true,
-                                onPointerPanZoomEnd: (_) => _dragReleased = true,
+                                onPointerPanZoomEnd: (_) =>
+                                    _dragReleased = true,
                                 onPointerCancel: (_) => _dragReleased = false,
-                                child: Material(
-                                  color: Colors.black,
-                                  elevation: _dragging ? 8 : 4,
-                                  borderRadius: BorderRadius.circular(16),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: MediaQuery(
-                                    data: media.copyWith(
-                                      size: size,
-                                      padding: EdgeInsets.zero,
-                                      viewPadding: EdgeInsets.zero,
-                                      viewInsets: EdgeInsets.zero,
+                                child: DecoratedBox(
+                                  position: DecorationPosition.foreground,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: _overDismiss
+                                        ? Border.all(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error,
+                                            width: 2,
+                                          )
+                                        : null,
+                                  ),
+                                  child: Material(
+                                    color: Colors.black,
+                                    surfaceTintColor: Colors.transparent,
+                                    elevation: _dragging ? 8 : 4,
+                                    borderRadius: BorderRadius.circular(16),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: MediaQuery(
+                                      data: media.copyWith(
+                                        size: size,
+                                        padding: EdgeInsets.zero,
+                                        viewPadding: EdgeInsets.zero,
+                                        viewInsets: EdgeInsets.zero,
+                                      ),
+                                      child: manager.content!,
                                     ),
-                                    child: manager.content!,
                                   ),
                                 ),
                               ),
@@ -292,28 +308,33 @@ class _PipDismissTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return AnimatedScale(
-      scale: active ? 1.15 : 1,
+    final foreground = active ? colors.onError : colors.onSurface;
+    return AnimatedContainer(
+      key: const ValueKey('pip-dismiss-target'),
       duration: const Duration(milliseconds: 150),
-      child: AnimatedContainer(
-        key: const ValueKey('pip-dismiss-target'),
-        duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: active ? colors.error : colors.surfaceContainerHigh,
-          border: Border.all(
-            color: active ? colors.onError : colors.outline,
-            width: active ? 2 : 1,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        color: active ? colors.error : colors.surfaceContainerHigh,
+        border: Border.all(
+          color: active ? colors.error : colors.outlineVariant,
+        ),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12)],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.close_rounded, size: 22, color: foreground),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              active ? 'Release to close' : 'Drag here to close',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
+            ),
           ),
-          boxShadow: const [
-            BoxShadow(color: Colors.black26, blurRadius: 12),
-          ],
-        ),
-        child: Icon(
-          Icons.close_rounded,
-          size: 30,
-          color: active ? colors.onError : colors.onSurface,
-        ),
+        ],
       ),
     );
   }

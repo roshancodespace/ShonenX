@@ -348,7 +348,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     final args = _currentSearchArgs;
     if (args == null) return;
     final search = ref.read(searchProvider(args));
-    if (search.isLoading || search.value?.hasNextPage != true) return;
+    if (search.isLoading ||
+        search.value?.isLoadingMore == true ||
+        search.value?.hasNextPage != true) {
+      return;
+    }
     if (isAutomatic) {
       if (_autoFilledRequest == args) return;
       _autoFilledRequest = args;
@@ -496,7 +500,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
     if (searchArgs != null && !isMultiSourceView) {
       ref.listen(searchProvider(searchArgs), (_, next) {
-        if (!next.isLoading && next.hasValue) {
+        if (!next.isLoading &&
+            next.hasValue &&
+            next.value?.isLoadingMore != true) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted ||
                 _currentSearchArgs != searchArgs ||
@@ -666,8 +672,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                                 searchState?.isLoading == true &&
                                 searchState?.value == null,
                             isLoadingMore:
-                                searchState?.isLoading == true &&
-                                searchState?.value != null,
+                                searchState?.value?.isLoadingMore == true ||
+                                (searchState?.isLoading == true &&
+                                    searchState?.value != null),
                             onLoadMore: _loadNextPage,
                             error: searchState != null && searchState.hasError
                                 ? searchState.error

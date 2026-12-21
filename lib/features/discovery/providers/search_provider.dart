@@ -167,8 +167,9 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
     if (source is BaseSourceAdapter) return source.getTrendingPage(page: page);
     try {
       final items = await source.getTrending(page: page);
-      if (items.isNotEmpty)
+      if (items.isNotEmpty) {
         return (items: items, hasNextPage: items.length >= 8);
+      }
     } catch (_) {}
     if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
     return search('');
@@ -418,15 +419,24 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
   }
 }
 
+class SearchResult extends PaginatedResult<UnifiedMedia> {
+  final bool isLoadingMore;
+
+  const SearchResult({
+    required super.items,
+    required super.hasNextPage,
+    this.isLoadingMore = false,
+  });
+}
+
 final searchProvider = AsyncNotifierProvider.autoDispose
-    .family<SearchNotifier, PaginatedResult<UnifiedMedia>?, SearchArgs>(
+    .family<SearchNotifier, SearchResult?, SearchArgs>(
       SearchNotifier.new,
       name: 'searchProvider',
     );
 
-class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
+class SearchNotifier extends AsyncNotifier<SearchResult?> {
   int _currentPage = 1;
-  bool _isFetchingNextPage = false;
   final SearchArgs arg;
   Set<SourceInfo> _exhaustedSources = {};
 
@@ -438,11 +448,10 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
   AdultContentMode? _adultMode;
 
   @override
-  Future<PaginatedResult<UnifiedMedia>?> build() async {
+  Future<SearchResult?> build() async {
     final requestRef = ref;
     _revision++;
     _currentPage = 1;
-    _isFetchingNextPage = false;
     _exhaustedSources = {};
     _prefs = ref.watch(discoveryPrefsProvider);
     if (_prefs.mode == MetadataMode.tracker) {
@@ -452,7 +461,8 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       _tracker = null;
     }
     if (arg.isEmpty) return null;
-    return _fetchPage(requestRef, 1);
+    final result = await _fetchPage(requestRef, 1);
+    return SearchResult(items: result.items, hasNextPage: result.hasNextPage);
   }
 
   Future<PaginatedResult<UnifiedMedia>> _fetchPage(
@@ -498,8 +508,9 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       return const PaginatedResult(items: [], hasNextPage: false);
     }
 
-    if (!requestRef.mounted)
+    if (!requestRef.mounted) {
       return const PaginatedResult(items: [], hasNextPage: false);
+    }
     var anyHasNextPage = false;
     final remainingSources = targetSources
         .where((s) => !exhausted.contains(s))
@@ -532,13 +543,21 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
   Future<void> loadNextPage() async {
     final requestRef = ref;
     final revision = _revision;
-    if (_isFetchingNextPage || state.isLoading) return;
+    if (state.isLoading) return;
     final currentData = state.value;
-    if (currentData == null || !currentData.hasNextPage) return;
+    if (currentData == null ||
+        currentData.isLoadingMore ||
+        !currentData.hasNextPage) {
+      return;
+    }
 
-    _isFetchingNextPage = true;
-    state = const AsyncLoading<PaginatedResult<UnifiedMedia>?>()
-        .copyWithPrevious(state);
+    state = AsyncData(
+      SearchResult(
+        items: currentData.items,
+        hasNextPage: true,
+        isLoadingMore: true,
+      ),
+    );
     final nextPage = _currentPage + 1;
     try {
       final result = await _fetchPage(requestRef, nextPage);
@@ -546,7 +565,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       final seen = currentData.items.map((item) => item.storageKey).toSet();
       _currentPage = nextPage;
       state = AsyncData(
-        PaginatedResult(
+        SearchResult(
           items: [
             ...currentData.items,
             ...result.items.where((item) => seen.add(item.storageKey)),
@@ -558,10 +577,6 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       if (!requestRef.mounted || revision != _revision) return;
       // Preserve the page and allow a retry.
       state = AsyncData(currentData);
-    } finally {
-      if (requestRef.mounted && revision == _revision) {
-        _isFetchingNextPage = false;
-      }
     }
   }
 }

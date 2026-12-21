@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +15,7 @@ class _Source extends Fake implements MangaSource {
   _Source(this.firstPageSize);
   final int firstPageSize;
   final pages = <int>[];
+  Completer<void>? nextPageGate;
 
   @override
   Future<List<UnifiedMedia>> search(
@@ -26,6 +29,7 @@ class _Source extends Fake implements MangaSource {
     bool forceRefresh = false,
   }) async {
     pages.add(page);
+    if (page > 1) await nextPageGate?.future;
     return List.generate(
       page == 1 ? firstPageSize : 1,
       (index) => UnifiedMedia(
@@ -74,7 +78,15 @@ void main() {
     addTearDown(subscription.close);
 
     expect((await container.read(provider.future))?.hasNextPage, isTrue);
+    long.nextPageGate = Completer<void>();
+    final initialItems = container.read(provider).value!.items;
+    final pending = container.read(provider.notifier).loadNextPage();
+    expect(container.read(provider).value?.isLoadingMore, isTrue);
+    expect(container.read(provider).value?.items, initialItems);
     await container.read(provider.notifier).loadNextPage();
+    long.nextPageGate!.complete();
+    await pending;
+    expect(container.read(provider).value?.isLoadingMore, isFalse);
 
     expect(short.pages, [1]);
     expect(long.pages, [1, 2]);

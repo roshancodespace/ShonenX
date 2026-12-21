@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';

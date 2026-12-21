@@ -7,7 +7,7 @@ import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 

@@ -9,7 +9,7 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/presentation/widgets/subtitle_translation_control_card.dart';
 import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';

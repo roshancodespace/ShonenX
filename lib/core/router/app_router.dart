@@ -200,7 +200,13 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/downloads',
-                builder: (context, state) => const DownloadsScreen(),
+                builder: (context, state) => DownloadsScreen(
+                  key: state.uri.queryParameters['notification'] == null
+                      ? null
+                      : ValueKey(state.uri.queryParameters['notification']),
+                  initialQueue: state.uri.queryParameters['tab'] == 'queue',
+                  initialFilePath: state.uri.queryParameters['file'],
+                ),
               ),
             ],
           ),
@@ -516,6 +522,9 @@ Widget _buildDiscoverScreen(BuildContext context, GoRouterState state) {
     if (sortParam != SearchSort.popularity) 'sort': [sortParam.name],
     if (statusParam != SearchStatusFilter.all) 'status': [statusParam.name],
     if (formatParam != SearchFormatFilter.all) 'format': [formatParam.name],
+    for (final entry in state.uri.queryParametersAll.entries)
+      if (entry.key.startsWith('filter.') && entry.key.length > 7)
+        entry.key.substring(7): entry.value,
   };
 
   return DiscoverScreen(

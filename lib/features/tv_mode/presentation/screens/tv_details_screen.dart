@@ -41,6 +41,7 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -150,10 +151,14 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     );
 
     final mediaArgs = MediaArgs.fromMedia(displayMedia);
-    final preferenceState = ref.watch(mediaPreferenceProvider(mediaArgs)).value;
+    final preferenceState = displayMedia.isUpcoming
+        ? null
+        : ref.watch(mediaPreferenceProvider(mediaArgs)).value;
     final currentSource = preferenceState?.sourceInfo;
 
-    final episodesState = ref.watch(episodesListProvider(mediaArgs)).value;
+    final episodesState = displayMedia.isUpcoming
+        ? null
+        : ref.watch(episodesListProvider(mediaArgs)).value;
     final history =
         ref.watch(historyForMediaProvider(displayMedia.storageKey)).value ?? [];
 
@@ -268,14 +273,23 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                   const SizedBox(height: 36),
                   Container(
                     key: _episodesShelfKey,
-                    child: TvEpisodeShelf(
-                      media: displayMedia,
-                      onOpenSourceSelector: () => TvSourceDialog.show(
-                        context,
-                        media: displayMedia,
-                        currentSource: currentSource ?? episodesState?.source,
-                      ),
-                    ),
+                    child: displayMedia.isUpcoming
+                        ? AppEmptyState(
+                            icon: Icons.schedule_rounded,
+                            title: 'Not released yet',
+                            subtitle: isManga
+                                ? 'Chapters will be available after release.'
+                                : 'Episodes will be available after release.',
+                          )
+                        : TvEpisodeShelf(
+                            media: displayMedia,
+                            onOpenSourceSelector: () => TvSourceDialog.show(
+                              context,
+                              media: displayMedia,
+                              currentSource:
+                                  currentSource ?? episodesState?.source,
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 36),
                   if (displayMedia.characters != null &&
@@ -599,7 +613,9 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                     builder: (context, isFocused, isHovered) {
                       final active = isFocused || isHovered;
                       final String playButtonLabel;
-                      if (nextTarget != null) {
+                      if (media.isUpcoming) {
+                        playButtonLabel = 'Not released yet';
+                      } else if (nextTarget != null) {
                         playButtonLabel = nextTarget.buttonLabel;
                       } else if (trackingState.value != null &&
                           trackingState.value!.progress > 0) {

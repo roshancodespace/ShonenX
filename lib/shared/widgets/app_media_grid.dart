@@ -21,6 +21,7 @@ class AppMediaGrid extends ConsumerWidget {
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
   final EdgeInsetsGeometry? padding;
   final String skeletonTagPrefix;
+  final Widget? footer;
 
   const AppMediaGrid({
     super.key,
@@ -34,6 +35,7 @@ class AppMediaGrid extends ConsumerWidget {
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
     this.padding,
     this.skeletonTagPrefix = 'skeleton',
+    this.footer,
   });
 
   @override
@@ -102,7 +104,9 @@ class AppMediaGrid extends ConsumerWidget {
       keyboardDismissBehavior: keyboardDismissBehavior,
       slivers: [
         SliverPadding(
-          padding: isLoadingMore ? insets.copyWith(bottom: 0) : insets,
+          padding: isLoadingMore || footer != null
+              ? insets.copyWith(bottom: 0)
+              : insets,
           sliver: SliverGrid(
             gridDelegate: gridDelegate,
             delegate: SliverChildBuilderDelegate(
@@ -111,6 +115,13 @@ class AppMediaGrid extends ConsumerWidget {
             ),
           ),
         ),
+        if (footer != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: 12, bottom: insets.bottom),
+              child: Center(child: footer),
+            ),
+          ),
         if (isLoadingMore)
           SliverToBoxAdapter(
             child: Padding(

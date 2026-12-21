@@ -1,3 +1,4 @@
+import 'package:shonenx/core/router/nav_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -143,9 +144,10 @@ class _InboxTab extends ConsumerWidget {
             for (final item in items)
               _NotificationTile(
                 item: item,
-                onMarkRead: item.isUnread
-                    ? () => notifier.markRead(item.uid)
-                    : null,
+                onMarkRead: () {
+                  if (item.isUnread) notifier.markRead(item.uid);
+                  openNotificationItem(context, item);
+                },
                 onSkip: item.isUnread
                     ? () => notifier.markSkipped(item.uid)
                     : null,

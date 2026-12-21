@@ -1,5 +1,6 @@
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/core/shell/app_shell.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -61,28 +62,58 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   late final ScrollController _scrollController;
 
   Timer? _debounceTimer;
-  String _query = '';
-  String? _category;
-  late MediaType _selectedType;
-  Map<String, List<String>> _filters = {};
-  List<String> _selectedSources = [];
+  late SearchArgs _request;
   List<MediaType> _supportedMediaTypes = [];
-  bool _isLoadingMore = false;
-  bool _browseAll = false;
+  SearchArgs? _autoFilledRequest;
   bool _isListLayout = false;
   bool? _wasBranchActive;
 
-  Map<String, List<String>> _cloneFilters(Map<String, List<String>> src) => {
-    for (final e in src.entries)
-      if (e.value.isNotEmpty) e.key: List<String>.from(e.value),
-  };
+  String get _query => _request.query;
+  String? get _category => _request.category;
+  MediaType get _selectedType => _request.type;
+  Map<String, List<String>> get _filters => _request.filters;
+  List<String> get _selectedSources => _request.sources;
+
+  Map<String, List<String>> _cloneFilters(Map<String, List<String>> src) =>
+      Map.unmodifiable({
+        for (final e in src.entries)
+          if (e.value.isNotEmpty) e.key: List<String>.unmodifiable(e.value),
+      });
+
+  SearchArgs get _initialRequest => SearchArgs(
+    query: widget.initialQuery?.trim() ?? '',
+    category: widget.category,
+    type: widget.type,
+    filters: _cloneFilters(widget.initialFilters),
+    sources: widget.source != null ? [widget.source!] : const [],
+    browseAll: widget.initialQuery != null,
+  );
 
   void _initFromWidget() {
-    _query = widget.initialQuery?.trim() ?? '';
-    _category = widget.category;
-    _selectedType = widget.type;
-    _filters = _cloneFilters(widget.initialFilters);
-    _selectedSources = widget.source != null ? [widget.source!] : [];
+    _debounceTimer?.cancel();
+    _request = _initialRequest;
+    _autoFilledRequest = null;
+  }
+
+  void _changeRequest(SearchArgs next) {
+    if (next == _request) return;
+    setState(() {
+      _request = next;
+      _autoFilledRequest = null;
+    });
+    _resetScroll();
+  }
+
+  void _changeType(MediaType type) {
+    _changeRequest(
+      _request.copyWith(
+        type: type,
+        sources: const [],
+        clearSource: true,
+        clearCategory: true,
+        filters: const {},
+      ),
+    );
   }
 
   @override
@@ -97,7 +128,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _supportedMediaTypes = ref.read(_discoverMediaTypesProvider);
     if (!_supportedMediaTypes.contains(_selectedType) &&
         _supportedMediaTypes.isNotEmpty) {
-      _selectedType = _supportedMediaTypes.first;
+      _request = _request.copyWith(
+        type: _supportedMediaTypes.first,
+        clearCategory: true,
+        clearSource: true,
+        sources: const [],
+        filters: const {},
+      );
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,7 +172,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         oldWidget.category != widget.category ||
         oldWidget.type != widget.type ||
         oldWidget.source != widget.source ||
-        !mapEquals(oldWidget.initialFilters, widget.initialFilters)) {
+        SearchArgs(filters: oldWidget.initialFilters) !=
+            SearchArgs(filters: widget.initialFilters)) {
       setState(() {
         _initFromWidget();
         _searchController.text = _query;
@@ -205,10 +243,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     orElse: () => _selectedType,
                   );
                   if (next != _selectedType) {
-                    setState(() {
-                      _selectedType = next;
-                      _selectedSources.clear();
-                    });
+                    _changeType(next);
                     _syncNavSelectables();
                     _resetScroll();
                   }
@@ -233,53 +268,26 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       _selectedSources.length;
 
   bool get _hasLocalChanges =>
-      _browseAll ||
-      _query.trim() != (widget.initialQuery?.trim() ?? '') ||
-      _category != widget.category ||
-      !mapEquals(_filters, _cloneFilters(widget.initialFilters)) ||
-      !listEquals(
-        _selectedSources,
-        widget.source != null ? [widget.source!] : const <String>[],
-      );
+      _request != _initialRequest.copyWith(type: _selectedType);
 
-  bool get _isSearchingOrFiltering =>
-      _browseAll ||
-      _query.trim().isNotEmpty ||
-      _hasActiveFilters ||
-      widget.initialQuery != null;
-
-  SearchArgs? get _currentSearchArgs {
-    if (!_isSearchingOrFiltering) return null;
-    return SearchArgs(
-      query: _query.trim(),
-      category: _category,
-      type: _selectedType,
-      source: _selectedSources.length == 1 ? _selectedSources.first : null,
-      sources: List<String>.unmodifiable(_selectedSources),
-      filters: _cloneFilters(_filters),
-      browseAll: _browseAll,
-    );
-  }
+  SearchArgs? get _currentSearchArgs => _request.isEmpty ? null : _request;
 
   void _onSearchInputChanged() {
     final text = _searchController.text.trim();
     if (text.isEmpty) {
       _debounceTimer?.cancel();
       if (_query.isNotEmpty) {
-        setState(() => _query = '');
-        _resetScroll();
+        _changeRequest(_request.copyWith(query: ''));
       }
       return;
     }
-    if (text == _query) return;
-
     _debounceTimer?.cancel();
+    if (text == _query) return;
     _debounceTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
       final current = _searchController.text.trim();
       if (current != _query) {
-        setState(() => _query = current);
-        _resetScroll();
+        _changeRequest(_request.copyWith(query: current));
       }
     });
   }
@@ -287,32 +295,32 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _onSearchSubmitted(String value) {
     _debounceTimer?.cancel();
     final trimmed = value.trim();
-    setState(() {
-      _query = trimmed;
-      _browseAll = true;
-    });
-    _resetScroll();
+    _changeRequest(_request.copyWith(query: trimmed, browseAll: true));
     _searchFocusNode.unfocus();
   }
 
   void _clearSearch() {
     _debounceTimer?.cancel();
-    final initial = widget.initialQuery ?? '';
-    _searchController.text = initial;
-    if (_query != initial) {
-      setState(() => _query = initial);
-      _resetScroll();
-    }
+    _changeRequest(_request.copyWith(query: _initialRequest.query));
+    _searchController.text = _query;
   }
 
   void _clearAllFilters() {
-    setState(() {
-      _browseAll = false;
-      _category = widget.category;
-      _filters = _cloneFilters(widget.initialFilters);
-      _selectedSources = widget.source != null ? [widget.source!] : [];
-    });
-    _resetScroll();
+    _changeRequest(
+      _request.copyWith(
+        browseAll: _initialRequest.browseAll,
+        clearCategory: true,
+        clearSource: true,
+        filters: const {},
+        sources: const [],
+      ),
+    );
+  }
+
+  void _resetRequest() {
+    _debounceTimer?.cancel();
+    _changeRequest(_initialRequest.copyWith(type: _selectedType));
+    _searchController.text = _query;
   }
 
   void _resetScroll() {
@@ -322,7 +330,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   void _onScroll({bool isAutomatic = false}) {
-    if (!_scrollController.hasClients || _isLoadingMore) return;
+    if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (!pos.hasContentDimensions ||
         (!pos.isScrollingNotifier.value && !isAutomatic)) {
@@ -338,19 +346,14 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         ref.read(discoveryPrefsProvider).mode == MetadataMode.tracker;
     if (!isTrackerMode && _selectedSources.length != 1) return;
     final args = _currentSearchArgs;
-    if (args == null || !_scrollController.hasClients || _isLoadingMore) return;
-    if (ref.read(searchProvider(args)).value?.hasNextPage != true) return;
-
-    setState(() => _isLoadingMore = true);
-    try {
-      if (isAutomatic) {
-        await Future.delayed(const Duration(milliseconds: 600));
-      }
-      if (!mounted || _currentSearchArgs != args) return;
-      await ref.read(searchProvider(args).notifier).loadNextPage();
-    } finally {
-      if (mounted) setState(() => _isLoadingMore = false);
+    if (args == null) return;
+    final search = ref.read(searchProvider(args));
+    if (search.isLoading || search.value?.hasNextPage != true) return;
+    if (isAutomatic) {
+      if (_autoFilledRequest == args) return;
+      _autoFilledRequest = args;
     }
+    await ref.read(searchProvider(args).notifier).loadNextPage();
   }
 
   void _openAdvancedSearch() {
@@ -366,16 +369,15 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         initialFilters: _filters,
         sourceId: _selectedSources.length == 1 ? _selectedSources.first : null,
         onApply: (query, filters) {
-          setState(() {
-            final trimmed = query.trim();
-            if (trimmed != _query) {
-              _query = trimmed;
-              _searchController.text = trimmed;
-            }
-            _filters = filters;
-            _browseAll = true;
-          });
-          _resetScroll();
+          _debounceTimer?.cancel();
+          _changeRequest(
+            _request.copyWith(
+              query: query.trim(),
+              filters: _cloneFilters(filters),
+              browseAll: true,
+            ),
+          );
+          _searchController.text = _query;
         },
         onReset: () {
           _clearSearch();
@@ -386,27 +388,26 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   void _toggleSource(String sourceId) {
-    setState(() {
-      if (!_selectedSources.remove(sourceId)) {
-        _selectedSources.add(sourceId);
-      }
-    });
-    _resetScroll();
+    final selected = [..._selectedSources];
+    if (!selected.remove(sourceId)) selected.add(sourceId);
+    _changeRequest(
+      _request.copyWith(
+        sources: List.unmodifiable(selected),
+        clearSource: true,
+        filters: const {},
+      ),
+    );
   }
 
   void _removeFilter(String groupId, String optionId) {
-    setState(() {
-      final updated = Map<String, List<String>>.from(_filters);
-      final list = List<String>.from(updated[groupId] ?? const []);
-      list.remove(optionId);
-      if (list.isEmpty) {
-        updated.remove(groupId);
-      } else {
-        updated[groupId] = list;
-      }
-      _filters = updated;
-    });
-    _resetScroll();
+    final updated = Map<String, List<String>>.from(_filters);
+    final list = [...?updated[groupId]]..remove(optionId);
+    if (list.isEmpty) {
+      updated.remove(groupId);
+    } else {
+      updated[groupId] = list;
+    }
+    _changeRequest(_request.copyWith(filters: _cloneFilters(updated)));
   }
 
   void _openSourceResults(SourceInfo source, SearchArgs args) {
@@ -417,20 +418,15 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       query: args.query.isNotEmpty ? args.query : null,
       source: source.id,
       type: args.type,
-      genres: args.genres,
-      tags: args.tags,
+      filters: args.filters,
       category: args.category,
       title: title,
-      sort: args.sort,
-      status: args.status,
-      format: args.format,
     );
   }
 
   void _handleBack() {
     if (_hasLocalChanges) {
-      _clearSearch();
-      _clearAllFilters();
+      _resetRequest();
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).maybePop();
     }
@@ -465,13 +461,33 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : null;
     final canPop = Navigator.of(context).canPop();
 
+    ref.listen(
+      discoveryPrefsProvider.select((p) => (p.mode, p.metadataTrackerId)),
+      (prev, next) {
+        if (prev == next) return;
+        _changeRequest(
+          _request.copyWith(
+            clearCategory: true,
+            clearSource: true,
+            sources: const [],
+            filters: const {},
+          ),
+        );
+      },
+    );
     ref.listen(_discoverMediaTypesProvider, (prev, next) {
       if (!listEquals(prev, next)) {
         setState(() {
           _supportedMediaTypes = next;
           if (!_supportedMediaTypes.contains(_selectedType) &&
               _supportedMediaTypes.isNotEmpty) {
-            _selectedType = _supportedMediaTypes.first;
+            _request = _request.copyWith(
+              type: _supportedMediaTypes.first,
+              clearCategory: true,
+              clearSource: true,
+              sources: const [],
+              filters: const {},
+            );
           }
         });
         _syncNavSelectables();
@@ -488,9 +504,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               return;
             }
             final position = _scrollController.position;
-            if (isTrackerMode ||
-                (position.hasContentDimensions &&
-                    position.maxScrollExtent <= 0)) {
+            if (position.hasContentDimensions &&
+                position.maxScrollExtent <= 0) {
               _onScroll(isAutomatic: true);
             }
           });
@@ -545,8 +560,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   selectedSources: _selectedSources,
                   onToggleSource: _toggleSource,
                   onClearSources: () {
-                    setState(() => _selectedSources.clear());
-                    _resetScroll();
+                    _changeRequest(
+                      _request.copyWith(
+                        sources: const [],
+                        clearSource: true,
+                        filters: const {},
+                      ),
+                    );
                   },
                 ),
               ),
@@ -558,8 +578,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   filters: _filters,
                   filterGroups: filterGroups,
                   onClearCategory: () {
-                    setState(() => _category = null);
-                    _resetScroll();
+                    _changeRequest(_request.copyWith(clearCategory: true));
                   },
                   onRemoveFilter: _removeFilter,
                   onClearAll: _clearAllFilters,
@@ -571,16 +590,16 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                       selectedType: _selectedType,
                       selectedSources: _selectedSources,
                       onQuickFilterTap: (groupId, optionId) {
-                        setState(() {
-                          _filters = {
-                            groupId: [optionId],
-                          };
-                        });
-                        _resetScroll();
+                        _changeRequest(
+                          _request.copyWith(
+                            filters: _cloneFilters({
+                              groupId: [optionId],
+                            }),
+                          ),
+                        );
                       },
                       onCategoryTap: (cat) {
-                        setState(() => _category = cat.id);
-                        _resetScroll();
+                        _changeRequest(_request.copyWith(category: cat.id));
                       },
                       onToggleSource: _toggleSource,
                     )
@@ -643,8 +662,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                             items: searchState?.value?.items ?? const [],
                             hasNextPage:
                                 searchState?.value?.hasNextPage ?? false,
-                            isLoading: searchState?.isLoading ?? false,
-                            isLoadingMore: _isLoadingMore,
+                            isLoading:
+                                searchState?.isLoading == true &&
+                                searchState?.value == null,
+                            isLoadingMore:
+                                searchState?.isLoading == true &&
+                                searchState?.value != null,
+                            onLoadMore: _loadNextPage,
                             error: searchState != null && searchState.hasError
                                 ? searchState.error
                                 : null,

@@ -2,9 +2,9 @@ import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 
 class AnilistTrackerQueries {
   static const String search = '''
-    query(\$search: String, \$type: MediaType) {
+    query(\$search: String, \$type: MediaType, \$formats: [MediaFormat]) {
       Page(page: 1, perPage: 15) {
-        media(search: \$search, type: \$type) {
+        media(search: \$search, type: \$type, format_in: \$formats) {
           id
           title {
             english
@@ -159,6 +159,8 @@ class AnilistTrackerQueries {
           status
           averageScore
           episodes
+          chapters
+          volumes
           genres
           seasonYear
           season
@@ -226,6 +228,8 @@ class AnilistTrackerQueries {
           status
           averageScore
           episodes
+          chapters
+          volumes
           genres
           seasonYear
           season

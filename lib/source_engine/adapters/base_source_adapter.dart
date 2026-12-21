@@ -1,3 +1,5 @@
+import 'package:shonenx/source_engine/utils/source_filter_payload.dart';
+
 import 'dart:async';
 
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
@@ -55,22 +57,25 @@ abstract class BaseSourceAdapter implements MediaSource {
               ),
             );
           case 'list':
-            final options =
-                pref.entryValues.isNotEmpty ? pref.entryValues : pref.entries;
+            final options = pref.entryValues.isNotEmpty
+                ? pref.entryValues
+                : pref.entries;
             settings.add(
               SourceSetting(
                 id: pref.key,
                 name: pref.title.isNotEmpty ? pref.title : pref.key,
                 description: pref.summary ?? '',
                 type: SettingType.select,
-                defaultValue: pref.value?.toString() ??
+                defaultValue:
+                    pref.value?.toString() ??
                     (options.isNotEmpty ? options.first : ''),
                 options: options,
               ),
             );
           case 'multi_select':
-            final options =
-                pref.entryValues.isNotEmpty ? pref.entryValues : pref.entries;
+            final options = pref.entryValues.isNotEmpty
+                ? pref.entryValues
+                : pref.entries;
             settings.add(
               SourceSetting(
                 id: pref.key,
@@ -123,7 +128,8 @@ abstract class BaseSourceAdapter implements MediaSource {
         pref = _preferencesCache[settingId];
       }
 
-      final targetPref = pref ??
+      final targetPref =
+          pref ??
           fw.SourcePreference(
             key: settingId,
             title: settingId,
@@ -158,7 +164,8 @@ abstract class BaseSourceAdapter implements MediaSource {
       if (name.isEmpty) continue;
       final typeStr = (item['type'] ?? '').toString().toLowerCase();
       if (typeStr == 'header' || typeStr == 'separator') continue;
-      final values = item['values'] ?? (item['state'] is List ? item['state'] : null);
+      final values =
+          item['values'] ?? (item['state'] is List ? item['state'] : null);
       if (values is List && values.isNotEmpty) {
         final options = <FilterOption>[];
         for (final child in values) {
@@ -189,8 +196,8 @@ abstract class BaseSourceAdapter implements MediaSource {
               type: isSingle
                   ? FilterControlType.singleSelect
                   : (options.length > 15
-                      ? FilterControlType.searchableMultiSelect
-                      : FilterControlType.multiSelect),
+                        ? FilterControlType.searchableMultiSelect
+                        : FilterControlType.multiSelect),
               options: options,
             ),
           );
@@ -257,67 +264,12 @@ abstract class BaseSourceAdapter implements MediaSource {
     required List<String> genres,
     required List<String> tags,
     required List<String> sort,
-  }) {
-    if (rawFilters.isEmpty) return const [];
-    final selected = <String>{
-      for (final g in genres) g.trim().toLowerCase(),
-      for (final t in tags) t.trim().toLowerCase(),
-      for (final s in sort) s.trim().toLowerCase(),
-    }..removeWhere((e) => e.isEmpty || e == 'search_match');
-    if (selected.isEmpty) return const [];
-
-    bool anyChanged = false;
-
-    Map<String, dynamic> mapNode(dynamic node) {
-      if (node is! Map) return <String, dynamic>{};
-      final type = (node['type'] ?? '').toString();
-      final name = (node['name'] ?? '').toString().trim().toLowerCase();
-      final currentState = node['state'];
-
-      switch (type) {
-        case 'CheckBox':
-          final match = selected.contains(name);
-          if (match) anyChanged = true;
-          return {'state': match || (currentState == true)};
-        case 'TriState':
-          final match = selected.contains(name);
-          if (match) anyChanged = true;
-          return {'state': match ? 1 : (currentState is int ? currentState : 0)};
-        case 'Select':
-          final values = (node['values'] as List?)
-                  ?.map((e) => e.toString().trim().toLowerCase())
-                  .toList() ??
-              const <String>[];
-          final idx = values.indexWhere(selected.contains);
-          if (idx >= 0) {
-            anyChanged = true;
-            return {'state': idx};
-          }
-          return {'state': currentState is int ? currentState : 0};
-        case 'Sort':
-          final values = (node['values'] as List?)
-                  ?.map((e) => e.toString().trim().toLowerCase())
-                  .toList() ??
-              const <String>[];
-          final idx = values.indexWhere(selected.contains);
-          if (idx >= 0) {
-            anyChanged = true;
-            return {
-              'state': {'index': idx, 'ascending': false},
-            };
-          }
-          return {'state': currentState};
-        case 'Group':
-          final children = (currentState is List) ? currentState : const [];
-          return {'state': children.map(mapNode).toList()};
-        default:
-          return {'state': currentState};
-      }
-    }
-
-    final payload = rawFilters.map(mapNode).toList();
-    return anyChanged ? payload : const [];
-  }
+    Map<String, List<String>>? selections,
+  }) => buildSourceFilterPayload(
+    rawFilters,
+    selections: selections,
+    legacySelections: [...genres, ...tags, ...sort],
+  );
 
   @override
   Future<List<UnifiedMedia>> search(
@@ -332,8 +284,14 @@ abstract class BaseSourceAdapter implements MediaSource {
   }) async {
     try {
       final result = await searchPage(
-        query, type, page: page, isAdult: isAdult, sort: sort,
-        genres: genres, tags: tags, forceRefresh: forceRefresh,
+        query,
+        type,
+        page: page,
+        isAdult: isAdult,
+        sort: sort,
+        genres: genres,
+        tags: tags,
+        forceRefresh: forceRefresh,
       );
       _lastHasNextPage = result.hasNextPage;
       return result.items;
@@ -352,12 +310,14 @@ abstract class BaseSourceAdapter implements MediaSource {
     List<String> genres = const [],
     List<String> tags = const [],
     bool forceRefresh = false,
+    Map<String, List<String>>? filterSelections,
   }) async {
     final methodLog = log.child('search');
     try {
       methodLog.i('[${sourceInfo.name}] query="$query" page=$page');
       List<dynamic> filters = const [];
-      if (genres.isNotEmpty ||
+      if (filterSelections?.isNotEmpty == true ||
+          genres.isNotEmpty ||
           tags.isNotEmpty ||
           sort.any((s) => s != 'SEARCH_MATCH')) {
         final raw = await _getRawFilters();
@@ -366,13 +326,17 @@ abstract class BaseSourceAdapter implements MediaSource {
           genres: genres,
           tags: tags,
           sort: sort,
+          selections: filterSelections,
         );
       }
       final results = await session.search(query, page, filters: filters);
       methodLog.d(
         '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
       );
-      return (items: results.items.map(_toUnifiedMedia).toList(), hasNextPage: results.hasNextPage);
+      return (
+        items: results.items.map(_toUnifiedMedia).toList(),
+        hasNextPage: results.hasNextPage,
+      );
     } catch (e, st) {
       methodLog.e('[${sourceInfo.name}] search failed', e, st);
       rethrow;
@@ -406,7 +370,9 @@ abstract class BaseSourceAdapter implements MediaSource {
         );
       }
     } catch (e, st) {
-      log.child('getTrending').e('Trending failed, falling back to search', e, st);
+      log
+          .child('getTrending')
+          .e('Trending failed, falling back to search', e, st);
     }
     return searchPage('', mediaType, page: page);
   }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/core/services/notification_service.dart';
@@ -18,19 +16,11 @@ final unreadNotificationsCountProvider = Provider.autoDispose<int>((ref) {
 });
 
 class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
-  late final Isar _isar;
-  StreamSubscription<String?>? _tapSub;
+  late Isar _isar;
 
   @override
   List<AppNotificationItem> build() {
     _isar = ref.watch(databaseProvider);
-    _tapSub?.cancel();
-    _tapSub = NotificationService.instance.tapPayloads.listen((payload) {
-      if (payload != null && payload.isNotEmpty) {
-        markRead(payload);
-      }
-    });
-    ref.onDispose(() => _tapSub?.cancel());
     _loadAndReconcile();
     return const [];
   }
@@ -93,6 +83,15 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
       return false;
     }
 
+    if (route == null && referenceId != null) {
+      final previous = await _isar.appNotificationItems
+          .filter()
+          .referenceIdEqualTo(referenceId)
+          .categoryEqualTo(category)
+          .sortByCreatedAtDesc()
+          .findAll();
+      route = previous.where((item) => item.route != null).firstOrNull?.route;
+    }
     final osId = uid.hashCode;
     final scheduled = await NotificationService.instance.schedule(
       id: osId,
@@ -186,6 +185,20 @@ class NotificationCenterNotifier extends Notifier<List<AppNotificationItem>> {
       await _isar.appNotificationItems.put(item);
     });
     await _reload();
+  }
+
+  Future<AppNotificationItem?> openNotification(String uid) async {
+    final keepAlive = ref.keepAlive();
+    try {
+      final item = await _isar.appNotificationItems
+          .filter()
+          .uidEqualTo(uid)
+          .findFirst();
+      if (item != null) await markRead(uid);
+      return item;
+    } finally {
+      keepAlive.close();
+    }
   }
 
   Future<void> markRead(String uid) =>

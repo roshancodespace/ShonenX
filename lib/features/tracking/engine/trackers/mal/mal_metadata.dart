@@ -1,7 +1,9 @@
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_filter_options.dart';
+
 import 'dart:developer';
 import 'dart:io';
+
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
@@ -38,7 +40,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
   }
 
   static const String _fields =
-      'id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,status,genres,created_at,updated_at,media_type,nsfw,my_list_status,num_episodes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime,related_manga,recommendations,studios,statistics';
+      'id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,status,genres,created_at,updated_at,media_type,nsfw,my_list_status,num_episodes,num_chapters,num_volumes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime,related_manga,recommendations,studios,statistics';
 
   @override
   List<TrackerCategory> get supportedCategories => [
@@ -56,7 +58,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
     Duration? cacheDuration,
     AdultContentMode adultMode = AdultContentMode.safe,
   }) {
-    final String rankingType;
+    String rankingType;
     switch (category) {
       case TrackerCategory.popular:
       case TrackerCategory.popularThisSeason:
@@ -74,6 +76,9 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
         break;
     }
 
+    if (type == MediaType.NOVEL && category != TrackerCategory.popular) {
+      rankingType = 'novels';
+    }
     final requestId = DateTime.now().microsecondsSinceEpoch;
 
     return executeApi(
@@ -105,10 +110,19 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
         final hasNextPage = next != null && next.isNotEmpty;
 
-        final items = rawList.whereType<Map>().map((item) {
-          final node = item['node'] as Map? ?? {};
-          return _mapToUnified(node, type, requestId);
-        }).toList();
+        final items = rawList
+            .whereType<Map>()
+            .map((item) {
+              final node = item['node'] as Map? ?? {};
+              return _mapToUnified(node, type, requestId);
+            })
+            .where(
+              (m) =>
+                  m.type == type &&
+                  adultMode.allows(m.isAdult) &&
+                  (category != TrackerCategory.upcoming || m.isUpcoming),
+            )
+            .toList();
 
         return PaginatedResult(items: items, hasNextPage: hasNextPage);
       },
@@ -167,7 +181,11 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
     return executeApi('TRENDING | ${type.displayName}', () async {
       final limit = 50;
       final offset = (page - 1) * limit;
-      final rankingType = type == MediaType.ANIME ? 'airing' : 'bypopularity';
+      final rankingType = type == MediaType.ANIME
+          ? 'airing'
+          : type == MediaType.NOVEL
+          ? 'novels'
+          : 'bypopularity';
       final endpoint = type == MediaType.ANIME ? 'anime' : 'manga';
 
       final response = await http.get(
@@ -189,10 +207,14 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
       final hasNextPage = next != null && next.isNotEmpty;
 
-      final items = rawList.whereType<Map>().map((item) {
-        final node = item['node'] as Map? ?? {};
-        return _mapToUnified(node, type, requestId);
-      }).toList();
+      final items = rawList
+          .whereType<Map>()
+          .map((item) {
+            final node = item['node'] as Map? ?? {};
+            return _mapToUnified(node, type, requestId);
+          })
+          .where((m) => m.type == type && adultMode.allows(m.isAdult))
+          .toList();
 
       return PaginatedResult(items: items, hasNextPage: hasNextPage);
     });
@@ -220,10 +242,12 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
       final trimmedQuery = query.trim();
       final useRankingFallback = trimmedQuery.length < 3;
 
-      final rankingType = switch (sort) {
-        SearchSort.score => 'all',
-        _ => 'bypopularity',
-      };
+      final rankingType = type == MediaType.NOVEL
+          ? 'novels'
+          : switch (sort) {
+              SearchSort.score => 'all',
+              _ => 'bypopularity',
+            };
 
       final response = await http.get(
         useRankingFallback
@@ -250,19 +274,19 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
       final hasNextPage = next != null && next.isNotEmpty;
 
-      var items = rawList.whereType<Map>().map((item) {
-        final node = item['node'] as Map? ?? {};
-        return _mapToUnified(node, type, requestId);
-      }).where((m) => adultMode.allows(m.isAdult)).toList();
+      var items = rawList
+          .whereType<Map>()
+          .map((item) {
+            final node = item['node'] as Map? ?? {};
+            return _mapToUnified(node, type, requestId);
+          })
+          .where((m) => m.type == type && adultMode.allows(m.isAdult))
+          .toList();
 
       if (trimmedQuery.isNotEmpty && useRankingFallback) {
         final qLower = trimmedQuery.toLowerCase();
         items = items.where((m) {
-          final candidates = [
-            m.title.english,
-            m.title.romaji,
-            m.title.native,
-          ];
+          final candidates = [m.title.english, m.title.romaji, m.title.native];
           return candidates.any(
             (t) => t != null && t.toLowerCase().contains(qLower),
           );
@@ -285,7 +309,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
           final s = (m.status ?? '').toLowerCase();
           return switch (status) {
             SearchStatusFilter.releasing =>
-              s.contains('airing') || s.contains('releasing'),
+              s.contains('airing') || s.contains('releasing') || s == 'ongoing',
             SearchStatusFilter.finished =>
               s.contains('finished') || s.contains('completed'),
             SearchStatusFilter.notYetReleased =>
@@ -435,6 +459,11 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
           mainPicture['large'] as String? ?? mainPicture['medium'] as String?;
       final synopsis = json['synopsis'] as String?;
       final format = json['media_type']?.toString().toUpperCase();
+      if (format == 'NOVEL' || format == 'LIGHT_NOVEL') {
+        type = MediaType.NOVEL;
+      } else if (type == MediaType.NOVEL && format != null) {
+        type = MediaType.MANGA;
+      }
 
       final relatedAnime = json['related_anime'] as List?;
       final relatedManga = json['related_manga'] as List?;
@@ -571,10 +600,10 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
       return UnifiedMedia(
         id: malId ?? '',
- origin: MediaRef.tracker('myanimelist', malId ?? ''),
+        origin: MediaRef.tracker('myanimelist', malId ?? ''),
         idMal: malId,
         url: malId != null
-            ? 'https://myanimelist.net/${type.name.toLowerCase()}/$malId'
+            ? 'https://myanimelist.net/${type == MediaType.ANIME ? 'anime' : 'manga'}/$malId'
             : null,
         externalIds: MediaExternalIds(mal: malId),
         type: type,

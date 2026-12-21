@@ -24,7 +24,9 @@ enum TrackedStatus {
   }
 
   String getLabelForMedia(MediaType? mediaType) {
-    return getLabel(mediaType == MediaType.MANGA);
+    return getLabel(
+      mediaType == MediaType.MANGA || mediaType == MediaType.NOVEL,
+    );
   }
 
   String getLocalizedLabel(BuildContext context, [bool isManga = false]) {
@@ -50,6 +52,9 @@ enum TrackedStatus {
   }
 
   String getLocalizedLabelForMedia(BuildContext context, MediaType? mediaType) {
-    return getLocalizedLabel(context, mediaType == MediaType.MANGA);
+    return getLocalizedLabel(
+      context,
+      mediaType == MediaType.MANGA || mediaType == MediaType.NOVEL,
+    );
   }
 }

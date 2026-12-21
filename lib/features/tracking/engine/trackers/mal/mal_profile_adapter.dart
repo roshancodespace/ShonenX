@@ -42,7 +42,7 @@ class MalProfileAdapter extends LibraryProfileAdapter {
       'https://api.myanimelist.net/v2/users/@me/$path',
       headers: {'Authorization': 'Bearer $token'},
       queryParameters: {
-        'fields': 'list_status',
+        'fields': 'list_status,media_type',
         'sort': section == ProfileSection.activity
             ? 'list_updated_at'
             : 'list_title',
@@ -74,9 +74,8 @@ class MalProfileAdapter extends LibraryProfileAdapter {
     final cover =
         (node['main_picture']?['large'] ?? node['main_picture']?['medium'])
             as String?;
-    final updated = DateTime.tryParse(
-      status['updated_at']?.toString() ?? '',
-    )?.toLocal();
+    final updated = DateTime.tryParse(status['updated_at']?.toString() ?? '')
+        ?.toLocal();
     final details = [
       if (status['status'] is String)
         (status['status'] as String).replaceAll('_', ' '),
@@ -92,9 +91,14 @@ class MalProfileAdapter extends LibraryProfileAdapter {
       subtitle: details.join(' · '),
       media: UnifiedMedia(
         id: id,
- origin: MediaRef.tracker('myanimelist', id),
+        origin: MediaRef.tracker('myanimelist', id),
         providerId: id,
-        type: manga ? MediaType.MANGA : MediaType.ANIME,
+        type:
+            manga && const {'novel', 'light_novel'}.contains(node['media_type'])
+            ? MediaType.NOVEL
+            : manga
+            ? MediaType.MANGA
+            : MediaType.ANIME,
         title: MediaTitle(english: title),
         cover: cover,
         externalIds: MediaExternalIds(mal: id),

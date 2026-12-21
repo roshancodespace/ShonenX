@@ -90,10 +90,24 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     _keyboardFocusNode = FocusNode();
     _scrollController = ScrollController()..addListener(_onScroll);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       _rpcNotifier.updateMediaPresence(widget.media);
       autoLinkTrackers(ref: ref, media: widget.media, isMounted: () => mounted);
-      if (!mounted) return;
+      if (!mounted || widget.autoPlayMode == null) return;
+      UnifiedMedia? details;
+      try {
+        details = await ref.read(
+          detailsProvider((
+            origin: widget.media.detailsRef,
+            type: widget.mediaType,
+          )).future,
+        );
+      } catch (_) {}
+      if (!mounted ||
+          widget.media.merge(details, type: widget.mediaType).isUpcoming) {
+        return;
+      }
       if (widget.autoPlayMode is PlayerMode) {
         context.pushPlayer(widget.autoPlayMode as PlayerMode);
       } else if (widget.autoPlayMode is ReaderMode) {
@@ -182,7 +196,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
         .watch(historyForMediaProvider(displayMedia.storageKey))
         .asData
         ?.value;
-    final HistoryEntry? continueEntry = historyList?.firstOrNull;
+    final HistoryEntry? continueEntry = displayMedia.isUpcoming
+        ? null
+        : historyList?.firstOrNull;
     final isManga =
         displayMedia.type == MediaType.MANGA ||
         displayMedia.type == MediaType.NOVEL;
@@ -201,7 +217,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
         secondaryTitle.trim().toLowerCase() !=
             displayMedia.title.getPreferedTitle.trim().toLowerCase();
 
-    final countLabel = displayMedia.type == MediaType.MANGA
+    final countLabel = isManga
         ? (displayMedia.chapters != null
               ? '${displayMedia.chapters} chs'
               : null)

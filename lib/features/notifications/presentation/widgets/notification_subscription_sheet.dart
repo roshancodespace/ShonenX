@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/core/router/notification_destination.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_tracker_match_sheet.dart';
 import 'package:shonenx/features/notifications/domain/airing_reminders.dart';
 import 'package:shonenx/features/notifications/domain/models/airing_schedule.dart';
@@ -94,7 +95,11 @@ class _NotificationSubscriptionSheetState
         ..upcomingTime = target?.airingAt;
       final saved = await ref
           .read(notificationSubscriptionsProvider.notifier)
-          .saveSubscription(sub, schedules: releases);
+          .saveSubscription(
+            sub,
+            schedules: releases,
+            route: notificationMediaRoute(media),
+          );
       if (!mounted) return;
       if (saved) {
         Navigator.of(context).pop();

@@ -358,6 +358,24 @@ class UnifiedMedia {
   final List<String>? genres;
   final bool? isAdult;
   final String? status;
+
+  bool get isUpcoming {
+    final normalized = status?.trim().toLowerCase().replaceAll(
+      RegExp(r'[\s_-]+'),
+      ' ',
+    );
+    return const {
+      'upcoming',
+      'not yet released',
+      'not yet aired',
+      'not yet published',
+      'not yet airing',
+      'unreleased',
+      'announced',
+      'tba',
+    }.contains(normalized);
+  }
+
   final int? episodes;
   final int? chapters;
   final int? volumes;
@@ -515,7 +533,7 @@ extension UnifiedMediaX on UnifiedMedia {
           : genres,
 
       isAdult: other.isAdult ?? isAdult,
-      status: other.status ?? status,
+      status: other.status?.trim().isNotEmpty == true ? other.status : status,
       episodes: other.episodes ?? episodes,
       chapters: other.chapters ?? chapters,
       volumes: other.volumes ?? volumes,

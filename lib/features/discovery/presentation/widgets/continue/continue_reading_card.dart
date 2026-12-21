@@ -9,7 +9,7 @@ import 'package:shonenx/features/history/providers/continue_history_resolver.dar
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 import 'continue_card_layout.dart';
 
@@ -34,6 +34,8 @@ class ContinueReadingItem extends ConsumerStatefulWidget {
 
 class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
     with ContinueMediaMixin {
+  MediaType get _type => widget.entry.toUnifiedMedia().type;
+
   Future<void> _resumeReading() async {
     await handleResumeMedia(
       resolveAndPlay: () async {
@@ -52,16 +54,16 @@ class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
           autoPlayMode: mode,
         );
       },
-      mediaType: MediaType.MANGA,
+      mediaType: _type,
       mediaTitle: widget.entry.mediaTitle,
-      availableSourcesProvider: availableMangaSourcesProvider,
+      availableSourcesProvider: _type.availableSourcesProvider,
     );
   }
 
   void _showContextMenu(Offset position) {
     showItemContextMenu(
       position: position,
-      mediaType: MediaType.MANGA,
+      mediaType: _type,
       mediaTitle: widget.entry.mediaTitle,
       onViewDetails: () {
         context.pushDetails(
@@ -128,10 +130,11 @@ class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
       subtitle: subtitleText,
       progress: widget.progress,
       progressText: '${(widget.progress * 100).toInt()}% read',
-      badgeText: 'CH $cleanNum',
+      badgeText: _type == MediaType.NOVEL
+          ? 'NOVEL · CH $cleanNum'
+          : 'CH $cleanNum',
       imageUrl: widget.entry.banner ?? widget.entry.cover,
-      fallbackIcon: Icons.menu_book_rounded,
-      badgeType: 'READING',
+      mediaType: _type,
     );
 
     final currentTextScale = MediaQuery.of(context).textScaler.scale(1.0);

@@ -112,6 +112,7 @@ extension AppNavigator on BuildContext {
     SearchSort? sort,
     SearchStatusFilter? status,
     SearchFormatFilter? format,
+    Map<String, List<String>>? filters,
   }) {
     final queryParams = <String, dynamic>{};
     if (query != null && query.isNotEmpty) queryParams['query'] = query;
@@ -131,6 +132,10 @@ extension AppNavigator on BuildContext {
       queryParams['format'] = format.name;
     }
 
+    for (final entry in (filters ?? const <String, List<String>>{}).entries) {
+      if (entry.value.isNotEmpty)
+        queryParams['filter.${entry.key}'] = entry.value;
+    }
     final uri = Uri(
       path: '/filtered_discover',
       queryParameters: queryParams.isEmpty ? null : queryParams,

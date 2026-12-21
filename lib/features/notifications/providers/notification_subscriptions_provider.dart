@@ -74,11 +74,13 @@ class NotificationSubscriptionsNotifier
   Future<bool> saveSubscription(
     NotificationSubscription subscription, {
     List<AiringSchedule>? schedules,
-  }) => _enqueue(() => _save(subscription, schedules: schedules));
+    String? route,
+  }) => _enqueue(() => _save(subscription, schedules: schedules, route: route));
 
   Future<bool> _save(
     NotificationSubscription subscription, {
     List<AiringSchedule>? schedules,
+    String? route,
   }) async {
     final existing = await _isar.notificationSubscriptions.getByTypeReferenceId(
       subscription.type,
@@ -133,6 +135,7 @@ class NotificationSubscriptionsNotifier
             ),
             imageUrl: subscription.image,
             referenceId: subscription.referenceId,
+            route: route,
             replaceScheduled: true,
           )) {
             scheduled.add(uid);

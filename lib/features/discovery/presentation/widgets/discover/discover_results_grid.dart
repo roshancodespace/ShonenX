@@ -25,6 +25,7 @@ class DiscoverResultsGrid extends ConsumerWidget {
   final ScrollController scrollController;
   final VoidCallback onRetry;
   final VoidCallback onResetAll;
+  final VoidCallback? onLoadMore;
   final bool isListLayout;
 
   const DiscoverResultsGrid({
@@ -40,6 +41,7 @@ class DiscoverResultsGrid extends ConsumerWidget {
     required this.scrollController,
     required this.onRetry,
     required this.onResetAll,
+    this.onLoadMore,
     this.isListLayout = false,
   });
 
@@ -60,14 +62,20 @@ class DiscoverResultsGrid extends ConsumerWidget {
       );
     }
 
-    if (!isLoading && items.isEmpty) {
+    if (!isLoading && !isLoadingMore && items.isEmpty) {
       return AppEmptyState(
         icon: Icons.search_off_rounded,
         title: query.isNotEmpty
             ? 'No results for "$query"'
             : 'No media matches the current filters',
         subtitle: 'Try a different search term or clear active filters.',
-        action: (query.isNotEmpty || hasActiveFilters)
+        action: hasNextPage && onLoadMore != null
+            ? AppButton(
+                label: 'Search more results',
+                icon: Icons.expand_more_rounded,
+                onPressed: onLoadMore,
+              )
+            : (query.isNotEmpty || hasActiveFilters)
             ? AppButton(
                 label: 'Reset All',
                 variant: AppButtonVariant.tonal,
@@ -79,6 +87,13 @@ class DiscoverResultsGrid extends ConsumerWidget {
     }
 
     final showBottomLoader = isLoading || (isLoadingMore && hasNextPage);
+    final footer = hasNextPage && !showBottomLoader && onLoadMore != null
+        ? AppButton(
+            label: 'Load more',
+            size: AppButtonSize.small,
+            onPressed: onLoadMore,
+          )
+        : null;
 
     return Stack(
       children: [
@@ -86,11 +101,13 @@ class DiscoverResultsGrid extends ConsumerWidget {
             ? _DiscoverEditorialList(
                 items: items,
                 scrollController: scrollController,
+                footer: footer,
               )
             : AppMediaGrid(
                 itemCount: items.length,
                 isLoading: false,
                 isLoadingMore: false,
+                footer: footer,
                 scrollController: scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
@@ -155,10 +172,12 @@ class DiscoverResultsGrid extends ConsumerWidget {
 class _DiscoverEditorialList extends StatelessWidget {
   final List<UnifiedMedia> items;
   final ScrollController scrollController;
+  final Widget? footer;
 
   const _DiscoverEditorialList({
     required this.items,
     required this.scrollController,
+    this.footer,
   });
 
   @override
@@ -191,6 +210,11 @@ class _DiscoverEditorialList extends StatelessWidget {
             ],
           ),
         ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Center(child: footer),
+          ),
       ],
     );
   }
@@ -206,7 +230,8 @@ class _DiscoverEditorialList extends StatelessWidget {
         ? media.banner
         : media.cover;
     final tag = 'browse-${media.id}';
-    final countText = media.type == MediaType.MANGA
+    final countText =
+        (media.type == MediaType.MANGA || media.type == MediaType.NOVEL)
         ? (media.chapters != null ? '${media.chapters} chs' : null)
         : (media.episodes != null ? '${media.episodes} eps' : null);
 

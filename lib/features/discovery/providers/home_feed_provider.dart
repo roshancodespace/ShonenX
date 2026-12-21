@@ -40,6 +40,10 @@ class HomeFeedSection {
   String getLocalizedTitle(BuildContext context) {
     final l10n = context.l10n;
     if (isContinueMedia) {
+      if (mediaType == MediaType.NOVEL) return 'Continue Reading Novels';
+      if (mediaType == MediaType.TV || mediaType == MediaType.MOVIE) {
+        return '${l10n.homeContinueWatching} · ${mediaType.pluralDisplayName}';
+      }
       return mediaType.contentCategory == ContentCategory.reading
           ? l10n.homeContinueReading
           : l10n.homeContinueWatching;
@@ -117,8 +121,8 @@ class HomeFeedSection {
       Object.hash(id, title, type, mediaType, sourceInfo, homeSection?.id);
 }
 
-final singleSourceFeedProvider =
-    FutureProvider.autoDispose.family<List<UnifiedMedia>, (SourceInfo, MediaType)>(
+final singleSourceFeedProvider = FutureProvider.autoDispose
+    .family<List<UnifiedMedia>, (SourceInfo, MediaType)>(
       retry: (retryCount, error) => null,
       (ref, arg) async {
         retainProviderFor(ref, const Duration(minutes: 5));
@@ -129,7 +133,8 @@ final singleSourceFeedProvider =
               : ref.read(readingSourceProvider(info));
 
           var items = await source.getTrending();
-          if (items.isEmpty && ref.mounted) items = await source.search('', mediaType);
+          if (items.isEmpty && ref.mounted)
+            items = await source.search('', mediaType);
           return items;
         } catch (e) {
           if (!ref.mounted) return const [];
@@ -172,24 +177,17 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
       sections.add(section);
     }
 
-    final continueAnime = const HomeFeedSection(
-      id: 'continue-watching',
-      title: 'Continue Watching',
-      type: HomeSectionType.continueMedia,
-      mediaType: MediaType.ANIME,
-    );
-
-    final continueManga = const HomeFeedSection(
-      id: 'continue-reading',
-      title: 'Continue Reading',
-      type: HomeSectionType.continueMedia,
-      mediaType: MediaType.MANGA,
-    );
-
     return [
       ...watching.take(2),
-      continueAnime,
-      if (reading.isNotEmpty) continueManga,
+      for (final type in MediaType.values)
+        HomeFeedSection(
+          id: 'continue-${type.id}',
+          title: type.contentCategory == ContentCategory.watching
+              ? 'Continue Watching'
+              : 'Continue Reading',
+          type: HomeSectionType.continueMedia,
+          mediaType: type,
+        ),
       ...watching.skip(2),
       ...reading,
     ];
@@ -211,62 +209,64 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   }
 });
 
-final homeSectionFeedProvider =
-    FutureProvider.autoDispose.family<
-      List<UnifiedMedia>,
-      HomeFeedSection
-    >(retry: (retryCount, error) => null, (ref, section) async {
-      retainProviderFor(ref, const Duration(minutes: 5));
-      // 1. Source extension mode
-      if (section.sourceInfo != null) {
-        return ref.watch(
-          singleSourceFeedProvider((
-            section.sourceInfo!,
-            section.mediaType,
-          )).future,
+final homeSectionFeedProvider = FutureProvider.autoDispose
+    .family<List<UnifiedMedia>, HomeFeedSection>(
+      retry: (retryCount, error) => null,
+      (ref, section) async {
+        retainProviderFor(ref, const Duration(minutes: 5));
+        // 1. Source extension mode
+        if (section.sourceInfo != null) {
+          return ref.watch(
+            singleSourceFeedProvider((section.sourceInfo!, section.mediaType))
+                .future,
+          );
+        }
+
+        // 2. Tracker mode
+        final hs = section.homeSection;
+        if (hs == null || hs.type != HomeSectionType.discovery) return const [];
+
+        final tracker = ref.watch(metadataSourceProvider);
+
+        // Guard: don't call a tracker with a media type it doesn't support.
+        // This prevents e.g. AniList receiving TV/MOVIE from stale section definitions.
+        if (!tracker.supportsMediaType(section.mediaType)) {
+          return const [];
+        }
+
+        final adultMode = ref.watch(
+          contentPrefsProvider.select((p) => p.adultContentMode),
         );
-      }
-
-      // 2. Tracker mode
-      final hs = section.homeSection;
-      if (hs == null || hs.type != HomeSectionType.discovery) return const [];
-
-      final tracker = ref.watch(metadataSourceProvider);
-
-      // Guard: don't call a tracker with a media type it doesn't support.
-      // This prevents e.g. AniList receiving TV/MOVIE from stale section definitions.
-      if (!tracker.supportsMediaType(section.mediaType)) {
-        return const [];
-      }
-
-      final adultMode = ref.watch(contentPrefsProvider.select((p) => p.adultContentMode));
-      final category = hs.trackerCategory ?? TrackerCategory.trending;
-      final isAuto = ref.watch(discoveryPrefsProvider.select((p) => p.metadataTrackerId == null));
-      final primaryTracker = ref.watch(primaryTrackerProvider);
-
-      try {
-        final result = await tracker.getCategoryItems(
-          category,
-          type: section.mediaType,
-          adultMode: adultMode,
-          cacheDuration: const Duration(hours: 12),
+        final category = hs.trackerCategory ?? TrackerCategory.trending;
+        final isAuto = ref.watch(
+          discoveryPrefsProvider.select((p) => p.metadataTrackerId == null),
         );
-        return result.items;
-      } catch (e) {
-        Future.microtask(() {
-          if (!ref.mounted) return;
-          ref
-              .read(discoveryTrackerErrorProvider.notifier)
-              .reportError(
-                trackerType: tracker.type,
-                error: e,
-                isAuto: isAuto,
-                primaryTrackerType: primaryTracker.type,
-              );
-        });
-        rethrow;
-      }
-    });
+        final primaryTracker = ref.watch(primaryTrackerProvider);
+
+        try {
+          final result = await tracker.getCategoryItems(
+            category,
+            type: section.mediaType,
+            adultMode: adultMode,
+            cacheDuration: const Duration(hours: 12),
+          );
+          return result.items;
+        } catch (e) {
+          Future.microtask(() {
+            if (!ref.mounted) return;
+            ref
+                .read(discoveryTrackerErrorProvider.notifier)
+                .reportError(
+                  trackerType: tracker.type,
+                  error: e,
+                  isAuto: isAuto,
+                  primaryTrackerType: primaryTracker.type,
+                );
+          });
+          rethrow;
+        }
+      },
+    );
 
 final homeSpotlightItemsProvider =
     FutureProvider.autoDispose<List<UnifiedMedia>>(

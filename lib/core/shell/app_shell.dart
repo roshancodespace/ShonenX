@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/nav_deep_links.dart';
+import 'package:shonenx/core/router/nav_notifications.dart';
+import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/core/router/nav_startup_tasks.dart';
 import 'package:shonenx/core/shell/shell_bar.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
@@ -38,12 +43,29 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell>
     with NavDeepLinkHandling<AppShell> {
   DateTime? _lastBackPressed;
+  StreamSubscription<String?>? _notificationTaps;
+
+  Future<void> _openNotification(String? payload) async {
+    if (!mounted) return;
+    try {
+      await openNotificationPayload(context, ref, payload);
+    } catch (error, stack) {
+      AppLogger.w('Notification', 'Could not open notification', error, stack);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     initNavDeepLinks();
+    _notificationTaps = NotificationService.instance.tapPayloads.listen(
+      _openNotification,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        _openNotification(NotificationService.instance.takePendingTap()),
+      );
       runNavStartupTasks(ref, isMounted: () => mounted);
       checkPendingDeepLink();
     });
@@ -57,6 +79,7 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   void dispose() {
+    _notificationTaps?.cancel();
     disposeNavDeepLinks();
     super.dispose();
   }

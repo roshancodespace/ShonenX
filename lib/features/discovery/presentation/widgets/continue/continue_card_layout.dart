@@ -18,8 +18,7 @@ class ContinueCardLayout extends StatelessWidget {
   final String progressText;
   final String badgeText;
   final String? imageUrl;
-  final IconData fallbackIcon;
-  final String badgeType;
+  final MediaType mediaType;
   final bool isWideMode;
 
   const ContinueCardLayout({
@@ -36,8 +35,7 @@ class ContinueCardLayout extends StatelessWidget {
     required this.progressText,
     required this.badgeText,
     this.imageUrl,
-    required this.fallbackIcon,
-    required this.badgeType,
+    required this.mediaType,
   });
 
   @override
@@ -52,7 +50,7 @@ class ContinueCardLayout extends StatelessWidget {
       content: CardContent(
         media: UnifiedMedia(
           id: 'continue_card',
-          type: MediaType.ANIME,
+          type: mediaType,
           title: MediaTitle(english: title),
           cover: imageUrl,
         ),

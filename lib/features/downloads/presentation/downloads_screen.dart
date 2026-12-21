@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
@@ -20,14 +21,52 @@ import 'package:shonenx/shared/widgets/app_sidebar.dart';
 import 'package:shonenx/shared/widgets/app_group.dart';
 
 class DownloadsScreen extends ConsumerStatefulWidget {
-  const DownloadsScreen({super.key});
+  const DownloadsScreen({super.key, this.initialQueue, this.initialFilePath});
+
+  final bool? initialQueue;
+  final String? initialFilePath;
 
   @override
   ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
 }
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
-  bool _isOffline = true;
+  late bool _isOffline = widget.initialQueue != true;
+
+  bool _openedNotificationFolder = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final path = widget.initialFilePath;
+    if (path != null) {
+      ref.listenManual(offlineDownloadsProvider, (_, next) {
+        if (!mounted || _openedNotificationFolder) return;
+        final data = next.value;
+        if (data == null) return;
+        _openedNotificationFolder = true;
+        final folder = data.items
+            .whereType<OfflineFolder>()
+            .where(
+              (folder) =>
+                  folder.files.any((file) => p.equals(file.entity.path, path)),
+            )
+            .firstOrNull;
+        if (folder != null) _openFolder(folder);
+      }, fireImmediately: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DownloadsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialQueue != null &&
+        widget.initialQueue != oldWidget.initialQueue) {
+      _isOffline = !widget.initialQueue!;
+      _selectedFolder = null;
+    }
+  }
+
   OfflineMediaType? _filter;
   OfflineFolder? _selectedFolder;
 

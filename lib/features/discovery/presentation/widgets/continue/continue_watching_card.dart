@@ -137,8 +137,7 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       imageUrl: widget.entry.thumbnailUrl?.trim().isNotEmpty == true
           ? widget.entry.thumbnailUrl
           : widget.entry.banner ?? widget.entry.cover,
-      fallbackIcon: Icons.play_circle_outline_rounded,
-      badgeType: 'WATCHING',
+      mediaType: widget.entry.toUnifiedMedia().type,
     );
 
     final currentTextScale = MediaQuery.of(context).textScaler.scale(1.0);

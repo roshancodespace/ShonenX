@@ -16,6 +16,7 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class HomeSettingsScreen extends ConsumerWidget {
   const HomeSettingsScreen({super.key});
 
@@ -371,7 +372,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
           ? ref.read(metadataSourceProvider)
           : null;
       final availableMediaTypes = isSourceMode
-          ? [MediaType.ANIME, MediaType.MANGA]
+          ? MediaType.values
           : (activeTracker?.supportedMediaTypes ?? MediaType.values);
 
       _selectedMediaType = availableMediaTypes.isNotEmpty
@@ -482,7 +483,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
         ? ref.watch(metadataSourceProvider)
         : null;
     final availableMediaTypes = isSourceMode
-        ? [MediaType.ANIME, MediaType.MANGA]
+        ? MediaType.values
         : (activeTracker?.supportedMediaTypes ?? MediaType.values);
 
     final isDiscovery = _selectedType == HomeSectionType.discovery;

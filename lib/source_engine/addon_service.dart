@@ -19,7 +19,7 @@ class AddonService {
   fw.AddonManager? get _manager =>
       ShonenXExtensionService.instance?.framework.addons;
 
-  bool isTorrentUrl(String url) => DownloadUrlHelper.isTorrent(url);
+  bool isTorrentUrl(String url) => DownloadUrlHelper.isTorrent(DownloadUrlHelper.extractUrl(url));
 
   Future<bool> isAddonInstalled(String addonId) async {
     final addon = _manager?.byId(addonId);
@@ -31,6 +31,8 @@ class AddonService {
     required String url,
     String? episode,
     String? title,
+    void Function(fw.TorrentPreparationStage)? onStage,
+    bool Function()? isCancelled,
   }) async {
     final addon = _manager?.byId('torrserver');
     if (addon is! fw.TorrServerAddon) {
@@ -39,13 +41,25 @@ class AddonService {
       );
     }
 
+    if (!addon.isSupported) throw fw.UnsupportedPlatformException('TorrServer');
     if (!await addon.isInstalled()) {
       throw const AddonNotInstalledException(
         'TorrServer addon is required to play torrent streams. Please install it in Settings > Addons.',
       );
     }
 
-    return addon.startStream(url: url, title: title, episode: episode);
+    return addon.startStream(
+      url: DownloadUrlHelper.extractUrl(url),
+      title: title,
+      episode: episode,
+      onStage: onStage,
+      isCancelled: isCancelled,
+    );
+  }
+
+  Future<fw.TorrentStats?> torrentStats() async {
+    final addon = _manager?.byId('torrserver');
+    return addon is fw.TorrServerAddon ? addon.getActiveStats() : null;
   }
 
   Future<void> stopTorrentStream() async {
@@ -100,6 +114,10 @@ class AddonListNotifier extends Notifier<List<AddonInfo>> {
         isDownloading: s.isDownloading,
         downloadProgress: s.progress,
         hasUpdate: s.hasUpdate,
+        version: s.installedVersion,
+        error: s.error,
+        isSupported: addon is! fw.TorrServerAddon || addon.isSupported,
+        isRunning: addon is fw.TorrServerAddon && addon.isRunning,
       );
     }).toList();
   }
@@ -107,7 +125,7 @@ class AddonListNotifier extends Notifier<List<AddonInfo>> {
   void _syncState() {
     final manager = _manager;
     if (manager == null) return;
-    state = _mapAddons(manager.all);
+    if (ref.mounted) state = _mapAddons(manager.all);
   }
 
   Future<void> refresh() async {
@@ -116,35 +134,35 @@ class AddonListNotifier extends Notifier<List<AddonInfo>> {
     for (final addon in manager.all) {
       await addon.isInstalled();
     }
-    _syncState();
+    if (ref.mounted) _syncState();
   }
 
   Future<void> checkForUpdates() async {
     final manager = _manager;
     if (manager == null) return;
     await manager.checkForUpdates();
-    _syncState();
+    if (ref.mounted) _syncState();
   }
 
   Future<void> install(String addonId) async {
     final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.install();
-    _syncState();
+    if (ref.mounted) _syncState();
   }
 
   Future<void> uninstall(String addonId) async {
     final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.uninstall();
-    _syncState();
+    if (ref.mounted) _syncState();
   }
 
   Future<void> update(String addonId) async {
     final addon = _manager?.byId(addonId);
     if (addon == null) return;
     await addon.update();
-    _syncState();
+    if (ref.mounted) _syncState();
   }
 }
 

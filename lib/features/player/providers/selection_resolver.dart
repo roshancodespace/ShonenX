@@ -108,7 +108,7 @@ class SelectionResolver {
         final parsed = await httpClient.splitM3U8(
           activeStream.url,
           headers: activeStream.headers,
-        );
+        ).timeout(const Duration(seconds: 15));
         if (parsed.isNotEmpty) {
           qualitiesList.add(activeStream.copyWith(quality: 'Auto'));
           for (final q in parsed) {

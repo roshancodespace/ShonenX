@@ -10,10 +10,10 @@ class EpisodePlaybackSources {
 
   const EpisodePlaybackSources(this.source, this.episodeId);
 
-  Future<List<VideoServer>> getServers() => source.getServers(episodeId);
+  Future<List<VideoServer>> getServers() => source.getServers(episodeId).timeout(const Duration(seconds: 45));
 
   Future<List<VideoStream>> getStreams(VideoServer server) =>
-      source.getSources(episodeId, server);
+      source.getSources(episodeId, server).timeout(const Duration(seconds: 45));
 
   List<SubtitleTrack> subtitlesFrom(
     Map<VideoServer, List<VideoStream>> streams,

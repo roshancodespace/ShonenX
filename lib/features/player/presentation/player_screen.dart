@@ -18,6 +18,7 @@ import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_ove
 import 'package:shonenx/features/player/presentation/widgets/gesture_overlay.dart';
 import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_keyboard_listener.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
@@ -364,7 +365,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget _buildVideoLayer(VideoEngine engine, PlayerState playerState) {
     return SizedBox.expand(
       child: Offstage(
-        offstage: playerState.isLoading,
+        offstage: playerState.isLoading || playerState.error != null,
         child: Screenshot(
           controller: _screenshotController,
           child: ValueListenableBuilder<bool>(
@@ -427,100 +428,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ),
     );
     final (fit, pipSubtitleScale, pipBehavior) = prefs;
-
-    ref.listen(playerControllerProvider.select((s) => s.error), (prev, next) {
-      if (next != null && next != prev && mounted) {
-        AppSheet.show(
-          context: context,
-          title: 'Playback Error',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.error_outline_rounded,
-                      color: Colors.redAccent,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Failed to load media stream',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white10),
-                ),
-                child: Text(
-                  next,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'We recommend selecting a different video server, changing the extension source, or trying another episode.',
-                style: TextStyle(color: Colors.white54, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.white24),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text(
-                        'Dismiss',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                  if (widget.mode is PlayerModeOnline) ...[
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          _toggleEpisodePanel();
-                        },
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        icon: const Icon(Icons.playlist_play_rounded),
-                        label: const Text('Change Source / Episode'),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        );
-      }
-    });
 
     return PopScope(
       canPop: false,
@@ -646,6 +553,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     onShowEpisodePanel: _toggleEpisodePanel,
                                     onToggleLockControls: _lockScreen,
                                   ),
+                            ),
+                          if (playerState.isLoading || playerState.error != null)
+                            PlaybackPreparationPanel(
+                              state: playerState,
+                              controller: controller,
+                              onEpisodes: widget.mode is PlayerModeOnline
+                                  ? _toggleEpisodePanel
+                                  : null,
                             ),
                         ],
                       ),

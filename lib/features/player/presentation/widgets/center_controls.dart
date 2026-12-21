@@ -6,6 +6,8 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -32,7 +34,7 @@ class CenterControls extends ConsumerStatefulWidget {
 class _CenterControlsState extends ConsumerState<CenterControls> {
   @override
   Widget build(BuildContext context) {
-    if (widget.playerState.error != null) {
+    if (widget.playerState.error != null || widget.playerState.isLoading) {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
@@ -64,12 +66,25 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                 alignment: widget.showControls && !loading
                     ? const Alignment(0, -0.55)
                     : Alignment.center,
-                child: _BufferingIndicator(
-                  active:
-                      loading ||
-                      isBuffering ||
-                      playback.status == PlayerStatus.loading,
-                  color: theme.colorScheme.primary,
+                child: ValueListenableBuilder<TorrentStats?>(
+                  valueListenable: widget.controller.torrentStats,
+                  builder: (_, stats, _) {
+                    final active = isBuffering || playback.status == PlayerStatus.loading;
+                    if (active && stats != null) {
+                      return Material(
+                        color: theme.colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 280),
+                            child: TorrentStatusSummary(stats: stats),
+                          ),
+                        ),
+                      );
+                    }
+                    return _BufferingIndicator(active: active, color: theme.colorScheme.primary);
+                  },
                 ),
               ),
             ),

@@ -56,6 +56,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
   }
 
   Future<void> _handleTap(AddonInfo addon) async {
+    if (!addon.isSupported || addon.isRunning) return;
     if (addon.isDownloading) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -156,6 +157,12 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
   }
 
   Widget _buildTrailing(AddonInfo addon, ColorScheme cs) {
+    if (!addon.isSupported) {
+      return Text('Unsupported', style: TextStyle(color: cs.onSurfaceVariant));
+    }
+    if (addon.isRunning) {
+      return Text('Running', style: TextStyle(color: cs.primary));
+    }
     if (addon.isDownloading) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -167,7 +174,9 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
           ),
           const SizedBox(width: 8),
           Text(
-            '${(addon.downloadProgress * 100).toInt()}%',
+            addon.downloadProgress > 0
+                ? '${(addon.downloadProgress * 100).toInt()}%'
+                : 'Downloading',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
@@ -239,9 +248,17 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
                   (addon) => SettingsActionTile(
                     icon: addon.icon,
                     title: addon.name,
-                    subtitle: addon.description,
+                    subtitle: [
+                      if (addon.id == 'torrserver')
+                        'Plays torrent streams on this device'
+                      else addon.description,
+                      if (addon.version != null) addon.version!,
+                      if (addon.error != null) 'Last operation failed',
+                    ].join(' · '),
                     trailing: _buildTrailing(addon, cs),
-                    onTap: () => _handleTap(addon),
+                    onTap: !addon.isSupported || addon.isRunning || addon.isDownloading
+                        ? null
+                        : () => _handleTap(addon),
                   ),
                 ),
             ],

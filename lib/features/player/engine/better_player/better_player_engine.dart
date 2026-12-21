@@ -8,6 +8,7 @@ import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
+import 'package:shonenx/features/player/engine/video_engine_playback.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
@@ -19,7 +20,7 @@ import 'package:shonenx/features/player/utils/parsers/subtitle_markup.dart';
 import 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
 class BetterPlayerEngine
-    with VideoEnginePipMixin
+    with VideoEnginePipMixin, VideoEnginePlaybackMixin
     implements VideoEngine, VideoFrameGeometry {
   static final _log = AppLogger.scope('BetterPlayerEngine');
 
@@ -144,7 +145,13 @@ class BetterPlayerEngine
     VideoStream stream, {
     SubtitleTrack? subtitle,
     Duration? startAt,
-  }) => _initialize(stream, subtitle: subtitle, startAt: startAt);
+    bool autoPlay = true,
+  }) => _initialize(
+    stream,
+    subtitle: subtitle,
+    startAt: startAt,
+    autoPlay: autoPlay,
+  );
 
   Future<void> _initialize(
     VideoStream stream, {
@@ -152,6 +159,7 @@ class BetterPlayerEngine
     Duration? startAt,
     bool autoPlay = true,
   }) async {
+    await settlePlayback();
     if (_disposed) return;
     _currentStream = stream;
     _currentSubtitle = subtitle;
@@ -207,9 +215,14 @@ class BetterPlayerEngine
     final controller = _controller = BetterPlayerController(config);
     controller.addEventsListener(_listener);
     final setup = controller.setupDataSource(dataSource);
-    controller.videoPlayerController?.addListener(syncState);
+    final videoController = controller.videoPlayerController;
+    videoController?.addListener(syncState);
     await setup;
     if (!_disposed && identical(_controller, controller)) {
+      if (!identical(videoController, controller.videoPlayerController)) {
+        videoController?.removeListener(syncState);
+        controller.videoPlayerController?.addListener(syncState);
+      }
       syncState();
       _controllerVersion.value++;
     }
@@ -280,7 +293,7 @@ class BetterPlayerEngine
       _currentStream!,
       subtitle: _currentSubtitle,
       startAt: currentPos,
-      autoPlay: _controller?.videoPlayerController?.value.isPlaying ?? false,
+      autoPlay: playbackNotifier.value.playWhenReady,
     );
   }
 
@@ -361,17 +374,15 @@ class BetterPlayerEngine
   }
 
   @override
-  Future<void> play() async {
+  Future<void> playNative() async {
     await _controller?.play();
-    syncState();
   }
 
   @override
-  Future<void> pause() async {
+  Future<void> pauseNative() async {
     final controller = _controller;
     if (controller?.videoPlayerController == null) return;
     await controller!.pause();
-    syncState();
   }
 
   @override
@@ -423,7 +434,7 @@ class BetterPlayerEngine
       newStream,
       subtitle: _currentSubtitle,
       startAt: playback?.position,
-      autoPlay: playback?.isPlaying ?? false,
+      autoPlay: playbackNotifier.value.playWhenReady,
     );
   }
 
@@ -510,6 +521,7 @@ class BetterPlayerEngine
     if (_disposed) return;
     _disposed = true;
     _log.i('Disposing engine');
+    disposePlayback();
     await disposePip();
     _disposeController();
 

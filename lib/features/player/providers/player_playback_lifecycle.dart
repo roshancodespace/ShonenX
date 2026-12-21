@@ -45,7 +45,7 @@ class PlayerPlaybackLifecycle {
 
   bool get canCaptureFrame => !_mustPause;
 
-  bool get _playing => _engine.statusNotifier.value == PlayerStatus.playing;
+  bool get _playing => _engine.statusNotifier.value.playWhenReady;
 
   bool get _inBackground => switch (_appState) {
     AppLifecycleState.resumed => false,

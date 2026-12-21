@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -38,39 +40,44 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
     final media = widget.controller.media;
     if (media != null && widget.controller.canSwitchToOnline) {
       ref.watch(
-        episodesListProvider(
-          MediaArgs.fromMedia(media),
-        ).select((s) => s.value?.episodes),
+        episodesListProvider(MediaArgs.fromMedia(media))
+            .select((s) => s.value?.episodes),
       );
     }
     final isFirst = !widget.controller.hasPrevEpisode;
     final isLast = !widget.controller.hasNextEpisode;
 
     return ListenableBuilder(
-      listenable: widget.engine.statusNotifier,
+      listenable: widget.engine.playbackNotifier,
       builder: (context, _) {
-        final status = widget.engine.statusNotifier.value;
+        final playback = widget.engine.playbackNotifier.value;
+        final loading = widget.playerState.isLoading;
         final isBuffering =
-            status == PlayerStatus.buffering || widget.playerState.isLoading;
-        final isPlaying = status == PlayerStatus.playing;
+            playback.playWhenReady && playback.status == PlayerStatus.buffering;
 
         return Stack(
           alignment: Alignment.center,
           children: [
-            if (isBuffering)
-              Center(
-                child: AppProgressIndicator(
-                  type: AppProgressType.circular,
-                  size: 72,
-                  strokeWidth: 5,
+            IgnorePointer(
+              child: AnimatedAlign(
+                duration: Durations.short4,
+                alignment: widget.showControls && !loading
+                    ? const Alignment(0, -0.55)
+                    : Alignment.center,
+                child: _BufferingIndicator(
+                  active:
+                      loading ||
+                      isBuffering ||
+                      playback.status == PlayerStatus.loading,
                   color: theme.colorScheme.primary,
                 ),
               ),
+            ),
             IgnorePointer(
-              ignoring: !widget.showControls || isBuffering,
+              ignoring: !widget.showControls || loading,
               child: AnimatedOpacity(
                 curve: Curves.easeInOut,
-                opacity: (widget.showControls && !isBuffering) ? 1 : 0,
+                opacity: (widget.showControls && !loading) ? 1 : 0,
                 duration: Durations.medium2,
                 child: Center(
                   child: Row(
@@ -83,10 +90,8 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                             widget.controller.skipEpisode(forward: false),
                       ),
                       PlayerPlayPauseButton(
-                        isPlaying: isPlaying,
-                        onToggle: isPlaying
-                            ? widget.engine.pause
-                            : widget.engine.play,
+                        isPlaying: playback.playWhenReady,
+                        onToggle: widget.controller.togglePlayback,
                       ),
                       PlayerEpisodeNavButton(
                         isNext: true,
@@ -104,4 +109,63 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
       },
     );
   }
+}
+
+class _BufferingIndicator extends StatefulWidget {
+  const _BufferingIndicator({required this.active, required this.color});
+
+  final bool active;
+  final Color color;
+
+  @override
+  State<_BufferingIndicator> createState() => _BufferingIndicatorState();
+}
+
+class _BufferingIndicatorState extends State<_BufferingIndicator> {
+  Timer? _delay;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BufferingIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _update();
+  }
+
+  void _update() {
+    _delay?.cancel();
+    if (!widget.active) {
+      _visible = false;
+    } else {
+      _delay = Timer(const Duration(milliseconds: 200), () {
+        if (mounted) setState(() => _visible = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _visible ? 1 : 0,
+    duration: const Duration(milliseconds: 150),
+    child: TickerMode(
+      enabled: _visible,
+      child: AppProgressIndicator(
+        type: AppProgressType.circular,
+        size: 56,
+        strokeWidth: 4,
+        color: widget.color,
+      ),
+    ),
+  );
 }

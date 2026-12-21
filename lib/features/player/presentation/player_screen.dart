@@ -1,6 +1,7 @@
 import 'package:shonenx/core/utils/immersive_mode.dart';
 import 'package:shonenx/core/utils/desktop_fullscreen_controller.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+
 import 'dart:async';
 import 'dart:ui';
 
@@ -588,14 +589,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               onSetSpeed: engine.setSpeed,
                               getVolume: () => engine.currentVolume,
                               onSetVolume: (v) => engine.setVolume(v),
-                              onTogglePlayPause: () {
-                                if (engine.statusNotifier.value ==
-                                    PlayerStatus.playing) {
-                                  engine.pause();
-                                } else {
-                                  engine.play();
-                                }
-                              },
+                              onTogglePlayPause: controller.togglePlayback,
                               onTogglePinchFit: () => ref
                                   .read(playerPrefsProvider.notifier)
                                   .cycleFit(),

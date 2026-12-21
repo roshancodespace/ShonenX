@@ -231,8 +231,18 @@ class _MockVideoEngine with VideoEnginePipMixin implements VideoEngine {
   ValueListenable<Duration> get bufferNotifier => ValueNotifier(Duration.zero);
 
   @override
-  ValueListenable<PlayerStatus> get statusNotifier =>
-      ValueNotifier(PlayerStatus.idle);
+  final ValueListenable<PlayerStatus> statusNotifier = ValueNotifier(
+    PlayerStatus.idle,
+  );
+
+  @override
+  final ValueListenable<PlaybackControlState> playbackNotifier = ValueNotifier((
+    status: PlayerStatus.idle,
+    playWhenReady: false,
+  ));
+
+  @override
+  Future<void> togglePlayback() async {}
 
   @override
   ValueListenable<List<SubtitleTrack>> get subtitleTracksNotifier =>
@@ -266,6 +276,7 @@ class _MockVideoEngine with VideoEnginePipMixin implements VideoEngine {
     VideoStream stream, {
     SubtitleTrack? subtitle,
     Duration? startAt,
+    bool autoPlay = true,
   }) async {}
 
   @override

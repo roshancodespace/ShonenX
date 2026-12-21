@@ -50,8 +50,6 @@ class _PlayerKeyboardListenerState
       return KeyEventResult.ignored;
     }
 
-    final isPlaying =
-        widget.engine.statusNotifier.value == PlayerStatus.playing;
     final isTvMode = ref.read(uiPrefsProvider.select((p) => p.useNewUi));
     final key = event.logicalKey;
 
@@ -65,19 +63,19 @@ class _PlayerKeyboardListenerState
         key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.gameButtonA) {
       if (event is KeyDownEvent) {
-        isPlaying ? widget.engine.pause() : widget.engine.play();
+        widget.controller.togglePlayback();
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.mediaPlay) {
       if (event is KeyDownEvent) {
-        widget.engine.play();
+        widget.controller.setPlaying(true);
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.mediaPause) {
       if (event is KeyDownEvent) {
-        widget.engine.pause();
+        widget.controller.setPlaying(false);
         widget.onUserInteraction();
       }
       return KeyEventResult.handled;

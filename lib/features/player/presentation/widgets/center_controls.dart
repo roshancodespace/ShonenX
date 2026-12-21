@@ -6,7 +6,8 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
-import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
+import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -71,14 +72,30 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                   builder: (_, stats, _) {
                     final active = isBuffering || playback.status == PlayerStatus.loading;
                     if (active && stats != null) {
-                      return Material(
+                      return AppCardSurface(
                         color: theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 280),
-                            child: TorrentStatusSummary(stats: stats),
+                        padding: const EdgeInsets.all(12),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const AppProgressIndicator(
+                                    type: AppProgressType.circular,
+                                    size: 16,
+                                    strokeWidth: 2,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text('Buffering', style: theme.textTheme.labelLarge),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              TorrentStatusSummary(stats: stats),
+                            ],
                           ),
                         ),
                       );

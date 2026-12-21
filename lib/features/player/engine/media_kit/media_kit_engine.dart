@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -37,6 +38,57 @@ class MediaKitEngine
   double _volume = 1.0;
 
   Completer<void>? _ready;
+  Timer? _errorCheck;
+  int _openGeneration = 0;
+
+  void _cancelErrorCheck() {
+    _errorCheck?.cancel();
+    _errorCheck = null;
+    ++_openGeneration;
+  }
+
+  void _checkNativeError() {
+    if (_disposed || _currentStream == null || _errorCheck != null) return;
+    final player = _player;
+    final generation = _openGeneration;
+    final position = player.state.position;
+    _errorCheck = Timer(const Duration(seconds: 2), () async {
+      try {
+        if (_disposed || generation != _openGeneration) return;
+        final native = player.platform;
+        if (native is! NativePlayer) return;
+        final idle = await native.getProperty('idle-active');
+        if (_disposed || generation != _openGeneration) return;
+        if (isTerminalError(
+          idle: idle == 'yes',
+          positionBefore: position,
+          positionAfter: player.state.position,
+          completed: player.state.completed,
+          duration: player.state.duration,
+        )) {
+          statusNotifier.value = PlayerStatus.error;
+        }
+      } catch (error) {
+        _log.d('Could not check playback state: $error');
+      } finally {
+        if (generation == _openGeneration) _errorCheck = null;
+      }
+    });
+  }
+
+  @visibleForTesting
+  static bool isTerminalError({
+    required bool idle,
+    required Duration positionBefore,
+    required Duration positionAfter,
+    required bool completed,
+    required Duration duration,
+  }) {
+    final ended = completed &&
+        duration > Duration.zero &&
+        positionAfter >= duration - const Duration(seconds: 1);
+    return idle && positionAfter <= positionBefore && !ended;
+  }
 
   @override
   final ValueNotifier<Size> videoSizeNotifier = ValueNotifier(Size.zero);
@@ -172,6 +224,7 @@ class MediaKitEngine
     _subscriptions.clear();
 
     _cancelReadyWait();
+    _cancelErrorCheck();
     await _player.dispose();
     if (_disposed) return;
 
@@ -225,7 +278,14 @@ class MediaKitEngine
     _subscriptions.addAll([
       _player.stream.position.listen((pos) {
         if (!_disposed) {
+          final previous = positionNotifier.value;
           positionNotifier.value = pos;
+          if (statusNotifier.value == PlayerStatus.error && pos > previous) {
+            statusNotifier.value = _player.state.playing
+                ? PlayerStatus.playing
+                : PlayerStatus.paused;
+            syncState();
+          }
         }
       }),
       _player.stream.duration.listen((dur) {
@@ -259,7 +319,7 @@ class MediaKitEngine
       _player.stream.error.listen((error) {
         if (!_disposed) {
           _log.e('Player stream error: $error');
-          statusNotifier.value = PlayerStatus.error;
+          _checkNativeError();
         }
       }),
       _player.stream.log.listen((event) {
@@ -327,6 +387,7 @@ class MediaKitEngine
     await _initialPreferences;
     if (_disposed) return;
     final player = _player;
+    _cancelErrorCheck();
     _currentStream = videoStream;
     _currentSubtitle = subtitle;
     statusNotifier.value = PlayerStatus.loading;
@@ -356,10 +417,18 @@ class MediaKitEngine
       }
     }
     if (subtitle != null && !_disposed) {
-      await setSubtitle(subtitle);
+      try {
+        await setSubtitle(subtitle);
+      } catch (error) {
+        _log.w('Failed to select subtitle: $error');
+      }
     }
     if (startAt != null && !_disposed && identical(player, _player)) {
-      await player.seek(startAt);
+      try {
+        await player.seek(startAt);
+      } catch (error) {
+        _log.w('Failed to restore playback position: $error');
+      }
     }
   }
 
@@ -646,6 +715,7 @@ class MediaKitEngine
     if (_disposed) return;
     _log.i('Disposing engine');
     _disposed = true;
+    _cancelErrorCheck();
     _cancelReadyWait();
     disposePlayback();
     await disposePip();

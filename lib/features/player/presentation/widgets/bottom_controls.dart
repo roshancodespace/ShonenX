@@ -7,9 +7,9 @@ import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
-import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_stream_selector.dart';
+import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/presentation/widgets/subtitle_translation_control_card.dart';
 import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
@@ -233,15 +233,11 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           AppActionItem(
             icon: Icons.network_check_rounded,
             tooltip: 'Torrent status',
-            onTap: () => AppSheet.show(
-              context: context,
-              title: 'Torrent status',
-              child: ValueListenableBuilder<TorrentStats?>(
-                valueListenable: widget.controller.torrentStats,
-                builder: (_, stats, _) => stats == null
-                    ? const Text('Torrent statistics are not available yet.')
-                    : TorrentStatusSummary(stats: stats),
-              ),
+            onTap: () => showTorrentStatusSheet(
+              context,
+              stats: widget.controller.torrentStats,
+              streamTitle: widget.playerState.activeStream?.displayTitle,
+              isLive: widget.playerState.error == null,
             ),
           ),
         if (widget.playerState.subtitles.isNotEmpty)
@@ -310,16 +306,11 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             maxLength: 24,
           ),
           tooltip: 'Stream Quality',
-          onTap: () {
-            AppSheet.showSelector<VideoStream>(
-              context: context,
-              title: 'Select Stream',
-              items: widget.playerState.streams,
-              selectedValue: widget.playerState.activeStream,
-              itemLabel: (s) => s.displayTitle,
-              onChanged: (v) => widget.controller.changeStream(v),
-            );
-          },
+          onTap: () => showPlaybackStreamSelector(
+            context,
+            widget.playerState,
+            widget.controller,
+          ),
         ),
       if (Platform.isAndroid || Platform.isIOS)
         AppActionItem(

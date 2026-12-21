@@ -9,11 +9,14 @@ import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/adapters/anime_source_adapter.dart';
 import 'package:shonenx/source_engine/adapters/manga_source_adapter.dart';
+import 'package:shonenx/source_engine/adapters/novel_source_adapter.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/source_engine/providers/manga_source.dart';
+import 'package:shonenx/source_engine/providers/novel_source.dart';
+import 'package:shonenx/source_engine/providers/reading_source.dart';
 
 final metadataSourceProvider = Provider.autoDispose<RemoteTracker>((ref) {
   final targetTrackerId = ref.watch(
@@ -101,19 +104,12 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
     throw StateError('ExtensionFramework is not initialized');
   }
 
-  final ext =
-      service.findInstalledSource(
-        id: info.id,
-        name: info.name,
-        engineId: info.engineId,
-        mediaType: fw.MediaType.manga,
-      ) ??
-      service.findInstalledSource(
-        id: info.id,
-        name: info.name,
-        engineId: info.engineId,
-        mediaType: fw.MediaType.novel,
-      );
+  final ext = service.findInstalledSource(
+    id: info.id,
+    name: info.name,
+    engineId: info.engineId,
+    mediaType: fw.MediaType.manga,
+  );
   if (ext == null) {
     throw StateError('Extension "${info.name}" not found');
   }
@@ -121,11 +117,37 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
   final session = service.framework.openSession(ext);
   ref.onDispose(() => unawaited(session.dispose()));
   return MangaSourceAdapter(
-    sourceInfo: SourceInfo.fromExtension(
-      ext,
-      ext.mediaType == fw.MediaType.novel ? MediaType.NOVEL : MediaType.MANGA,
-    ),
+    sourceInfo: SourceInfo.fromExtension(ext, MediaType.MANGA),
     source: ext,
     session: session,
   );
 }, name: 'mangaSourceProvider');
+
+final novelSourceProvider = Provider.family<NovelSource, SourceInfo>((ref, info) {
+  final service = ShonenXExtensionService.instance;
+  if (service == null) {
+    throw StateError('ExtensionFramework is not initialized');
+  }
+  final ext = service.findInstalledSource(
+    id: info.id,
+    name: info.name,
+    engineId: info.engineId,
+    mediaType: fw.MediaType.novel,
+  );
+  if (ext == null) {
+    throw StateError('Extension "${info.name}" not found');
+  }
+  final session = service.framework.openSession(ext);
+  ref.onDispose(() => unawaited(session.dispose()));
+  return NovelSourceAdapter(
+    sourceInfo: SourceInfo.fromExtension(ext, MediaType.NOVEL),
+    source: ext,
+    session: session,
+  );
+}, name: 'novelSourceProvider');
+
+final readingSourceProvider = Provider.family<ReadingSource, SourceInfo>((ref, info) {
+  return info.mediaType == MediaType.NOVEL
+      ? ref.watch(novelSourceProvider(info))
+      : ref.watch(mangaSourceProvider(info));
+}, name: 'readingSourceProvider');

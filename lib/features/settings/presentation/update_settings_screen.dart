@@ -149,6 +149,13 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                   value: prefs.autoCheckOnStartup,
                   onChanged: (v) => notifier.setAutoCheckOnStartup(v),
                 ),
+                SettingsSwitchTile(
+                  icon: Icons.extension_outlined,
+                  title: 'Check for extension updates',
+                  subtitle: 'Check installed extensions on startup',
+                  value: prefs.autoCheckExtensions,
+                  onChanged: notifier.setAutoCheckExtensions,
+                ),
               ],
             ),
             SettingsSection(

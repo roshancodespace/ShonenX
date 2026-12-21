@@ -226,7 +226,7 @@ class _SourceGroupCardTile extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final sourceImpl = mediaType.usesAnimeSources
         ? ref.read(animeSourceProvider(sourceInfo))
-        : ref.read(mangaSourceProvider(sourceInfo));
+        : ref.read(readingSourceProvider(sourceInfo));
 
     return FutureBuilder<List<SourceSetting>>(
       future: sourceImpl.getSettingsSchema(),

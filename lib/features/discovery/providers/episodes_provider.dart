@@ -163,9 +163,9 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
           forceRefresh: force,
         );
       } else {
-        final mangaSource = buildRef.watch(mangaSourceProvider(sourceInfo));
+        final readingSource = buildRef.watch(readingSourceProvider(sourceInfo));
         log.i('Fetching chapters directly from ${sourceInfo.name}');
-        final chapters = await mangaSource.getChapters(
+        final chapters = await readingSource.getChapters(
           arg.providerId,
           forceRefresh: force,
         );

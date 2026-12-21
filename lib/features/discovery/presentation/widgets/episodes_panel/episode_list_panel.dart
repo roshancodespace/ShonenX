@@ -524,7 +524,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           return _buildStatusView(
             context,
             icon: Icons.folder_open_rounded,
-            title: media.type == MediaType.MANGA
+            title: !media.type.usesAnimeSources
                 ? 'No chapters found'
                 : 'No episodes found',
             subtitle:
@@ -717,7 +717,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                '${finalEpisodes.length} ${media.type == MediaType.MANGA ? 'ch' : 'ep'}',
+                                '${finalEpisodes.length} ${!media.type.usesAnimeSources ? 'ch' : 'ep'}',
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: cs.onSurfaceVariant,
@@ -746,7 +746,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           height: 34,
                           outlined: false,
                           items: [
-                            if (!widget.isTv && finalEpisodes.isNotEmpty)
+                            if (!widget.isTv && media.type != MediaType.NOVEL && finalEpisodes.isNotEmpty)
                               AppActionItem(
                                 icon: Icons.download_for_offline_outlined,
                                 tooltip: 'Batch Download',
@@ -982,7 +982,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         final fallbackThumbnailUrl = media?.banner ?? media?.cover;
         final isOffline = widget.localEpisodes != null;
         final downloadedNums = <double>{};
-        if (!isOffline && media != null) {
+        if (!isOffline && media != null && media.type != MediaType.NOVEL) {
           final tasks =
               ref.watch(downloadTasksProvider).value ?? const <DownloadTask>[];
           downloadedNums.addAll(

@@ -334,6 +334,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     List<UnifiedSource> outdatedSources,
     Map<String, List<UnifiedSource>> outdatedGroups,
   ) {
+    final processing = ref.watch(extensionsControllerProvider);
     return ExtensionSection(
       title: 'Updates',
       count: outdatedSources.length,
@@ -345,9 +346,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         icon: Icons.update_rounded,
         variant: AppButtonVariant.text,
         size: AppButtonSize.small,
-        onPressed: () => ref
-            .read(extensionsControllerProvider.notifier)
-            .updateAllSources(context),
+        isLoading: processing.contains(ExtensionsController.updateOperation),
+        onPressed: processing.isNotEmpty
+            ? null
+            : () => ref
+                .read(extensionsControllerProvider.notifier)
+                .updateAllSources(context),
       ),
       children: [
         for (final entry in outdatedGroups.entries)

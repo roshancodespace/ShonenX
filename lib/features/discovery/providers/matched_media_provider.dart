@@ -140,7 +140,7 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
     _log.i('Searching match on ${prefs.sourceInfo.name}...');
     final sourceImpl = args.type.usesAnimeSources
         ? buildRef.read(animeSourceProvider(prefs.sourceInfo))
-        : buildRef.read(mangaSourceProvider(prefs.sourceInfo));
+        : buildRef.read(readingSourceProvider(prefs.sourceInfo));
 
     final result = await MediaMatchService(
       sourceImpl,

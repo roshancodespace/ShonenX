@@ -55,7 +55,7 @@ final detailsProvider = FutureProvider.autoDispose
         if (sourceInfo != null) {
           final source = args.type.usesAnimeSources
               ? ref.read(animeSourceProvider(sourceInfo))
-              : ref.read(mangaSourceProvider(sourceInfo));
+              : ref.read(readingSourceProvider(sourceInfo));
           return source.getDetails(args.id, args.type);
         }
       }

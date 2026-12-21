@@ -80,7 +80,7 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
     try {
       final source = widget.type.usesAnimeSources
           ? ref.read(animeSourceProvider(_selectedSource!))
-          : ref.read(mangaSourceProvider(_selectedSource!));
+          : ref.read(readingSourceProvider(_selectedSource!));
       final results = await source.search(cleanQuery, widget.type);
       if (mounted) setState(() => _results = results);
     } catch (e, st) {

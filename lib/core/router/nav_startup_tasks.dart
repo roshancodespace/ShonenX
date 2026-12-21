@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/remote_config/providers/remote_config_provider.dart';
 import 'package:shonenx/core/remote_config/ui/remote_config_ui.dart';
 import 'package:shonenx/core/router/app_router.dart';
+import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/runtime_update_provider.dart';
@@ -74,6 +78,36 @@ Future<void> runNavStartupTasks(
     }
   } catch (e, st) {
     AppLogger.w('NavStartup', 'Runtime update check failed', e, st);
+  }
+
+  if (!isMounted() || !navContext.mounted) return;
+
+  try {
+    if (ref.read(updatePrefsProvider).autoCheckExtensions) {
+      final extensionService = await ShonenXExtensionService.ensureInitialized();
+      await extensionService.checkForUpdates();
+      if (!isMounted() || !navContext.mounted) return;
+      ref.invalidateAllSources();
+      final updates = {
+        for (final source in extensionService.installedSources)
+          if (source.hasUpdate)
+            source.packageName == null ? source.uniqueKey : source.packageKey,
+      };
+      if (updates.isNotEmpty) {
+        await ConfirmationBottomSheet.show(
+          navContext,
+          title: 'Extension updates available',
+          message: '${updates.length} installed extension(s) have updates.',
+          confirmText: 'Review',
+          cancelText: 'Later',
+          onConfirm: () {
+            if (navContext.mounted) navContext.pushSettingsExtensions();
+          },
+        );
+      }
+    }
+  } catch (e, st) {
+    AppLogger.w('NavStartup', 'Extension update check failed', e, st);
   }
 
   if (!isMounted() || !navContext.mounted) return;

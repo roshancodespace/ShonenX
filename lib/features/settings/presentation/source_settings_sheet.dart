@@ -45,7 +45,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
       if (widget.source.mediaType == MediaType.ANIME) {
         return ref.read(animeSourceProvider(widget.source)) as MediaSource;
       } else {
-        return ref.read(mangaSourceProvider(widget.source)) as MediaSource;
+        return ref.read(readingSourceProvider(widget.source)) as MediaSource;
       }
     } catch (_) {
       return null;

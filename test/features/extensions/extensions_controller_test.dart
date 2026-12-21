@@ -15,6 +15,9 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 class _FakeEngine extends Fake implements fw.ExtensionEngine {
   final Map<String, Completer<void>> installCompleters = {};
   final Completer<void> fetchAvailableCompleter = Completer<void>();
+  final List<fw.ExtensionSource> installed = [];
+  final List<String> updates = [];
+  final Set<String> failingUpdates = {};
 
   @override
   String get id => 'fake-engine';
@@ -51,8 +54,21 @@ class _FakeEngine extends Fake implements fw.ExtensionEngine {
   @override
   Future<List<fw.ExtensionSource>> fetchInstalled({
     fw.MediaType? mediaType,
-  }) async =>
-      const [];
+  }) async => List.of(installed);
+
+  @override
+  Future<void> update(
+    fw.ExtensionSource source, {
+    void Function(double progress)? onProgress,
+  }) async {
+    updates.add(source.packageKey);
+    if (failingUpdates.contains(source.packageKey)) throw StateError('Download failed');
+    for (var i = 0; i < installed.length; i++) {
+      if (installed[i].packageKey == source.packageKey) {
+        installed[i] = installed[i].copyWith(hasUpdate: false, version: '2.0.0');
+      }
+    }
+  }
 
   @override
   Future<void> install(
@@ -101,6 +117,59 @@ Future<(ShonenXExtensionService, Directory, _FakeEngine)> _createFakeService() a
 }
 
 void main() {
+  testWidgets('Update All deduplicates packages and continues after failures', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final (service, tempDir, engine) = (await tester.runAsync(_createFakeService))!;
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    fw.ExtensionSource installed(String id, String pkg) => fw.ExtensionSource(
+      id: id,
+      name: pkg,
+      engineId: engine.id,
+      mediaType: fw.MediaType.manga,
+      version: '1.0.0',
+      latestVersion: '2.0.0',
+      isInstalled: true,
+      hasUpdate: true,
+      metadata: {'pkgName': pkg},
+    );
+    engine.installed.addAll([
+      installed('s1', 'pkg1'),
+      installed('s2', 'pkg1'),
+      installed('s3', 'pkg2'),
+    ]);
+    engine.failingUpdates.add('fake-engine:pkg1');
+    engine.fetchAvailableCompleter.complete();
+
+    try {
+      await tester.runAsync(() => service.refreshInstalledSources());
+      late BuildContext capturedContext;
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(home: Consumer(builder: (context, ref, _) {
+          capturedContext = context;
+          ref.watch(extensionsControllerProvider);
+          return const Scaffold(body: SizedBox.shrink());
+        })),
+      ));
+      await container.read(extensionsControllerProvider.notifier)
+          .updateAllSources(capturedContext);
+      expect(engine.updates, ['fake-engine:pkg1', 'fake-engine:pkg2']);
+      expect(service.installedSources.last.hasUpdate, isFalse);
+      expect(container.read(extensionsControllerProvider), isEmpty);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.runAsync(() async {
+        await service.dispose();
+        await tempDir.delete(recursive: true);
+      });
+    }
+  });
+
+
   testWidgets(
     'ExtensionsController survives screen close while batch installs are in flight',
     (tester) async {

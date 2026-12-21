@@ -28,6 +28,7 @@ import 'package:shonenx/features/player/presentation/player_screen.dart';
 import 'package:shonenx/features/player/presentation/widgets/android_mpv_player_gate.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/reader/presentation/reader_screen.dart';
+import 'package:shonenx/features/reader/novel/novel_reader_screen.dart';
 import 'package:shonenx/features/settings/presentation/addons_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/cache_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/download_settings_screen.dart';
@@ -276,6 +277,13 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
             ReaderModeOnline() => ValueKey(mode.episode.id),
             ReaderModeOffline() => ValueKey(mode.filePath),
           };
+          if (mode is ReaderModeOnline &&
+              mode.sourceInfo.mediaType == MediaType.NOVEL) {
+            return NovelReaderScreen(
+              key: ValueKey((mode.sourceInfo, mode.episode.id)),
+              mode: mode,
+            );
+          }
           return ReaderScreen(key: key, mode: mode);
         },
       ),

@@ -126,7 +126,7 @@ final singleSourceFeedProvider =
         try {
           final source = mediaType.usesAnimeSources
               ? ref.read(animeSourceProvider(info))
-              : ref.read(mangaSourceProvider(info));
+              : ref.read(readingSourceProvider(info));
 
           var items = await source.getTrending();
           if (items.isEmpty && ref.mounted) items = await source.search('', mediaType);
@@ -136,7 +136,7 @@ final singleSourceFeedProvider =
           try {
             final source = mediaType.usesAnimeSources
                 ? ref.read(animeSourceProvider(info))
-                : ref.read(mangaSourceProvider(info));
+                : ref.read(readingSourceProvider(info));
             return await source.search('', mediaType);
           } catch (_) {
             return const [];

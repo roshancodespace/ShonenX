@@ -135,7 +135,7 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
 ) async {
   final source = arg.type.usesAnimeSources
       ? ref.read(animeSourceProvider(info))
-      : ref.read(mangaSourceProvider(info));
+      : ref.read(readingSourceProvider(info));
 
   Future<({List<UnifiedMedia> items, bool hasNextPage})> search(
     String query, {

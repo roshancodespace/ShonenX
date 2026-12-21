@@ -27,6 +27,8 @@ class ShonenXExtensionService {
   List<ExtensionSource> _installedCache = const [];
   List<ExtensionSource> _availableCache = const [];
   bool _hasLoadedInstalled = false;
+  bool _checkedForUpdates = false;
+  Future<void>? _updateCheck;
 
   ShonenXExtensionService._(this.framework);
 
@@ -165,6 +167,23 @@ class ShonenXExtensionService {
       _availableCache = merged.values.toList();
     }
     return list;
+  }
+
+  Future<void> checkForUpdates({bool force = false}) async {
+    final pending = _updateCheck;
+    if (pending != null) return pending;
+    if (_checkedForUpdates && !force) return;
+    final check = () async {
+      await refreshAvailableSources(forceRefresh: true);
+      await refreshInstalledSources();
+      _checkedForUpdates = true;
+    }();
+    _updateCheck = check;
+    try {
+      await check;
+    } finally {
+      _updateCheck = null;
+    }
   }
 
   /// Returns cached installed sources for [mediaType], loading once if not yet populated.

@@ -63,6 +63,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
   String get _unitLabel => _isReading ? 'Chapter' : 'Episode';
 
   DownloadTask? _findCompletedDownload(UnifiedEpisode episode) {
+    if (widget.media.type == MediaType.NOVEL) return null;
     final tasks = ref.read(downloadTasksProvider).value;
     if (tasks == null) return null;
     final mediaId = widget.media.id.toString();
@@ -84,7 +85,8 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     final entries =
         ref.read(historyForMediaProvider(widget.media.id)).value ?? [];
     final entry = entries
-        .where((e) => e.itemNumber == episode.number)
+        .where((e) => e.itemNumber == episode.number &&
+            (widget.media.type != MediaType.NOVEL || e.mediaType == MediaType.NOVEL.id))
         .firstOrNull;
 
     if (_isReading) {
@@ -285,7 +287,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                 ],
               ),
             ),
-          if (_isReading)
+          if (widget.media.type == MediaType.MANGA)
             AppCardSurface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               onTap: () {

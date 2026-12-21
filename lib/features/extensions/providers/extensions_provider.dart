@@ -3,6 +3,7 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
@@ -19,6 +20,9 @@ final extensionsControllerProvider =
     );
 
 class ExtensionsController extends Notifier<Set<String>> {
+  static const updateOperation = 'extension-update-operation';
+  static const checkOperation = 'extension-check-operation';
+
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
@@ -33,9 +37,8 @@ class ExtensionsController extends Notifier<Set<String>> {
       final service = ShonenXExtensionService.instance;
       if (service == null) return;
       try {
-        await service.refreshAvailableSources(forceRefresh: true);
+        await service.checkForUpdates();
         if (!ref.mounted) return;
-        await service.refreshInstalledSources();
         _invalidateSourcesIfMounted();
       } catch (_) {}
     });
@@ -64,7 +67,8 @@ class ExtensionsController extends Notifier<Set<String>> {
   }) async {
     // Keep the autoDispose provider alive until in-flight operations finish so
     // background installs still update state and invalidate sources cleanly.
-    final keepAlive = ref.mounted ? ref.keepAlive() : null;
+    if (!ref.mounted || processingKeys.any(state.contains)) return;
+    final keepAlive = ref.keepAlive();
     _addProcessing(processingKeys);
     try {
       await action();
@@ -76,7 +80,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } finally {
       _removeProcessing(processingKeys);
-      keepAlive?.close();
+      keepAlive.close();
     }
   }
 
@@ -242,79 +246,77 @@ class ExtensionsController extends Notifier<Set<String>> {
     BuildContext context,
     UnifiedSource source,
     fw.MediaType type,
-  ) async {
-    final service = ShonenXExtensionService.instance;
-    final ext =
-        source.bridgeSource ??
-        service?.findInstalledSource(id: source.id, name: source.name);
-    if (service == null || ext == null) return;
-    await _runTrackedOperation(
-      processingKeys: [source.id],
-      action: () async {
-        await service.framework.engines.require(ext.engineId).update(ext);
-        await service.refreshInstalledSources(engineId: ext.engineId);
-        _invalidateSourcesIfMounted();
-      },
-    );
-  }
+  ) => _updateSources(context, [if (source.bridgeSource != null) source.bridgeSource!]);
 
   Future<void> updateVariantGroup(
     BuildContext context,
     String name,
     List<UnifiedSource> groupSources,
-  ) async {
-    final service = ShonenXExtensionService.instance;
-    if (service == null) return;
-    await _runTrackedOperation(
-      processingKeys: [name],
-      action: () async {
-        final seenPackages = <String>{};
-        for (final source in groupSources) {
-          final s = source.bridgeSource;
-          if (s == null || !seenPackages.add(s.packageKey)) continue;
-          await service.framework.engines.require(s.engineId).update(s);
-        }
-        await service.refreshInstalledSources();
-        _invalidateSourcesIfMounted();
-      },
-    );
-  }
+  ) => _updateSources(context, groupSources.map((s) => s.bridgeSource).nonNulls);
 
   Future<void> updateAllSources(BuildContext context) async {
     final service = ShonenXExtensionService.instance;
     if (service == null) return;
+    await _updateSources(context, service.installedSources);
+  }
+
+  Future<void> _updateSources(
+    BuildContext context,
+    Iterable<fw.ExtensionSource> sources,
+  ) async {
+    final service = ShonenXExtensionService.instance;
+    if (service == null) return;
+    String packageKey(fw.ExtensionSource s) =>
+        s.packageName == null ? s.uniqueKey : s.packageKey;
+    final outdated = sources.where((s) => s.hasUpdate).toList();
+    if (outdated.isEmpty) return;
+    final packages = {for (final s in outdated) packageKey(s): s};
+    final keys = {
+      updateOperation,
+      for (final s in service.installedSources)
+        if (packages.containsKey(packageKey(s))) ...[s.id, s.name],
+      for (final s in outdated) ...[s.id, s.name],
+    };
+
     await _runTrackedOperation(
-      processingKeys: const [],
+      processingKeys: keys,
       action: () async {
-        for (final ext in service.installedSources.where((s) => s.hasUpdate)) {
-          await service.framework.engines.require(ext.engineId).update(ext);
+        final failed = <String>[];
+        try {
+          await service.checkForUpdates();
+          for (final source in packages.values) {
+            try {
+              await service.framework.update(source);
+            } catch (e, st) {
+              failed.add(source.name);
+              AppLogger.w('Extensions', 'Failed to update ${source.name}', e, st);
+            }
+          }
+        } finally {
+          await service.refreshInstalledSources();
+          _invalidateSourcesIfMounted();
         }
-        await service.refreshInstalledSources();
-        _invalidateSourcesIfMounted();
-        if (context.mounted) {
-          _notify(context, 'Updated all extensions', AppSnackbarType.success);
-        }
+
+        final updated = packages.length - failed.length;
+        _notify(
+          context,
+          failed.isEmpty
+              ? 'Updated $updated extension(s)'
+              : 'Updated $updated. Failed: ${failed.join(', ')}',
+          failed.isEmpty ? AppSnackbarType.success : AppSnackbarType.error,
+        );
       },
-      onError: (e) {
-        if (context.mounted) {
-          _notify(
-            context,
-            'Failed to update extensions: $e',
-            AppSnackbarType.error,
-          );
-        }
-      },
+      onError: (e) => _notify(context, 'Failed to update extensions: $e', AppSnackbarType.error),
     );
   }
 
   Future<void> refreshAll(BuildContext context) async {
     final service = ShonenXExtensionService.instance;
-    if (service == null) return;
+    if (service == null || state.isNotEmpty) return;
     await _runTrackedOperation(
-      processingKeys: const [],
+      processingKeys: const [checkOperation],
       action: () async {
-        await service.refreshAvailableSources(forceRefresh: true);
-        await service.refreshInstalledSources();
+        await service.checkForUpdates(force: true);
         _invalidateSourcesIfMounted();
         if (context.mounted) {
           _notify(

@@ -26,14 +26,14 @@ class ReaderModeOnline extends ReaderMode {
           runtimeType == other.runtimeType &&
           media.id == other.media.id &&
           episode.id == other.episode.id &&
-          sourceInfo.id == other.sourceInfo.id &&
+          sourceInfo == other.sourceInfo &&
           startPosition == other.startPosition;
 
   @override
   int get hashCode =>
       media.id.hashCode ^
       episode.id.hashCode ^
-      sourceInfo.id.hashCode ^
+      sourceInfo.hashCode ^
       startPosition.hashCode;
 }
 

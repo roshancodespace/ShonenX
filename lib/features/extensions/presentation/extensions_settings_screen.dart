@@ -11,11 +11,15 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
@@ -69,6 +73,15 @@ class _ExtensionsSettingsScreenState
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchTextChanged);
+    if (widget.autoAddUrl == null) {
+      final update = ShonenXExtensionService.instance?.installedSources
+          .where((source) => source.hasUpdate).firstOrNull;
+      if (update != null) {
+        _selectedMediaType = ExtensionsController.isWatchType(update.mediaType)
+            ? fw.MediaType.video
+            : update.mediaType;
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.autoAddUrl != null && widget.autoAddUrl!.isNotEmpty) {
         _showManageReposSheet(
@@ -591,28 +604,48 @@ class _ExtensionsSettingsScreenState
 
   List<Widget> _buildActions(BuildContext context) {
     final l10n = context.l10n;
+    final processing = ref.watch(extensionsControllerProvider);
+    final controller = ref.read(extensionsControllerProvider.notifier);
     return [
-      AppActionButtonGroup(
-        height: 36,
-        items: [
-          AppActionItem(
-            icon: Icons.dashboard_customize_outlined,
-            tooltip: l10n.extensionsAddonsTooltip,
-            onTap: () => context.pushSettingsAddons(),
-          ),
-          AppActionItem(
-            icon: Icons.speed_rounded,
-            tooltip: l10n.extensionsTestTooltip,
-            onTap: () => context.pushSettingsExtensionsTest(),
-          ),
-          AppActionItem(
-            icon: Icons.info_outline_rounded,
-            tooltip: l10n.extensionsGuideTooltip,
-            onTap: () => ExtensionGuideSheet.show(context),
-          ),
-        ],
+      AppIconButton(
+        icon: processing.contains(ExtensionsController.checkOperation)
+            ? const SizedBox.square(
+                dimension: 18,
+                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+              )
+            : const Icon(Icons.refresh_rounded),
+        tooltip: 'Check for updates',
+        size: 44,
+        onPressed: processing.isEmpty ? () => controller.refreshAll(context) : null,
       ),
-      const SizedBox(width: 8),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: AppDropdown<VoidCallback>(
+          value: null,
+          customTrigger: const Tooltip(
+            message: 'More actions',
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(Icons.more_vert_rounded),
+            ),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: () => context.pushSettingsAddons(),
+              child: Text(l10n.extensionsAddonsTooltip),
+            ),
+            DropdownMenuItem(
+              value: () => context.pushSettingsExtensionsTest(),
+              child: Text(l10n.extensionsTestTooltip),
+            ),
+            DropdownMenuItem(
+              value: () => ExtensionGuideSheet.show(context),
+              child: Text(l10n.extensionsGuideTooltip),
+            ),
+          ],
+          onChanged: (action) => action?.call(),
+        ),
+      ),
     ];
   }
 

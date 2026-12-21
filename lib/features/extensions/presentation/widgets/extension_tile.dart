@@ -42,7 +42,7 @@ class SourceSettingsButton extends ConsumerWidget {
         type == fw.MediaType.anime || type == fw.MediaType.video;
     final sourceImpl = isWatchType
         ? ref.read(animeSourceProvider(sourceInfo)) as MediaSource
-        : ref.read(mangaSourceProvider(sourceInfo)) as MediaSource;
+        : ref.read(readingSourceProvider(sourceInfo)) as MediaSource;
 
     return FutureBuilder<List<SourceSetting>>(
       future: sourceImpl.getSettingsSchema(),

@@ -13,12 +13,14 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 class UpdatePreferences {
   final bool includePrerelease;
   final bool autoCheckOnStartup;
+  final bool autoCheckExtensions;
   final int? lastSeenReleaseId;
   final int? lastDismissedReleaseId;
 
   const UpdatePreferences({
     this.includePrerelease = false,
     this.autoCheckOnStartup = true,
+    this.autoCheckExtensions = true,
     this.lastSeenReleaseId,
     this.lastDismissedReleaseId,
   });
@@ -26,6 +28,7 @@ class UpdatePreferences {
   UpdatePreferences copyWith({
     bool? includePrerelease,
     bool? autoCheckOnStartup,
+    bool? autoCheckExtensions,
     int? lastSeenReleaseId,
     int? lastDismissedReleaseId,
     bool clearDismissed = false,
@@ -33,6 +36,7 @@ class UpdatePreferences {
     return UpdatePreferences(
       includePrerelease: includePrerelease ?? this.includePrerelease,
       autoCheckOnStartup: autoCheckOnStartup ?? this.autoCheckOnStartup,
+      autoCheckExtensions: autoCheckExtensions ?? this.autoCheckExtensions,
       lastSeenReleaseId: lastSeenReleaseId ?? this.lastSeenReleaseId,
       lastDismissedReleaseId: clearDismissed
           ? null
@@ -44,6 +48,7 @@ class UpdatePreferences {
 class UpdatePrefsNotifier extends Notifier<UpdatePreferences> {
   static const _keyIncludePrerelease = 'update_include_prerelease';
   static const _keyAutoCheck = 'update_auto_check_startup';
+  static const _keyAutoCheckExtensions = 'update_auto_check_extensions';
   static const _keyLastSeenId = 'update_last_seen_release_id';
   static const _keyLastDismissedId = 'update_last_dismissed_release_id';
 
@@ -54,6 +59,7 @@ class UpdatePrefsNotifier extends Notifier<UpdatePreferences> {
     return UpdatePreferences(
       includePrerelease: _prefs.getBool(_keyIncludePrerelease) ?? false,
       autoCheckOnStartup: _prefs.getBool(_keyAutoCheck) ?? true,
+      autoCheckExtensions: _prefs.getBool(_keyAutoCheckExtensions) ?? true,
       lastSeenReleaseId: _prefs.getInt(_keyLastSeenId),
       lastDismissedReleaseId: _prefs.getInt(_keyLastDismissedId),
     );
@@ -71,6 +77,13 @@ class UpdatePrefsNotifier extends Notifier<UpdatePreferences> {
     await _prefs.setBool(_keyAutoCheck, value);
     if (!requestRef.mounted) return;
     state = state.copyWith(autoCheckOnStartup: value);
+  }
+
+  Future<void> setAutoCheckExtensions(bool value) async {
+    final requestRef = ref;
+    await _prefs.setBool(_keyAutoCheckExtensions, value);
+    if (!requestRef.mounted) return;
+    state = state.copyWith(autoCheckExtensions: value);
   }
 
   Future<void> setLastSeenReleaseId(int id) async {

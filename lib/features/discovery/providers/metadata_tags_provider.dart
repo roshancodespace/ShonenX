@@ -63,7 +63,7 @@ final discoveryFiltersProvider = FutureProvider.autoDispose
               try {
                 final source = args.type.usesAnimeSources
                     ? ref.read(animeSourceProvider(info))
-                    : ref.read(mangaSourceProvider(info));
+                    : ref.read(readingSourceProvider(info));
 
                 final schema = await source.getFilterSchema();
                 if (!ref.mounted) return;

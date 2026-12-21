@@ -43,7 +43,7 @@ mixin ManualMatchSearchMixin<T extends ConsumerStatefulWidget>
       );
       final source = searchMediaType.usesAnimeSources
           ? ref.read(animeSourceProvider(pref.sourceInfo))
-          : ref.read(mangaSourceProvider(pref.sourceInfo));
+          : ref.read(readingSourceProvider(pref.sourceInfo));
       final results = await source.search(cleanQuery, searchMediaType);
       if (mounted) setState(() => _results = results);
     } catch (e, st) {

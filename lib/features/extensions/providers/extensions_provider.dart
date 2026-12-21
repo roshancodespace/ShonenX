@@ -342,7 +342,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       type == fw.MediaType.video || type == fw.MediaType.anime;
 
   static String orderPrefKey(fw.MediaType type) => switch (type) {
-    fw.MediaType.anime => 'source_order_ANIME',
+    fw.MediaType.anime => 'source_order_VIDEO',
     fw.MediaType.manga => 'source_order_MANGA',
     fw.MediaType.novel => 'source_order_NOVEL',
     fw.MediaType.video => 'source_order_VIDEO',
@@ -355,16 +355,16 @@ class ExtensionsController extends Notifier<Set<String>> {
         if (!ref.mounted) return;
         final storage = _storage;
         final keys = isWatchType(type)
-            ? const ['source_order_VIDEO', 'source_order_ANIME']
+            ? const ['source_order_VIDEO']
             : [orderPrefKey(type)];
         for (final prefKey in keys) {
-          final order = storage.getStringList(prefKey) ?? [];
+          final order = storage.getStringList(prefKey) ??
+              (isWatchType(type) ? storage.getStringList('source_order_ANIME') : null) ?? [];
           final newOrder = [source.id, ...order.where((id) => id != source.id)];
           await storage.setStringList(prefKey, newOrder);
         }
         if (!ref.mounted) return;
         if (isWatchType(type)) {
-          ref.invalidate(installedAnimeSourcesProvider);
           ref.invalidate(installedVideoSourcesProvider);
         } else if (type == fw.MediaType.manga) {
           ref.invalidate(installedMangaSourcesProvider);
@@ -414,7 +414,6 @@ class ExtensionsService {
     required String repoFilter,
     required String searchQuery,
     required String langFilter,
-    required List<SourceInfo> animeSources,
     required List<SourceInfo> mangaSources,
     required List<SourceInfo> novelSources,
     required List<SourceInfo> videoSources,
@@ -438,13 +437,7 @@ class ExtensionsService {
     List<UnifiedSource> unified = [];
     if (isInstalled) {
       final sources = switch (type) {
-        fw.MediaType.anime || fw.MediaType.video => () {
-          final seen = <(String?, String, SourceType)>{};
-          return [
-            for (final s in [...videoSources, ...animeSources])
-              if (seen.add((s.engineId, s.id, s.type))) s,
-          ];
-        }(),
+        fw.MediaType.anime || fw.MediaType.video => videoSources,
         fw.MediaType.manga => mangaSources,
         fw.MediaType.novel => novelSources,
       };
@@ -550,7 +543,6 @@ class ExtensionsService {
     required String repoFilter,
     required String searchQuery,
     required String langFilter,
-    required List<SourceInfo> animeSources,
     required List<SourceInfo> mangaSources,
     required List<SourceInfo> novelSources,
     required List<SourceInfo> videoSources,
@@ -563,7 +555,6 @@ class ExtensionsService {
       repoFilter: repoFilter,
       searchQuery: searchQuery,
       langFilter: langFilter,
-      animeSources: animeSources,
       mangaSources: mangaSources,
       novelSources: novelSources,
       videoSources: videoSources,
@@ -631,3 +622,4 @@ class ExtensionsService {
     return sortedResult;
   }
 }
+

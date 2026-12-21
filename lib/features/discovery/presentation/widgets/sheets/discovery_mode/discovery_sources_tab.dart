@@ -114,10 +114,9 @@ class _SourceGroups extends StatelessWidget {
   final ValueChanged<String> onToggle;
 
   static (String, IconData) _categoryMeta(MediaType type) => switch (type) {
-    MediaType.ANIME => ('Anime sources', Icons.movie_outlined),
     MediaType.MANGA => ('Manga sources', Icons.menu_book_outlined),
     MediaType.NOVEL => ('Novel sources', Icons.auto_stories_outlined),
-    MediaType.TV || MediaType.MOVIE => ('Video sources', Icons.live_tv_outlined),
+    MediaType.ANIME || MediaType.TV || MediaType.MOVIE => ('Video sources', Icons.live_tv_outlined),
   };
 
   @override
@@ -230,3 +229,4 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
     );
   }
 }
+

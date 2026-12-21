@@ -92,6 +92,7 @@ void main() {
         'kotatsu',
         'cloudstream',
         'sora',
+        'lnreader',
       ]);
 
       const source = ExtensionSource(
@@ -112,3 +113,4 @@ void main() {
     }
   });
 }
+

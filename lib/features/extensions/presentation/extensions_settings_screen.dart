@@ -217,7 +217,6 @@ class _ExtensionsSettingsScreenState
   }
 
   PreferredSizeWidget _buildBarBottom() {
-    final animeSources = ref.watch(installedAnimeSourcesProvider).value ?? [];
     final mangaSources = ref.watch(installedMangaSourcesProvider).value ?? [];
     final novelSources = ref.watch(installedNovelSourcesProvider).value ?? [];
     final videoSources = ref.watch(installedVideoSourcesProvider).value ?? [];
@@ -230,7 +229,6 @@ class _ExtensionsSettingsScreenState
       repoFilter: _selectedRepoFilter,
       searchQuery: _searchQuery,
       langFilter: _selectedLangFilter,
-      animeSources: animeSources,
       mangaSources: mangaSources,
       novelSources: novelSources,
       videoSources: videoSources,
@@ -243,7 +241,6 @@ class _ExtensionsSettingsScreenState
       repoFilter: _selectedRepoFilter,
       searchQuery: _searchQuery,
       langFilter: _selectedLangFilter,
-      animeSources: animeSources,
       mangaSources: mangaSources,
       novelSources: novelSources,
       videoSources: videoSources,
@@ -768,7 +765,7 @@ class _ExtensionsSettingsScreenState
                       children: engines.map((engine) {
                         final isJvmEngine = engine.requiredRuntimeId == 'jvm';
                         final isEnabled = enabled.contains(engine.id);
-                        final typesText = engine.supportedMediaTypes
+                        final typesText = engine.sourceCategories
                             .map((m) => m.label)
                             .join(', ');
                         final runtimeText = isJvmEngine
@@ -833,3 +830,4 @@ class _ExtensionsSettingsScreenState
     );
   }
 }
+

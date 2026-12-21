@@ -57,13 +57,13 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     fw.ExtensionEngine? engine,
     String? rawType,
   ) {
-    final supported = engine?.supportedMediaTypes ?? const {fw.MediaType.anime};
+    final supported = engine?.sourceCategories ?? const {fw.MediaType.video};
     if (rawType != null && rawType.isNotEmpty) {
       final lower = rawType.toLowerCase();
       for (final t in supported) {
         if (t.name == lower) return t;
       }
-      if (lower == 'movie' || lower == 'tv') {
+      if (lower == 'movie' || lower == 'tv' || lower == 'anime') {
         if (supported.contains(fw.MediaType.video)) return fw.MediaType.video;
       }
     }
@@ -460,8 +460,8 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     final engines = _engines;
     final selectedEngine = _selectedEngine;
     final supportedTypes =
-        selectedEngine?.supportedMediaTypes.toList() ??
-        const [fw.MediaType.anime];
+        selectedEngine?.sourceCategories.toList() ??
+        const [fw.MediaType.video];
     final effectiveType = supportedTypes.contains(_selectedType)
         ? _selectedType
         : supportedTypes.first;
@@ -522,11 +522,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     onSelected: (_) {
                       setState(() {
                         _selectedEngineId = engine.id;
-                        if (!engine.supportedMediaTypes.contains(
-                          _selectedType,
-                        )) {
-                          _selectedType = engine.supportedMediaTypes.first;
-                        }
+                        _selectedType = _resolveInitialType(engine, _selectedType.name);
                       });
                     },
                   );
@@ -535,7 +531,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
               if (selectedEngine != null) ...[
                 const SizedBox(height: 10),
                 Text(
-                  'Supports ${selectedEngine.supportedMediaTypes.map((m) => m.label).join(', ')} • '
+                  'Supports ${supportedTypes.map((m) => m.label).join(', ')} • '
                   '${selectedEngine.requiredRuntimeId == 'jvm' ? (jvmReady ? 'JVM Runtime Ready' : 'Requires JVM Runtime') : 'Built-in JS (No setup)'}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: needsJvmSetup ? cs.error : cs.onSurfaceVariant,
@@ -690,7 +686,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                   icon: Icons.folder_open_rounded,
                   title: 'No repositories added',
                   subtitle:
-                      'Add a repository for Aniyomi, Kotatsu, CloudStream, or Sora to browse extensions.',
+                      'Add a repository for an extension engine to browse its sources.',
                   action: AppButton(
                     label: 'Add Repository',
                     icon: Icons.add_link_rounded,
@@ -711,7 +707,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     );
                     final typesLabel = repo.mediaTypes.isEmpty
                         ? ''
-                        : repo.mediaTypes.map((m) => m.label).join(' • ');
+                        : repo.mediaTypes.map((m) => m.sourceCategory.label).toSet().join(' • ');
 
                     return AppCardSurface(
                       padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
@@ -786,3 +782,4 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     );
   }
 }
+

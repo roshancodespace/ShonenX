@@ -69,17 +69,32 @@ final enabledExtensionManagersProvider =
 class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
   static const _key = 'enabledExtensionManagers';
-  static const _defaultEngines = {'aniyomi', 'kotatsu', 'cloudstream', 'sora'};
+  static const _disabledKey = 'disabledExtensionManagers';
+  static const _legacyEngines = {'aniyomi', 'kotatsu', 'cloudstream', 'sora'};
+
+  Set<String> get _registered =>
+      ShonenXExtensionService.instance?.framework.engines.supported
+          .map((engine) => engine.id).toSet() ?? _legacyEngines;
 
   static String _normalizeEngineId(String id) =>
       ExtensionManagerNotifier._normalizeEngineId(id);
 
   @override
   Set<String> build() {
-    final saved = _storage.getStringList(_key);
-    if (saved == null) return _defaultEngines;
-    final normalized = saved.map(_normalizeEngineId).toSet();
-    return normalized.isEmpty ? _defaultEngines : normalized;
+    ref.watch(shonenXExtensionServiceProvider);
+    final storedDisabled = _storage.getStringList(_disabledKey);
+    final legacy = _storage.getStringList(_key);
+    final disabled = storedDisabled != null
+        ? storedDisabled.toSet()
+        : legacy == null
+            ? <String>{}
+            : _legacyEngines.difference(legacy.map(_normalizeEngineId).toSet());
+    return _registered.difference(disabled);
+  }
+
+  void _save(Set<String> enabled) {
+    state = enabled;
+    _storage.setStringList(_disabledKey, _registered.difference(enabled).toList());
   }
 
   void toggleManager(String managerId, bool enabled) {
@@ -90,8 +105,7 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
     } else {
       next.remove(baseId);
     }
-    state = next;
-    _storage.setStringList(_key, next.toList());
+    _save(next);
   }
 
   void disableAll(List<String> managers) {
@@ -99,20 +113,17 @@ class EnabledExtensionManagersNotifier extends Notifier<Set<String>> {
     for (final manager in managers) {
       next.remove(_normalizeEngineId(manager));
     }
-    state = next;
-    _storage.setStringList(_key, next.toList());
+    _save(next);
   }
 
   void enableAll(List<String> managers) {
     final next = Set<String>.from(state)
       ..addAll(managers.map(_normalizeEngineId));
-    state = next;
-    _storage.setStringList(_key, next.toList());
+    _save(next);
   }
 
   void setAll(Set<String> managers) {
-    state = managers.map((m) => m.replaceAll('-desktop', '')).toSet();
-    _storage.setStringList(_key, state.toList());
+    _save(managers.map(_normalizeEngineId).toSet());
   }
 }
 
@@ -196,17 +207,25 @@ Future<List<SourceInfo>> _buildSourcesList(
   try {
     final enabledManagers = ref.watch(enabledExtensionManagersProvider);
     final prefs = ref.watch(sharedPreferencesProvider);
-    final order = prefs.getStringList(orderPrefKey) ?? [];
+    final order = prefs.getStringList(orderPrefKey) ??
+        (frameworkType == fw.MediaType.video
+            ? prefs.getStringList('source_order_ANIME') ?? []
+            : <String>[]);
     final installed = await ref.watch(installedExtensionCatalogProvider.future);
 
     final extensions = installed
         .where((ext) =>
-            ext.mediaType == frameworkType && enabledManagers.contains(ext.engineId),
+            ext.mediaType.sourceCategory == frameworkType && enabledManagers.contains(ext.engineId),
         )
-        .map((ext) => SourceInfo.fromExtension(ext, appType))
+        .map((ext) => SourceInfo.fromExtension(ext,
+            ext.mediaType == fw.MediaType.anime ? MediaType.ANIME : appType))
         .toList();
 
-    final allSources = [...inbuilt, ...extensions];
+    final seen = <(String?, String, SourceType)>{};
+    final allSources = [
+      for (final source in [...inbuilt, ...extensions])
+        if (seen.add((source.engineId, source.id, source.type))) source,
+    ];
     try {
       if (order.isNotEmpty) {
         final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
@@ -235,7 +254,7 @@ List<SourceInfo> _filterEnabled(
   }).toList();
 }
 
-final installedAnimeSourcesProvider =
+final installedVideoSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
@@ -255,23 +274,12 @@ final installedAnimeSourcesProvider =
         return _buildSourcesList(
           ref,
           inbuilt: inbuilt,
-          frameworkType: fw.MediaType.anime,
-          appType: MediaType.ANIME,
-          orderPrefKey: 'source_order_ANIME',
+          frameworkType: fw.MediaType.video,
+          appType: MediaType.MOVIE,
+          orderPrefKey: 'source_order_VIDEO',
         );
       },
-      name: 'installedAnimeSourcesProvider',
-    );
-
-final availableAnimeSourcesProvider =
-    FutureProvider.autoDispose<List<SourceInfo>>(
-      retry: (retryCount, error) => null,
-      (ref) async {
-        final disabled = ref.watch(disabledSourcesProvider);
-        final sources = await ref.watch(installedAnimeSourcesProvider.future);
-        return _filterEnabled(sources, disabled);
-      },
-      name: 'availableAnimeSourcesProvider',
+      name: 'installedVideoSourcesProvider',
     );
 
 final installedMangaSourcesProvider =
@@ -338,71 +346,27 @@ final availableNovelSourcesProvider =
       name: 'availableNovelSourcesProvider',
     );
 
-final installedVideoSourcesProvider =
-    FutureProvider.autoDispose<List<SourceInfo>>(
-      retry: (retryCount, error) => null,
-      (ref) async {
-        return _buildSourcesList(
-          ref,
-          inbuilt: const [],
-          frameworkType: fw.MediaType.video,
-          appType: MediaType.MOVIE,
-          orderPrefKey: 'source_order_VIDEO',
-        );
-      },
-      name: 'installedVideoSourcesProvider',
-    );
-
 final availableVideoSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>(
       retry: (retryCount, error) => null,
       (ref) async {
         final disabled = ref.watch(disabledSourcesProvider);
-        final sources = await ref.watch(installedVideoSourcesProvider.future);
+        final sources = await ref.watch(
+          installedVideoSourcesProvider.future,
+        );
         return _filterEnabled(sources, disabled);
       },
       name: 'availableVideoSourcesProvider',
     );
 
-final installedVideoAndAnimeSourcesProvider =
-    FutureProvider.autoDispose<List<SourceInfo>>(
-      retry: (retryCount, error) => null,
-      (ref) async {
-        final videoFuture = ref.watch(installedVideoSourcesProvider.future);
-        final animeFuture = ref.watch(installedAnimeSourcesProvider.future);
-        final results = await Future.wait([videoFuture, animeFuture]);
-        final videoSources = results[0];
-        final animeSources = results[1];
-        final seen = <(String?, String, SourceType)>{};
-        return [
-          for (final s in [...videoSources, ...animeSources])
-            if (seen.add((s.engineId, s.id, s.type))) s,
-        ];
-      },
-      name: 'installedVideoAndAnimeSourcesProvider',
-    );
-
-final availableVideoAndAnimeSourcesProvider =
-    FutureProvider.autoDispose<List<SourceInfo>>(
-      retry: (retryCount, error) => null,
-      (ref) async {
-        final disabled = ref.watch(disabledSourcesProvider);
-        final sources = await ref.watch(
-          installedVideoAndAnimeSourcesProvider.future,
-        );
-        return _filterEnabled(sources, disabled);
-      },
-      name: 'availableVideoAndAnimeSourcesProvider',
-    );
-
 final allAvailableSourcesProvider =
     FutureProvider.autoDispose<List<SourceInfo>>((ref) async {
       final futures = [
-        ref.watch(availableAnimeSourcesProvider.future),
+        ref.watch(availableVideoSourcesProvider.future),
         ref.watch(availableMangaSourcesProvider.future),
         ref.watch(availableNovelSourcesProvider.future),
-        ref.watch(availableVideoSourcesProvider.future),
       ];
       final results = await Future.wait(futures);
       return [for (final sources in results) ...sources];
     }, name: 'allAvailableSourcesProvider');
+

@@ -216,7 +216,7 @@ class ExtensionTile extends ConsumerWidget {
     final availableList = isInstalled
         ? switch (type) {
             fw.MediaType.anime || fw.MediaType.video =>
-              ref.watch(availableVideoAndAnimeSourcesProvider).value,
+              ref.watch(availableVideoSourcesProvider).value,
             fw.MediaType.manga =>
               ref.watch(availableMangaSourcesProvider).value,
             fw.MediaType.novel =>
@@ -464,7 +464,7 @@ class ExtensionGroupTile extends ConsumerWidget {
     final availableList = isInstalled
         ? switch (type) {
             fw.MediaType.anime || fw.MediaType.video =>
-              ref.watch(availableVideoAndAnimeSourcesProvider).value,
+              ref.watch(availableVideoSourcesProvider).value,
             fw.MediaType.manga =>
               ref.watch(availableMangaSourcesProvider).value,
             fw.MediaType.novel =>
@@ -764,3 +764,4 @@ class _ExtensionVariantRow extends ConsumerWidget {
     );
   }
 }
+

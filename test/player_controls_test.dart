@@ -11,7 +11,7 @@ import 'package:shonenx/shared/widgets/app_slider.dart';
 
 class _Engine extends Fake implements VideoEngine {
   @override
-  final positionNotifier = ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   @override
   final durationNotifier = ValueNotifier(const Duration(seconds: 60));
   @override

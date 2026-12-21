@@ -108,9 +108,8 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
         markdown: Markdown.fromString(description.replaceAll('<br>', '\n')),
         theme: MarkdownThemeData(
           textStyle: TextStyle(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.9),
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.9),
             fontSize: 15,
             height: 1.6,
           ),
@@ -139,16 +138,16 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     final cs = Theme.of(context).colorScheme;
     final radius = GlobalUI.uiRoundness;
 
-    final detailsArgs = DetailsArgs(
-      widget.media.id,
-      widget.media.type,
-      sourceId: widget.media.sourceId,
-      trackerId: widget.media.providerId,
+    final detailsArgs = (
+      origin: widget.media.detailsRef,
+      type: widget.media.type,
     );
 
     final detailsAsync = ref.watch(detailsProvider(detailsArgs));
-    final displayMedia =
-        detailsAsync.value?.merge(widget.media) ?? widget.media;
+    final displayMedia = widget.media.merge(
+      detailsAsync.value,
+      type: widget.media.type,
+    );
 
     final mediaArgs = MediaArgs.fromMedia(displayMedia);
     final preferenceState = ref.watch(mediaPreferenceProvider(mediaArgs)).value;
@@ -156,14 +155,14 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
 
     final episodesState = ref.watch(episodesListProvider(mediaArgs)).value;
     final history =
-        ref.watch(historyForMediaProvider(displayMedia.id)).value ?? [];
+        ref.watch(historyForMediaProvider(displayMedia.storageKey)).value ?? [];
 
     final tracker = ref.watch(primaryTrackerProvider);
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(tracker.type, displayMedia)),
     );
     final trackerLinks =
-        ref.watch(trackerLinkProvider(displayMedia.id)).value ?? {};
+        ref.watch(trackerLinkProvider(displayMedia.storageKey)).value ?? {};
 
     final backdropImage = (displayMedia.banner?.isNotEmpty == true)
         ? displayMedia.banner!
@@ -917,6 +916,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
       headerTrailing: AppFocusHover(
         onTap: () => CharactersSheet.show(
           context,
+          origin: media.detailsRef,
           mediaId: media.id,
           mediaType: media.type,
           mediaTitle: media.title.getPreferedTitle,
@@ -961,7 +961,11 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
       listPadding: EdgeInsets.zero,
       itemBuilder: (context, character) {
         return AppFocusHover(
-          onTap: () => CharactersSheet.showDetails(context, character),
+          onTap: () => CharactersSheet.showDetails(
+            context,
+            character,
+            origin: media.detailsRef,
+          ),
           scaleFactor: 1.05,
           builder: (context, isFocused, isHovered) {
             final active = isFocused || isHovered;

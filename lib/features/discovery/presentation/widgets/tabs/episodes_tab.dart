@@ -83,10 +83,14 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     SourceInfo sourceInfo,
   ) async {
     final entries =
-        ref.read(historyForMediaProvider(widget.media.id)).value ?? [];
+        ref.read(historyForMediaProvider(widget.media.storageKey)).value ?? [];
     final entry = entries
-        .where((e) => e.itemNumber == episode.number &&
-            (widget.media.type != MediaType.NOVEL || e.mediaType == MediaType.NOVEL.id))
+        .where(
+          (e) =>
+              e.itemNumber == episode.number &&
+              (widget.media.type != MediaType.NOVEL ||
+                  e.mediaType == MediaType.NOVEL.id),
+        )
         .firstOrNull;
 
     if (_isReading) {

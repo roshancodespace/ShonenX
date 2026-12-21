@@ -1,5 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
+import 'dart:convert';
+
 import 'package:shonenx/shared/models/content_category.dart';
 
 enum MediaType {
@@ -270,6 +272,67 @@ class MediaExternalIds {
   );
 }
 
+enum MediaOrigin { tracker, extension }
+
+class MediaRef {
+  final MediaOrigin origin;
+  final String provider;
+  final String id;
+  final String? engineId;
+
+  const MediaRef(this.origin, this.provider, this.id, {this.engineId});
+  const MediaRef.tracker(String provider, String id)
+    : this(MediaOrigin.tracker, provider, id);
+  const MediaRef.extension(String provider, String id, {String? engineId})
+    : this(MediaOrigin.extension, provider, id, engineId: engineId);
+
+  String storageKey(MediaType type) => 'media-ref:${type.id}:${encode()}';
+
+  String encode() => jsonEncode([origin.name, provider, id, engineId]);
+
+  static MediaRef? decode(String? value) {
+    if (value == null) return null;
+    try {
+      final parts = jsonDecode(value) as List;
+      return MediaRef(
+        MediaOrigin.values.byName(parts[0] as String),
+        parts[1] as String,
+        parts[2] as String,
+        engineId: parts.length > 3 ? parts[3] as String? : null,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Only recover legacy tracker identities when the native ID is unambiguous.
+  static MediaRef? fromExternalIds(String id, MediaExternalIds ids) {
+    final matches = [
+      for (final provider in [
+        'anilist',
+        'myanimelist',
+        'kitsu',
+        'simkl',
+        'trakt',
+        'mangabaka',
+      ])
+        if (id.isNotEmpty && ids.get(provider) == id) provider,
+    ];
+    return matches.length == 1 ? MediaRef.tracker(matches.single, id) : null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaRef &&
+      other.origin == origin &&
+      other.provider == provider &&
+      other.id == id &&
+      other.engineId == engineId;
+
+  @override
+  int get hashCode => Object.hash(origin, provider, id, engineId);
+}
+
 class UnifiedMedia {
   final String id;
   final MediaType type;
@@ -279,6 +342,7 @@ class UnifiedMedia {
   final String? sourceId;
   final String? sourceName;
   final String? providerId;
+  final MediaRef? origin;
   final MediaExternalIds externalIds;
   final String? _idMal;
   String? get idMal => externalIds.mal ?? _idMal;
@@ -323,6 +387,7 @@ class UnifiedMedia {
     this.url,
     this.title = const MediaTitle(),
     this.providerId,
+    this.origin,
     String? idMal,
     MediaExternalIds? externalIds,
     this.format,
@@ -360,13 +425,24 @@ class UnifiedMedia {
 
   @override
   bool operator ==(Object other) {
-    return identical(this, other) || other is UnifiedMedia && other.id == id;
+    return identical(this, other) ||
+        other is UnifiedMedia &&
+            other.id == id &&
+            other.type == type &&
+            other.origin == origin;
   }
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => Object.hash(id, type, origin);
 
-  bool get isFromExtensionSource => sourceId != null;
+  bool get isFromExtensionSource => origin != null
+      ? origin!.origin == MediaOrigin.extension
+      : sourceId != null;
+
+  MediaRef? get detailsRef =>
+      origin ?? MediaRef.fromExternalIds(id, externalIds);
+
+  String get storageKey => detailsRef?.storageKey(type) ?? id;
 }
 
 class MediaTitle {
@@ -419,6 +495,7 @@ extension UnifiedMediaX on UnifiedMedia {
       sourceId: other.sourceId ?? sourceId,
       sourceName: other.sourceName ?? sourceName,
       providerId: other.providerId ?? providerId,
+      origin: origin ?? other.origin,
       externalIds: externalIds.merge(other.externalIds),
       idMal: other.idMal ?? idMal,
       url: other.url ?? url,

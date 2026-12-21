@@ -4,7 +4,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/features/discovery/domain/media_args.dart';
-import 'package:shonenx/features/discovery/domain/source_media_type_preferences.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
@@ -14,7 +13,6 @@ import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
@@ -38,7 +36,8 @@ class ContinueHistoryResolver {
         localPath.isNotEmpty &&
         (await File(localPath).exists() ||
             await Directory(localPath).exists())) {
-      final itemTitle = entry.itemTitle ?? p.basenameWithoutExtension(localPath);
+      final itemTitle =
+          entry.itemTitle ?? p.basenameWithoutExtension(localPath);
       final ep = UnifiedEpisode(
         id: localPath,
         number: entry.itemNumber,
@@ -46,18 +45,7 @@ class ContinueHistoryResolver {
         scanlator: entry.scanlator,
         title: itemTitle,
       );
-      final media = UnifiedMedia(
-        id: entry.mediaId,
-        idMal: entry.mediaIdMal,
-        externalIds: entry.externalIds,
-        cover: entry.cover,
-        banner: entry.banner,
-        sourceId: entry.sourceId,
-        sourceName: entry.sourceName,
-        providerId: entry.providerId,
-        type: mediaType,
-        title: MediaTitle(english: entry.mediaTitle),
-      );
+      final media = entry.toUnifiedMedia();
       if (mediaType.usesAnimeSources) {
         return PlayerModeOffline(
           filePath: localPath,
@@ -177,29 +165,8 @@ class ContinueHistoryResolver {
         throw Exception('Episode not found in the selected source.');
       }
 
-      final sourceType =
-          entry.sourceId == sourceInfo.id &&
-              entry.providerId == providerId &&
-              entry.mediaId.startsWith('$providerId|')
-          ? readSourceMediaType(
-              ref.read(sharedPreferencesProvider),
-              sourceInfo.id,
-              providerId,
-            )
-          : null;
       return PlayerModeOnline(
-        media: UnifiedMedia(
-          id: entry.mediaId,
-          idMal: entry.mediaIdMal,
-          providerId: providerId,
-          sourceId: sourceType != null ? sourceInfo.id : null,
-          sourceName: sourceType != null ? sourceInfo.name : null,
-          externalIds: entry.externalIds,
-          cover: entry.cover,
-          banner: entry.banner,
-          type: sourceType ?? mediaType,
-          title: MediaTitle(english: entry.mediaTitle),
-        ),
+        media: entry.toUnifiedMedia(playbackId: providerId),
         episode: targetEpisode,
         sourceInfo: sourceInfo,
         startPosition: startPosition,
@@ -210,18 +177,7 @@ class ContinueHistoryResolver {
       }
 
       return ReaderModeOnline(
-        media: UnifiedMedia(
-          id: entry.mediaId,
-          idMal: entry.mediaIdMal,
-          externalIds: entry.externalIds,
-          cover: entry.cover,
-          banner: entry.banner,
-          sourceId: sourceInfo.id,
-          sourceName: sourceInfo.name,
-          providerId: providerId,
-          type: mediaType,
-          title: MediaTitle(english: entry.mediaTitle),
-        ),
+        media: entry.toUnifiedMedia(playbackId: providerId),
         episode: targetEpisode,
         sourceInfo: sourceInfo,
         startPosition: entry.progress > 0 && entry.progress <= entry.total

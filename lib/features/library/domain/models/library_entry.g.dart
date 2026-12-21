@@ -35,27 +35,32 @@ const LibraryEntrySchema = CollectionSchema(
       type: IsarType.string,
     ),
     r'format': PropertySchema(id: 5, name: r'format', type: IsarType.string),
-    r'providerId': PropertySchema(
+    r'originJson': PropertySchema(
       id: 6,
+      name: r'originJson',
+      type: IsarType.string,
+    ),
+    r'providerId': PropertySchema(
+      id: 7,
       name: r'providerId',
       type: IsarType.string,
     ),
-    r'score': PropertySchema(id: 7, name: r'score', type: IsarType.double),
+    r'score': PropertySchema(id: 8, name: r'score', type: IsarType.double),
     r'sourceId': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'sourceId',
       type: IsarType.string,
     ),
     r'sourceType': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'sourceType',
       type: IsarType.string,
     ),
-    r'status': PropertySchema(id: 10, name: r'status', type: IsarType.string),
-    r'title': PropertySchema(id: 11, name: r'title', type: IsarType.string),
-    r'type': PropertySchema(id: 12, name: r'type', type: IsarType.string),
+    r'status': PropertySchema(id: 11, name: r'status', type: IsarType.string),
+    r'title': PropertySchema(id: 12, name: r'title', type: IsarType.string),
+    r'type': PropertySchema(id: 13, name: r'type', type: IsarType.string),
     r'updatedAt': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'updatedAt',
       type: IsarType.dateTime,
     ),
@@ -114,6 +119,12 @@ int _libraryEntryEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
+  {
+    final value = object.originJson;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   bytesCount += 3 + object.cover.length * 3;
   {
     final value = object.externalIdsJson;
@@ -168,14 +179,15 @@ void _libraryEntrySerialize(
   writer.writeLong(offsets[3], object.episodesWatched);
   writer.writeString(offsets[4], object.externalIdsJson);
   writer.writeString(offsets[5], object.format);
-  writer.writeString(offsets[6], object.providerId);
-  writer.writeDouble(offsets[7], object.score);
-  writer.writeString(offsets[8], object.sourceId);
-  writer.writeString(offsets[9], object.sourceType);
-  writer.writeString(offsets[10], object.status);
-  writer.writeString(offsets[11], object.title);
-  writer.writeString(offsets[12], object.type);
-  writer.writeDateTime(offsets[13], object.updatedAt);
+  writer.writeString(offsets[6], object.originJson);
+  writer.writeString(offsets[7], object.providerId);
+  writer.writeDouble(offsets[8], object.score);
+  writer.writeString(offsets[9], object.sourceId);
+  writer.writeString(offsets[10], object.sourceType);
+  writer.writeString(offsets[11], object.status);
+  writer.writeString(offsets[12], object.title);
+  writer.writeString(offsets[13], object.type);
+  writer.writeDateTime(offsets[14], object.updatedAt);
 }
 
 LibraryEntry _libraryEntryDeserialize(
@@ -192,14 +204,15 @@ LibraryEntry _libraryEntryDeserialize(
   object.externalIdsJson = reader.readStringOrNull(offsets[4]);
   object.format = reader.readStringOrNull(offsets[5]);
   object.id = id;
-  object.providerId = reader.readString(offsets[6]);
-  object.score = reader.readDoubleOrNull(offsets[7]);
-  object.sourceId = reader.readStringOrNull(offsets[8]);
-  object.sourceType = reader.readStringOrNull(offsets[9]);
-  object.status = reader.readStringOrNull(offsets[10]);
-  object.title = reader.readString(offsets[11]);
-  object.type = reader.readStringOrNull(offsets[12]);
-  object.updatedAt = reader.readDateTime(offsets[13]);
+  object.originJson = reader.readStringOrNull(offsets[6]);
+  object.providerId = reader.readString(offsets[7]);
+  object.score = reader.readDoubleOrNull(offsets[8]);
+  object.sourceId = reader.readStringOrNull(offsets[9]);
+  object.sourceType = reader.readStringOrNull(offsets[10]);
+  object.status = reader.readStringOrNull(offsets[11]);
+  object.title = reader.readString(offsets[12]);
+  object.type = reader.readStringOrNull(offsets[13]);
+  object.updatedAt = reader.readDateTime(offsets[14]);
   return object;
 }
 
@@ -223,20 +236,22 @@ P _libraryEntryDeserializeProp<P>(
     case 5:
       return (reader.readStringOrNull(offset)) as P;
     case 6:
-      return (reader.readString(offset)) as P;
-    case 7:
-      return (reader.readDoubleOrNull(offset)) as P;
-    case 8:
       return (reader.readStringOrNull(offset)) as P;
+    case 7:
+      return (reader.readString(offset)) as P;
+    case 8:
+      return (reader.readDoubleOrNull(offset)) as P;
     case 9:
       return (reader.readStringOrNull(offset)) as P;
     case 10:
       return (reader.readStringOrNull(offset)) as P;
     case 11:
-      return (reader.readString(offset)) as P;
-    case 12:
       return (reader.readStringOrNull(offset)) as P;
+    case 12:
+      return (reader.readString(offset)) as P;
     case 13:
+      return (reader.readStringOrNull(offset)) as P;
+    case 14:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');

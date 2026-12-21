@@ -606,6 +606,7 @@ mixin KitsuMetadata on BaseTracker implements RemoteTracker {
 
       return UnifiedMedia(
         id: kitsuId,
+ origin: MediaRef.tracker('kitsu', kitsuId),
         providerId: kitsuId,
         idMal: idMal,
         url: kitsuId.isNotEmpty

@@ -25,6 +25,7 @@ UnifiedMedia mangaBakaMedia(Map data) {
   final cover = data['cover']?['url_template'] as String?;
   return UnifiedMedia(
     id: id,
+ origin: MediaRef.tracker('mangabaka', id),
     providerId: id,
     type: MediaType.MANGA,
     title: MediaTitle(

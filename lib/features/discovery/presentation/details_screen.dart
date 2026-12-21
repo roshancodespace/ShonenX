@@ -154,29 +154,32 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
-    final detailsArgs = DetailsArgs(
-      widget.media.id,
-      widget.mediaType,
-      sourceId: widget.media.sourceId,
-      trackerId: widget.media.providerId,
+    final detailsArgs = (
+      origin: widget.media.detailsRef,
+      type: widget.mediaType,
     );
 
     final detailsState = ref.watch(detailsProvider(detailsArgs));
 
     ref.listen(detailsProvider(detailsArgs), (prev, next) {
       if (next.value != null) {
-        final mergedMedia = next.value!.merge(widget.media);
+        final mergedMedia = widget.media.merge(
+          next.value,
+          type: widget.mediaType,
+        );
         _rpcNotifier.updateMediaPresence(mergedMedia);
       }
     });
 
     final uiRoundness = GlobalUI.uiRoundness;
 
-    final displayMedia =
-        detailsState.value?.merge(widget.media) ?? widget.media;
+    final displayMedia = widget.media.merge(
+      detailsState.value,
+      type: widget.mediaType,
+    );
 
     final historyList = ref
-        .watch(historyForMediaProvider(displayMedia.id))
+        .watch(historyForMediaProvider(displayMedia.storageKey))
         .asData
         ?.value;
     final HistoryEntry? continueEntry = historyList?.firstOrNull;
@@ -310,9 +313,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                         alpha: 0.48,
                       ),
                       foregroundColor: colorScheme.onSurface,
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).backButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .backButtonTooltip,
                       onPressed: () => context.pop(),
                     ),
                   ),
@@ -811,7 +813,7 @@ class _TrackerAppBarButton extends ConsumerWidget {
 
     if (activeTrackers.isEmpty) return const SizedBox.shrink();
 
-    final trackerLinksAsync = ref.watch(trackerLinkProvider(media.id));
+    final trackerLinksAsync = ref.watch(trackerLinkProvider(media.storageKey));
     final tracker = ref.watch(primaryTrackerProvider);
 
     final trackingState = ref.watch(

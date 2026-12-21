@@ -10,7 +10,9 @@ import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+
 import 'continue_card_layout.dart';
+
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 
 class ContinueReadingItem extends ConsumerStatefulWidget {
@@ -63,14 +65,8 @@ class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
       mediaTitle: widget.entry.mediaTitle,
       onViewDetails: () {
         context.pushDetails(
-          mediaType: MediaType.MANGA,
-          media: UnifiedMedia(
-            id: widget.entry.mediaId,
-            title: MediaTitle(english: widget.entry.mediaTitle),
-            type: MediaType.MANGA,
-            cover: widget.entry.cover,
-            banner: widget.entry.banner,
-          ),
+          mediaType: widget.entry.toUnifiedMedia().type,
+          media: widget.entry.toUnifiedMedia(),
         );
       },
       onRemoveHistory: () =>

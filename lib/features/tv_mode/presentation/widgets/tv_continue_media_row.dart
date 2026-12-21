@@ -98,13 +98,7 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
           onLongPress: () {
             context.pushDetails(
               mediaType: widget.type,
-              media: UnifiedMedia(
-                id: entry.mediaId,
-                title: MediaTitle(english: entry.mediaTitle),
-                type: widget.type,
-                cover: entry.cover,
-                banner: entry.banner,
-              ),
+              media: entry.toUnifiedMedia(),
             );
           },
         );
@@ -112,4 +106,3 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
     );
   }
 }
-

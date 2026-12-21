@@ -58,11 +58,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  List<MediaType> get _availableTypes {
-    const base = [MediaType.ANIME, MediaType.MANGA];
-    if (base.contains(widget.initialType)) return base;
-    return [widget.initialType, ...base];
-  }
+  List<MediaType> get _availableTypes => MediaType.values;
 
   @override
   void initState() {
@@ -184,8 +180,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     final isWatching = _activeType.contentCategory == ContentCategory.watching;
     final id = entry.mediaId;
     final title = entry.mediaTitle;
-    final imageUrl =
-        entry.cover ?? (isWatching ? entry.thumbnailUrl : null) ?? '';
 
     AppSheet.show(
       context: context,
@@ -228,13 +222,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
               Navigator.pop(context);
               context.pushDetails(
                 mediaType: _activeType,
-                media: UnifiedMedia(
-                  id: id,
-                  title: MediaTitle(english: title),
-                  type: _activeType,
-                  cover: imageUrl,
-                  banner: entry.banner,
-                ),
+                media: entry.toUnifiedMedia(),
               );
             },
             child: ListTile(
@@ -871,15 +859,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                           ),
                           onOpenDetails: () => context.pushDetails(
                             mediaType: _activeType,
-                            media: UnifiedMedia(
-                              id: spotlightEntry.mediaId,
-                              title: MediaTitle(
-                                english: spotlightEntry.mediaTitle,
-                              ),
-                              type: _activeType,
-                              cover: spotlightEntry.cover,
-                              banner: spotlightEntry.banner,
-                            ),
+                            media: spotlightEntry.toUnifiedMedia(),
                           ),
                           onMore: () => _showMediaOptionsBottomSheet(
                             context,

@@ -413,7 +413,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     final trackedProgress = trackingState.value?.progress.toDouble() ?? 0;
 
     final historyEntries =
-        ref.watch(historyForMediaProvider(media.id)).value ?? [];
+        ref.watch(historyForMediaProvider(media.storageKey)).value ?? [];
 
     final syncThreshold = ref.watch(trackingPrefsProvider).syncThreshold;
 
@@ -527,8 +527,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             title: !media.type.usesAnimeSources
                 ? 'No chapters found'
                 : 'No episodes found',
-            subtitle:
-                'The provider may still be indexing, or the match might need to be retried.',
+            subtitle: 'The provider may still be indexing, or the match might need to be retried.',
             actions: _buildRecoveryActions(
               context,
               matchArgs,
@@ -746,7 +745,9 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           height: 34,
                           outlined: false,
                           items: [
-                            if (!widget.isTv && media.type != MediaType.NOVEL && finalEpisodes.isNotEmpty)
+                            if (!widget.isTv &&
+                                media.type != MediaType.NOVEL &&
+                                finalEpisodes.isNotEmpty)
                               AppActionItem(
                                 icon: Icons.download_for_offline_outlined,
                                 tooltip: 'Batch Download',

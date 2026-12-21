@@ -239,6 +239,7 @@ UnifiedMedia? _media(dynamic value) {
   final id = value['id'].toString();
   return UnifiedMedia(
     id: id,
+ origin: MediaRef.tracker('anilist', id),
     providerId: id,
     externalIds: MediaExternalIds(anilist: id, mal: value['idMal']?.toString()),
     type: value['type'] == 'MANGA' ? MediaType.MANGA : MediaType.ANIME,

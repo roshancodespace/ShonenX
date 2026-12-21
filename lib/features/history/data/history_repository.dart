@@ -12,7 +12,12 @@ class HistoryRepository {
     String? fallbackThumbnail,
   }) async {
     // Only save progress if significant (e.g. for anime > 5s, for manga it's fine)
-    if (entry.mediaType == MediaType.ANIME.id && entry.progress < 5000) return;
+    final isVideo = [
+      MediaType.ANIME.id,
+      MediaType.TV.id,
+      MediaType.MOVIE.id,
+    ].contains(entry.mediaType);
+    if (isVideo && entry.progress < 5000) return;
 
     await _isar.writeTxn(() async {
       if (entry.thumbnailUrl?.trim().isNotEmpty != true) {

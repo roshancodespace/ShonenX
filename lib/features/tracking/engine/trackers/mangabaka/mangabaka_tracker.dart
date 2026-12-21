@@ -292,6 +292,8 @@ class MangaBakaTracker extends BaseTracker
       ..score = tracked.score
       ..episodes = media.chapters
       ..episodesWatched = tracked.progress.toInt()
+      ..sourceType = 'tracker'
+      ..sourceId = 'mangabaka'
       ..externalIds = media.externalIds
       ..description = media.description
       ..genres = media.genres

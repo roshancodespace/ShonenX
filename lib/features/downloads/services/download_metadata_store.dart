@@ -38,6 +38,7 @@ class FolderMetadata {
     this.cover,
     this.banner,
     this.ids = const {},
+    this.origin,
     this.episodesByFileName = const {},
   });
 
@@ -45,6 +46,7 @@ class FolderMetadata {
   final String? cover;
   final String? banner;
   final Map<String, String> ids;
+  final MediaRef? origin;
   final Map<String, EpisodeMetadata> episodesByFileName;
 }
 
@@ -102,6 +104,7 @@ class DownloadMetadataStore {
         cover: (cover != null && cover.isNotEmpty) ? cover : null,
         banner: (banner != null && banner.isNotEmpty) ? banner : null,
         ids: ids,
+        origin: MediaRef.decode(decoded['origin']?.toString()),
         episodesByFileName: episodesByFileName,
       );
     } on FileSystemException {
@@ -159,6 +162,7 @@ class DownloadMetadataStore {
 
     data['title'] = media.title.getPreferedTitle;
     data['ids'] = existingIds;
+    if (media.detailsRef != null) data['origin'] = media.detailsRef!.encode();
     if (media.cover != null) data['cover'] = media.cover;
     if (media.banner != null) data['banner'] = media.banner;
     if (episode.season != null) data['season'] = episode.season;
@@ -205,6 +209,7 @@ class DownloadMetadataStore {
 
     data['title'] = media.title.getPreferedTitle;
     data['ids'] = existingIds;
+    if (media.detailsRef != null) data['origin'] = media.detailsRef!.encode();
     if (media.cover != null) data['cover'] = media.cover;
     if (media.banner != null) data['banner'] = media.banner;
 
@@ -231,7 +236,8 @@ class DownloadMetadataStore {
         ? MediaType.ANIME
         : MediaType.MANGA;
     final standardTypes = {media.type, legacyType};
-    final hasSourceIdentity = media.sourceId != null && media.providerId != null;
+    final hasSourceIdentity =
+        media.sourceId != null && media.providerId != null;
     final types = {
       ...standardTypes,
       if (hasSourceIdentity)

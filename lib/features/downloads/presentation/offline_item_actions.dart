@@ -37,20 +37,21 @@ Future<void> openOfflineFile(
   final normalizedPath = p.normalize(p.absolute(item.entity.path));
   final matchedTask = taskByPath[normalizedPath];
 
-  if (item.mediaType == OfflineMediaType.manga) {
-    FolderMetadata? metadata;
-    try {
-      metadata = await DownloadMetadataStore.readFolderMetadata(
-        Directory(p.dirname(item.entity.path)),
-      );
-    } catch (_) {}
-    if (!context.mounted || canOpen?.call() == false) return;
+  FolderMetadata? metadata;
+  try {
+    metadata = await DownloadMetadataStore.readFolderMetadata(
+      Directory(p.dirname(item.entity.path)),
+    );
+  } catch (_) {}
+  if (!context.mounted || canOpen?.call() == false) return;
 
+  if (item.mediaType == OfflineMediaType.manga) {
     final metaTitle = metadata?.title;
     final metaCover = metadata?.cover;
     final metaBanner = metadata?.banner;
     final metaIds = metadata?.ids;
-    final metaMediaId = metaIds?['id'] ??
+    final metaMediaId =
+        metaIds?['id'] ??
         (metaIds != null && metaIds.isNotEmpty ? metaIds.values.first : null);
 
     final title = matchedTask?.mediaTitle.isNotEmpty == true
@@ -68,17 +69,22 @@ Future<void> openOfflineFile(
     final sourceId = matchedTask?.sourceId.isNotEmpty == true
         ? matchedTask!.sourceId
         : null;
-    final resolvedMediaId = matchedTask?.mediaId.isNotEmpty == true
-        ? matchedTask!.mediaId
-        : (metaMediaId?.isNotEmpty == true ? metaMediaId! : null);
+    final resolvedMediaId =
+        metadata?.origin?.id ??
+        (matchedTask?.mediaId.isNotEmpty == true
+            ? matchedTask!.mediaId
+            : (metaMediaId?.isNotEmpty == true ? metaMediaId! : null));
     final media = resolvedMediaId != null
         ? UnifiedMedia(
             id: resolvedMediaId,
+            origin: metadata?.origin,
             type: item.folderType ?? item.mediaType.defaultType,
             title: MediaTitle(english: title),
             cover: metaCover,
             banner: metaBanner,
-            sourceId: sourceId,
+            sourceId: metadata?.origin?.origin == MediaOrigin.extension
+                ? metadata!.origin!.provider
+                : null,
           )
         : null;
     final episode = media != null
@@ -132,11 +138,17 @@ Future<void> openOfflineFile(
   final title =
       matchedTask?.mediaTitle ?? folderTitle ?? item.parentTitle ?? item.name;
   final media = UnifiedMedia(
-    id: matchedTask?.mediaId ?? 'local_${title.hashCode}',
+    id:
+        metadata?.origin?.id ??
+        matchedTask?.mediaId ??
+        'local_${title.hashCode}',
+    origin: metadata?.origin,
+    cover: metadata?.cover,
+    banner: metadata?.banner,
     type: item.folderType ?? item.mediaType.defaultType,
     title: MediaTitle(english: title),
-    sourceId: matchedTask?.sourceId.isNotEmpty == true
-        ? matchedTask!.sourceId
+    sourceId: metadata?.origin?.origin == MediaOrigin.extension
+        ? metadata!.origin!.provider
         : null,
   );
 
@@ -155,9 +167,8 @@ Future<void> openOfflineFile(
 Future<void> openOfflineExternal(BuildContext context, File file) async {
   final result = await OpenFile.open(file.path);
   if (result.type != ResultType.done && context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(result.message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(result.message)));
   }
 }
 

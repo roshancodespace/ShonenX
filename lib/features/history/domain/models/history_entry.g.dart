@@ -56,36 +56,41 @@ const HistoryEntrySchema = CollectionSchema(
       name: r'mediaType',
       type: IsarType.string,
     ),
-    r'progress': PropertySchema(id: 11, name: r'progress', type: IsarType.long),
+    r'originJson': PropertySchema(
+      id: 11,
+      name: r'originJson',
+      type: IsarType.string,
+    ),
+    r'progress': PropertySchema(id: 12, name: r'progress', type: IsarType.long),
     r'providerId': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'providerId',
       type: IsarType.string,
     ),
     r'scanlator': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'scanlator',
       type: IsarType.string,
     ),
-    r'season': PropertySchema(id: 14, name: r'season', type: IsarType.long),
+    r'season': PropertySchema(id: 15, name: r'season', type: IsarType.long),
     r'sourceId': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'sourceId',
       type: IsarType.string,
     ),
     r'sourceName': PropertySchema(
-      id: 16,
+      id: 17,
       name: r'sourceName',
       type: IsarType.string,
     ),
     r'thumbnailUrl': PropertySchema(
-      id: 17,
+      id: 18,
       name: r'thumbnailUrl',
       type: IsarType.string,
     ),
-    r'total': PropertySchema(id: 18, name: r'total', type: IsarType.long),
+    r'total': PropertySchema(id: 19, name: r'total', type: IsarType.long),
     r'totalItems': PropertySchema(
-      id: 19,
+      id: 20,
       name: r'totalItems',
       type: IsarType.long,
     ),
@@ -157,6 +162,12 @@ int _historyEntryEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
+  {
+    final value = object.originJson;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   {
     final value = object.banner;
     if (value != null) {
@@ -246,15 +257,16 @@ void _historyEntrySerialize(
   writer.writeString(offsets[8], object.mediaIdMal);
   writer.writeString(offsets[9], object.mediaTitle);
   writer.writeString(offsets[10], object.mediaType);
-  writer.writeLong(offsets[11], object.progress);
-  writer.writeString(offsets[12], object.providerId);
-  writer.writeString(offsets[13], object.scanlator);
-  writer.writeLong(offsets[14], object.season);
-  writer.writeString(offsets[15], object.sourceId);
-  writer.writeString(offsets[16], object.sourceName);
-  writer.writeString(offsets[17], object.thumbnailUrl);
-  writer.writeLong(offsets[18], object.total);
-  writer.writeLong(offsets[19], object.totalItems);
+  writer.writeString(offsets[11], object.originJson);
+  writer.writeLong(offsets[12], object.progress);
+  writer.writeString(offsets[13], object.providerId);
+  writer.writeString(offsets[14], object.scanlator);
+  writer.writeLong(offsets[15], object.season);
+  writer.writeString(offsets[16], object.sourceId);
+  writer.writeString(offsets[17], object.sourceName);
+  writer.writeString(offsets[18], object.thumbnailUrl);
+  writer.writeLong(offsets[19], object.total);
+  writer.writeLong(offsets[20], object.totalItems);
 }
 
 HistoryEntry _historyEntryDeserialize(
@@ -276,15 +288,16 @@ HistoryEntry _historyEntryDeserialize(
   object.mediaIdMal = reader.readStringOrNull(offsets[8]);
   object.mediaTitle = reader.readString(offsets[9]);
   object.mediaType = reader.readString(offsets[10]);
-  object.progress = reader.readLong(offsets[11]);
-  object.providerId = reader.readStringOrNull(offsets[12]);
-  object.scanlator = reader.readStringOrNull(offsets[13]);
-  object.season = reader.readLongOrNull(offsets[14]);
-  object.sourceId = reader.readStringOrNull(offsets[15]);
-  object.sourceName = reader.readStringOrNull(offsets[16]);
-  object.thumbnailUrl = reader.readStringOrNull(offsets[17]);
-  object.total = reader.readLong(offsets[18]);
-  object.totalItems = reader.readLongOrNull(offsets[19]);
+  object.originJson = reader.readStringOrNull(offsets[11]);
+  object.progress = reader.readLong(offsets[12]);
+  object.providerId = reader.readStringOrNull(offsets[13]);
+  object.scanlator = reader.readStringOrNull(offsets[14]);
+  object.season = reader.readLongOrNull(offsets[15]);
+  object.sourceId = reader.readStringOrNull(offsets[16]);
+  object.sourceName = reader.readStringOrNull(offsets[17]);
+  object.thumbnailUrl = reader.readStringOrNull(offsets[18]);
+  object.total = reader.readLong(offsets[19]);
+  object.totalItems = reader.readLongOrNull(offsets[20]);
   return object;
 }
 
@@ -318,22 +331,24 @@ P _historyEntryDeserializeProp<P>(
     case 10:
       return (reader.readString(offset)) as P;
     case 11:
-      return (reader.readLong(offset)) as P;
-    case 12:
       return (reader.readStringOrNull(offset)) as P;
+    case 12:
+      return (reader.readLong(offset)) as P;
     case 13:
       return (reader.readStringOrNull(offset)) as P;
     case 14:
-      return (reader.readLongOrNull(offset)) as P;
-    case 15:
       return (reader.readStringOrNull(offset)) as P;
+    case 15:
+      return (reader.readLongOrNull(offset)) as P;
     case 16:
       return (reader.readStringOrNull(offset)) as P;
     case 17:
       return (reader.readStringOrNull(offset)) as P;
     case 18:
-      return (reader.readLong(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 19:
+      return (reader.readLong(offset)) as P;
+    case 20:
       return (reader.readLongOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');

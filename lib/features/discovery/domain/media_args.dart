@@ -10,6 +10,7 @@ class MediaArgs {
   final String? mediaTitleRomaji;
   final String? mediaTitleNative;
   final MediaExternalIds? externalIds;
+  final MediaRef? origin;
 
   const MediaArgs({
     required this.mediaTitle,
@@ -21,6 +22,7 @@ class MediaArgs {
     this.mediaTitleRomaji,
     this.mediaTitleNative,
     this.externalIds,
+    this.origin,
   });
 
   MediaArgs copyWith({
@@ -44,23 +46,31 @@ class MediaArgs {
       mediaTitleRomaji: mediaTitleRomaji ?? this.mediaTitleRomaji,
       mediaTitleNative: mediaTitleNative ?? this.mediaTitleNative,
       externalIds: externalIds ?? this.externalIds,
+      origin: origin,
     );
   }
 
   /// Recommended factory when a [UnifiedMedia] is available.
   factory MediaArgs.fromMedia(UnifiedMedia media) {
+    final origin = media.detailsRef;
+    final isExtension = origin?.origin == MediaOrigin.extension;
     return MediaArgs(
       mediaTitle: media.title.getPreferedTitle,
       type: media.type,
-      sourceId: media.sourceId,
-      providerId: media.sourceId != null
-          ? (media.providerId ?? media.id)
-          : null,
+      sourceId: isExtension
+          ? origin!.provider
+          : (origin == null ? media.sourceId : null),
+      providerId: isExtension
+          ? origin!.id.split('|').first
+          : (origin == null && media.sourceId != null
+                ? (media.providerId ?? media.id)
+                : null),
       mediaId: media.id,
       mediaIdMal: media.idMal,
       mediaTitleRomaji: media.title.romaji,
       mediaTitleNative: media.title.native,
       externalIds: media.externalIds,
+      origin: media.detailsRef,
     );
   }
 
@@ -82,6 +92,7 @@ class MediaArgs {
   UnifiedMedia toMedia() {
     return UnifiedMedia(
       id: mediaId ?? '',
+      origin: origin,
       idMal: mediaIdMal,
       providerId: providerId,
       sourceId: sourceId,
@@ -102,10 +113,13 @@ class MediaArgs {
           mediaTitle == other.mediaTitle &&
           type == other.type &&
           sourceId == other.sourceId &&
-          providerId == other.providerId;
+          providerId == other.providerId &&
+          mediaId == other.mediaId &&
+          origin == other.origin;
 
   @override
-  int get hashCode => Object.hash(mediaTitle, type, sourceId, providerId);
+  int get hashCode =>
+      Object.hash(mediaTitle, type, sourceId, providerId, mediaId, origin);
 }
 
 @Deprecated('Use MediaArgs instead')

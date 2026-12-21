@@ -95,6 +95,7 @@ class SimklProfileAdapter extends ProfileAdapter {
       ].join(' · '),
       media: UnifiedMedia(
         id: id,
+ origin: MediaRef.tracker('simkl', id),
         providerId: id,
         type: type,
         title: MediaTitle(english: title),

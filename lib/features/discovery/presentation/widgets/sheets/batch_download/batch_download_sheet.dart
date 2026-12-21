@@ -130,7 +130,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
   void _initWatchedInfo() {
     final watchHistoryEntries =
-        ref.read(historyForMediaProvider(widget.media.id)).value ?? [];
+        ref.read(historyForMediaProvider(widget.media.storageKey)).value ?? [];
     final syncThreshold = ref.read(trackingPrefsProvider).syncThreshold;
     final historyWatched = watchHistoryEntries
         .where((e) => e.total > 0 && e.progress >= e.total * syncThreshold)
@@ -426,10 +426,8 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             context,
             permission: permission,
             title: 'Storage Permission',
-            description:
-                'To download episodes, ShonenX needs access to your device storage.',
-            rationale:
-                'Used only to save downloaded video files to your chosen folder.',
+            description: 'To download episodes, ShonenX needs access to your device storage.',
+            rationale: 'Used only to save downloaded video files to your chosen folder.',
           );
           if (!granted) return;
         }
@@ -442,10 +440,8 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             context,
             permission: Permission.ignoreBatteryOptimizations,
             title: 'Background Download Permission',
-            description:
-                'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.',
-            rationale:
-                'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
+            description: 'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.',
+            rationale: 'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
           );
         }
       }
@@ -789,9 +785,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
   bool _matchesSubtitle(SubtitleTrack sub, Set<String> selected) {
     if (selected.isEmpty) return false;
-    final subDisplay = SubtitleExtractor.formatDisplayTitle(
-      sub,
-    ).toLowerCase().trim();
+    final subDisplay = SubtitleExtractor.formatDisplayTitle(sub)
+        .toLowerCase()
+        .trim();
 
     for (final sel in selected) {
       if (sel.toLowerCase().trim() == subDisplay) return true;
@@ -828,9 +824,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       // Find candidates that match this target's language or exact display title
       final langMatches = candidates.where((c) {
         if (usedUrls.contains(c.url) || c.url.isEmpty) return false;
-        final cDisplay = SubtitleExtractor.formatDisplayTitle(
-          c,
-        ).toLowerCase().trim();
+        final cDisplay = SubtitleExtractor.formatDisplayTitle(c)
+            .toLowerCase()
+            .trim();
         if (cDisplay == sel.toLowerCase().trim()) return true;
         return SubtitleExtractor.matchesLanguage(c.language, targetLang);
       }).toList();
@@ -843,9 +839,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
       for (final candidate in langMatches) {
         int score = 10; // base score for language match
-        final cDisplay = SubtitleExtractor.formatDisplayTitle(
-          candidate,
-        ).toLowerCase().trim();
+        final cDisplay = SubtitleExtractor.formatDisplayTitle(candidate)
+            .toLowerCase()
+            .trim();
         if (cDisplay == sel.toLowerCase().trim()) {
           score += 100; // exact display title match
         }

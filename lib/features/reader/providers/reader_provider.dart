@@ -40,8 +40,8 @@ class ReaderState {
 
   ChapterSegment? get activeChapter =>
       activeChapterIndex >= 0 && activeChapterIndex < chapters.length
-          ? chapters[activeChapterIndex]
-          : null;
+      ? chapters[activeChapterIndex]
+      : null;
 
   UnifiedEpisode? get activeEpisode =>
       activeChapter?.episode ??
@@ -387,10 +387,11 @@ class ReaderNotifier extends Notifier<ReaderState> {
     final savedPageNumber = pageIndex + 1;
 
     final entry = HistoryEntry()
-      ..mediaType = MediaType.MANGA.id
+      ..mediaType = media.type.id
       ..itemNumber = ep.number
-      ..mediaId = media.id
+      ..mediaId = media.storageKey
       ..mediaIdMal = media.idMal
+      ..originJson = media.detailsRef?.encode()
       ..externalIds = media.externalIds
       ..mediaTitle = media.title.getPreferedTitle
       ..cover = media.cover

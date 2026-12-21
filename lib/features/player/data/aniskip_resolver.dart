@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -49,7 +50,9 @@ class AniSkipResolver {
     }
 
     // 4. Check if provider is MAL itself
-    final providerId = media.providerId?.toLowerCase();
+    final providerId = media.detailsRef?.origin == MediaOrigin.tracker
+        ? media.detailsRef?.provider
+        : null;
     if (providerId == 'mal' || providerId == 'myanimelist') {
       final parsed = int.tryParse(media.id);
       if (parsed != null && parsed > 0) {
@@ -59,7 +62,9 @@ class AniSkipResolver {
 
     // 5. Check local database tracker links
     try {
-      final links = await _ref.read(trackerLinkProvider(media.id).future);
+      final links = await _ref.read(
+        trackerLinkProvider(media.storageKey).future,
+      );
       final malMapping = links[TrackerType.myanimelist];
       if (malMapping?.trackingId != null) {
         final parsed = int.tryParse(malMapping!.trackingId!);
@@ -72,9 +77,7 @@ class AniSkipResolver {
     // 6. Resolve from AniList ID
     final anilistIdStr =
         media.externalIds.anilist ??
-        ((providerId == 'anilist' || media.sourceId == 'anilist')
-            ? media.id
-            : null);
+        ((providerId == 'anilist') ? media.id : null);
 
     if (anilistIdStr != null && anilistIdStr.isNotEmpty) {
       final anilistId = int.tryParse(anilistIdStr);

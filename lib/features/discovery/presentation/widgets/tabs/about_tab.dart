@@ -18,7 +18,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/features/discovery/providers/details_provider.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 abstract final class _Space {
@@ -244,6 +244,7 @@ class _AboutTabWidgetState extends ConsumerState<AboutTabWidget>
       ],
       if (hasCharacters)
         _CharactersList(
+          origin: media.detailsRef,
           mediaId: media.id,
           mediaType: media.type,
           mediaTitle: media.title.getPreferedTitle,
@@ -615,6 +616,7 @@ class _GenresAndTagsSection extends StatelessWidget {
 }
 
 class _CharactersList extends ConsumerStatefulWidget {
+  final MediaRef? origin;
   final String mediaId;
   final MediaType mediaType;
   final String mediaTitle;
@@ -622,6 +624,7 @@ class _CharactersList extends ConsumerStatefulWidget {
   final double radius;
 
   const _CharactersList({
+    required this.origin,
     required this.mediaId,
     required this.mediaType,
     required this.mediaTitle,
@@ -649,9 +652,13 @@ class _CharactersListState extends ConsumerState<_CharactersList> {
   Future<void> _fetchInitialCharacters() async {
     setState(() => _isLoading = true);
     try {
-      final tracker = ref.read(metadataSourceProvider);
+      final tracker = ref.read(originTrackerProvider(widget.origin));
+      if (tracker == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
       final res = await tracker.getCharacters(
-        widget.mediaId,
+        widget.origin?.id ?? widget.mediaId,
         page: 1,
         perPage: 15,
         type: widget.mediaType,
@@ -670,6 +677,7 @@ class _CharactersListState extends ConsumerState<_CharactersList> {
   void _openAll() {
     CharactersSheet.show(
       context,
+      origin: widget.origin,
       mediaId: widget.mediaId,
       mediaType: widget.mediaType,
       mediaTitle: widget.mediaTitle,
@@ -711,6 +719,7 @@ class _CharactersListState extends ConsumerState<_CharactersList> {
               }
               return CharacterCastCard(
                 character: _list[index],
+                origin: widget.origin,
                 radius: widget.radius,
                 width: _characterCardWidth,
                 height: _characterImageHeight,
@@ -1215,9 +1224,8 @@ class _SynopsisSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(
-      context,
-    ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.5);
+    final color = Theme.of(context).colorScheme.surfaceContainerHigh
+        .withValues(alpha: 0.5);
 
     Widget line(double width) => Container(
       width: width,

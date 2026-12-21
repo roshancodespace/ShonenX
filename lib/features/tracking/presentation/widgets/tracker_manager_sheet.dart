@@ -28,7 +28,8 @@ class TrackerManagerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trackerLinks = ref.watch(trackerLinkProvider(media.id)).value ?? {};
+    final trackerLinks =
+        ref.watch(trackerLinkProvider(media.storageKey)).value ?? {};
     final activeTrackers = ref.watch(activeTrackersProvider(media.type));
 
     return AppSheet(
@@ -79,7 +80,7 @@ class _AvailableTrackerRow extends StatelessWidget {
             context: context,
             useRootNavigator: false,
             builder: (_) => LinkTrackerSheet(
-              primaryMediaId: media.id,
+              primaryMediaId: media.storageKey,
               mediaType: media.type,
               initialSearchQuery: media.title.getPreferedTitle,
               tracker: tracker as RemoteTracker,
@@ -246,14 +247,15 @@ class _LinkedTrackerRow extends ConsumerWidget {
                       if (deleteRemote) {
                         try {
                           await tracker.removeEntry(
-                            trackingId: trackerMapping?.trackingId ?? media.id,
+                            trackingId:
+                                trackerMapping?.trackingId ?? media.storageKey,
                             mediaType: media.type,
                           );
                         } catch (_) {}
                       }
 
                       ref
-                          .read(trackerLinkProvider(media.id).notifier)
+                          .read(trackerLinkProvider(media.storageKey).notifier)
                           .removeLink(tracker.type);
 
                       if (isLocal) {
@@ -392,7 +394,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                               context: context,
                               useRootNavigator: false,
                               builder: (_) => LinkTrackerSheet(
-                                primaryMediaId: media.id,
+                                primaryMediaId: media.storageKey,
                                 mediaType: media.type,
                                 initialSearchQuery:
                                     media.title.getPreferedTitle,
@@ -488,7 +490,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                             context: context,
                             useRootNavigator: false,
                             builder: (_) => LinkTrackerSheet(
-                              primaryMediaId: media.id,
+                              primaryMediaId: media.storageKey,
                               mediaType: media.type,
                               initialSearchQuery: media.title.getPreferedTitle,
                               tracker: tracker as RemoteTracker,

@@ -303,6 +303,7 @@ mixin SimklMetadata on BaseTracker implements RemoteTracker {
 
     return UnifiedMedia(
       id: id,
+ origin: MediaRef.tracker('simkl', id),
       providerId: id,
       type: type,
       url: id.isNotEmpty

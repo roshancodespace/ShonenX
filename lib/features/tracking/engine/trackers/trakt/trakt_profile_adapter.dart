@@ -498,6 +498,7 @@ class TraktProfileAdapter extends ProfileAdapter {
         ?.toString();
     return UnifiedMedia(
       id: id,
+ origin: MediaRef.tracker('trakt', id),
       providerId: id,
       type: row['movie'] != null ? MediaType.MOVIE : MediaType.TV,
       title: MediaTitle(english: value['title'] as String?),

@@ -21,14 +21,14 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 /// 2. Explicit user link from local database (`links[trackerType]`).
 /// 3. Multi-platform external identifier on the media (`media.externalIds.get(trackerType)`).
 /// 4. Direct MAL ID property (`media.idMal`) if querying MyAnimeList.
-/// 5. Direct media ID (`media.id`) if media metadata originates from this tracker without an extension source.
+/// 5. Explicit media origin when it matches this tracker.
 String? resolveTrackingIdFromMedia({
   required TrackerType trackerType,
   required UnifiedMedia media,
   Map<TrackerType, TrackerMapping>? links,
 }) {
   if (trackerType == TrackerType.local) {
-    return media.id;
+    return media.storageKey;
   }
 
   // 1. Explicit user link from local database
@@ -50,23 +50,10 @@ String? resolveTrackingIdFromMedia({
     return media.idMal;
   }
 
-  // 4. Tracker metadata origin (when not from an extension source)
-  final isSourceDiscovery =
-      media.sourceId != null &&
-      media.sourceId != 'anilist' &&
-      media.sourceId != 'mal' &&
-      media.sourceId != 'myanimelist' &&
-      media.sourceId != 'simkl' &&
-      media.sourceId != 'kitsu';
-
-  if (!isSourceDiscovery) {
-    final provider = media.providerId?.toLowerCase();
-    if (provider == trackerType.id ||
-        (trackerType == TrackerType.myanimelist &&
-            (provider == 'mal' || provider == 'myanimelist')) ||
-        (provider == null && trackerType == TrackerType.anilist)) {
-      return media.id;
-    }
+  final origin = media.detailsRef;
+  if (origin?.origin == MediaOrigin.tracker &&
+      origin!.provider == trackerType.id) {
+    return origin.id;
   }
 
   return null;
@@ -88,14 +75,21 @@ class TrackingQuery {
           other.trackerType == trackerType &&
           other.media.id == media.id &&
           other.media.type == media.type &&
-          other.media.sourceId == media.sourceId;
+          other.media.sourceId == media.sourceId &&
+          other.media.detailsRef == media.detailsRef;
 
   @override
-  int get hashCode => Object.hash(trackerType, media.id, media.type, media.sourceId);
+  int get hashCode => Object.hash(
+    trackerType,
+    media.id,
+    media.type,
+    media.sourceId,
+    media.detailsRef,
+  );
 }
 
-final mediaTrackingProvider =
-    FutureProvider.autoDispose.family<TrackedListItem?, TrackingQuery>(
+final mediaTrackingProvider = FutureProvider.autoDispose
+    .family<TrackedListItem?, TrackingQuery>(
       retry: (retryCount, error) => null,
       (ref, query) async {
         retainProviderFor(ref, const Duration(minutes: 5));
@@ -107,12 +101,16 @@ final mediaTrackingProvider =
 
         String? trackingId;
         if (query.trackerType == TrackerType.local) {
-          trackingId = query.media.id;
+          trackingId = query.media.storageKey;
         } else {
           final links = await ref.watch(
-            trackerLinkProvider(query.media.id).future,
+            trackerLinkProvider(query.media.storageKey).future,
           );
-          trackingId = links[query.trackerType]?.trackingId;
+          trackingId = resolveTrackingIdFromMedia(
+            trackerType: query.trackerType,
+            media: query.media,
+            links: links,
+          );
         }
 
         if (trackingId == null || trackingId.isEmpty) return null;
@@ -134,15 +132,21 @@ Future<void> autoLinkTrackers({
   if (!prefs.autoTrackPrimary) return;
 
   final allTrackers = ref.read(availableTrackersProvider);
-  final linksNotifier = ref.read(trackerLinkProvider(media.id).notifier);
-  final currentLinks = await ref.read(trackerLinkProvider(media.id).future);
+  final linksNotifier = ref.read(
+    trackerLinkProvider(media.storageKey).notifier,
+  );
+  final currentLinks = await ref.read(
+    trackerLinkProvider(media.storageKey).future,
+  );
 
   if (isMounted != null && !isMounted()) return;
 
   final toSave = <TrackerType, TrackerMapping>{};
 
   for (final tracker in allTrackers) {
-    if (tracker.type == TrackerType.local || !tracker.supportsMediaType(media.type)) continue;
+    if (tracker.type == TrackerType.local ||
+        !tracker.supportsMediaType(media.type))
+      continue;
     if (!prefs.isTrackerEnabled(tracker.type)) continue;
     if (!(await tracker.isAuthenticated)) continue;
     if (isMounted != null && !isMounted()) return;
@@ -185,14 +189,14 @@ void cleanupUnusedTrackerLinks({
     // 1: Retain if user has history
     final hasHistory = isar.historyEntrys
         .filter()
-        .mediaIdEqualTo(media.id)
+        .mediaIdEqualTo(media.storageKey)
         .isNotEmptySync();
     if (hasHistory) return;
 
     // 2: Retain if saved to local library
     final inLocalLibrary = isar.libraryEntrys
         .filter()
-        .providerIdEqualTo(media.id)
+        .providerIdEqualTo(media.storageKey)
         .isNotEmptySync();
     if (inLocalLibrary) return;
 
@@ -214,6 +218,8 @@ void cleanupUnusedTrackerLinks({
     }
 
     // 5: Unused and unadded -> delete auto-linked mapping
-    container.read(trackerLinkProvider(media.id).notifier).deleteLinks();
+    container
+        .read(trackerLinkProvider(media.storageKey).notifier)
+        .deleteLinks();
   });
 }

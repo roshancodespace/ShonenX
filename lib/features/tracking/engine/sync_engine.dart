@@ -109,13 +109,13 @@ class SyncEngine {
       (t) => t.type != TrackerType.local,
     );
     final linkedIds = needsRemoteLinks
-        ? await ref.read(trackerLinkProvider(media.id).future)
+        ? await ref.read(trackerLinkProvider(media.storageKey).future)
         : const <TrackerType, dynamic>{};
 
     final eligible = <(TrackingService tracker, String trackingId)>[];
     for (final tracker in enabledTrackers) {
       final trackingId = tracker.type == TrackerType.local
-          ? media.id
+          ? media.storageKey
           : linkedIds[tracker.type]?.trackingId;
 
       if (trackingId == null || trackingId.isEmpty) {

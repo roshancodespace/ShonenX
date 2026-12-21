@@ -37,12 +37,12 @@ class LocalTracker implements TrackingService {
   }) async {
     await _isar.writeTxn(() async {
       LibraryEntry? entry = await _isar.libraryEntrys.getByProviderIdType(
-        trackingId,
+        media.storageKey,
         media.type.id,
       );
 
       entry ??= LibraryEntry()
-        ..providerId = trackingId
+        ..providerId = media.storageKey
         ..format = media.format
         ..title = media.title.getPreferedTitle
         ..cover = media.cover ?? ''
@@ -52,6 +52,9 @@ class LocalTracker implements TrackingService {
         ..sourceType = 'tracker'
         ..sourceId = 'local'
         ..updatedAt = DateTime.now();
+
+      entry.externalIds = entry.externalIds.merge(media.externalIds);
+      entry.originJson = media.detailsRef?.encode() ?? entry.originJson;
 
       if (progress != null) {
         entry.episodesWatched = progress.toInt();

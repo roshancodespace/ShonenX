@@ -70,7 +70,8 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
             id: id,
             title: MediaTitle(english: 'Loading...'),
             type: mediaType,
-            providerId: providerId,
+            providerId: id,
+            origin: MediaRef.tracker(providerId, id),
           );
 
           context.pushDetails(mediaType: mediaType, media: media);
@@ -153,9 +154,10 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
         if (currentUri.queryParameters['autoAddUrl'] == url) {
           return;
         }
-        Navigator.of(context, rootNavigator: true).popUntil(
-          (route) => route is PageRoute,
-        );
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil((route) => route is PageRoute);
         router.pushReplacement(target);
         return;
       }

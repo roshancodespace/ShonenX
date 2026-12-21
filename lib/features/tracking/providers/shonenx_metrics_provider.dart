@@ -4,8 +4,11 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
-bool isWatchHistoryEntry(HistoryEntry entry) =>
-    entry.mediaType == MediaType.ANIME.id;
+bool isWatchHistoryEntry(HistoryEntry entry) => [
+  MediaType.ANIME.id,
+  MediaType.TV.id,
+  MediaType.MOVIE.id,
+].contains(entry.mediaType);
 
 class ShonenxLocalMetrics {
   final int streamedSessions;

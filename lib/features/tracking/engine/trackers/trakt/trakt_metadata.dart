@@ -300,6 +300,7 @@ mixin TraktMetadata on BaseTracker implements RemoteTracker {
 
     return UnifiedMedia(
       id: id,
+ origin: MediaRef.tracker('trakt', id),
       providerId: id,
       type: type,
       url: slug != null && slug.isNotEmpty

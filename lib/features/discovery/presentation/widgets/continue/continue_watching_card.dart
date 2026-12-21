@@ -66,14 +66,8 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       mediaTitle: widget.entry.mediaTitle,
       onViewDetails: () {
         context.pushDetails(
-          mediaType: MediaType.ANIME,
-          media: UnifiedMedia(
-            id: widget.entry.mediaId,
-            title: MediaTitle(english: widget.entry.mediaTitle),
-            type: MediaType.ANIME,
-            cover: widget.entry.cover,
-            banner: widget.entry.banner,
-          ),
+          mediaType: widget.entry.toUnifiedMedia().type,
+          media: widget.entry.toUnifiedMedia(),
         );
       },
       onRemoveHistory: () =>
@@ -177,4 +171,3 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
     );
   }
 }
-

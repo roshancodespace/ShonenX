@@ -66,7 +66,8 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     _savedPosition = position;
     final entry = HistoryEntry()
       ..mediaType = MediaType.NOVEL.id
-      ..mediaId = mode.media.id
+      ..mediaId = mode.media.storageKey
+      ..originJson = mode.media.detailsRef?.encode()
       ..externalIds = mode.media.externalIds
       ..mediaTitle = mode.media.title.getPreferedTitle
       ..cover = mode.media.cover

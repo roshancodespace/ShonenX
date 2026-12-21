@@ -534,6 +534,7 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
 
       return UnifiedMedia(
         id: anilistId ?? '',
+ origin: MediaRef.tracker('anilist', anilistId ?? ''),
         idMal: malId,
         url: anilistId != null
             ? 'https://anilist.co/${type.name.toLowerCase()}/$anilistId'

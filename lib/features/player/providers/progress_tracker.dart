@@ -129,10 +129,11 @@ class ProgressTracker {
       return;
     }
     final entry = HistoryEntry()
-      ..mediaType = MediaType.ANIME.id
+      ..mediaType = media.type.id
       ..itemNumber = activeEpisode.number
-      ..mediaId = media.id
+      ..mediaId = media.storageKey
       ..mediaIdMal = media.idMal
+      ..originJson = media.detailsRef?.encode()
       ..externalIds = media.externalIds
       ..mediaTitle = media.title.getPreferedTitle
       ..itemTitle = activeEpisode.title

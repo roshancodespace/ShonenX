@@ -56,12 +56,11 @@ class MatchedMediaState {
   int get hashCode => Object.hash(sourceInfo, matchedMedia, isLoading, error);
 }
 
-final matchedMediaProvider =
-    AsyncNotifierProvider.autoDispose.family<
-      MediaMatchNotifier,
-      MatchedMediaState,
-      MediaArgs
-    >(MediaMatchNotifier.new, retry: (_, _) => null);
+final matchedMediaProvider = AsyncNotifierProvider.autoDispose
+    .family<MediaMatchNotifier, MatchedMediaState, MediaArgs>(
+      MediaMatchNotifier.new,
+      retry: (_, _) => null,
+    );
 
 class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
   late final MediaArgs args;
@@ -90,11 +89,16 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       );
 
       if (!buildRef.mounted) throw StateError('Match request superseded');
-      final sourceInfo =
-          availableSources.firstWhereOrNull((s) => s.id == args.sourceId);
+      final sourceInfo = availableSources.firstWhereOrNull(
+        (s) =>
+            s.id == args.sourceId &&
+            (args.origin?.engineId == null ||
+                s.engineId == args.origin?.engineId),
+      );
       if (sourceInfo != null &&
           sourceInfo == prefs.sourceInfo &&
-          (prefs.matchedMediaId == null || prefs.matchedMediaId == args.providerId)) {
+          (prefs.matchedMediaId == null ||
+              prefs.matchedMediaId == args.providerId)) {
         if (prefs.sourceInfo.id != sourceInfo.id ||
             prefs.matchedMediaId != args.providerId ||
             prefs.matchedMediaTitle != args.mediaTitle) {

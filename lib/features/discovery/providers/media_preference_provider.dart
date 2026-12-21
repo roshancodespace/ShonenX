@@ -96,9 +96,8 @@ class MediaPreferenceState {
 class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
   late final MediaArgs args;
   late final _isar = ref.read(databaseProvider);
-  late final _log = AppLogger.scope(
-    MediaPreferenceNotifier,
-  ).child(args.mediaTitle);
+  late final _log = AppLogger.scope(MediaPreferenceNotifier)
+      .child(args.mediaTitle);
 
   MediaPreferenceNotifier(this.args);
 
@@ -179,7 +178,10 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
       if (args.sourceId != null) {
         resolvedSource =
             availableSources.firstWhereOrNull(
-              (source) => source.id == args.sourceId,
+              (source) =>
+                  source.id == args.sourceId &&
+                  (args.origin?.engineId == null ||
+                      source.engineId == args.origin?.engineId),
             ) ??
             defaultSource;
       } else if (sourceType != null && preferredId != null) {
@@ -203,7 +205,8 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
           savedPreference?.preferredSourceId == resolvedSource.id &&
           savedPreference?.preferredSourceType == resolvedSource.type.name &&
           savedPreference?.preferredSourceName == resolvedSource.name;
-      final matchInfo = savedMatchApplies && savedPreference?.matchedMediaTitle != null
+      final matchInfo =
+          savedMatchApplies && savedPreference?.matchedMediaTitle != null
           ? ', saved match: "${savedPreference!.matchedMediaTitle}"'
           : '';
       log.i(
@@ -219,8 +222,12 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
       return MediaPreferenceState(
         sourceInfo: resolvedSource,
-        matchedMediaId: savedMatchApplies ? savedPreference?.matchedMediaId : null,
-        matchedMediaTitle: savedMatchApplies ? savedPreference?.matchedMediaTitle : null,
+        matchedMediaId: savedMatchApplies
+            ? savedPreference?.matchedMediaId
+            : null,
+        matchedMediaTitle: savedMatchApplies
+            ? savedPreference?.matchedMediaTitle
+            : null,
         preferredTracker: preferredTracker,
         trackerMediaId: savedPreference?.trackerMediaId,
         hasExplicitSource: savedMatchApplies,
@@ -343,7 +350,9 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     final isar = _isar;
     try {
       await isar.writeTxn(() async {
-        final existing = await isar.mediaPreferences.getByMediaTitle(args.mediaTitle);
+        final existing = await isar.mediaPreferences.getByMediaTitle(
+          args.mediaTitle,
+        );
         if (!operationRef.mounted) return;
         final current = state.value;
         if (current == null || current.sourceInfo != sourceInfo) return;
@@ -441,9 +450,8 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
   }
 }
 
-final mediaPreferenceProvider =
-    AsyncNotifierProvider.autoDispose.family<
-      MediaPreferenceNotifier,
-      MediaPreferenceState,
-      MediaArgs
-    >(MediaPreferenceNotifier.new, name: 'mediaPreferenceProvider');
+final mediaPreferenceProvider = AsyncNotifierProvider.autoDispose
+    .family<MediaPreferenceNotifier, MediaPreferenceState, MediaArgs>(
+      MediaPreferenceNotifier.new,
+      name: 'mediaPreferenceProvider',
+    );

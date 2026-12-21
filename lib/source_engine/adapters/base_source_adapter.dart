@@ -230,6 +230,11 @@ abstract class BaseSourceAdapter implements MediaSource {
   UnifiedMedia _toUnifiedMedia(fw.MediaItem e) {
     return UnifiedMedia(
       id: '${e.url}|${e.title}',
+      origin: MediaRef.extension(
+        sourceInfo.id,
+        '${e.url}|${e.title}',
+        engineId: sourceInfo.engineId,
+      ),
       type: mediaType,
       needsTypeSelection: _needsTypeSelection,
       sourceId: sourceInfo.id,
@@ -422,6 +427,11 @@ abstract class BaseSourceAdapter implements MediaSource {
       final parts = providerId.split('|');
       return UnifiedMedia(
         id: providerId,
+        origin: MediaRef.extension(
+          sourceInfo.id,
+          providerId,
+          engineId: sourceInfo.engineId,
+        ),
         type: mediaType,
         needsTypeSelection: _needsTypeSelection,
         idMal: extraInfo?.malId?.toString(),

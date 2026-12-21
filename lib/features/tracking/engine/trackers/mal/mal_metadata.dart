@@ -571,6 +571,7 @@ mixin MalMetadata on BaseTracker implements RemoteTracker {
 
       return UnifiedMedia(
         id: malId ?? '',
+ origin: MediaRef.tracker('myanimelist', malId ?? ''),
         idMal: malId,
         url: malId != null
             ? 'https://myanimelist.net/${type.name.toLowerCase()}/$malId'

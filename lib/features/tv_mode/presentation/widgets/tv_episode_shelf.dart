@@ -66,7 +66,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
     final episodesState = ref.watch(episodesListProvider(mediaArgs));
 
     final history =
-        ref.watch(historyForMediaProvider(widget.media.id)).value ?? [];
+        ref.watch(historyForMediaProvider(widget.media.storageKey)).value ?? [];
 
     final primaryTracker = ref.watch(primaryTrackerProvider);
     final trackingState = ref.watch(
@@ -534,9 +534,8 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                 SizedBox(
                   height: 200,
                   child: ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(
-                      context,
-                    ).copyWith(scrollbars: false),
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false),
                     child: ListView.separated(
                       key: ValueKey('tv_shelf_${state.source.id}_$_chunkIndex'),
                       controller: _scrollController,

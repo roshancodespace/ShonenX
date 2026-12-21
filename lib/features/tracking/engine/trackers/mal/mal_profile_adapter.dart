@@ -92,6 +92,7 @@ class MalProfileAdapter extends LibraryProfileAdapter {
       subtitle: details.join(' · '),
       media: UnifiedMedia(
         id: id,
+ origin: MediaRef.tracker('myanimelist', id),
         providerId: id,
         type: manga ? MediaType.MANGA : MediaType.ANIME,
         title: MediaTitle(english: title),

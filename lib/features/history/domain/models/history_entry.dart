@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
@@ -42,6 +43,7 @@ class HistoryEntry {
   String? itemId;
 
   String? externalIdsJson;
+  String? originJson;
 
   @ignore
   MediaExternalIds? _cachedExternalIds;
@@ -76,6 +78,49 @@ class HistoryEntry {
         : null;
   }
 
+  @ignore
+  MediaRef? get origin {
+    final saved = MediaRef.decode(originJson);
+    if (saved != null) return saved;
+    final tracker = MediaRef.fromExternalIds(mediaId, externalIds);
+    if (tracker != null) return tracker;
+    // Legacy extension items use URL|title IDs; sourceId alone is playback.
+    if (sourceId != null &&
+        providerId != null &&
+        mediaId.startsWith('$providerId|')) {
+      return MediaRef.extension(sourceId!, mediaId);
+    }
+    return null;
+  }
+
+  UnifiedMedia toUnifiedMedia({String? playbackId}) {
+    final reference = origin;
+    final isExtension = reference?.origin == MediaOrigin.extension;
+    return UnifiedMedia(
+      id: reference?.id ?? mediaId,
+      type: MediaType.values.firstWhere(
+        (type) => type.id == mediaType,
+        orElse: () => MediaType.ANIME,
+      ),
+      origin: reference,
+      externalIds: externalIds,
+      idMal: mediaIdMal,
+      title: MediaTitle(english: mediaTitle),
+      cover: cover ?? thumbnailUrl,
+      banner: banner,
+      episodes: totalItems,
+      sourceId: isExtension ? reference!.provider : null,
+      sourceName: isExtension && sourceId == reference!.provider
+          ? sourceName
+          : null,
+      providerId:
+          playbackId ??
+          (isExtension
+              ? reference!.id.split('|').first
+              : (reference?.id ?? mediaId)),
+    );
+  }
+
   @Index()
   DateTime lastUpdated = DateTime.now();
 
@@ -104,6 +149,7 @@ class HistoryEntry {
       'scanlator': scanlator,
       'itemId': itemId,
       'externalIdsJson': externalIdsJson,
+      'originJson': originJson,
       'lastUpdated': lastUpdated.toIso8601String(),
     };
   }
@@ -226,6 +272,7 @@ class HistoryEntry {
       ..season = (m['season'] as num?)?.toInt()
       ..scanlator = m['scanlator']?.toString()
       ..itemId = m['itemId']?.toString()
+      ..originJson = m['originJson']?.toString()
       ..externalIdsJson = m['externalIdsJson']?.toString()
       ..lastUpdated =
           DateTime.tryParse(m['lastUpdated']?.toString() ?? '') ??

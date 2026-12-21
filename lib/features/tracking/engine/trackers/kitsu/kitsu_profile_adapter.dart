@@ -270,6 +270,7 @@ class KitsuProfileAdapter extends ProfileAdapter {
       media: kind == 'anime' || manga
           ? UnifiedMedia(
               id: id,
+ origin: MediaRef.tracker('kitsu', id),
               providerId: id,
               title: MediaTitle(english: title),
               cover: image,

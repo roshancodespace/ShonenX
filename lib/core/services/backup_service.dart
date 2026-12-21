@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/core/services/media_origin_migration.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
@@ -390,6 +391,15 @@ class BackupService {
             manifest.data['appPreferences'] as Map<String, dynamic>?,
           );
       }
+    }
+    if (categories.any(
+      (category) => [
+        BackupCategory.library,
+        BackupCategory.history,
+        BackupCategory.trackerLinks,
+      ].contains(category),
+    )) {
+      await migrateMediaOrigins(_isar);
     }
   }
 

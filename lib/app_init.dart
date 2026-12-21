@@ -13,6 +13,7 @@ import 'package:shonenx/core/caching/cache_manager.dart';
 import 'package:shonenx/core/caching/domain/cache_entry.dart';
 import 'package:shonenx/core/services/legacy_cleanup_service.dart';
 import 'package:shonenx/core/services/notification_service.dart';
+import 'package:shonenx/core/services/media_origin_migration.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
 import 'package:shonenx/features/discovery/domain/media_source_preference.dart';
@@ -51,9 +52,8 @@ class AppInit {
       Rhttp.init().then((_) => log.s('Rhttp initialized')),
       if (isDesktop)
         _initWindowManager().then((_) => log.s('Window manager initialized')),
-      _initDatabase(prefsFuture: prefsFuture).then(
-        (_) => log.s('Database initialized'),
-      ),
+      _initDatabase(prefsFuture: prefsFuture)
+          .then((_) => log.s('Database initialized')),
     ]);
 
     unawaited(LegacyCleanupService.run());
@@ -143,8 +143,7 @@ class AppInit {
       );
 
       final prefs = prefsFuture != null ? await prefsFuture : null;
-      final alreadyMigrated =
-          prefs?.getBool(_legacyMigrationsDoneKey) ?? false;
+      final alreadyMigrated = prefs?.getBool(_legacyMigrationsDoneKey) ?? false;
 
       if (!alreadyMigrated) {
         // Perform migration from MediaSourcePreference to MediaPreference
@@ -204,9 +203,8 @@ class AppInit {
                 ..progress = Duration(
                   milliseconds: entry.positionInMilliseconds,
                 ).inSeconds
-                ..total = Duration(
-                  milliseconds: entry.durationInMilliseconds,
-                ).inSeconds
+                ..total = Duration(milliseconds: entry.durationInMilliseconds)
+                    .inSeconds
                 ..sourceId = entry.sourceId
                 ..sourceName = entry.sourceName
                 ..providerId = entry.providerId
@@ -260,6 +258,12 @@ class AppInit {
         }
       }
 
+      const originMigrationKey = 'db_media_origins_v1_done';
+      if (prefs?.getBool(originMigrationKey) != true) {
+        await migrateMediaOrigins(isar);
+        await prefs?.setBool(originMigrationKey, true);
+      }
+
       log.s('Isar opened');
     } catch (e, st) {
       log.e('DB INIT FAILED', e, st);
@@ -306,5 +310,4 @@ class AppInit {
       return Directory(dbDir);
     }
   }
-
 }

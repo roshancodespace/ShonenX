@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
@@ -28,6 +29,7 @@ class LibraryEntry {
   String? sourceId;
 
   String? externalIdsJson;
+  String? originJson;
 
   @ignore
   String? banner;
@@ -73,14 +75,34 @@ class LibraryEntry {
         : null;
   }
 
+  @ignore
+  MediaRef? get origin {
+    final saved = MediaRef.decode(originJson);
+    if (saved != null) return saved;
+    if (sourceType == 'tracker' && sourceId != null && sourceId != 'local') {
+      return MediaRef.tracker(
+        sourceId == 'mal' ? 'myanimelist' : sourceId!,
+        providerId,
+      );
+    }
+    return MediaRef.fromExternalIds(providerId, externalIds);
+  }
+
   UnifiedMedia toUnifiedMedia() {
+    final reference = origin;
     return UnifiedMedia(
-      id: providerId,
+      id: reference?.id ?? providerId,
       type: MediaType.values.firstWhere(
         (e) => e.id == type,
         orElse: () => MediaType.ANIME,
       ),
-      providerId: providerId,
+      providerId: reference?.origin == MediaOrigin.extension
+          ? reference!.id.split('|').first
+          : (reference?.id ?? providerId),
+      origin: reference,
+      sourceId: reference?.origin == MediaOrigin.extension
+          ? reference!.provider
+          : null,
       externalIds: externalIds,
       cover: cover,
       banner: banner,
@@ -115,6 +137,7 @@ class LibraryEntry {
       'sourceType': sourceType,
       'sourceId': sourceId,
       'externalIdsJson': externalIdsJson,
+      'originJson': originJson,
     };
   }
 
@@ -213,6 +236,7 @@ class LibraryEntry {
       ..updatedAt = safeUpdatedAt
       ..sourceType = m['sourceType']?.toString()
       ..sourceId = m['sourceId']?.toString()
+      ..originJson = m['originJson']?.toString()
       ..externalIdsJson = m['externalIdsJson']?.toString();
   }
 }

@@ -411,15 +411,7 @@ class _ContinueHistoryItemsScreenState
                                                 context.l10n.historyOpenDetails,
                                             onTap: () => context.pushDetails(
                                               mediaType: widget.type,
-                                              media: UnifiedMedia(
-                                                id: widget.mediaId,
-                                                title: MediaTitle(
-                                                  english: title,
-                                                ),
-                                                type: widget.type,
-                                                cover: coverUrl,
-                                                banner: bannerUrl,
-                                              ),
+                                              media: latestEntry.toUnifiedMedia(),
                                             ),
                                           ),
                                         ],

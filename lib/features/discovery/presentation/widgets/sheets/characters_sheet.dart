@@ -2,7 +2,7 @@ import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/features/discovery/providers/details_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -10,6 +10,7 @@ import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 
 class CharactersSheet extends ConsumerStatefulWidget {
+  final MediaRef? origin;
   final String mediaId;
   final MediaType mediaType;
   final String mediaTitle;
@@ -17,6 +18,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
 
   const CharactersSheet({
     super.key,
+    required this.origin,
     required this.mediaId,
     required this.mediaType,
     required this.mediaTitle,
@@ -25,6 +27,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
 
   static Future<void> show(
     BuildContext context, {
+    required MediaRef? origin,
     required String mediaId,
     required MediaType mediaType,
     required String mediaTitle,
@@ -36,6 +39,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
       titleIcon: Icons.people_alt_rounded,
       contentPadding: EdgeInsets.zero,
       child: CharactersSheet(
+        origin: origin,
         mediaId: mediaId,
         mediaType: mediaType,
         mediaTitle: mediaTitle,
@@ -46,14 +50,15 @@ class CharactersSheet extends ConsumerStatefulWidget {
 
   static Future<void> showDetails(
     BuildContext context,
-    MediaCharacter character,
-  ) {
+    MediaCharacter character, {
+    MediaRef? origin,
+  }) {
     return AppSheet.show(
       context: context,
       title: 'Character',
       titleIcon: Icons.person_rounded,
       contentPadding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
-      child: _CharacterDetailsModal(character: character),
+      child: _CharacterDetailsModal(character: character, origin: origin),
     );
   }
 
@@ -111,10 +116,17 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
     setState(() => _isLoading = true);
 
     try {
-      final tracker = ref.read(metadataSourceProvider);
+      final tracker = ref.read(originTrackerProvider(widget.origin));
+      if (tracker == null) {
+        setState(() {
+          _isLoading = false;
+          _hasNextPage = false;
+        });
+        return;
+      }
 
       final result = await tracker.getCharacters(
-        widget.mediaId,
+        widget.origin?.id ?? widget.mediaId,
         page: _currentPage,
         perPage: 25,
         type: widget.mediaType,
@@ -342,7 +354,10 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
                             ),
                           );
                         }
-                        return CharacterCastCard(character: filtered[index]);
+                        return CharacterCastCard(
+                          character: filtered[index],
+                          origin: widget.origin,
+                        );
                       },
                     );
                   },
@@ -354,9 +369,10 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
 }
 
 class _CharacterDetailsModal extends ConsumerStatefulWidget {
+  final MediaRef? origin;
   final MediaCharacter character;
 
-  const _CharacterDetailsModal({required this.character});
+  const _CharacterDetailsModal({required this.character, this.origin});
 
   @override
   ConsumerState<_CharacterDetailsModal> createState() =>
@@ -389,7 +405,11 @@ class _CharacterDetailsModalState
   Future<void> _fetchDetails() async {
     setState(() => _isLoadingBio = true);
     try {
-      final tracker = ref.read(metadataSourceProvider);
+      final tracker = ref.read(originTrackerProvider(widget.origin));
+      if (tracker == null) {
+        setState(() => _isLoadingBio = false);
+        return;
+      }
       final details = await tracker.getCharacterDetails(_character.id);
 
       if (mounted && details != null) {
@@ -649,6 +669,7 @@ class _CharacterDetailsModalState
 }
 
 class CharacterCastCard extends StatelessWidget {
+  final MediaRef? origin;
   final MediaCharacter character;
   final double radius;
   final double? width;
@@ -658,6 +679,7 @@ class CharacterCastCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   const CharacterCastCard({
+    this.origin,
     super.key,
     required this.character,
     this.radius = 16,
@@ -696,7 +718,10 @@ class CharacterCastCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap ?? () => CharactersSheet.showDetails(context, character),
+        onTap:
+            onTap ??
+            () =>
+                CharactersSheet.showDetails(context, character, origin: origin),
         child: SizedBox(
           height: height,
           child: Row(

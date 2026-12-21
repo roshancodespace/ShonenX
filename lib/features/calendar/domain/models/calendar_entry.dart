@@ -76,6 +76,10 @@ class CalendarEntry {
       id: mediaId,
       type: mediaType,
       providerId: mediaId,
+      origin: MediaRef.tracker(
+        source == CalendarSource.mal ? 'myanimelist' : source.name,
+        mediaId,
+      ),
       title: MediaTitle(
         english: englishTitle ?? title,
         romaji: romajiTitle ?? title,

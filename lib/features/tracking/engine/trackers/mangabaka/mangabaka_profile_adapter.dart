@@ -23,7 +23,7 @@ class MangaBakaProfileAdapter extends ProfileAdapter {
   List<String> filters(ProfileSection section, ProfileSubject subject) => [
     if (section == ProfileSection.lists) ...[
       'All',
-      for (final status in _statuses) status.getLabel(true),
+      for (final status in _statuses) status.getLabel(false),
     ],
   ];
 
@@ -36,7 +36,7 @@ class MangaBakaProfileAdapter extends ProfileAdapter {
     String query = '',
   }) async {
     final status = _statuses
-        .where((s) => s.getLabel(true) == filter)
+        .where((s) => s.getLabel(false) == filter)
         .firstOrNull;
     final body = await tracker.libraryPage(page: page, status: status);
     return ProfilePage(
@@ -56,7 +56,7 @@ class MangaBakaProfileAdapter extends ProfileAdapter {
       image: media.cover,
       media: media,
       subtitle: [
-        tracked.status.getLabel(true),
+        tracked.status.getLabel(false),
         if (tracked.progress > 0) '${tracked.progress} chapters',
         if (tracked.score != null) '★ ${tracked.score}',
       ].join(' · '),

@@ -220,7 +220,10 @@ void main() {
       final capsule = find.ancestor(
         of: find.byIcon(Icons.pause_rounded),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.shape is StadiumBorder,
+          (widget) =>
+              widget is Material &&
+              widget.type == MaterialType.canvas &&
+              widget.shape is StadiumBorder,
         ),
       );
       expect(capsule, findsOneWidget);

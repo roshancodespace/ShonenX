@@ -169,7 +169,10 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                       ),
 
                       ProgressBar(
-                        key: ValueKey(activeEpisode?.id),
+                        key: ValueKey((
+                          activeEpisode?.id,
+                          widget.playerState.activeQuality?.url,
+                        )),
                         aniSkips: aniSkips.value ?? [],
                         engine: widget.engine,
                       ),

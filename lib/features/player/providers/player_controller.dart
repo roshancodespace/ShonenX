@@ -166,6 +166,11 @@ class PlayerController extends Notifier<PlayerState> {
   ProviderSubscription<AsyncValue<EpisodesListState>>? _episodesSub;
 
   int _playbackRequest = 0;
+  bool _openingAutoPlay = true;
+
+  bool get _shouldAutoPlay => state.isLoading || state.error != null
+      ? _openingAutoPlay
+      : _engine.playbackNotifier.value.playWhenReady;
   int _episodeRequest = 0;
   int _subtitleSelection = 0;
   Future<void> _engineOperation = Future.value();
@@ -547,6 +552,7 @@ class PlayerController extends Notifier<PlayerState> {
         ? detectedLocal
         : null;
     final isNewEpisode = state.activeEpisode?.id != episode.id;
+    final autoPlay = _openingAutoPlay = isNewEpisode || _shouldAutoPlay;
     final knownServers = !isNewEpisode && !force
         ? state.servers
         : const <VideoServer>[];
@@ -591,6 +597,7 @@ class PlayerController extends Notifier<PlayerState> {
           episode,
           stream,
           startPosition: startPosition,
+          autoPlay: autoPlay,
         );
         if (_isCurrent(request) && sources != null) {
           unawaited(_loadLocalPlaybackMetadata(episodeRequest, sources));
@@ -639,6 +646,7 @@ class PlayerController extends Notifier<PlayerState> {
         quality: initialQualities?.active,
         qualities: initialQualities?.list,
         startPosition: startPosition,
+        autoPlay: autoPlay,
       );
       if (!_isCurrent(request)) return;
       if (state.activeSubtitle == subtitle && subtitle != SubtitleTrack.none) {
@@ -674,6 +682,7 @@ class PlayerController extends Notifier<PlayerState> {
     VideoStream? quality,
     List<VideoStream>? qualities,
     Duration? startPosition,
+    required bool autoPlay,
   }) async {
     final playbackStream = quality ?? stream;
     state = state.copyWith(
@@ -687,6 +696,7 @@ class PlayerController extends Notifier<PlayerState> {
       request: request,
       startAt: startPosition,
       episode: episode,
+      autoPlay: autoPlay,
     );
     if (!_isCurrent(request)) return;
     state = state.copyWith(isLoading: false);
@@ -817,6 +827,7 @@ class PlayerController extends Notifier<PlayerState> {
     if (state.isUsingLocalFile || !state.streams.contains(newStream)) return;
     final request = ++_playbackRequest;
     final currentPos = _engine.currentPosition;
+    final autoPlay = _openingAutoPlay = _shouldAutoPlay;
 
     state = state.copyWith(
       isLoading: true,
@@ -843,6 +854,7 @@ class PlayerController extends Notifier<PlayerState> {
         request: request,
         startAt: currentPos,
         episode: state.activeEpisode,
+        autoPlay: autoPlay,
       );
       if (_isCurrent(request)) state = state.copyWith(isLoading: false);
     } catch (e) {
@@ -867,6 +879,7 @@ class PlayerController extends Notifier<PlayerState> {
     ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
 
     final currentPos = _engine.currentPosition;
+    final autoPlay = _openingAutoPlay = _shouldAutoPlay;
 
     state = state.copyWith(
       activeQuality: newQuality,
@@ -880,8 +893,9 @@ class PlayerController extends Notifier<PlayerState> {
         request: request,
         startAt: currentPos,
         episode: state.activeEpisode,
+        autoPlay: autoPlay,
       );
-      state = state.copyWith(isLoading: false);
+      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
     } catch (e) {
       if (!_isCurrent(request)) return;
       state = state.copyWith(
@@ -962,6 +976,7 @@ class PlayerController extends Notifier<PlayerState> {
     required int request,
     Duration? startAt,
     UnifiedEpisode? episode,
+    required bool autoPlay,
   }) {
     return _queueEngineOperation(() async {
       if (!_isCurrent(request)) return;
@@ -985,6 +1000,7 @@ class PlayerController extends Notifier<PlayerState> {
         streamToPlay,
         subtitle: activeSub,
         startAt: startAt,
+        autoPlay: autoPlay,
       );
       if (_isCurrent(request) && state.playbackSpeed != 1) {
         await _engine.setSpeed(state.playbackSpeed);
@@ -1165,9 +1181,8 @@ class PlayerController extends Notifier<PlayerState> {
           _offlineEpisodes ??
           (_media != null && _source != null
               ? await ref.read(
-                  episodesListProvider(
-                    MediaArgs.fromMedia(_media!),
-                  ).selectAsync((s) => s.episodes),
+                  episodesListProvider(MediaArgs.fromMedia(_media!))
+                      .selectAsync((s) => s.episodes),
                 )
               : null);
       if (!_isCurrent(request) || allEpisodes == null || allEpisodes.isEmpty) {
@@ -1262,6 +1277,18 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> saveExitProgress({bool captureThumbnail = false}) {
     if (_isDisposed || state.isLoading) return Future.value();
     return _progressTracker.flushProgress(skipCapture: !captureThumbnail);
+  }
+
+  void togglePlayback() {
+    if (!_isDisposed && !state.isLoading) {
+      unawaited(_engine.togglePlayback());
+    }
+  }
+
+  void setPlaying(bool playing) {
+    if (!_isDisposed && !state.isLoading) {
+      unawaited(playing ? _engine.play() : _engine.pause());
+    }
   }
 
   void setPlayerVisible(Object owner, bool visible) {

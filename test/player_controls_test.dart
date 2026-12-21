@@ -38,6 +38,19 @@ void main() {
     await tester.pump();
 
     expect(engine.seeks, [const Duration(milliseconds: 2750)]);
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(milliseconds: 500);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(milliseconds: 2750);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(seconds: 3);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 3);
   });
 
   testWidgets('the episode panel selects local episodes without a source', (

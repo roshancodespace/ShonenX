@@ -162,20 +162,19 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
               : fw.MediaType.manga;
 
           if (service != null) {
-            final installed = await service.framework.fetchInstalled(
-              mediaType: itemType,
-            );
+            final installed = await service.framework.fetchInstalled();
             final sourcesToUninstall = installed
-                .where((e) => failedSelectedIds.contains(e.id))
+                .where((e) => e.mediaType.sourceCategory == itemType.sourceCategory && failedSelectedIds.contains(e.id))
                 .toList();
             await Future.wait(
               sourcesToUninstall.map((e) => service.framework.uninstall(e)),
             );
-            await service.refreshInstalledSources(mediaType: itemType);
+            await service.refreshInstalledSources();
           }
 
-          if (itemType == fw.MediaType.anime) {
-            ref.invalidate(availableAnimeSourcesProvider);
+          ref.read(extensionCatalogVersionProvider.notifier).bump();
+          if (itemType.isVideo) {
+            ref.invalidate(availableVideoSourcesProvider);
           } else {
             ref.invalidate(availableMangaSourcesProvider);
           }
@@ -359,7 +358,7 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
     List<UnifiedMedia> searchResults = [];
     try {
       searchResults = await mediaSource
-          .search(query, _selectedMediaType)
+          .search(query, source.mediaType)
           .timeout(const Duration(seconds: 15));
       searchStopwatch.stop();
       if (searchResults.isEmpty) {
@@ -876,12 +875,12 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final animeSourcesAsync = ref.watch(availableAnimeSourcesProvider);
+    final videoSourcesAsync = ref.watch(availableVideoSourcesProvider);
     final mangaSourcesAsync = ref.watch(availableMangaSourcesProvider);
 
     final isLoading =
-        animeSourcesAsync.isLoading || mangaSourcesAsync.isLoading;
-    final hasError = animeSourcesAsync.hasError || mangaSourcesAsync.hasError;
+        videoSourcesAsync.isLoading || mangaSourcesAsync.isLoading;
+    final hasError = videoSourcesAsync.hasError || mangaSourcesAsync.hasError;
 
     return AppScaffold(
       title: 'Extension Speed Tester',
@@ -930,8 +929,8 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
 
           List<SourceInfo> rawSources = [];
           if (_selectedMediaType == MediaType.ANIME &&
-              animeSourcesAsync.value != null) {
-            rawSources = animeSourcesAsync.value!;
+              videoSourcesAsync.value != null) {
+            rawSources = videoSourcesAsync.value!;
           } else if (_selectedMediaType == MediaType.MANGA &&
               mangaSourcesAsync.value != null) {
             rawSources = mangaSourcesAsync.value!;
@@ -1168,7 +1167,7 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
                       segments: const [
                         ButtonSegment(
                           value: MediaType.ANIME,
-                          label: Text('Anime Extensions'),
+                          label: Text('Video Extensions'),
                         ),
                         ButtonSegment(
                           value: MediaType.MANGA,
@@ -1356,8 +1355,8 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
 
           List<SourceInfo> rawSources = [];
           if (_selectedMediaType == MediaType.ANIME &&
-              animeSourcesAsync.value != null) {
-            rawSources = animeSourcesAsync.value!;
+              videoSourcesAsync.value != null) {
+            rawSources = videoSourcesAsync.value!;
           } else if (_selectedMediaType == MediaType.MANGA &&
               mangaSourcesAsync.value != null) {
             rawSources = mangaSourcesAsync.value!;
@@ -1400,3 +1399,4 @@ class _ExtensionTesterScreenState extends ConsumerState<ExtensionTesterScreen> {
     );
   }
 }
+

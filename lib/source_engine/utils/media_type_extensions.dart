@@ -8,7 +8,7 @@ extension MediaTypeSourceResolution on MediaType {
     if (this == MediaType.ANIME ||
         this == MediaType.MOVIE ||
         this == MediaType.TV) {
-      return availableVideoAndAnimeSourcesProvider;
+      return availableVideoSourcesProvider;
     } else if (this == MediaType.NOVEL) {
       return availableNovelSourcesProvider;
     } else {
@@ -22,3 +22,4 @@ extension MediaTypeSourceResolution on MediaType {
         this == MediaType.TV;
   }
 }
+

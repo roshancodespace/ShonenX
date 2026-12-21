@@ -75,7 +75,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final animeSources = ref.watch(installedAnimeSourcesProvider).value ?? [];
     final mangaSources = ref.watch(installedMangaSourcesProvider).value ?? [];
     final novelSources = ref.watch(installedNovelSourcesProvider).value ?? [];
     final videoSources = ref.watch(installedVideoSourcesProvider).value ?? [];
@@ -84,7 +83,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     if (widget.isInstalled) {
       final sourcesAsync = switch (widget.type) {
         fw.MediaType.anime || fw.MediaType.video =>
-          ref.watch(installedVideoAndAnimeSourcesProvider),
+          ref.watch(installedVideoSourcesProvider),
         fw.MediaType.manga => ref.watch(installedMangaSourcesProvider),
         fw.MediaType.novel => ref.watch(installedNovelSourcesProvider),
       };
@@ -98,7 +97,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             repoFilter: widget.repoFilter,
             searchQuery: widget.searchQuery,
             langFilter: widget.langFilter,
-            animeSources: animeSources,
             mangaSources: mangaSources,
             novelSources: novelSources,
             videoSources: videoSources,
@@ -125,7 +123,6 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       repoFilter: widget.repoFilter,
       searchQuery: widget.searchQuery,
       langFilter: widget.langFilter,
-      animeSources: animeSources,
       mangaSources: mangaSources,
       novelSources: novelSources,
       videoSources: videoSources,
@@ -425,3 +422,4 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 }
+

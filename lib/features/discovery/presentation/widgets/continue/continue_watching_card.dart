@@ -55,7 +55,7 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       },
       mediaType: MediaType.ANIME,
       mediaTitle: widget.entry.mediaTitle,
-      availableSourcesProvider: availableAnimeSourcesProvider,
+      availableSourcesProvider: availableVideoSourcesProvider,
     );
   }
 
@@ -177,3 +177,4 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
     );
   }
 }
+

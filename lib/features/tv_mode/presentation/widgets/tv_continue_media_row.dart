@@ -59,7 +59,7 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
       mediaType: isAnime ? MediaType.ANIME : MediaType.MANGA,
       mediaTitle: entry.mediaTitle,
       availableSourcesProvider: isAnime
-          ? availableAnimeSourcesProvider
+          ? availableVideoSourcesProvider
           : availableMangaSourcesProvider,
     );
   }
@@ -112,3 +112,4 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
     );
   }
 }
+

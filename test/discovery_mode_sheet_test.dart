@@ -43,10 +43,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
-        availableAnimeSourcesProvider.overrideWith((ref) async => [anime]),
+        availableVideoSourcesProvider.overrideWith((ref) async => [anime, video]),
         availableMangaSourcesProvider.overrideWith((ref) async => []),
         availableNovelSourcesProvider.overrideWith((ref) async => []),
-        availableVideoSourcesProvider.overrideWith((ref) async => [video]),
         animeSourceProvider(video).overrideWith((ref) => _VideoSource()),
       ],
     );
@@ -91,7 +90,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    expect(find.text('Anime sources'), findsOneWidget);
+    expect(find.text('Anime sources'), findsNothing);
+    expect(find.text('Video sources'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoveryModeSheet), findsNothing);
@@ -134,7 +134,6 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
-        availableAnimeSourcesProvider.overrideWith((ref) async => []),
         availableMangaSourcesProvider.overrideWith((ref) async => []),
         availableNovelSourcesProvider.overrideWith((ref) async => []),
         availableVideoSourcesProvider.overrideWith((ref) async => sources),
@@ -204,7 +203,6 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
-        availableAnimeSourcesProvider.overrideWith((ref) async => []),
         availableMangaSourcesProvider.overrideWith((ref) async => [pkgAll, pkgEn]),
         availableNovelSourcesProvider.overrideWith((ref) async => []),
         availableVideoSourcesProvider.overrideWith((ref) async => []),
@@ -250,3 +248,4 @@ void main() {
     expect(find.text('1/2'), findsNWidgets(2));
   });
 }
+

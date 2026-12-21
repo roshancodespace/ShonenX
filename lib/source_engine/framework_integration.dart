@@ -53,12 +53,6 @@ class ShonenXExtensionService {
         runtimes: runtimes,
         registerDefaultRuntimes: registerDefaultRuntimes,
         onSolveCloudflare: onSolveCloudflare,
-        engines: [
-          AniyomiEngine(),
-          KotatsuEngine(),
-          CloudStreamEngine(),
-          SoraEngine(),
-        ],
         logLevel: kDebugMode ? LogLevel.debug : LogLevel.warning,
         onLog: (record) {
           switch (record.level) {
@@ -348,3 +342,4 @@ final shonenXExtensionServiceProvider =
     FutureProvider.autoDispose<ShonenXExtensionService>((ref) async {
       return ShonenXExtensionService.ensureInitialized();
     });
+

@@ -209,7 +209,7 @@ class ExtensionAdapter {
 
     for (final engine in fwInstance.engines.supported) {
       for (final r in await engine.getRepositories()) {
-        if (seen.add(repoKey(r.url))) {
+        if (seen.add("${engine.id}:${repoKey(r.url)}")) {
           repos.add(
             ExtRepo(
               name: extractRepoDisplayName(r.url, r.name),
@@ -234,7 +234,8 @@ class ExtensionAdapter {
       throw Exception('$name engine is not initialized.');
     }
 
-    if (!engine.supportedMediaTypes.contains(type)) {
+    final types = engine.mediaTypesForCategory(type);
+    if (types.isEmpty) {
       throw Exception(
         '${engine.displayName} does not support ${type.label} repositories.',
       );
@@ -247,7 +248,7 @@ class ExtensionAdapter {
     }
 
     try {
-      await engine.addRepository(normalizedUrl, mediaTypes: {type});
+      await engine.addRepository(normalizedUrl, mediaTypes: types);
       return true;
     } catch (e, st) {
       _log
@@ -375,7 +376,7 @@ class ExtensionAdapter {
 
   static String engineDisplayName(String id) {
     final clean = id.replaceAll('-desktop', '').toLowerCase();
-    return switch (clean) {
+    return ShonenXExtensionService.instance?.framework.engines.find(clean)?.displayName ?? switch (clean) {
       'aniyomi' || 'mihon' || 'tachiyomi' => 'Aniyomi',
       'cloudstream' => 'CloudStream',
       'kotatsu' => 'Kotatsu',
@@ -403,3 +404,4 @@ class ExtensionAdapter {
     };
   }
 }
+

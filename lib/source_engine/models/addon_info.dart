@@ -9,6 +9,10 @@ class AddonInfo {
   final bool isDownloading;
   final double downloadProgress;
   final bool hasUpdate;
+  final String? version;
+  final String? error;
+  final bool isSupported;
+  final bool isRunning;
 
   const AddonInfo({
     required this.id,
@@ -19,6 +23,10 @@ class AddonInfo {
     this.isDownloading = false,
     this.downloadProgress = 0.0,
     this.hasUpdate = false,
+    this.version,
+    this.error,
+    this.isSupported = true,
+    this.isRunning = false,
   });
 
   AddonInfo copyWith({
@@ -30,6 +38,10 @@ class AddonInfo {
     bool? isDownloading,
     double? downloadProgress,
     bool? hasUpdate,
+    String? version,
+    String? error,
+    bool? isSupported,
+    bool? isRunning,
   }) {
     return AddonInfo(
       id: id ?? this.id,
@@ -40,6 +52,10 @@ class AddonInfo {
       isDownloading: isDownloading ?? this.isDownloading,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       hasUpdate: hasUpdate ?? this.hasUpdate,
+      version: version ?? this.version,
+      error: error ?? this.error,
+      isSupported: isSupported ?? this.isSupported,
+      isRunning: isRunning ?? this.isRunning,
     );
   }
 }

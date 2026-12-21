@@ -7,6 +7,9 @@ import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_preparation_panel.dart';
+import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/presentation/widgets/subtitle_translation_control_card.dart';
 import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
@@ -224,6 +227,23 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           tooltip: 'Lock Controls',
           onTap: () => widget.onToggleLockControls(),
         ),
+        if (DownloadUrlHelper.isTorrent(
+          DownloadUrlHelper.extractUrl(widget.playerState.activeStream?.url ?? ''),
+        ))
+          AppActionItem(
+            icon: Icons.network_check_rounded,
+            tooltip: 'Torrent status',
+            onTap: () => AppSheet.show(
+              context: context,
+              title: 'Torrent status',
+              child: ValueListenableBuilder<TorrentStats?>(
+                valueListenable: widget.controller.torrentStats,
+                builder: (_, stats, _) => stats == null
+                    ? const Text('Torrent statistics are not available yet.')
+                    : TorrentStatusSummary(stats: stats),
+              ),
+            ),
+          ),
         if (widget.playerState.subtitles.isNotEmpty)
           AppActionItem(
             icon: hasSub

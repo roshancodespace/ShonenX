@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
+import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:shonenx/core/router/app_router.dart';
@@ -59,6 +61,8 @@ class PlayerState {
   final double playbackSpeed;
   final bool isLoading;
   final String? error;
+  final PlaybackPhase phase;
+  final PlaybackFailure? failure;
   final int? malId;
   final bool isUsingLocalFile;
   final String? availableLocalPath;
@@ -76,6 +80,8 @@ class PlayerState {
     this.playbackSpeed = 1.0,
     this.isLoading = true,
     this.error,
+    this.phase = PlaybackPhase.findingServers,
+    this.failure,
     this.malId,
     this.isUsingLocalFile = false,
     this.availableLocalPath,
@@ -98,6 +104,8 @@ class PlayerState {
     double? playbackSpeed,
     bool? isLoading,
     String? error,
+    PlaybackPhase? phase,
+    PlaybackFailure? failure,
     bool clearError = false,
     int? malId,
     bool? isUsingLocalFile,
@@ -125,6 +133,8 @@ class PlayerState {
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
+      phase: phase ?? this.phase,
+      failure: clearError ? null : (failure ?? this.failure),
       malId: malId ?? this.malId,
       isUsingLocalFile: isUsingLocalFile ?? this.isUsingLocalFile,
       availableLocalPath: clearAvailableLocalPath
@@ -166,6 +176,118 @@ class PlayerController extends Notifier<PlayerState> {
   ProviderSubscription<AsyncValue<EpisodesListState>>? _episodesSub;
 
   int _playbackRequest = 0;
+  final torrentStats = ValueNotifier<fw.TorrentStats?>(null);
+  Timer? _torrentPoll;
+  Duration? _retryPosition;
+  int? _torrentPollingRequest;
+
+  void _stopTorrentPolling() {
+    _torrentPoll?.cancel();
+    _torrentPoll = null;
+    _torrentPollingRequest = null;
+    torrentStats.value = null;
+  }
+
+  void _pollTorrent(AddonService service, int request) {
+    if (_torrentPollingRequest == request) return;
+    _stopTorrentPolling();
+    _torrentPollingRequest = request;
+    Future<void> poll() async {
+      if (!_isCurrent(request) || _torrentPollingRequest != request) return;
+      try {
+        final stats = await service.torrentStats();
+        if (_isCurrent(request) && _torrentPollingRequest == request) {
+          torrentStats.value = stats;
+        }
+      } catch (_) {
+        if (_isCurrent(request) && _torrentPollingRequest == request) {
+          torrentStats.value = null;
+        }
+      }
+      if (_isCurrent(request) && _torrentPollingRequest == request) {
+        _torrentPoll = Timer(const Duration(seconds: 2), poll);
+      }
+    }
+    unawaited(poll());
+  }
+
+  void _fail(Object error) {
+    final failure = PlaybackFailure.from(error, state.phase);
+    state = state.copyWith(
+      isLoading: false,
+      error: failure.toString(),
+      failure: failure,
+    );
+    _torrentPoll?.cancel();
+    _torrentPoll = null;
+    _torrentPollingRequest = null;
+    if (state.activeStream != null) {
+      final service = ref.read(addonServiceProvider);
+      if (service.isTorrentUrl(state.activeStream!.url)) {
+        unawaited(service.stopTorrentStream());
+      }
+    }
+  }
+
+  void _phase(PlaybackPhase phase) {
+    state = state.copyWith(phase: phase);
+  }
+
+  Future<void> retryPlayback() async {
+    final episode = state.activeEpisode;
+    if (episode == null || state.isLoading) return;
+    final mode = _activeMode;
+    if (_source == null && mode is PlayerModeOnline) {
+      try {
+        _source = ref.read(animeSourceProvider(mode.sourceInfo));
+      } catch (error) {
+        _fail(error);
+        return;
+      }
+    }
+    final quality = state.activeQuality;
+    if (quality == null || state.isUsingLocalFile) {
+      await _loadData(
+        episode,
+        server: state.activeServer,
+        force: true,
+        startPosition: _retryPosition,
+        localFilePath: state.isUsingLocalFile ? state.availableLocalPath : null,
+      );
+      return;
+    }
+    final autoPlay = _shouldAutoPlay;
+    final request = ++_playbackRequest;
+    _stopTorrentPolling();
+    state = state.copyWith(isLoading: true, clearError: true, phase: PlaybackPhase.openingPlayer);
+    try {
+      await _initVideoPlayer(
+        quality,
+        request: request,
+        episode: episode,
+        startAt: _retryPosition,
+        autoPlay: autoPlay,
+      );
+      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
+    } catch (error) {
+      if (_isCurrent(request)) _fail(error);
+    }
+  }
+
+  Future<void> cancelPreparation() async {
+    if (!state.isLoading) return;
+    final request = ++_playbackRequest;
+    ++_episodeRequest;
+    _stopTorrentPolling();
+    _fail(const PlaybackFailure(PlaybackFailureKind.cancelled));
+    await _queueEngineOperation(() async {
+      if (_isCurrent(request)) await _engine.pause();
+    }).catchError((Object _) {});
+  }
+
+  Future<bool> isTorrentAddonInstalled() =>
+      ref.read(addonServiceProvider).isAddonInstalled('torrserver');
+
   bool _openingAutoPlay = true;
 
   bool get _shouldAutoPlay => state.isLoading || state.error != null
@@ -256,6 +378,8 @@ class PlayerController extends Notifier<PlayerState> {
 
     ref.onDispose(() {
       _isDisposed = true;
+      _stopTorrentPolling();
+      torrentStats.dispose();
       _episodesSub?.close();
       _episodesSub = null;
       _skipSubscription?.close();
@@ -287,6 +411,12 @@ class PlayerController extends Notifier<PlayerState> {
 
     _engine.statusNotifier.addListener(() {
       if (_isDisposed) return;
+      if (!state.isLoading && state.error == null &&
+          state.activeStream != null &&
+          _engine.statusNotifier.value == PlayerStatus.error) {
+        _retryPosition = _engine.currentPosition;
+        _fail(const PlaybackFailure(PlaybackFailureKind.unknown));
+      }
       _updateDiscordRpc();
     });
 
@@ -346,7 +476,7 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   void _onPlaybackProgress(Duration position, Duration duration) {
-    if (state.isLoading || state.activeEpisode == null) return;
+    if (state.isLoading || state.error != null || state.activeEpisode == null) return;
     if (duration.inSeconds < 30 || position.inSeconds <= 0) return;
 
     final seconds = position.inSeconds;
@@ -540,6 +670,15 @@ class PlayerController extends Notifier<PlayerState> {
     Object? sourceError,
   }) async {
     final request = ++_playbackRequest;
+    final previousStream = state.activeStream;
+    if (previousStream != null) {
+      final addons = ref.read(addonServiceProvider);
+      if (addons.isTorrentUrl(previousStream.url)) {
+        unawaited(addons.stopTorrentStream());
+      }
+    }
+    _stopTorrentPolling();
+    _retryPosition = startPosition;
     final episodeRequest = ++_episodeRequest;
     final source = _source;
     final sources = source == null
@@ -573,6 +712,7 @@ class PlayerController extends Notifier<PlayerState> {
 
     state = state.copyWith(
       isLoading: true,
+      phase: PlaybackPhase.findingServers,
       clearError: true,
       activeEpisode: episode,
       isUsingLocalFile: localPath != null,
@@ -606,19 +746,20 @@ class PlayerController extends Notifier<PlayerState> {
       }
 
       if (sources == null) {
-        throw sourceError ?? StateError('Offline file not found.');
+        throw sourceError ?? const PlaybackFailure(PlaybackFailureKind.offlineFile);
       }
       final servers = knownServers.isEmpty
           ? await sources.getServers()
           : knownServers;
       if (!_isCurrent(request)) return;
-      if (servers.isEmpty) throw StateError('No servers available.');
+      if (servers.isEmpty) throw const PlaybackFailure(PlaybackFailureKind.noServers);
 
       final selected = _resolver.resolveServer(servers, explicit: server);
       state = state.copyWith(servers: servers, activeServer: selected);
+      _phase(PlaybackPhase.findingStreams);
       final streams = await sources.getStreams(selected);
       if (!_isCurrent(request)) return;
-      if (streams.isEmpty) throw StateError('No streams available.');
+      if (streams.isEmpty) throw const PlaybackFailure(PlaybackFailureKind.noStreams);
 
       final stream = _resolver.resolveStream(streams);
       final tracks = sources.subtitlesFrom({selected: streams});
@@ -631,6 +772,7 @@ class PlayerController extends Notifier<PlayerState> {
       final wantsFixedQuality =
           _resolver.preferredQuality != null &&
           _resolver.preferredQuality != 'Auto';
+      if (wantsFixedQuality) _phase(PlaybackPhase.extractingQualities);
       final initialQualities = wantsFixedQuality ? await qualities : null;
       if (!_isCurrent(request)) return;
 
@@ -670,7 +812,7 @@ class PlayerController extends Notifier<PlayerState> {
       }
     } catch (error) {
       if (_isCurrent(request)) {
-        state = state.copyWith(isLoading: false, error: error.toString());
+        _fail(error);
       }
     }
   }
@@ -826,12 +968,16 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> changeStream(VideoStream newStream) async {
     if (state.isUsingLocalFile || !state.streams.contains(newStream)) return;
     final request = ++_playbackRequest;
+    _stopTorrentPolling();
     final currentPos = _engine.currentPosition;
+    _retryPosition = currentPos;
     final autoPlay = _openingAutoPlay = _shouldAutoPlay;
 
     state = state.copyWith(
       isLoading: true,
+      phase: PlaybackPhase.extractingQualities,
       activeStream: newStream,
+      clearActiveQuality: true,
       clearError: true,
     );
 
@@ -859,10 +1005,7 @@ class PlayerController extends Notifier<PlayerState> {
       if (_isCurrent(request)) state = state.copyWith(isLoading: false);
     } catch (e) {
       if (!_isCurrent(request)) return;
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Failed to switch stream: $e',
-      );
+      _fail(e);
     }
   }
 
@@ -874,16 +1017,19 @@ class PlayerController extends Notifier<PlayerState> {
 
     if (state.isUsingLocalFile || !state.qualities.contains(newQuality)) return;
     final request = ++_playbackRequest;
+    _stopTorrentPolling();
     final cleanQuality = newQuality.resolution;
     _resolver.preferredQuality = cleanQuality;
     ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
 
     final currentPos = _engine.currentPosition;
+    _retryPosition = currentPos;
     final autoPlay = _openingAutoPlay = _shouldAutoPlay;
 
     state = state.copyWith(
       activeQuality: newQuality,
       isLoading: true,
+      phase: PlaybackPhase.openingPlayer,
       clearError: true,
     );
 
@@ -898,10 +1044,7 @@ class PlayerController extends Notifier<PlayerState> {
       if (_isCurrent(request)) state = state.copyWith(isLoading: false);
     } catch (e) {
       if (!_isCurrent(request)) return;
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Failed to switch quality: $e',
-      );
+      _fail(e);
     }
   }
 
@@ -919,10 +1062,23 @@ class PlayerController extends Notifier<PlayerState> {
           ? (ep.number % 1 == 0 ? '${ep.number.toInt()}' : '${ep.number}')
           : null;
 
+      _phase(PlaybackPhase.startingTorrent);
       final resolvedUrl = await addonService.resolveTorrentStream(
         url: stream.url,
         episode: epString,
         title: _media?.title.getPreferedTitle,
+        isCancelled: () => !_isCurrent(request),
+        onStage: (stage) {
+          if (!_isCurrent(request)) return;
+          _phase(switch (stage) {
+            fw.TorrentPreparationStage.startingServer => PlaybackPhase.startingTorrent,
+            fw.TorrentPreparationStage.addingTorrent => PlaybackPhase.addingTorrent,
+            fw.TorrentPreparationStage.findingFiles => PlaybackPhase.findingTorrentFiles,
+          });
+          if (stage == fw.TorrentPreparationStage.findingFiles) {
+            _pollTorrent(addonService, request);
+          }
+        },
       );
 
       if (!_isCurrent(request)) return stream;
@@ -930,9 +1086,10 @@ class PlayerController extends Notifier<PlayerState> {
         throw Exception('Failed to resolve torrent stream URL.');
       }
 
-      resolvedStream = stream.copyWith(url: resolvedUrl);
+      resolvedStream = stream.copyWith(url: resolvedUrl, requiresProxy: false, headers: const {});
     } else {
-      unawaited(addonService.stopTorrentStream());
+      await addonService.stopTorrentStream();
+      if (!_isCurrent(request)) return stream;
     }
 
     _releaseHlsStream?.call();
@@ -987,6 +1144,7 @@ class PlayerController extends Notifier<PlayerState> {
       );
       if (!_isCurrent(request)) return;
 
+      _phase(PlaybackPhase.openingPlayer);
       final useCustomSub = ref.read(subtitlePrefsProvider).useCustomSubtitle;
       final subtitle = state.activeSubtitle;
       final isInternal = subtitle?.url.startsWith('internal:') ?? false;
@@ -1002,6 +1160,9 @@ class PlayerController extends Notifier<PlayerState> {
         startAt: startAt,
         autoPlay: autoPlay,
       );
+      if (_isCurrent(request) && _engine.statusNotifier.value == PlayerStatus.error) {
+        throw const PlaybackFailure(PlaybackFailureKind.unknown);
+      }
       if (_isCurrent(request) && state.playbackSpeed != 1) {
         await _engine.setSpeed(state.playbackSpeed);
       }
@@ -1036,7 +1197,6 @@ class PlayerController extends Notifier<PlayerState> {
     state = state.copyWith(
       activeSubtitle: newSubtitle,
       clearActiveSubtitle: newSubtitle == null,
-      clearError: true,
     );
     await _applyNativeSubtitle(newSubtitle);
     if (_isCurrent(request) &&
@@ -1106,7 +1266,7 @@ class PlayerController extends Notifier<PlayerState> {
       if (reportError &&
           _isCurrent(request) &&
           state.activeSubtitle == subtitle) {
-        state = state.copyWith(error: 'Failed to switch subtitle: $e');
+        debugPrint('Failed to switch subtitle: $e');
       }
     }
   }
@@ -1275,18 +1435,18 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   Future<void> saveExitProgress({bool captureThumbnail = false}) {
-    if (_isDisposed || state.isLoading) return Future.value();
+    if (_isDisposed || state.isLoading || state.error != null) return Future.value();
     return _progressTracker.flushProgress(skipCapture: !captureThumbnail);
   }
 
   void togglePlayback() {
-    if (!_isDisposed && !state.isLoading) {
+    if (!_isDisposed && !state.isLoading && state.error == null) {
       unawaited(_engine.togglePlayback());
     }
   }
 
   void setPlaying(bool playing) {
-    if (!_isDisposed && !state.isLoading) {
+    if (!_isDisposed && !state.isLoading && state.error == null) {
       unawaited(playing ? _engine.play() : _engine.pause());
     }
   }
@@ -1316,7 +1476,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<bool> enterPip(BuildContext context) async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (behavior == PipBehavior.disabled || state.isLoading) return false;
+    if (behavior == PipBehavior.disabled || state.isLoading || state.error != null) return false;
     if (behavior != PipBehavior.inAppOnExit && await _engine.enterSystemPip()) {
       return false;
     }
@@ -1331,7 +1491,7 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> handleExitWithPip() async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
     if ((behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) &&
-        !state.isLoading &&
+        !state.isLoading && state.error == null &&
         _showInAppPip()) {
       return;
     }

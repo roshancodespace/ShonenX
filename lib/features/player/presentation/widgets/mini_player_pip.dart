@@ -149,10 +149,10 @@ class _PipControls extends StatelessWidget {
             color: Color(0xC9000000),
             shape: StadiumBorder(),
           ),
-          child: ValueListenableBuilder<PlayerStatus>(
-            valueListenable: engine.statusNotifier,
+          child: ValueListenableBuilder<PlaybackControlState>(
+            valueListenable: engine.playbackNotifier,
             builder: (context, status, _) {
-              final isPlaying = status == PlayerStatus.playing;
+              final isPlaying = status.playWhenReady;
               return AppActionButtonGroup(
                 outlined: false,
                 height: 34,
@@ -167,7 +167,7 @@ class _PipControls extends StatelessWidget {
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
                     tooltip: isPlaying ? 'Pause' : 'Play',
-                    onTap: isPlaying ? engine.pause : engine.play,
+                    onTap: engine.togglePlayback,
                   ),
                   AppActionItem(
                     icon: Icons.open_in_full_rounded,
@@ -176,9 +176,8 @@ class _PipControls extends StatelessWidget {
                   ),
                   AppActionItem(
                     icon: Icons.close_rounded,
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
                     onTap: onClose,
                   ),
                 ],

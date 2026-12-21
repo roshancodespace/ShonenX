@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
@@ -16,24 +18,70 @@ class ProgressBar extends StatefulWidget {
 class _ProgressBarState extends State<ProgressBar> {
   double? _dragPosition;
   int _seekRequest = 0;
+  Timer? _seekTimeout;
+  bool _waitingForPosition = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.engine.positionNotifier.addListener(_onPosition);
+  }
+
+  @override
+  void didUpdateWidget(covariant ProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.engine != widget.engine) {
+      oldWidget.engine.positionNotifier.removeListener(_onPosition);
+      widget.engine.positionNotifier.addListener(_onPosition);
+      ++_seekRequest;
+      _seekTimeout?.cancel();
+      _waitingForPosition = false;
+      _dragPosition = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _seekTimeout?.cancel();
+    widget.engine.positionNotifier.removeListener(_onPosition);
+    super.dispose();
+  }
 
   void _preview(double position) {
     ++_seekRequest;
+    _seekTimeout?.cancel();
+    _waitingForPosition = false;
     setState(() => _dragPosition = position);
+  }
+
+  void _clearPreview() {
+    _seekTimeout?.cancel();
+    _waitingForPosition = false;
+    if (mounted) setState(() => _dragPosition = null);
+  }
+
+  void _onPosition() {
+    final target = _dragPosition;
+    if (!_waitingForPosition || target == null) return;
+    final actual = widget.engine.positionNotifier.value.inMilliseconds / 1000;
+    if ((actual - target).abs() <= 0.75) _clearPreview();
   }
 
   Future<void> _seek(double position) async {
     final request = ++_seekRequest;
+    _seekTimeout?.cancel();
+    _waitingForPosition = false;
+    setState(() => _dragPosition = position);
     try {
       await widget.engine.seekTo(
         Duration(milliseconds: (position * 1000).round()),
       );
+      if (!mounted || request != _seekRequest) return;
+      _waitingForPosition = true;
+      _seekTimeout = Timer(const Duration(seconds: 2), _clearPreview);
+      _onPosition();
     } catch (_) {
-      // The stream may have changed while a seek was pending.
-    } finally {
-      if (mounted && request == _seekRequest) {
-        setState(() => _dragPosition = null);
-      }
+      if (mounted && request == _seekRequest) _clearPreview();
     }
   }
 

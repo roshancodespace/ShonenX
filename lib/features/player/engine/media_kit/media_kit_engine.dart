@@ -12,13 +12,14 @@ import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
+import 'package:shonenx/features/player/engine/video_engine_playback.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/shared/models/video_stream.dart' as shonen_sub;
 import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
 class MediaKitEngine
-    with VideoEnginePipMixin
+    with VideoEnginePipMixin, VideoEnginePlaybackMixin
     implements VideoEngine, VideoFrameGeometry {
   static final _log = AppLogger.scope('MediaKitEngine');
 
@@ -158,10 +159,12 @@ class MediaKitEngine
   Future<void> refresh() async {
     if (_currentStream == null || _disposed) return;
     _log.i('Refreshing MediaKitEngine');
+    await settlePlayback();
+    if (_disposed) return;
+    final isPlaying = playbackNotifier.value.playWhenReady;
     statusNotifier.value = PlayerStatus.loading;
 
     final position = currentPosition;
-    final isPlaying = _player.state.playing;
 
     for (var s in _subscriptions) {
       await s.cancel();
@@ -183,11 +186,8 @@ class MediaKitEngine
       _currentStream!,
       subtitle: _currentSubtitle,
       startAt: position,
+      autoPlay: isPlaying,
     );
-
-    if (!isPlaying) {
-      await _player.pause();
-    }
   }
 
   MediaKitEngine(this.prefs, {String? libmpvPath}) {
@@ -238,29 +238,9 @@ class MediaKitEngine
           bufferNotifier.value = buf;
         }
       }),
-      _player.stream.playing.listen((playing) {
-        if (!_disposed) {
-          statusNotifier.value = playing
-              ? (_player.state.buffering
-                    ? PlayerStatus.buffering
-                    : PlayerStatus.playing)
-              : PlayerStatus.paused;
-        }
-      }),
-      _player.stream.buffering.listen((buffering) {
-        if (!_disposed &&
-            statusNotifier.value != PlayerStatus.ended &&
-            statusNotifier.value != PlayerStatus.error) {
-          statusNotifier.value = !_player.state.playing
-              ? PlayerStatus.paused
-              : (buffering ? PlayerStatus.buffering : PlayerStatus.playing);
-        }
-      }),
-      _player.stream.completed.listen((completed) {
-        if (!_disposed && completed) {
-          statusNotifier.value = PlayerStatus.ended;
-        }
-      }),
+      _player.stream.playing.listen((_) => syncState()),
+      _player.stream.buffering.listen((_) => syncState()),
+      _player.stream.completed.listen((_) => syncState()),
       _player.stream.tracks.listen((tracks) {
         if (!_disposed) {
           audioTracksNotifier.value = tracks.audio
@@ -311,19 +291,27 @@ class MediaKitEngine
     if (ready != null && !ready.isCompleted) ready.complete();
   }
 
-  Future<bool> _waitUntilReady(Player player) async {
-    if (player.state.position > Duration.zero) return true;
+  Future<bool> _waitUntilReady(Player player, {required bool autoPlay}) async {
+    if (player.state.position > Duration.zero ||
+        (!autoPlay && player.state.duration > Duration.zero))
+      return true;
     _cancelReadyWait();
     final ready = _ready = Completer<void>();
-    final subscription = player.stream.position.listen((position) {
-      if (position > Duration.zero && !ready.isCompleted) ready.complete();
-    });
+    void checkReady(Duration value) {
+      if (value > Duration.zero && !ready.isCompleted) ready.complete();
+    }
+
+    final positionSubscription = player.stream.position.listen(checkReady);
+    final durationSubscription = autoPlay
+        ? null
+        : player.stream.duration.listen(checkReady);
     try {
       await ready.future.timeout(const Duration(seconds: 3), onTimeout: () {});
       return !_disposed && identical(_ready, ready);
     } finally {
       if (identical(_ready, ready)) _ready = null;
-      await subscription.cancel();
+      await positionSubscription.cancel();
+      await durationSubscription?.cancel();
     }
   }
 
@@ -332,7 +320,9 @@ class MediaKitEngine
     stream.VideoStream videoStream, {
     stream.SubtitleTrack? subtitle,
     Duration? startAt,
+    bool autoPlay = true,
   }) async {
+    await settlePlayback();
     if (_disposed) return;
     await _initialPreferences;
     if (_disposed) return;
@@ -344,14 +334,15 @@ class MediaKitEngine
     _log.i('Initializing player with URL: ${videoStream.url}');
     final media = Media(videoStream.url, httpHeaders: videoStream.headers);
 
-    await player.open(media, play: true);
+    await player.open(media, play: autoPlay);
     if (_disposed || !identical(player, _player)) return;
+    syncState();
     if (videoStream.externalAudio.isEmpty &&
         subtitle == null &&
         startAt == null) {
       return;
     }
-    if (!await _waitUntilReady(player) || _disposed) return;
+    if (!await _waitUntilReady(player, autoPlay: autoPlay) || _disposed) return;
     if (!identical(player, _player)) return;
     if (videoStream.externalAudio.isNotEmpty) {
       final audio = videoStream.externalAudio.first;
@@ -458,14 +449,17 @@ class MediaKitEngine
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> playNative() => _player.play();
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pauseNative() => _player.pause();
 
   @override
   void syncState() {
-    if (_disposed) return;
+    if (_disposed ||
+        _currentStream == null ||
+        statusNotifier.value == PlayerStatus.error)
+      return;
     if (_player.state.completed) {
       statusNotifier.value = PlayerStatus.ended;
     } else if (_player.state.playing && _player.state.buffering) {
@@ -492,6 +486,7 @@ class MediaKitEngine
       newStream,
       subtitle: _currentSubtitle,
       startAt: currentPosition,
+      autoPlay: playbackNotifier.value.playWhenReady,
     );
   }
 
@@ -652,6 +647,7 @@ class MediaKitEngine
     _log.i('Disposing engine');
     _disposed = true;
     _cancelReadyWait();
+    disposePlayback();
     await disposePip();
     for (final sub in _subscriptions) {
       await sub.cancel();

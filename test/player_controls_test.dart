@@ -11,7 +11,7 @@ import 'package:shonenx/shared/widgets/app_slider.dart';
 
 class _Engine extends Fake implements VideoEngine {
   @override
-  final positionNotifier = ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   @override
   final durationNotifier = ValueNotifier(const Duration(seconds: 60));
   @override
@@ -38,6 +38,19 @@ void main() {
     await tester.pump();
 
     expect(engine.seeks, [const Duration(milliseconds: 2750)]);
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(milliseconds: 500);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(milliseconds: 2750);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 2.75);
+
+    engine.positionNotifier.value = const Duration(seconds: 3);
+    await tester.pump();
+    expect(tester.widget<AppSlider>(find.byType(AppSlider)).value, 3);
   });
 
   testWidgets('the episode panel selects local episodes without a source', (

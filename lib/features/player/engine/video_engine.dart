@@ -4,6 +4,13 @@ import 'package:shonenx/shared/models/video_stream.dart';
 
 enum PlayerStatus { idle, loading, playing, paused, buffering, ended, error }
 
+extension PlayerStatusPlayback on PlayerStatus {
+  bool get playWhenReady =>
+      this == PlayerStatus.playing || this == PlayerStatus.buffering;
+}
+
+typedef PlaybackControlState = ({PlayerStatus status, bool playWhenReady});
+
 abstract interface class VideoFrameGeometry {
   ValueListenable<Size> get videoSizeNotifier;
 }
@@ -14,6 +21,7 @@ abstract class VideoEngine {
     VideoStream stream, {
     SubtitleTrack? subtitle,
     Duration? startAt,
+    bool autoPlay = true,
   });
   Future<void> refresh();
   Future<void> dispose();
@@ -23,6 +31,7 @@ abstract class VideoEngine {
   // --- Commands ---
   Future<void> play();
   Future<void> pause();
+  Future<void> togglePlayback();
   Future<void> seekTo(Duration position);
   Future<void> seekRelative(Duration offset);
   Future<void> setSubtitle(SubtitleTrack? subtitle);
@@ -59,6 +68,7 @@ abstract class VideoEngine {
 
   // Low-frequency
   ValueListenable<PlayerStatus> get statusNotifier;
+  ValueListenable<PlaybackControlState> get playbackNotifier;
   ValueListenable<List<SubtitleTrack>> get subtitleTracksNotifier;
   ValueListenable<List<AudioTrack>> get audioTracksNotifier;
   ValueListenable<SubtitleTrack?> get activeSubtitleNotifier;

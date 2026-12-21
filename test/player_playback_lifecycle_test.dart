@@ -75,6 +75,8 @@ void main() {
     lifecycle.setPlayerVisible(player, true);
     expect(engine.automaticChanges, [false, true]);
 
+    engine.statusNotifier.value = PlayerStatus.buffering;
+    expect(engine.automaticChanges.last, isTrue);
     engine.statusNotifier.value = PlayerStatus.paused;
     expect(engine.automaticChanges.last, isFalse);
     engine.statusNotifier.value = PlayerStatus.playing;

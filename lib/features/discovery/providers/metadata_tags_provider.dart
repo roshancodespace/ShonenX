@@ -49,51 +49,51 @@ final discoveryFiltersProvider = FutureProvider.autoDispose
               ? [args.sourceId!]
               : activeSourceIds;
 
-          final activeSources = allSources
-              .where((s) => targetSourceIds.contains(s.id))
-              .toList();
+          final activeSources = targetSourceIds.isEmpty
+              ? allSources
+              : allSources
+                    .where((s) => targetSourceIds.contains(s.id))
+                    .toList();
 
           final merged = <String, FilterGroup>{};
 
-          await mapWithConcurrency(
-            activeSources,
-            _maxConcurrentFilterLoads,
-            (info) async {
+          await mapWithConcurrency(activeSources, _maxConcurrentFilterLoads, (
+            info,
+          ) async {
+            if (!ref.mounted) return;
+            try {
+              final source = args.type.usesAnimeSources
+                  ? ref.read(animeSourceProvider(info))
+                  : ref.read(readingSourceProvider(info));
+
+              final schema = await source.getFilterSchema();
               if (!ref.mounted) return;
-              try {
-                final source = args.type.usesAnimeSources
-                    ? ref.read(animeSourceProvider(info))
-                    : ref.read(readingSourceProvider(info));
 
-                final schema = await source.getFilterSchema();
-                if (!ref.mounted) return;
-
-                for (final group in schema) {
-                  if (!group.isSupported) continue;
-                  final existing = merged[group.id];
-                  if (existing == null) {
-                    merged[group.id] = group;
-                  } else {
-                    final seen = existing.options.map((o) => o.id).toSet();
-                    final combined = [
-                      ...existing.options,
-                      ...group.options.where((o) => seen.add(o.id)),
-                    ];
-                    merged[group.id] = FilterGroup(
-                      id: existing.id,
-                      label: existing.label,
-                      type: existing.type,
-                      options: combined,
-                      defaultValue: existing.defaultValue,
-                      showInQuickBrowse: existing.showInQuickBrowse,
-                    );
-                  }
+              for (final group in schema) {
+                if (!group.isSupported) continue;
+                final existing = merged[group.id];
+                if (existing == null) {
+                  merged[group.id] = group;
+                } else {
+                  final seen = existing.options.map((o) => o.id).toSet();
+                  final combined = [
+                    ...existing.options,
+                    ...group.options.where((o) => seen.add(o.id)),
+                  ];
+                  merged[group.id] = FilterGroup(
+                    id: existing.id,
+                    label: existing.label,
+                    type: existing.type,
+                    options: combined,
+                    defaultValue: existing.defaultValue,
+                    showInQuickBrowse: existing.showInQuickBrowse,
+                  );
                 }
-              } catch (_) {
-                // A single broken source must not fail the whole tab.
               }
-            },
-          );
+            } catch (_) {
+              // A single broken source must not fail the whole tab.
+            }
+          });
 
           return MetadataTagsState(groups: merged.values.toList());
         } else {
@@ -103,4 +103,3 @@ final discoveryFiltersProvider = FutureProvider.autoDispose
         }
       },
     );
-

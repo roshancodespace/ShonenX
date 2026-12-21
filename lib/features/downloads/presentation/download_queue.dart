@@ -78,8 +78,7 @@ class _DownloadQueueActionsState extends ConsumerState<DownloadQueueActions>
           onTap: () => ConfirmationBottomSheet.show(
             context,
             title: 'Clear unfinished downloads?',
-            message:
-                'This will cancel and remove all active, queued, paused, and failed tasks from the queue.',
+            message: 'This will cancel and remove all active, queued, paused, and failed tasks from the queue.',
             confirmText: 'Clear Unfinished',
             isDestructive: true,
             onConfirm: () => _runAction(notifier.clearUnfinishedDownloads),
@@ -92,8 +91,7 @@ class _DownloadQueueActionsState extends ConsumerState<DownloadQueueActions>
           onTap: () => ConfirmationBottomSheet.show(
             context,
             title: 'Clear completed tasks?',
-            message:
-                'This removes completed entries from the queue list. Your downloaded files stay safe.',
+            message: 'This removes completed entries from the queue list. Your downloaded files stay safe.',
             confirmText: 'Clear',
             onConfirm: () => _runAction(notifier.clearCompletedDownloads),
           ),
@@ -508,7 +506,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile>
       return '$donePages / ${task.pageUrls.length} pages · ${_mb(task.downloadedBytes)} MB';
     }
     if (task.totalBytes > 0) {
-      return '${_mb(task.downloadedBytes)} / ${_mb(task.totalBytes)} MB';
+      return '${_mb(task.downloadedBytes)} / ${task.isM3u8 ? '~' : ''}${_mb(task.totalBytes)} MB';
     }
     if (task.totalSegments > 0) {
       return '${task.downloadedSegments} / ${task.totalSegments} seg';
@@ -520,7 +518,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile>
     final task = widget.task;
     final percentage = progress == null
         ? null
-        : '${(progress * 100).toStringAsFixed(0)}%';
+        : '${task.isM3u8 ? '~' : ''}${(progress * 100).floor()}%';
     if (task.status == DownloadStatus.paused) {
       return percentage == null ? 'Paused' : '$percentage · Paused';
     }

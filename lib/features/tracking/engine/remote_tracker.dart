@@ -82,3 +82,19 @@ abstract interface class RemoteTracker implements TrackingService {
   Future<MediaCharacter?> getCharacterDetails(String characterId) =>
       Future.value(null);
 }
+
+/// Trackers that can combine category ordering and search constraints remotely.
+abstract interface class CategorySearchTracker {
+  Future<PaginatedResult<UnifiedMedia>> searchCategory(
+    TrackerCategory category,
+    String query, {
+    required MediaType type,
+    required int page,
+    required List<String> genres,
+    required List<String> tags,
+    SearchSort? sort,
+    required SearchStatusFilter status,
+    required SearchFormatFilter format,
+    required AdultContentMode adultMode,
+  });
+}

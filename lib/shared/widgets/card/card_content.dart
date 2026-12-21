@@ -45,7 +45,8 @@ class CardContent {
     return banner != null && banner.trim().isNotEmpty ? banner : media.cover;
   }
 
-  String? get artworkLabel => badgeLabel ?? media.format;
+  String? get artworkLabel =>
+      badgeLabel ?? (media.type == MediaType.NOVEL ? 'Novel' : media.format);
 
   String? get year => showYear ? media.year?.toString() : null;
 

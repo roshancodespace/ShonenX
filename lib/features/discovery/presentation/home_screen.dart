@@ -164,8 +164,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (hasSourceSections) {
                     return const SliverToBoxAdapter(child: SizedBox.shrink());
                   }
-                  final isLoadingSources =
-                      ref.watch(allAvailableSourcesProvider).isLoading;
+                  final isLoadingSources = ref
+                      .watch(allAvailableSourcesProvider)
+                      .isLoading;
                   if (discPrefs.activeSources.isNotEmpty && isLoadingSources) {
                     return const SliverFillRemaining(
                       hasScrollBody: false,
@@ -191,8 +192,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: AppEmptyState(
                       icon: Icons.explore_off_rounded,
                       title: 'No Discovery Sources Selected',
-                      subtitle:
-                          'Pick one or more installed sources to browse anime and manga on your home feed.',
+                      subtitle: 'Pick one or more installed sources to browse videos, manga and novels on your home feed.',
                       action: AppButton(
                         label: 'Select Sources',
                         onPressed: () => DiscoveryModeSheet.show(context),

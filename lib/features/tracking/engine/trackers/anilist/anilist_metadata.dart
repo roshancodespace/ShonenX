@@ -19,7 +19,8 @@ class AnilistException implements Exception {
   String toString() => message;
 }
 
-mixin AnilistMetadata on BaseTracker implements RemoteTracker {
+mixin AnilistMetadata on BaseTracker
+    implements RemoteTracker, CategorySearchTracker {
   HTTP get http;
 
   final String _endpoint = 'https://graphql.anilist.co';
@@ -40,15 +41,6 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
     Duration? cacheDuration,
     AdultContentMode adultMode = AdultContentMode.safe,
   }) {
-    if (category == TrackerCategory.trending) {
-      return getTrending(
-        page: page,
-        type: type,
-        cacheDuration: cacheDuration,
-        adultMode: adultMode,
-      );
-    }
-
     SearchSort sortOption = SearchSort.popularity;
     SearchStatusFilter statusOption = SearchStatusFilter.all;
 
@@ -80,6 +72,7 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
       adultMode: adultMode,
       sort: sortOption,
       status: statusOption,
+      category: category,
     );
   }
 
@@ -121,38 +114,44 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
     Duration? cacheDuration,
     AdultContentMode adultMode = AdultContentMode.safe,
   }) {
-    final requestId = DateTime.now().microsecondsSinceEpoch;
-
-    return executeApi('TRENDING | ${type.displayName}', () async {
-      final response = await http.post(
-        _endpoint,
-        body: {
-          'query': AnilistTrackerQueries.trending(adultMode),
-          'variables': {'page': page, 'type': type.name},
-        },
-        headers: {'Referer': 'https://anilist.co'},
-        cacheDuration: cacheDuration ?? const Duration(days: 1),
-      );
-
-      final data = _validateAndParseResponse(response.json, 'getTrending');
-      final pageData = data['Page'] as Map?;
-
-      if (pageData == null) {
-        AppLogger.w('AnilistTracker.getTrending', 'Page data is null');
-        return PaginatedResult(items: [], hasNextPage: false);
-      }
-
-      final hasNextPage = pageData['pageInfo']?['hasNextPage'] ?? false;
-      final rawList = pageData['media'] as List? ?? [];
-
-      final items = rawList
-          .whereType<Map>()
-          .map((json) => _mapToUnified(json, type, requestId))
-          .toList();
-
-      return PaginatedResult(items: items, hasNextPage: hasNextPage);
-    });
+    return search(
+      '',
+      type: type,
+      page: page,
+      cacheDuration: cacheDuration,
+      adultMode: adultMode,
+      category: TrackerCategory.trending,
+    );
   }
+
+  @override
+  Future<PaginatedResult<UnifiedMedia>> searchCategory(
+    TrackerCategory category,
+    String query, {
+    required MediaType type,
+    required int page,
+    required List<String> genres,
+    required List<String> tags,
+    SearchSort? sort,
+    required SearchStatusFilter status,
+    required SearchFormatFilter format,
+    required AdultContentMode adultMode,
+  }) => search(
+    query,
+    type: type,
+    page: page,
+    genres: genres,
+    tags: tags,
+    sort: sort ?? SearchSort.popularity,
+    status: status,
+    format: format,
+    adultMode: adultMode,
+    category: category,
+    overrideCategorySort: sort != null,
+  );
+
+  String _apiType(MediaType type) =>
+      type == MediaType.NOVEL ? 'MANGA' : type.name;
 
   @override
   Future<PaginatedResult<UnifiedMedia>> search(
@@ -164,6 +163,8 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
     SearchSort sort = SearchSort.popularity,
     SearchStatusFilter status = SearchStatusFilter.all,
     SearchFormatFilter format = SearchFormatFilter.all,
+    TrackerCategory? category,
+    bool overrideCategorySort = false,
     Duration? cacheDuration,
     AdultContentMode adultMode = AdultContentMode.safe,
   }) {
@@ -189,6 +190,24 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
       case SearchSort.alphabeticalZA:
         sortList = ['TITLE_ROMAJI_DESC'];
         break;
+    }
+
+    if (!overrideCategorySort && category != null) {
+      sortList = switch (category) {
+        TrackerCategory.trending => ['TRENDING_DESC'],
+        TrackerCategory.topRated => ['SCORE_DESC'],
+        TrackerCategory.recentlyUpdated => ['UPDATED_AT_DESC'],
+        _ => ['POPULARITY_DESC'],
+      };
+    }
+    if (category == TrackerCategory.upcoming) {
+      if (status != SearchStatusFilter.all &&
+          status != SearchStatusFilter.notYetReleased) {
+        return Future.value(
+          const PaginatedResult(items: [], hasNextPage: false),
+        );
+      }
+      status = SearchStatusFilter.notYetReleased;
     }
 
     List<String>? statusIn;
@@ -229,11 +248,17 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
         break;
     }
 
+    if (type == MediaType.NOVEL) {
+      formatIn = ['NOVEL'];
+    } else if (type == MediaType.MANGA && formatIn == null) {
+      formatIn = ['MANGA', 'ONE_SHOT'];
+    }
+
     return executeApi('SEARCH_METADATA', () async {
       final variables = <String, dynamic>{
         'search': query.isEmpty ? null : query,
         'page': page,
-        'type': type.name,
+        'type': _apiType(type),
         'sort': sortList,
       };
 
@@ -301,7 +326,7 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
         _endpoint,
         body: {
           'query': AnilistTrackerQueries.details,
-          'variables': {'id': id, 'type': type.name},
+          'variables': {'id': id, 'type': _apiType(type)},
         },
         headers: {'Referer': 'https://anilist.co'},
         cacheDuration: const Duration(days: 1),
@@ -335,6 +360,8 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
                 f != SearchFormatFilter.oneShot,
           )
           .toList();
+    } else if (type == MediaType.NOVEL) {
+      formats = const [SearchFormatFilter.all];
     } else if (type == MediaType.MANGA) {
       formats = formats
           .where(
@@ -398,6 +425,11 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
     String? relationType,
   }) {
     try {
+      if (json['format'] == 'NOVEL')
+        type = MediaType.NOVEL;
+      else if (type == MediaType.NOVEL && json['format'] != null) {
+        type = MediaType.MANGA;
+      }
       final titleJson = json['title'] as Map? ?? {};
 
       final title = MediaTitle(
@@ -406,7 +438,7 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
         native: titleJson['native'],
       );
 
-      String status = '';
+      String? status;
       switch (json['status']) {
         case 'RELEASING':
           status = 'Ongoing';
@@ -416,6 +448,12 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
           break;
         case 'NOT_YET_RELEASED':
           status = 'Upcoming';
+          break;
+        case 'CANCELLED':
+          status = 'Cancelled';
+          break;
+        case 'HIATUS':
+          status = 'Hiatus';
           break;
       }
 
@@ -534,10 +572,10 @@ mixin AnilistMetadata on BaseTracker implements RemoteTracker {
 
       return UnifiedMedia(
         id: anilistId ?? '',
- origin: MediaRef.tracker('anilist', anilistId ?? ''),
+        origin: MediaRef.tracker('anilist', anilistId ?? ''),
         idMal: malId,
         url: anilistId != null
-            ? 'https://anilist.co/${type.name.toLowerCase()}/$anilistId'
+            ? 'https://anilist.co/${_apiType(type).toLowerCase()}/$anilistId'
             : null,
         externalIds: MediaExternalIds(anilist: anilistId, mal: malId),
         type: type,

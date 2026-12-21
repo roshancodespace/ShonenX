@@ -13,6 +13,7 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 
 class _Subscriptions extends NotificationSubscriptionsNotifier {
   NotificationSubscription? saved;
+  String? savedRoute;
 
   @override
   Map<String, NotificationSubscription> build() => {};
@@ -21,8 +22,10 @@ class _Subscriptions extends NotificationSubscriptionsNotifier {
   Future<bool> saveSubscription(
     NotificationSubscription subscription, {
     List<AiringSchedule>? schedules,
+    String? route,
   }) async {
     saved = subscription;
+    savedRoute = route;
     return true;
   }
 }
@@ -74,6 +77,7 @@ void main() {
     final media = UnifiedMedia(
       id: 'airing-test',
       type: MediaType.ANIME,
+      origin: const MediaRef.tracker('anilist', 'airing-test'),
       title: const MediaTitle(english: 'Airing Test'),
       nextEpisode: 4,
       airingAt: next,
@@ -122,5 +126,9 @@ void main() {
     expect(subscriptions.saved?.upcomingIdentifier, 'ep_5');
     expect(subscriptions.saved?.upcomingTime, target);
     expect(subscriptions.saved?.offsetMinutes, 15);
+    final route = Uri.parse(subscriptions.savedRoute!);
+    expect(route.path, '/media');
+    expect(MediaRef.decode(route.queryParameters['origin']), media.origin);
+    expect(route.queryParameters['type'], MediaType.ANIME.id);
   });
 }

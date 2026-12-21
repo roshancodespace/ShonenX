@@ -1,3 +1,5 @@
+import 'package:shonenx/features/downloads/utils/download_transfer_progress.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -325,7 +327,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
             return;
           }
           current.downloadedBytes = snapBytes;
-          current.progress = pct;
+          current.progress = pct.clamp(0.0, 0.99).toDouble();
           current.speed =
               '${(speedBps / 1024).toStringAsFixed(0)} KB/s ($snapCompleted/$totalPages)';
           current.updatedAt = DateTime.now();
@@ -337,7 +339,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
             await notif.showDownloadProgress(
               id: dbTaskId,
               title: task.fileName,
-              progress: pct,
+              progress: pct.clamp(0.0, 0.99).toDouble(),
             );
           }
         });
@@ -426,7 +428,11 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       if (!operationRef.mounted) return;
       operationRef.invalidate(offlineDownloadsProvider);
       _lastNotifiedPct.remove(dbTaskId);
-      await notif.showDownloadComplete(id: dbTaskId, title: task.fileName);
+      await notif.showDownloadComplete(
+        id: dbTaskId,
+        title: task.fileName,
+        filePath: task.savePath,
+      );
     } catch (e) {
       if (isStopped()) return;
       final current = await repository.getTaskById(dbTaskId);
@@ -645,7 +651,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         remuxer: isBuiltin
             ? bm.MkvRemuxer(subtitles: subTracks)
             : bm.FfmpegRemuxer(subtitles: subTracks),
-        totalSize: task.totalBytes > 0 ? task.totalBytes : null,
+        // A persisted estimate is not the size of the complete HLS stream.
       );
     } else {
       job = _manager.download(
@@ -694,18 +700,25 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       }
 
       task.downloadedBytes = progress.receivedBytes;
-      task.totalBytes = progress.totalBytes ?? 0;
-      task.progress = progress.percent;
+      // HLS totals are estimates and can temporarily equal bytes received.
+      // Only display a percentage when a meaningful estimate is available.
+      final display = activeTransferProgress(
+        receivedBytes: progress.receivedBytes,
+        totalBytes: progress.totalBytes,
+        estimated: task.isM3u8,
+      );
+      task.totalBytes = display.totalBytes;
+      task.progress = display.fraction;
       task.speed = progress.formattedSpeed;
       task.updatedAt = now;
       await repository.putTask(task);
       if (!operationRef.mounted) return;
 
-      final pct = (progress.percent * 100).toInt();
-      final lastNotified = _lastNotifiedPct[dbTaskId] ?? -1;
+      final pct = task.totalBytes > 0 ? (task.progress * 100).toInt() : -1;
+      final lastNotified = _lastNotifiedPct[dbTaskId];
 
       // Update notification if the percentage changed
-      if (pct > lastNotified) {
+      if (pct != lastNotified) {
         _lastNotifiedPct[dbTaskId] = pct;
         final title = task.fileName.isNotEmpty
             ? task.fileName
@@ -713,7 +726,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         await notif.showDownloadProgress(
           id: dbTaskId,
           title: title,
-          progress: progress.percent,
+          progress: pct < 0 ? -1.0 : task.progress,
         );
       }
     }
@@ -754,11 +767,31 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
           await notif.cancelDownloadNotification(dbTaskId);
           break;
         case bm.DownloadStatus.completed:
+          final output = File(task.savePath);
+          final size = await output.exists() ? await output.length() : 0;
+          final expected = job.progress.totalBytes;
+          if (!hasCompleteDownloadFile(
+            fileSize: size,
+            expectedBytes: expected,
+            estimated: task.isM3u8,
+          )) {
+            task.status = DownloadStatus.failed;
+            task.errorReason = 'Download ended before the file was complete.';
+            await repository.putTask(task);
+            if (!operationRef.mounted) return;
+            _cleanupJob(dbTaskId, job.id);
+            await notif.showDownloadFailed(id: dbTaskId, title: title);
+            return;
+          }
           await repository.deleteTask(dbTaskId);
           if (!operationRef.mounted) return;
           operationRef.invalidate(offlineDownloadsProvider);
           _cleanupJob(dbTaskId, job.id);
-          await notif.showDownloadComplete(id: dbTaskId, title: title);
+          await notif.showDownloadComplete(
+            id: dbTaskId,
+            title: title,
+            filePath: task.savePath,
+          );
           return;
         case bm.DownloadStatus.failed:
           task.status = DownloadStatus.failed;
@@ -792,7 +825,9 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     }
 
     _statusSubs[dbTaskId] = job.statusStream.listen(enqueueStatus);
-    if (job.status != bm.DownloadStatus.queued) enqueueStatus(job.status);
+    // ByteMe may reuse a handle whose terminal status belongs to a prior run.
+    // Its next actual status event is authoritative for this queued attempt.
+    if (job.status == bm.DownloadStatus.downloading) enqueueStatus(job.status);
   }
 
   void _cleanupJob(int dbTaskId, String jobId) {

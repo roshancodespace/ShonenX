@@ -11,7 +11,7 @@ import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_home_screen.dart';
 import 'package:shonenx/features/tv_mode/presentation/widgets/tv_continue_card.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 class TvContinueMediaRow extends ConsumerStatefulWidget {
   final String title;
@@ -34,7 +34,7 @@ class TvContinueMediaRow extends ConsumerStatefulWidget {
 class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
     with ContinueMediaMixin {
   Future<void> _resumeEntry(HistoryEntry entry) async {
-    final isAnime = entry.mediaType == MediaType.ANIME.id;
+    final type = entry.toUnifiedMedia().type;
     await handleResumeMedia(
       resolveAndPlay: () async {
         final mode = await ref
@@ -56,11 +56,9 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
           autoPlayMode: mode,
         );
       },
-      mediaType: isAnime ? MediaType.ANIME : MediaType.MANGA,
+      mediaType: type,
       mediaTitle: entry.mediaTitle,
-      availableSourcesProvider: isAnime
-          ? availableVideoSourcesProvider
-          : availableMangaSourcesProvider,
+      availableSourcesProvider: type.availableSourcesProvider,
     );
   }
 
@@ -73,8 +71,6 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
 
   @override
   Widget build(BuildContext context) {
-    final isAnime = widget.type == MediaType.ANIME;
-
     final asyncData = ref.watch(
       historyPerMediaProvider((mediaType: widget.type.id, limit: widget.limit)),
     );
@@ -86,7 +82,8 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
     return HorizontalSection(
       title: widget.title,
       height: widget.height,
-      emptyText: isAnime ? 'No anime in this list.' : 'No manga in this list.',
+      emptyText:
+          'No ${widget.type.pluralDisplayName.toLowerCase()} in this list.',
       data: asyncData,
       onMoreTap: () => context.pushContinueHistory(widget.type),
       itemBuilder: (context, dynamic dynamicEntry) {

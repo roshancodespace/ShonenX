@@ -23,6 +23,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
@@ -82,6 +83,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     UnifiedEpisode episode,
     SourceInfo sourceInfo,
   ) async {
+    if (widget.media.isUpcoming) return;
     final entries =
         ref.read(historyForMediaProvider(widget.media.storageKey)).value ?? [];
     final entry = entries
@@ -428,6 +430,15 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
   Widget build(BuildContext context) {
     super.build(context);
 
+    if (widget.media.isUpcoming) {
+      return AppEmptyState(
+        icon: Icons.schedule_rounded,
+        title: 'Not released yet',
+        subtitle: _isReading
+            ? 'Chapters will be available after this title is released.'
+            : 'Episodes will be available after this title is released.',
+      );
+    }
     final cs = Theme.of(context).colorScheme;
     final sourcesAsync = ref.watch(widget.media.type.availableSourcesProvider);
 

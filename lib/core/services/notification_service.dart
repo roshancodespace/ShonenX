@@ -19,6 +19,22 @@ class NotificationService {
   final Set<int> _scheduledIds = {};
   final _tapController = StreamController<String?>.broadcast();
   Stream<String?> get tapPayloads => _tapController.stream;
+  String? _pendingTap;
+
+  String? takePendingTap() {
+    final payload = _pendingTap;
+    _pendingTap = null;
+    return payload;
+  }
+
+  void _onTap(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    if (_tapController.hasListener) {
+      _tapController.add(payload);
+    } else {
+      _pendingTap = payload;
+    }
+  }
 
   final ScopedLogger _log = AppLogger.scope('NotificationService');
 
@@ -85,9 +101,20 @@ class NotificationService {
         settings: settings,
         onDidReceiveNotificationResponse: (response) {
           _log.d('Notification tapped: ${response.payload}');
-          _tapController.add(response.payload);
+          _onTap(response.payload);
         },
       );
+
+      if (!Platform.isLinux) {
+        try {
+          final launch = await _plugin.getNotificationAppLaunchDetails();
+          if (launch?.didNotificationLaunchApp == true) {
+            _pendingTap = launch?.notificationResponse?.payload;
+          }
+        } catch (e) {
+          _log.w('Could not read notification launch details', e);
+        }
+      }
 
       if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
         final pending = await _plugin.pendingNotificationRequests();
@@ -269,7 +296,7 @@ class NotificationService {
     final bool indeterminate = progress < 0;
 
     final String body = indeterminate
-        ? 'Preparing download…'
+        ? 'Downloading…'
         : '$currentProgress% complete';
 
     _log.d('Download #$id progress: $currentProgress% - $title');
@@ -278,6 +305,7 @@ class NotificationService {
         id: id,
         title: title,
         body: body,
+        payload: 'download:queue:$id',
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'downloads',
@@ -306,14 +334,17 @@ class NotificationService {
   Future<void> showDownloadComplete({
     required int id,
     required String title,
+    String? filePath,
   }) async {
     _log.d('Download #$id complete - $title');
     try {
       await _plugin.cancel(id: id);
       await _plugin.show(
         id: id,
-        title: '✅ Download complete',
+        title: 'Download complete',
         body: title,
+        payload:
+            'download:library:$id${filePath == null ? '' : ':${Uri.encodeComponent(filePath)}'}',
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'downloads',
@@ -341,8 +372,9 @@ class NotificationService {
       await _plugin.cancel(id: id);
       await _plugin.show(
         id: id,
-        title: '❌ Download failed',
+        title: 'Download failed',
         body: title,
+        payload: 'download:queue:$id',
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'downloads',

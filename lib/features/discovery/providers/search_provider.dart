@@ -5,6 +5,7 @@ import 'package:shonenx/core/utils/concurrency.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
+import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/adapters/base_source_adapter.dart';
@@ -143,9 +144,22 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
     List<String> tags = const [],
   }) async {
     if (source is BaseSourceAdapter) {
-      return source.searchPage(query, arg.type, page: page, genres: genres, tags: tags);
+      return source.searchPage(
+        query,
+        arg.type,
+        page: page,
+        genres: genres,
+        tags: tags,
+        filterSelections: arg.filters,
+      );
     }
-    final items = await source.search(query, arg.type, page: page, genres: genres, tags: tags);
+    final items = await source.search(
+      query,
+      arg.type,
+      page: page,
+      genres: genres,
+      tags: tags,
+    );
     return (items: items, hasNextPage: items.length >= 8);
   }
 
@@ -153,28 +167,40 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
     if (source is BaseSourceAdapter) return source.getTrendingPage(page: page);
     try {
       final items = await source.getTrending(page: page);
-      if (items.isNotEmpty) return (items: items, hasNextPage: items.length >= 8);
+      if (items.isNotEmpty) {
+        return (items: items, hasNextPage: items.length >= 8);
+      }
     } catch (_) {}
     if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
     return search('');
   }
 
   final category = arg.category;
-  if (category != null && category.isNotEmpty) {
-    return '${info.name} (${arg.type.displayName})' == category
-        ? trending()
-        : search(category);
-  }
-
-  final result = arg.query.isEmpty && arg.filters.isEmpty
+  final isSourceCategory = category == '${info.name} (${arg.type.displayName})';
+  final term = arg.query.isNotEmpty
+      ? arg.query
+      : isSourceCategory
+      ? ''
+      : category ?? '';
+  final sourceOptions = [
+    ...arg.genres,
+    for (final entry in arg.filters.entries)
+      if (!const {
+        'genre',
+        'tag',
+        'sort',
+        'status',
+        'format',
+      }.contains(entry.key))
+        ...entry.value,
+  ];
+  final result = term.isEmpty && arg.filters.isEmpty
       ? await trending()
-      : await search(
-          arg.query,
-          genres: [...arg.genres, ...arg.filters.values.expand((v) => v)],
-          tags: arg.tags,
-        );
+      : await search(term, genres: sourceOptions, tags: arg.tags);
   return (
-    items: _applySourceFilters(arg, result.items),
+    items: source is BaseSourceAdapter
+        ? result.items
+        : _applySourceFilters(arg, result.items),
     hasNextPage: result.hasNextPage,
   );
 }
@@ -196,9 +222,7 @@ List<UnifiedMedia> _applySourceFilters(
       } else if (status == SearchStatusFilter.finished) {
         return st.contains('finished') || st.contains('completed');
       } else if (status == SearchStatusFilter.notYetReleased) {
-        return st.contains('not_yet_released') ||
-            st.contains('upcoming') ||
-            st.contains('unreleased');
+        return item.isUpcoming;
       }
       return true;
     }).toList();
@@ -226,6 +250,7 @@ List<UnifiedMedia> _applySourceFilters(
     }).toList();
   }
 
+  if (!arg.filters.containsKey('sort')) return filtered;
   switch (sort) {
     case SearchSort.alphabeticalAZ:
       filtered.sort(
@@ -353,10 +378,7 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
       if (!buildRef.mounted || runId != _runId) return;
       final visible = <SourceSearchSectionState>[
         for (final id in completedOrder)
-          SourceSearchSectionState(
-            source: id,
-            items: statuses[id]!,
-          ),
+          SourceSearchSectionState(source: id, items: statuses[id]!),
         for (final s in targetSources)
           if (statuses[s] is AsyncLoading)
             SourceSearchSectionState(source: s, items: statuses[s]!),
@@ -397,110 +419,82 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
   }
 }
 
+class SearchResult extends PaginatedResult<UnifiedMedia> {
+  final bool isLoadingMore;
+
+  const SearchResult({
+    required super.items,
+    required super.hasNextPage,
+    this.isLoadingMore = false,
+  });
+}
+
 final searchProvider = AsyncNotifierProvider.autoDispose
-    .family<SearchNotifier, PaginatedResult<UnifiedMedia>?, SearchArgs>(
+    .family<SearchNotifier, SearchResult?, SearchArgs>(
       SearchNotifier.new,
       name: 'searchProvider',
     );
 
-class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
+class SearchNotifier extends AsyncNotifier<SearchResult?> {
   int _currentPage = 1;
-  bool _isFetchingNextPage = false;
   final SearchArgs arg;
   Set<SourceInfo> _exhaustedSources = {};
 
   SearchNotifier(this.arg);
 
+  int _revision = 0;
+  late DiscoveryPrefs _prefs;
+  RemoteTracker? _tracker;
+  AdultContentMode? _adultMode;
+
   @override
-  Future<PaginatedResult<UnifiedMedia>?> build() async {
+  Future<SearchResult?> build() async {
+    final requestRef = ref;
+    _revision++;
     _currentPage = 1;
-    _isFetchingNextPage = false;
     _exhaustedSources = {};
-    if (arg.isEmpty) return null;
-    return _fetchPage(ref, 1);
-  }
-
-  Future<PaginatedResult<UnifiedMedia>> _fetchPage(Ref requestRef, int page) async {
-    final prefs = requestRef.read(discoveryPrefsProvider);
-
-    if (arg.category != null && arg.category!.isNotEmpty) {
-      return _fetchCategoryPage(requestRef, page, prefs);
-    }
-
-    if (prefs.mode == MetadataMode.tracker) {
-      final engine = requestRef.read(metadataSourceProvider);
-      final adultMode = requestRef.read(contentPrefsProvider).adultContentMode;
-      return await engine.search(
-        arg.query,
-        type: arg.type,
-        page: page,
-        adultMode: adultMode,
-        genres: arg.genres,
-        tags: arg.tags,
-        sort: arg.sort,
-        status: arg.status,
-        format: arg.format,
-      );
+    _prefs = ref.watch(discoveryPrefsProvider);
+    if (_prefs.mode == MetadataMode.tracker) {
+      _tracker = ref.watch(metadataSourceProvider);
+      _adultMode = ref.watch(contentPrefsProvider).adultContentMode;
     } else {
-      return _fetchSourceSearchPage(requestRef, page, prefs);
+      _tracker = null;
     }
+    if (arg.isEmpty) return null;
+    final result = await _fetchPage(requestRef, 1);
+    return SearchResult(items: result.items, hasNextPage: result.hasNextPage);
   }
 
-  Future<PaginatedResult<UnifiedMedia>> _fetchCategoryPage(
+  Future<PaginatedResult<UnifiedMedia>> _fetchPage(
     Ref requestRef,
     int page,
-    DiscoveryPrefs prefs,
   ) async {
-    final category = arg.category!;
-
-    if (prefs.mode == MetadataMode.tracker) {
-      final engine = requestRef.read(metadataSourceProvider);
-      final adultMode = requestRef.read(contentPrefsProvider).adultContentMode;
-      final matchedCategory = TrackerCategory.tryFromId(category);
-
-      if (matchedCategory != null) {
-        return await engine.getCategoryItems(
-          matchedCategory,
-          type: arg.type,
-          page: page,
-          cacheDuration: const Duration(hours: 6),
-          adultMode: adultMode,
-        );
-      } else {
-        return await engine.search(
-          '',
-          type: arg.type,
-          page: page,
-          genres: [category],
-          adultMode: adultMode,
-          cacheDuration: const Duration(hours: 6),
-        );
-      }
-    } else {
-      final targetSources = await _resolveTargetSources(requestRef, arg, prefs);
-      if (!requestRef.mounted || targetSources.isEmpty) {
+    final tracker = _tracker;
+    if (tracker != null) {
+      return fetchTrackerSearchPage(tracker, arg, page, _adultMode!);
+    }
+    final prefs = _prefs;
+    final category = arg.category;
+    if (category != null &&
+        category.isNotEmpty &&
+        arg.source == null &&
+        arg.sources.isEmpty) {
+      final sources = await _resolveTargetSources(requestRef, arg, prefs);
+      if (!requestRef.mounted) {
         return const PaginatedResult(items: [], hasNextPage: false);
       }
-
-      final mediaTypeName = arg.type.displayName;
-      final targetSourceInfo = targetSources.firstWhereOrNull(
-        (s) => '${s.name} ($mediaTypeName)' == category,
+      final source = sources.firstWhereOrNull(
+        (s) => '${s.name} (${arg.type.displayName})' == category,
       );
-
-      if (targetSourceInfo != null) {
-        try {
-          final res = await _fetchFromSource(requestRef, arg, targetSourceInfo, page);
-          return PaginatedResult(
-            items: res.items,
-            hasNextPage: res.hasNextPage,
-          );
-        } catch (_) {
-          return const PaginatedResult(items: [], hasNextPage: false);
-        }
+      if (source != null) {
+        final result = await _fetchFromSource(requestRef, arg, source, page);
+        return PaginatedResult(
+          items: result.items,
+          hasNextPage: result.hasNextPage,
+        );
       }
-
-      return _fetchSourceSearchPage(requestRef, page, prefs);
     }
+    return _fetchSourceSearchPage(requestRef, page, prefs);
   }
 
   Future<PaginatedResult<UnifiedMedia>> _fetchSourceSearchPage(
@@ -508,14 +502,19 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
     int page,
     DiscoveryPrefs prefs,
   ) async {
+    final exhausted = _exhaustedSources;
     final targetSources = await _resolveTargetSources(requestRef, arg, prefs);
     if (targetSources.isEmpty) {
       return const PaginatedResult(items: [], hasNextPage: false);
     }
 
-    if (!requestRef.mounted) return const PaginatedResult(items: [], hasNextPage: false);
+    if (!requestRef.mounted) {
+      return const PaginatedResult(items: [], hasNextPage: false);
+    }
     var anyHasNextPage = false;
-    final remainingSources = targetSources.where((s) => !_exhaustedSources.contains(s)).toList();
+    final remainingSources = targetSources
+        .where((s) => !exhausted.contains(s))
+        .toList();
     final results = await mapWithConcurrency(
       remainingSources,
       _maxConcurrentSourceQueries,
@@ -527,7 +526,7 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
           if (res.hasNextPage) {
             anyHasNextPage = true;
           } else {
-            _exhaustedSources.add(info);
+            exhausted.add(info);
           }
           return res.items;
         } catch (_) {
@@ -536,45 +535,120 @@ class SearchNotifier extends AsyncNotifier<PaginatedResult<UnifiedMedia>?> {
       },
     );
 
-    final merged = _applySourceFilters(
-      arg,
-      results.expand((list) => list).toList(),
-    );
+    final merged = results.expand((list) => list).toList();
 
-    return PaginatedResult(
-      items: merged,
-      hasNextPage: anyHasNextPage,
-    );
+    return PaginatedResult(items: merged, hasNextPage: anyHasNextPage);
   }
 
   Future<void> loadNextPage() async {
     final requestRef = ref;
-    if (_isFetchingNextPage) return;
+    final revision = _revision;
+    if (state.isLoading) return;
     final currentData = state.value;
-    if (currentData == null || !currentData.hasNextPage) return;
+    if (currentData == null ||
+        currentData.isLoadingMore ||
+        !currentData.hasNextPage) {
+      return;
+    }
 
-    _isFetchingNextPage = true;
-    _currentPage++;
-
+    state = AsyncData(
+      SearchResult(
+        items: currentData.items,
+        hasNextPage: true,
+        isLoadingMore: true,
+      ),
+    );
+    final nextPage = _currentPage + 1;
     try {
-      final newPageResult = await _fetchPage(requestRef, _currentPage);
-      if (!requestRef.mounted) return;
-      final newItems = newPageResult.items;
-      final hasNext = newPageResult.hasNextPage;
+      final result = await _fetchPage(requestRef, nextPage);
+      if (!requestRef.mounted || revision != _revision) return;
+      final seen = currentData.items.map((item) => item.storageKey).toSet();
+      _currentPage = nextPage;
       state = AsyncData(
-        PaginatedResult(
-          items: [...currentData.items, ...newItems],
-          hasNextPage: hasNext,
+        SearchResult(
+          items: [
+            ...currentData.items,
+            ...result.items.where((item) => seen.add(item.storageKey)),
+          ],
+          hasNextPage: result.hasNextPage,
         ),
       );
-    } catch (e) {
-      if (!requestRef.mounted) return;
-      _currentPage--;
-      state = AsyncData(
-        PaginatedResult(items: currentData.items, hasNextPage: false),
-      );
-    } finally {
-      if (requestRef.mounted) _isFetchingNextPage = false;
+    } catch (_) {
+      if (!requestRef.mounted || revision != _revision) return;
+      // Preserve the page and allow a retry.
+      state = AsyncData(currentData);
     }
   }
+}
+
+/// One request path for category, query and filter changes.
+Future<PaginatedResult<UnifiedMedia>> fetchTrackerSearchPage(
+  RemoteTracker tracker,
+  SearchArgs args,
+  int page,
+  AdultContentMode adultMode,
+) async {
+  final category = TrackerCategory.tryFromId(args.category);
+  if (category != null && tracker is CategorySearchTracker) {
+    return (tracker as CategorySearchTracker).searchCategory(
+      category,
+      args.query,
+      type: args.type,
+      page: page,
+      genres: args.genres,
+      tags: args.tags,
+      sort: args.filters['sort']?.isNotEmpty == true ? args.sort : null,
+      status: args.status,
+      format: args.format,
+      adultMode: adultMode,
+    );
+  }
+
+  if (category != null) {
+    // Some tracker APIs expose category feeds separately from search.
+    // Keep category ordering and apply constraints to each fetched page.
+    final result = await tracker.getCategoryItems(
+      category,
+      type: args.type,
+      page: page,
+      adultMode: adultMode,
+    );
+    bool containsAll(Iterable<String>? values, List<String> wanted) {
+      final normalized = values?.map((v) => v.toLowerCase()).toSet() ?? {};
+      return wanted.every((v) => normalized.contains(v.toLowerCase()));
+    }
+
+    final query = args.query.toLowerCase();
+    final items = result.items
+        .where(
+          (item) =>
+              (query.isEmpty ||
+                  [
+                    item.title.getPreferedTitle,
+                    ...?item.synonyms,
+                  ].any((title) => title.toLowerCase().contains(query))) &&
+              containsAll(item.genres, args.genres) &&
+              containsAll(item.tags?.map((tag) => tag.name), args.tags),
+        )
+        .toList();
+    return PaginatedResult(
+      items: _applySourceFilters(args, items),
+      hasNextPage: result.hasNextPage,
+    );
+  }
+
+  return tracker.search(
+    args.query,
+    type: args.type,
+    page: page,
+    adultMode: adultMode,
+    genres: [
+      ...args.genres,
+      if (args.category?.isNotEmpty == true) args.category!,
+    ],
+    tags: args.tags,
+    sort: args.sort,
+    status: args.status,
+    format: args.format,
+  );
 }

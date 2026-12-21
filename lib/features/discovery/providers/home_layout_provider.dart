@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
-import 'package:shonenx/shared/models/content_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -34,97 +33,69 @@ class UserHomeLayoutNotifier extends Notifier<List<HomeSection>> {
     final json = _storage.getStringList(key);
 
     if (json != null) {
-      final saved = json.map((e) => HomeSection.fromJson(e)).toList();
-      if (tracker != null) {
-        return saved.where((s) {
-          final mt = s.targetMediaType;
-          if (mt == null) return true;
-          // Continue/library sections use local history, not tracker APIs
-          if (s.type != HomeSectionType.discovery) return true;
-          return tracker!.supportsMediaType(mt);
-        }).toList();
-      }
-      return saved;
-    }
-
-    if (prefs.mode == MetadataMode.source || tracker == null) {
-      return const [
-        HomeSection(
-          id: '1',
-          title: 'Trending Anime',
-          type: HomeSectionType.discovery,
-          targetMediaType: MediaType.ANIME,
-          trackerCategory: TrackerCategory.trending,
-        ),
-        HomeSection(
-          id: '2',
-          title: 'Trending Manga',
-          type: HomeSectionType.discovery,
-          targetMediaType: MediaType.MANGA,
-          trackerCategory: TrackerCategory.trending,
-        ),
-        HomeSection(
-          id: '3',
-          title: 'Continue Watching',
-          type: HomeSectionType.continueMedia,
-          targetMediaType: MediaType.ANIME,
-        ),
-        HomeSection(
-          id: '4',
-          title: 'Continue Reading',
-          type: HomeSectionType.continueMedia,
-          targetMediaType: MediaType.MANGA,
-        ),
-      ];
-    } else {
-      int idCounter = 1;
-      final sections = <HomeSection>[];
-
-      for (final media in tracker.supportedMediaTypes) {
-        if (tracker.supportedCategories.contains(TrackerCategory.trending)) {
-          sections.add(
-            HomeSection(
-              id: (idCounter++).toString(),
-              title:
-                  '${TrackerCategory.trending.id} ${media.pluralDisplayName}',
-              type: HomeSectionType.discovery,
-              targetMediaType: media,
-              trackerCategory: TrackerCategory.trending,
-            ),
-          );
+      var saved = json.map(HomeSection.fromJson).toList();
+      // Add novel equivalents once for existing reading layouts. Preserve order
+      // and disabled flags, and never re-add a section a user later removes.
+      final migration = '${key}_novel_v1';
+      if (tracker?.supportsMediaType(MediaType.NOVEL) == true &&
+          !(_storage.getBool(migration) ?? false)) {
+        if (!saved.any((s) => s.targetMediaType == MediaType.NOVEL)) {
+          saved = [
+            for (final section in saved) ...[
+              section,
+              if (section.targetMediaType == MediaType.MANGA &&
+                  section.type != HomeSectionType.libraryStatus)
+                section.copyWith(
+                  id: '${section.id}_novel',
+                  title: section.type == HomeSectionType.continueMedia
+                      ? 'Continue Reading Novels'
+                      : '${section.trackerCategory?.id ?? "Trending"} Novels',
+                  targetMediaType: MediaType.NOVEL,
+                ),
+            ],
+          ];
+          _storage.setStringList(key, saved.map((s) => s.toJson()).toList());
         }
+        _storage.setBool(migration, true);
       }
-
-      final hasWatching = tracker.supportedMediaTypes.any(
-        (m) => m.contentCategory == ContentCategory.watching,
-      );
-      final hasReading = tracker.supportedMediaTypes.any(
-        (m) => m.contentCategory == ContentCategory.reading,
-      );
-
-      if (hasWatching) {
-        sections.add(
-          HomeSection(
-            id: (idCounter++).toString(),
-            title: 'Continue Watching',
-            type: HomeSectionType.continueMedia,
-            targetMediaType: MediaType.ANIME,
-          ),
-        );
-      }
-      if (hasReading) {
-        sections.add(
-          HomeSection(
-            id: (idCounter++).toString(),
-            title: 'Continue Reading',
-            type: HomeSectionType.continueMedia,
-            targetMediaType: MediaType.MANGA,
-          ),
-        );
-      }
-
-      return sections;
+      return saved
+          .where(
+            (section) =>
+                tracker == null ||
+                section.type != HomeSectionType.discovery ||
+                section.targetMediaType == null ||
+                tracker.supportsMediaType(section.targetMediaType!),
+          )
+          .toList();
     }
+
+    final mediaTypes = tracker?.supportedMediaTypes ?? MediaType.values;
+    final categories = tracker?.supportedCategories ?? TrackerCategory.values;
+    final category = categories.contains(TrackerCategory.trending)
+        ? TrackerCategory.trending
+        : categories.firstOrNull;
+    return [
+      if (category != null)
+        for (final type in mediaTypes)
+          HomeSection(
+            id: '${category.name}_${type.id}',
+            title: '${category.id} ${type.pluralDisplayName}',
+            type: HomeSectionType.discovery,
+            targetMediaType: type,
+            trackerCategory: category,
+          ),
+      for (final type in MediaType.values)
+        HomeSection(
+          id: 'continue_${type.id}',
+          title: type == MediaType.NOVEL
+              ? 'Continue Reading Novels'
+              : type == MediaType.MANGA
+              ? 'Continue Reading Manga'
+              : 'Continue Watching ${type.pluralDisplayName}',
+          type: HomeSectionType.continueMedia,
+          targetMediaType: type,
+        ),
+    ];
   }
 
   void reorder(int oldIndex, int newIndex) {
@@ -164,25 +135,21 @@ class UserHomeLayoutNotifier extends Notifier<List<HomeSection>> {
     _saveDb();
   }
 
-  void setupHomeLayoutForContentPreference({
-    required bool includeAnime,
-    required bool includeManga,
-  }) {
-    // Generate default layout based on current tracker, then filter by user preferences
+  void setupHomeLayoutForMediaTypes(Set<MediaType> types) {
     _storage.remove(_dataKey);
-    final defaults = build();
-
-    state = defaults.where((s) {
-      if (!includeAnime && s.targetMediaType == MediaType.ANIME) return false;
-      if (!includeManga && s.targetMediaType == MediaType.MANGA) return false;
-      return true;
-    }).toList();
-
+    state = build()
+        .where(
+          (section) =>
+              section.targetMediaType == null ||
+              types.contains(section.targetMediaType),
+        )
+        .toList();
     _saveDb();
   }
 
   void _saveDb() {
     _storage.setStringList(_dataKey, state.map((e) => e.toJson()).toList());
+    _storage.setBool('${_dataKey}_novel_v1', true);
   }
 }
 

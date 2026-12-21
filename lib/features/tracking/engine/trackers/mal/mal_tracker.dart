@@ -1,3 +1,4 @@
+import 'package:shonenx/features/tracking/engine/reading_library_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/core/network/http_client.dart';
@@ -14,6 +15,7 @@ import 'package:shonenx/features/tracking/engine/trackers/mal/mal_authenticator.
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
+
 import 'mal_metadata.dart';
 
 import 'mal_profile_adapter.dart';
@@ -39,7 +41,11 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [MediaType.ANIME, MediaType.MANGA];
+  List<MediaType> get supportedMediaTypes => [
+    MediaType.ANIME,
+    MediaType.MANGA,
+    MediaType.NOVEL,
+  ];
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -77,7 +83,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
 
       final response = await _http.get(
         'https://api.myanimelist.net/v2/$endpoint',
-        queryParameters: {'q': query, 'limit': '50'},
+        queryParameters: {'q': query, 'limit': '50', 'fields': 'media_type'},
         headers: headers,
       );
 
@@ -88,15 +94,24 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
 
       final data = body['data'] as List? ?? [];
 
-      return data.map((item) {
-        final node = item['node'];
-        return TrackerSearchResult(
-          id: node['id']?.toString() ?? '',
-          title: MediaTitle(romaji: node['title'], english: node['title']),
-          cover:
-              node['main_picture']?['large'] ?? node['main_picture']?['medium'],
-        );
-      }).toList();
+      return data
+          .where((item) {
+            if (type == MediaType.ANIME) return true;
+            final format = item['node']?['media_type'];
+            final isNovel = format == 'novel' || format == 'light_novel';
+            return isNovel == (type == MediaType.NOVEL);
+          })
+          .map((item) {
+            final node = item['node'];
+            return TrackerSearchResult(
+              id: node['id']?.toString() ?? '',
+              title: MediaTitle(romaji: node['title'], english: node['title']),
+              cover:
+                  node['main_picture']?['large'] ??
+                  node['main_picture']?['medium'],
+            );
+          })
+          .toList();
     });
   }
 
@@ -197,7 +212,8 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
             : null,
         animeCount: stats != null ? totalAnime : null,
         episodesWatched: (stats?['num_episodes'] as num?)?.toInt(),
-        minutesWatched: ((stats?['num_days_watched'] as num?)?.toDouble() ?? 0) > 0
+        minutesWatched:
+            ((stats?['num_days_watched'] as num?)?.toDouble() ?? 0) > 0
             ? ((stats!['num_days_watched'] as num) * 1440).round()
             : null,
         meanScore: (stats?['mean_score'] as num?)?.toDouble(),
@@ -275,100 +291,124 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
+    if (mediaType == MediaType.ANIME) {
+      return _fetchLibraryPage(
+        status: status,
+        mediaType: mediaType,
+        page: page,
+      );
+    }
+    return readingLibraryPage<LibraryEntry>(
+      page: page,
+      fetch: (remotePage) => _fetchLibraryPage(
+        status: status,
+        mediaType: mediaType,
+        page: remotePage,
+      ),
+      matches: (entry) => entry.type == mediaType.id,
+    );
+  }
+
+  Future<List<LibraryEntry>> _fetchLibraryPage({
+    required TrackedStatus status,
+    required MediaType mediaType,
+    required int page,
+  }) async {
     final token = await _getToken();
     if (token == null) return [];
 
-    return executeApi(
-      status.name.toUpperCase(),
-      fallback: (_, __) => [],
-      () async {
-        final limit = 50;
-        final offset = (page - 1) * limit;
+    return executeApi(status.name.toUpperCase(), fallback: (_, __) => [], () async {
+      final limit = 50;
+      final offset = (page - 1) * limit;
 
-        final endpoint = mediaType == MediaType.ANIME
-            ? 'animelist'
-            : 'mangalist';
-        final progressKey = mediaType == MediaType.ANIME
-            ? 'num_episodes_watched'
-            : 'num_chapters_read';
-        final totalCountKey = mediaType == MediaType.ANIME
-            ? 'num_episodes'
-            : 'num_chapters';
+      final endpoint = mediaType == MediaType.ANIME ? 'animelist' : 'mangalist';
+      final progressKey = mediaType == MediaType.ANIME
+          ? 'num_episodes_watched'
+          : 'num_chapters_read';
+      final totalCountKey = mediaType == MediaType.ANIME
+          ? 'num_episodes'
+          : 'num_chapters';
 
-        final res = await _http.get(
-          'https://api.myanimelist.net/v2/users/@me/$endpoint',
-          queryParameters: {
-            'status': _toMalStatus(status, mediaType),
-            'limit': limit.toString(),
-            'offset': offset.toString(),
-            'sort': 'list_updated_at',
-            'fields':
-                'list_status,$totalCountKey,mean,main_picture,synopsis,genres,start_season,nsfw',
-          },
-          headers: {'Authorization': 'Bearer $token'},
+      final res = await _http.get(
+        'https://api.myanimelist.net/v2/users/@me/$endpoint',
+        queryParameters: {
+          'status': _toMalStatus(status, mediaType),
+          'limit': limit.toString(),
+          'offset': offset.toString(),
+          'sort': 'list_updated_at',
+          'fields':
+              'list_status,$totalCountKey,mean,main_picture,synopsis,genres,start_season,nsfw,media_type',
+        },
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      final body = res.json;
+      if (body['error'] != null) return [];
+
+      final data = body['data'] as List? ?? [];
+      final seenIds = <String>{};
+      final result = <LibraryEntry>[];
+
+      for (final item in data) {
+        if (item is! Map) continue;
+        final node = item['node'] as Map?;
+        if (node == null) continue;
+        final format = node['media_type'];
+        final isNovel = format == 'novel' || format == 'light_novel';
+        final actualType = mediaType == MediaType.ANIME
+            ? MediaType.ANIME
+            : isNovel
+            ? MediaType.NOVEL
+            : MediaType.MANGA;
+
+        final providerId = node['id']?.toString();
+        if (providerId == null || providerId.isEmpty) continue;
+        if (!seenIds.add(providerId)) continue;
+
+        final listStatus = item['list_status'];
+
+        final rawScore = (listStatus?['score'] as num?)?.toDouble() ?? 0.0;
+        final meanScore = (node['mean'] as num?)?.toDouble();
+        final effectiveScore = rawScore > 0 ? rawScore : meanScore;
+
+        final rawGenres = node['genres'] as List?;
+        final genres = rawGenres
+            ?.map((g) => g['name']?.toString() ?? '')
+            .where((g) => g.isNotEmpty)
+            .toList();
+
+        final startSeason = node['start_season'] as Map?;
+        final year = startSeason?['year'] as int?;
+
+        final coverUrl =
+            node['main_picture']?['large'] ??
+            node['main_picture']?['medium'] ??
+            '';
+
+        result.add(
+          LibraryEntry()
+            ..providerId = providerId
+            ..type = actualType.id
+            ..format = node['media_type']?.toString().toUpperCase() ?? ''
+            ..title = node['title'] ?? 'Unknown'
+            ..cover = coverUrl
+            ..banner = coverUrl
+            ..description = node['synopsis']?.toString()
+            ..genres = genres
+            ..year = year
+            ..isAdult = node['nsfw'] != null && node['nsfw'] != 'white'
+            ..status = _parseMalStatus(listStatus?['status']).id
+            ..score = effectiveScore
+            ..episodesWatched = (listStatus?[progressKey] as num?)?.toInt() ?? 0
+            ..episodes = node[totalCountKey]
+            ..externalIds = MediaExternalIds(mal: providerId)
+            ..sourceType = 'tracker'
+            ..sourceId = 'mal',
         );
+      }
 
-        final body = res.json;
-        if (body['error'] != null) return [];
-
-        final data = body['data'] as List? ?? [];
-        final seenIds = <String>{};
-        final result = <LibraryEntry>[];
-
-        for (final item in data) {
-          if (item is! Map) continue;
-          final node = item['node'] as Map?;
-          if (node == null) continue;
-
-          final providerId = node['id']?.toString();
-          if (providerId == null || providerId.isEmpty) continue;
-          if (!seenIds.add(providerId)) continue;
-
-          final listStatus = item['list_status'];
-
-          final rawScore = (listStatus?['score'] as num?)?.toDouble() ?? 0.0;
-          final meanScore = (node['mean'] as num?)?.toDouble();
-          final effectiveScore = rawScore > 0 ? rawScore : meanScore;
-
-          final rawGenres = node['genres'] as List?;
-          final genres = rawGenres
-              ?.map((g) => g['name']?.toString() ?? '')
-              .where((g) => g.isNotEmpty)
-              .toList();
-
-          final startSeason = node['start_season'] as Map?;
-          final year = startSeason?['year'] as int?;
-
-          final coverUrl =
-              node['main_picture']?['large'] ??
-              node['main_picture']?['medium'] ??
-              '';
-
-          result.add(
-            LibraryEntry()
-              ..providerId = providerId
-              ..type = mediaType.id
-              ..title = node['title'] ?? 'Unknown'
-              ..cover = coverUrl
-              ..banner = coverUrl
-              ..description = node['synopsis']?.toString()
-              ..genres = genres
-              ..year = year
-              ..isAdult = node['nsfw'] != null && node['nsfw'] != 'white'
-              ..status = _parseMalStatus(listStatus?['status']).id
-              ..score = effectiveScore
-              ..episodesWatched =
-                  (listStatus?[progressKey] as num?)?.toInt() ?? 0
-              ..episodes = node[totalCountKey]
-              ..externalIds = MediaExternalIds(mal: providerId)
-              ..sourceType = 'tracker'
-              ..sourceId = 'mal',
-          );
-        }
-
-        return result;
-      },
-    );
+      return result;
+    });
   }
 
   @override

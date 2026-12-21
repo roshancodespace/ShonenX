@@ -65,7 +65,8 @@ class TvContinueCard extends StatelessWidget {
     final itemNum = entry.itemNumber;
     final cleanItemNum = itemNum % 1 == 0 ? itemNum.toInt() : itemNum;
     final itemTitle = entry.itemTitle;
-    final isAnime = entry.mediaType == MediaType.ANIME.id;
+    final type = entry.toUnifiedMedia().type;
+    final isAnime = type != MediaType.MANGA && type != MediaType.NOVEL;
     final itemPrefix = isAnime ? 'EP' : 'CH';
 
     final subtitle = itemTitle != null && itemTitle.isNotEmpty
@@ -88,13 +89,15 @@ class TvContinueCard extends StatelessWidget {
       key: key,
       title: entry.mediaTitle,
       subtitle: subtitle,
-      badgeText: '$itemPrefix $cleanItemNum',
+      badgeText: type == MediaType.NOVEL
+          ? 'NOVEL · CH $cleanItemNum'
+          : '$itemPrefix $cleanItemNum',
       progress: progress,
       progressText: progressText,
       thumbnailUrl: entry.thumbnailUrl,
       bannerUrl: entry.banner,
       coverUrl: entry.cover,
-      mediaType: isAnime ? MediaType.ANIME : MediaType.MANGA,
+      mediaType: entry.toUnifiedMedia().type,
       onTap: onTap,
       onFocused: onFocused,
       onLongPress: onLongPress,
@@ -170,7 +173,8 @@ class TvContinueCard extends StatelessWidget {
                     color: cs.surfaceContainerHighest,
                     child: Center(
                       child: Icon(
-                        mediaType == MediaType.MANGA
+                        (mediaType == MediaType.MANGA ||
+                                mediaType == MediaType.NOVEL)
                             ? Icons.menu_book_rounded
                             : Icons.movie_creation_outlined,
                         color: cs.onSurfaceVariant.withValues(alpha: 0.5),
@@ -294,7 +298,8 @@ class TvContinueCard extends StatelessWidget {
                       ],
                     ),
                     child: Icon(
-                      mediaType == MediaType.MANGA
+                      (mediaType == MediaType.MANGA ||
+                              mediaType == MediaType.NOVEL)
                           ? Icons.menu_book_rounded
                           : Icons.play_arrow_rounded,
                       color: cs.onPrimary,

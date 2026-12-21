@@ -1,3 +1,4 @@
+import 'package:shonenx/features/tracking/engine/reading_library_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
@@ -14,6 +15,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
+
 import 'anilist_metadata.dart';
 import 'anilist_profile_adapter.dart';
 
@@ -29,7 +31,8 @@ class AnilistTracker extends BaseTracker
   AnilistTracker(this.ref) : _http = ref.read(httpClientProvider);
 
   @override
-  AnilistProfileAdapter get profileAdapter => AnilistProfileAdapter(_http, _getToken);
+  AnilistProfileAdapter get profileAdapter =>
+      AnilistProfileAdapter(_http, _getToken);
 
   Future<String?> _getToken() async {
     final tokens = await ref.read(authTokensProvider.future);
@@ -40,7 +43,11 @@ class AnilistTracker extends BaseTracker
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [MediaType.ANIME, MediaType.MANGA];
+  List<MediaType> get supportedMediaTypes => [
+    MediaType.ANIME,
+    MediaType.MANGA,
+    MediaType.NOVEL,
+  ];
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -83,6 +90,8 @@ class AnilistTracker extends BaseTracker
           'variables': {
             'search': cleanQuery,
             'type': _toAnilistMediaType(type),
+            if (type == MediaType.NOVEL) 'formats': ['NOVEL'],
+            if (type == MediaType.MANGA) 'formats': ['MANGA', 'ONE_SHOT'],
           },
         },
         headers: {
@@ -294,6 +303,29 @@ class AnilistTracker extends BaseTracker
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
+    if (mediaType == MediaType.ANIME) {
+      return _fetchLibraryPage(
+        status: status,
+        mediaType: mediaType,
+        page: page,
+      );
+    }
+    return readingLibraryPage<LibraryEntry>(
+      page: page,
+      fetch: (remotePage) => _fetchLibraryPage(
+        status: status,
+        mediaType: mediaType,
+        page: remotePage,
+      ),
+      matches: (entry) => entry.type == mediaType.id,
+    );
+  }
+
+  Future<List<LibraryEntry>> _fetchLibraryPage({
+    required TrackedStatus status,
+    required MediaType mediaType,
+    required int page,
+  }) async {
     final token = await _getToken();
     if (token == null) return [];
 
@@ -341,6 +373,12 @@ class AnilistTracker extends BaseTracker
           if (entry is! Map) continue;
           final media = entry['media'] as Map?;
           if (media == null) continue;
+          final isNovel = media['format'] == 'NOVEL';
+          final actualType = mediaType == MediaType.ANIME
+              ? MediaType.ANIME
+              : isNovel
+              ? MediaType.NOVEL
+              : MediaType.MANGA;
 
           final providerId = media['id']?.toString();
           if (providerId == null || providerId.isEmpty) continue;
@@ -358,7 +396,7 @@ class AnilistTracker extends BaseTracker
           result.add(
             LibraryEntry()
               ..providerId = providerId
-              ..type = mediaType.id
+              ..type = actualType.id
               ..title =
                   media['title']?['english'] ??
                   media['title']?['romaji'] ??
@@ -460,6 +498,7 @@ class AnilistTracker extends BaseTracker
       case MediaType.ANIME:
         return 'ANIME';
       case MediaType.MANGA:
+      case MediaType.NOVEL:
         return 'MANGA';
       default:
         throw AnilistException('Unsupported media type: $type');

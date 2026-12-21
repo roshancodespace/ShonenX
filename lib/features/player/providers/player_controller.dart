@@ -178,6 +178,39 @@ class PlayerController extends Notifier<PlayerState> {
   int _playbackRequest = 0;
   final torrentStats = ValueNotifier<fw.TorrentStats?>(null);
   Timer? _torrentPoll;
+  Timer? _engineErrorTimer;
+  int? _engineErrorRequest;
+
+  void _observeEngineError() {
+    if (_engine.statusNotifier.value != PlayerStatus.error ||
+        state.isLoading || state.error != null || state.activeStream == null) {
+      _engineErrorTimer?.cancel();
+      _engineErrorTimer = null;
+      _engineErrorRequest = null;
+      return;
+    }
+    final request = _playbackRequest;
+    if (_engineErrorRequest == request) return;
+    _engineErrorTimer?.cancel();
+    _engineErrorRequest = request;
+    final position = _engine.currentPosition;
+    _engineErrorTimer = Timer(const Duration(seconds: 1), () {
+      _engineErrorRequest = null;
+      _engineErrorTimer = null;
+      if (!_isCurrent(request) || state.isLoading || state.error != null ||
+          _engine.statusNotifier.value != PlayerStatus.error ||
+          _engine.currentPosition > position) return;
+      _retryPosition = _engine.currentPosition;
+      _fail(const PlaybackFailure(PlaybackFailureKind.unknown));
+    });
+  }
+
+  void _completePreparation(int request) {
+    if (!_isCurrent(request)) return;
+    state = state.copyWith(isLoading: false);
+    _observeEngineError();
+  }
+
   Duration? _retryPosition;
   int? _torrentPollingRequest;
 
@@ -268,7 +301,7 @@ class PlayerController extends Notifier<PlayerState> {
         startAt: _retryPosition,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
+      _completePreparation(request);
     } catch (error) {
       if (_isCurrent(request)) _fail(error);
     }
@@ -378,6 +411,7 @@ class PlayerController extends Notifier<PlayerState> {
 
     ref.onDispose(() {
       _isDisposed = true;
+      _engineErrorTimer?.cancel();
       _stopTorrentPolling();
       torrentStats.dispose();
       _episodesSub?.close();
@@ -411,12 +445,7 @@ class PlayerController extends Notifier<PlayerState> {
 
     _engine.statusNotifier.addListener(() {
       if (_isDisposed) return;
-      if (!state.isLoading && state.error == null &&
-          state.activeStream != null &&
-          _engine.statusNotifier.value == PlayerStatus.error) {
-        _retryPosition = _engine.currentPosition;
-        _fail(const PlaybackFailure(PlaybackFailureKind.unknown));
-      }
+      _observeEngineError();
       _updateDiscordRpc();
     });
 
@@ -841,7 +870,7 @@ class PlayerController extends Notifier<PlayerState> {
       autoPlay: autoPlay,
     );
     if (!_isCurrent(request)) return;
-    state = state.copyWith(isLoading: false);
+    _completePreparation(request);
     _fetchSkipsIfNeeded();
     _updateDiscordRpc();
   }
@@ -1002,7 +1031,7 @@ class PlayerController extends Notifier<PlayerState> {
         episode: state.activeEpisode,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
+      _completePreparation(request);
     } catch (e) {
       if (!_isCurrent(request)) return;
       _fail(e);
@@ -1041,7 +1070,7 @@ class PlayerController extends Notifier<PlayerState> {
         episode: state.activeEpisode,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request)) state = state.copyWith(isLoading: false);
+      _completePreparation(request);
     } catch (e) {
       if (!_isCurrent(request)) return;
       _fail(e);
@@ -1160,11 +1189,12 @@ class PlayerController extends Notifier<PlayerState> {
         startAt: startAt,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request) && _engine.statusNotifier.value == PlayerStatus.error) {
-        throw const PlaybackFailure(PlaybackFailureKind.unknown);
-      }
       if (_isCurrent(request) && state.playbackSpeed != 1) {
-        await _engine.setSpeed(state.playbackSpeed);
+        try {
+          await _engine.setSpeed(state.playbackSpeed);
+        } catch (error) {
+          debugPrint('Failed to restore playback speed: $error');
+        }
       }
     });
   }

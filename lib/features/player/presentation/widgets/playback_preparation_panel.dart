@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_stream_selector.dart';
+import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
+import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -57,38 +60,12 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
     super.dispose();
   }
 
-  void _chooseStream() {
-    final state = widget.state;
-    final controller = widget.controller;
-    AppSheet.show(
-      context: context,
-      title: 'Other streams',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final server in state.servers.where((s) => s != state.activeServer))
-            ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: Text(server.name),
-              subtitle: Text(server.type.displayName),
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                controller.changeServer(server);
-              },
-            ),
-          for (final stream in state.streams.where((s) => s != state.activeStream))
-            ListTile(
-              leading: const Icon(Icons.play_circle_outline),
-              title: Text(stream.quality),
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                controller.changeStream(stream);
-              },
-            ),
-        ],
-      ),
-    );
-  }
+  void _chooseStream() => showPlaybackStreamSelector(
+    context,
+    widget.state,
+    widget.controller,
+    alternativesOnly: true,
+  );
 
   Future<void> _setupAddon() async {
     final controller = widget.controller;
@@ -121,7 +98,7 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
       PlaybackFailureKind.torrentFiles => ('No matching video', 'A playable episode could not be selected from this torrent.'),
       PlaybackFailureKind.cancelled => ('Playback cancelled', 'You can try again.'),
       PlaybackFailureKind.offlineFile => ('File unavailable', 'The downloaded file could not be found.'),
-      PlaybackFailureKind.unknown => ('Unable to play', 'The stream could not be opened.'),
+      PlaybackFailureKind.unknown => ('Unable to play', 'Try again or choose another stream.'),
       null => (switch (state.phase) {
         PlaybackPhase.findingServers => 'Finding servers',
         PlaybackPhase.findingStreams => 'Fetching streams',
@@ -138,12 +115,10 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 52),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
-          child: Material(
+          child: AppCardSurface(
             color: theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(24),
-            clipBehavior: Clip.antiAlias,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,38 +181,6 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class TorrentStatusSummary extends StatelessWidget {
-  const TorrentStatusSummary({super.key, required this.stats});
-
-  final TorrentStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final speed = stats.downloadBytesPerSecond;
-    final progress = stats.preloadProgress;
-    final labels = [
-      if (stats.peers != null) '${stats.peers} peers',
-      if (stats.seeders != null) '${stats.seeders} seeds',
-      if (speed != null) speed >= 1024 * 1024
-          ? '${(speed / (1024 * 1024)).toStringAsFixed(1)} MiB/s'
-          : '${(speed / 1024).round()} KiB/s',
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (labels.isNotEmpty) Text(labels.join('  ·  '), style: Theme.of(context).textTheme.bodySmall),
-        if (progress != null && progress < 1) ...[
-          const SizedBox(height: 6),
-          LinearProgressIndicator(value: progress),
-          const SizedBox(height: 4),
-          Text('Preloading ${(progress * 100).round()}%', style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ],
     );
   }
 }

@@ -1,7 +1,9 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -146,10 +148,22 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
         ? buildRef.read(animeSourceProvider(prefs.sourceInfo))
         : buildRef.read(readingSourceProvider(prefs.sourceInfo));
 
-    final result = await MediaMatchService(
-      sourceImpl,
-      args.type,
-    ).findBestMatch(args.toMedia().title);
+    final UnifiedMedia? result;
+    try {
+      result = await MediaMatchService(
+        sourceImpl,
+        args.type,
+      ).findBestMatch(args.toMedia().title);
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        SourceRequestFailure.from(
+          error,
+          sourceName: prefs.sourceInfo.name,
+          baseUrl: prefs.sourceInfo.baseUrl,
+        ),
+        stackTrace,
+      );
+    }
 
     if (!buildRef.mounted) throw StateError('Match request superseded');
     if (result == null) {

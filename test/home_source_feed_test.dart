@@ -16,6 +16,7 @@ class _FeedSource extends Fake implements AnimeSource {
   final Object? searchError;
   final List<UnifiedMedia> searchResults;
   int searchCalls = 0;
+  final refreshRequests = <bool>[];
 
   _FeedSource({
     this.feedError,
@@ -41,6 +42,7 @@ class _FeedSource extends Fake implements AnimeSource {
     bool forceRefresh = false,
   }) async {
     searchCalls++;
+    refreshRequests.add(forceRefresh);
     if (searchError != null) throw searchError!;
     return searchResults;
   }
@@ -90,6 +92,10 @@ void main() {
     addTearDown(subscription.close);
     expect(await container.read(provider.future), isEmpty);
     expect(source.searchCalls, 1);
+    expect(source.refreshRequests, [false]);
+    container.invalidate(provider);
+    expect(await container.read(provider.future), isEmpty);
+    expect(source.refreshRequests, [false, true]);
   });
 
   test('fallback errors are not discarded', () async {

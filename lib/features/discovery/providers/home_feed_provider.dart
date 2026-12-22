@@ -163,6 +163,7 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
 ) {
   final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
 
+  final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
   if (mode == MetadataMode.source) {
     final activeIds = ref
         .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
@@ -174,6 +175,7 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
     for (final source in sources) {
       if (!activeIds.contains(source.id)) continue;
       final type = source.mediaType;
+      if (!enabled.contains(type)) continue;
       final section = HomeFeedSection(
         id: 'src-${type.id}-${source.id}',
         title: '${source.name} (${type.displayName})',
@@ -187,7 +189,7 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
 
     return [
       ...watching.take(2),
-      for (final type in MediaType.values)
+      for (final type in MediaType.values.where(enabled.contains))
         HomeFeedSection(
           id: 'continue-${type.id}',
           title: type.contentCategory == ContentCategory.watching
@@ -202,7 +204,7 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   } else {
     final userSections = ref
         .watch(userHomeLayoutProvider)
-        .where((s) => !s.disabled)
+        .where((s) => !s.disabled && enabled.contains(s.targetMediaType ?? MediaType.ANIME))
         .toList();
 
     return userSections.map((s) {

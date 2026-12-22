@@ -72,7 +72,6 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
   @override
   Future<MatchedMediaState> build() async {
-    retainProviderFor(ref, const Duration(minutes: 5));
     final buildRef = ref;
     final prefs = await buildRef.watch(
       mediaPreferenceProvider(args).selectAsync(
@@ -120,6 +119,7 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
           'Direct source match: "${args.mediaTitle}" (${args.providerId}) on ${args.sourceId}',
         );
 
+        retainProviderFor(buildRef, const Duration(minutes: 5));
         return MatchedMediaState(
           sourceInfo: sourceInfo,
           matchedMedia: MatchedMedia(
@@ -134,6 +134,7 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       _log.i(
         'Using saved match: "${prefs.matchedMediaTitle}" (${prefs.matchedMediaId}) on ${prefs.sourceInfo.name}',
       );
+      retainProviderFor(buildRef, const Duration(minutes: 5));
       return MatchedMediaState(
         sourceInfo: prefs.sourceInfo,
         matchedMedia: MatchedMedia(
@@ -166,6 +167,7 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
     }
 
     if (!buildRef.mounted) throw StateError('Match request superseded');
+    retainProviderFor(buildRef, const Duration(minutes: 5));
     if (result == null) {
       _log.w('No match found on ${prefs.sourceInfo.name}');
       return MatchedMediaState(sourceInfo: prefs.sourceInfo);

@@ -10,13 +10,18 @@ import 'package:webview_all/webview_all.dart';
 
 /// A regular website browser. No source session or request headers are modified.
 class WebsiteWebView extends StatefulWidget {
-  const WebsiteWebView({super.key, required this.url});
+  const WebsiteWebView({super.key, required this.url, this.showRetry = false});
 
   final Uri url;
+  final bool showRetry;
 
-  static Future<void> open(BuildContext context, Uri url) =>
-      Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => WebsiteWebView(url: url),
+  static Future<bool?> open(
+    BuildContext context,
+    Uri url, {
+    bool showRetry = false,
+  }) =>
+      Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => WebsiteWebView(url: url, showRetry: showRetry),
         fullscreenDialog: true,
       ));
 
@@ -151,6 +156,11 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
             ),
           ],
         ),
+        if (widget.showRetry)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Retry source'),
+          ),
         AppIconButton(
           tooltip: 'Close',
           icon: const Icon(Icons.close_rounded),

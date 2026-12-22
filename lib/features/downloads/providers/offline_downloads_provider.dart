@@ -6,15 +6,18 @@ import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
+import 'package:shonenx/features/downloads/services/novel_download_store.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 enum OfflineMediaType {
   anime(MediaType.ANIME),
-  manga(MediaType.MANGA);
+  manga(MediaType.MANGA),
+  novel(MediaType.NOVEL);
 
   const OfflineMediaType(this.defaultType);
 
   final MediaType defaultType;
+  bool get isReading => this != OfflineMediaType.anime;
 }
 
 sealed class OfflineItem {
@@ -128,7 +131,9 @@ final offlineDownloadsProvider = FutureProvider.autoDispose<OfflineDownloads>((
         mediaType:
             entries.any((item) => item.mediaType == OfflineMediaType.anime)
             ? OfflineMediaType.anime
-            : OfflineMediaType.manga,
+            : entries.any((item) => item.mediaType == OfflineMediaType.manga)
+                ? OfflineMediaType.manga
+                : OfflineMediaType.novel,
       ));
     }
   }
@@ -189,6 +194,12 @@ Future<List<OfflineItem>> _readEntry(
 
     final anime = <OfflineFile>[];
     final manga = <OfflineFile>[];
+    final novel = <OfflineFile>[];
+    final groups = {
+      OfflineMediaType.anime: anime,
+      OfflineMediaType.manga: manga,
+      OfflineMediaType.novel: novel,
+    };
 
     Future<OfflineFile?> readChildEntity(
       FileSystemEntity target, {
@@ -258,7 +269,7 @@ Future<List<OfflineItem>> _readEntry(
                   season: seasonNum,
                 );
                 if (item == null) continue;
-                (item.mediaType == OfflineMediaType.anime ? anime : manga).add(
+                groups[item.mediaType]!.add(
                   item,
                 );
               } on PathNotFoundException {
@@ -270,7 +281,7 @@ Future<List<OfflineItem>> _readEntry(
         }
         final item = await readChildEntity(child, metaMap: episodesByFileName);
         if (item == null) continue;
-        (item.mediaType == OfflineMediaType.anime ? anime : manga).add(item);
+        groups[item.mediaType]!.add(item);
       } on PathNotFoundException {
         continue;
       }
@@ -292,7 +303,7 @@ int naturalCompare(String a, String b) {
   return aParts.length.compareTo(bParts.length);
 }
 
-    for (final files in [anime, manga]) {
+    for (final files in groups.values) {
       files.sort((a, b) {
         final aSeason = a.season ?? -1;
         final bSeason = b.season ?? -1;
@@ -306,30 +317,19 @@ int naturalCompare(String a, String b) {
       });
     }
     return [
-      if (anime.isNotEmpty)
-        OfflineFolder(
-          name,
-          OfflineMediaType.anime,
-          entity,
-          anime,
-          title: folderMeta?.title,
-          cover: folderMeta?.cover,
-          banner: folderMeta?.banner,
-          ids: folderMeta?.ids ?? const {},
-          folderType: folderType,
-        ),
-      if (manga.isNotEmpty)
-        OfflineFolder(
-          name,
-          OfflineMediaType.manga,
-          entity,
-          manga,
-          title: folderMeta?.title,
-          cover: folderMeta?.cover,
-          banner: folderMeta?.banner,
-          ids: folderMeta?.ids ?? const {},
-          folderType: folderType,
-        ),
+      for (final entry in groups.entries)
+        if (entry.value.isNotEmpty)
+          OfflineFolder(
+            name,
+            entry.key,
+            entity,
+            entry.value,
+            title: folderMeta?.title,
+            cover: folderMeta?.cover,
+            banner: folderMeta?.banner,
+            ids: folderMeta?.ids ?? const {},
+            folderType: folderType,
+          ),
     ];
   } on PathNotFoundException {
     return [];
@@ -348,6 +348,7 @@ Future<OfflineFile?> _readFile(
   final extension = _extension(file);
   final mediaType = switch (extension) {
     '.cbz' => OfflineMediaType.manga,
+    NovelDownloadStore.extension => OfflineMediaType.novel,
     _ when _videoExtensions.contains(extension) => OfflineMediaType.anime,
     _ => null,
   };

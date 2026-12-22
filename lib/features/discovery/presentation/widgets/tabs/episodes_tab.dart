@@ -471,6 +471,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
           child: EpisodeListPanel(
             media: widget.media,
             useScrollController: false,
+            showWebsiteAction: false,
             onEpisodeTap: _onEpisodeTap,
             episodeActionsBuilder:
                 (episodeActionsContext, episode, isCurrent, isWatched) {

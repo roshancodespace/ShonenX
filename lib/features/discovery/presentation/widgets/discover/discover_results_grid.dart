@@ -1,3 +1,5 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -47,6 +49,17 @@ class DiscoverResultsGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (error is SourceRequestFailure) {
+      final failure = error! as SourceRequestFailure;
+      return AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: failure.kind == SourceRequestFailureKind.verificationRequired
+            ? 'Verification required'
+            : 'Failed to load results',
+        subtitle: failure.toString(),
+        action: SourceFailureActions(failure: failure, onRetry: onRetry),
+      );
+    }
     if (error != null) {
       return AppEmptyState(
         icon: Icons.error_outline_rounded,

@@ -68,7 +68,7 @@ abstract class BaseSourceAdapter implements MediaSource {
                 description: pref.summary ?? '',
                 type: SettingType.select,
                 defaultValue:
-                    pref.value?.toString() ??
+                    (pref.value ?? pref.defaultValue)?.toString() ??
                     (options.isNotEmpty ? options.first : ''),
                 options: options,
               ),
@@ -83,7 +83,9 @@ abstract class BaseSourceAdapter implements MediaSource {
                 name: pref.title.isNotEmpty ? pref.title : pref.key,
                 description: pref.summary ?? '',
                 type: SettingType.multiSelect,
-                defaultValue: pref.value is List ? pref.value : const [],
+                defaultValue: pref.value is List
+                    ? pref.value
+                    : (pref.defaultValue is List ? pref.defaultValue : const []),
                 options: options,
               ),
             );
@@ -94,7 +96,7 @@ abstract class BaseSourceAdapter implements MediaSource {
                 name: pref.title.isNotEmpty ? pref.title : pref.key,
                 description: pref.summary ?? '',
                 type: SettingType.text,
-                defaultValue: pref.value?.toString() ?? '',
+                defaultValue: (pref.value ?? pref.defaultValue)?.toString() ?? '',
               ),
             );
           default:

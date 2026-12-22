@@ -19,6 +19,7 @@ class AppPillNavItem extends StatefulWidget {
   final bool showDotIndicator;
   final bool outlineIndicator;
   final double horizontalVPadding;
+  final double? horizontalHPadding;
   final bool enableHaptics;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -42,6 +43,7 @@ class AppPillNavItem extends StatefulWidget {
     this.showDotIndicator = false,
     this.outlineIndicator = false,
     this.horizontalVPadding = 9.0,
+    this.horizontalHPadding,
     this.enableHaptics = true,
     this.onTap,
     this.onLongPress,
@@ -147,9 +149,10 @@ class _AppPillNavItemState extends State<AppPillNavItem> {
                     horizontal: (10 * scale).roundToDouble(),
                   )
                 : EdgeInsets.symmetric(
-                    horizontal: showLabel
-                        ? (14 * scale).roundToDouble()
-                        : (11 * scale).roundToDouble(),
+                    horizontal: widget.horizontalHPadding ??
+                        (showLabel
+                            ? (14 * scale).roundToDouble()
+                            : (11 * scale).roundToDouble()),
                     vertical: widget.horizontalVPadding,
                   ),
             decoration: BoxDecoration(

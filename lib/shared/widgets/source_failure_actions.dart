@@ -28,7 +28,8 @@ class SourceFailureActions extends StatelessWidget {
         size: AppButtonSize.small,
         onPressed: onRetry,
       ),
-      if (failure.canOpenWebsite) OpenSourceWebsiteButton(failure: failure),
+      if (failure.canOpenWebsite)
+        OpenSourceWebsiteButton(failure: failure, onRetry: onRetry),
       if (onSearch != null)
         AppButton(
           label: 'Search source',
@@ -44,7 +45,13 @@ class SourceFailureActions extends StatelessWidget {
 class OpenSourceWebsiteButton extends StatelessWidget {
   final SourceRequestFailure failure;
 
-  const OpenSourceWebsiteButton({super.key, required this.failure});
+  final VoidCallback? onRetry;
+
+  const OpenSourceWebsiteButton({
+    super.key,
+    required this.failure,
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) => AppButton(
@@ -56,7 +63,12 @@ class OpenSourceWebsiteButton extends StatelessWidget {
     size: AppButtonSize.small,
     onPressed: () async {
       try {
-        await WebsiteWebView.open(context, failure.website!);
+        final retry = await WebsiteWebView.open(
+          context,
+          failure.website!,
+          showRetry: onRetry != null,
+        );
+        if (retry == true && context.mounted) onRetry?.call();
         return;
       } catch (_) {}
       if (!context.mounted) return;

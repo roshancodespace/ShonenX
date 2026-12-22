@@ -172,13 +172,6 @@ class ShellBar extends StatelessWidget {
 
     final reverseEdge =
         effectiveEdge == ShellEdge.bottom || effectiveEdge == ShellEdge.right;
-    final scaleAlignment = switch (effectiveEdge) {
-      ShellEdge.bottom => Alignment.bottomCenter,
-      ShellEdge.top => Alignment.topCenter,
-      ShellEdge.left => Alignment.centerLeft,
-      ShellEdge.right => Alignment.centerRight,
-      ShellEdge.auto => Alignment.center,
-    };
 
     final spacedLanes = <Widget>[
       for (var i = 0; i < builtLanes.length; i++) ...[
@@ -186,14 +179,23 @@ class ShellBar extends StatelessWidget {
         Builder(
           builder: (_) {
             final level = reverseEdge ? (builtLanes.length - 1 - i) : i;
-            final laneScale = vertical
-                ? (1.0 - 0.15 * level).clamp(0.55, 1.0)
-                : 1.0;
-            if (laneScale == 1.0) return builtLanes[i];
-            return Transform.scale(
-              scale: laneScale,
-              alignment: scaleAlignment,
-              child: builtLanes[i],
+            final laneScale = (1.0 - 0.15 * level).clamp(0.55, 1.0);
+            if (laneScale == 1.0 || availableExtent <= 0) {
+              return builtLanes[i];
+            }
+
+            // Keep the lane's viewport full length while shrinking its depth.
+            return SizedBox(
+              width: vertical ? null : availableExtent,
+              height: vertical ? availableExtent : null,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: vertical ? null : availableExtent / laneScale,
+                  height: vertical ? availableExtent / laneScale : null,
+                  child: builtLanes[i],
+                ),
+              ),
             );
           },
         ),
@@ -255,38 +257,47 @@ class ShellBar extends StatelessWidget {
       ],
     ];
 
-    if (vertical) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.vertical,
-        physics: const BouncingScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: availableExtent),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: islands.length == 1
-                ? MainAxisAlignment.center
-                : mainAlign,
-            children: spacedChildren,
-          ),
-        ),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final extent = vertical
+            ? constraints.maxHeight
+            : constraints.maxWidth;
+        final viewportExtent = extent.isFinite ? extent : availableExtent;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: availableExtent),
-        child: _EqualHeightIslandRow(
-          mainAxisAlignment: islands.length == 1
-              ? (config.alignment == ShellBarAlignment.spaceBetween
+        if (vertical) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            physics: const BouncingScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewportExtent),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: islands.length == 1
                     ? MainAxisAlignment.center
-                    : mainAlign)
-              : mainAlign,
-          children: spacedChildren,
-        ),
-      ),
+                    : mainAlign,
+                children: spacedChildren,
+              ),
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: viewportExtent),
+            child: _EqualHeightIslandRow(
+              mainAxisAlignment: islands.length == 1
+                  ? (config.alignment == ShellBarAlignment.spaceBetween
+                        ? MainAxisAlignment.center
+                        : mainAlign)
+                  : mainAlign,
+              children: spacedChildren,
+            ),
+          ),
+        );
+      },
     );
   }
 

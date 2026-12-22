@@ -1,3 +1,5 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -123,8 +125,37 @@ class _HomeSectionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feedAsync = ref.watch(homeSectionFeedProvider(section));
+    final source = section.sourceInfo;
+    void retrySource() {
+      if (source != null) {
+        ref.invalidate(singleSourceFeedProvider((source, section.mediaType)));
+      }
+      ref.invalidate(homeSectionFeedProvider(section));
+    }
+
+    void searchSource() => context.pushDiscover(
+      source: source?.id,
+      type: section.mediaType,
+      title: source?.name,
+    );
+
     return HorizontalSection<UnifiedMedia>(
       data: feedAsync,
+      compactStatus: source != null,
+      emptyWidget: source == null
+          ? null
+          : SourceFeedStatus(onRetry: retrySource, onSearch: searchSource),
+      errorBuilder: source == null
+          ? null
+          : (context, error, _) => SourceFeedStatus(
+              failure: SourceRequestFailure.from(
+                error,
+                sourceName: source.name,
+                baseUrl: source.baseUrl,
+              ),
+              onRetry: retrySource,
+              onSearch: searchSource,
+            ),
       title: section.title,
       itemBuilder: (context, item) {
         return TvMediaCard(

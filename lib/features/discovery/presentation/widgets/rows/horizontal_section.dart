@@ -13,6 +13,7 @@ class HorizontalSection<T> extends StatelessWidget {
   final double height;
   final String emptyText;
   final Widget? emptyWidget;
+  final bool compactStatus;
   final double? gap;
   final VoidCallback? onMoreTap;
   final Widget Function(BuildContext context, int index)? skeletonItemBuilder;
@@ -39,6 +40,7 @@ class HorizontalSection<T> extends StatelessWidget {
     this.gap,
     this.emptyText = 'No data found',
     this.emptyWidget,
+    this.compactStatus = false,
     this.onMoreTap,
     this.skeletonItemBuilder,
     this.skeletonCount = 10,
@@ -67,6 +69,14 @@ class HorizontalSection<T> extends StatelessWidget {
         (headerActions != null && headerActions!.isNotEmpty) ||
         headerTrailing != null ||
         onMoreTap != null;
+
+    final double? contentHeight = compactStatus
+        ? data.when(
+            loading: () => height,
+            error: (_, _) => null,
+            data: (items) => items.isEmpty ? null : height,
+          )
+        : height;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +114,7 @@ class HorizontalSection<T> extends StatelessWidget {
             ),
           ),
         SizedBox(
-          height: height,
+          height: contentHeight,
           child: data.when(
             loading: () => Skeletonizer(
               enabled: true,

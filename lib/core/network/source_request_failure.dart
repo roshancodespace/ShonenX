@@ -74,7 +74,7 @@ class SourceRequestFailure implements Exception {
 
   String get message => switch (kind) {
     SourceRequestFailureKind.verificationRequired =>
-      'The website requires verification. Open the website to check access.',
+      'Website verification required.',
     SourceRequestFailureKind.accessDenied =>
       'The website denied access. Check the website or choose another source.',
     SourceRequestFailureKind.network =>

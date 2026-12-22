@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
@@ -132,20 +133,27 @@ final singleSourceFeedProvider = FutureProvider.autoDispose
               ? ref.read(animeSourceProvider(info))
               : ref.read(readingSourceProvider(info));
 
-          var items = await source.getTrending();
-          if (items.isEmpty && ref.mounted)
-            items = await source.search('', mediaType);
-          return items;
-        } catch (e) {
-          if (!ref.mounted) return const [];
+          List<UnifiedMedia> items;
           try {
-            final source = mediaType.usesAnimeSources
-                ? ref.read(animeSourceProvider(info))
-                : ref.read(readingSourceProvider(info));
-            return await source.search('', mediaType);
-          } catch (_) {
-            return const [];
+            items = await source.getTrending();
+          } on UnsupportedError {
+            items = const [];
+          } on UnimplementedError {
+            items = const [];
           }
+          if (items.isEmpty && ref.mounted) {
+            return await source.search('', mediaType);
+          }
+          return items;
+        } catch (error, stackTrace) {
+          Error.throwWithStackTrace(
+            SourceRequestFailure.from(
+              error,
+              sourceName: info.name,
+              baseUrl: info.baseUrl,
+            ),
+            stackTrace,
+          );
         }
       },
     );

@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 class SourceFailureActions extends StatelessWidget {
   final SourceRequestFailure failure;
   final VoidCallback onRetry;
+  final VoidCallback? onSearch;
 
   const SourceFailureActions({
     super.key,
     required this.failure,
     required this.onRetry,
+    this.onSearch,
   });
 
   @override
@@ -27,6 +29,14 @@ class SourceFailureActions extends StatelessWidget {
         onPressed: onRetry,
       ),
       if (failure.canOpenWebsite) OpenSourceWebsiteButton(failure: failure),
+      if (onSearch != null)
+        AppButton(
+          label: 'Search source',
+          icon: Icons.search_rounded,
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
+          onPressed: onSearch,
+        ),
     ],
   );
 }
@@ -38,16 +48,18 @@ class OpenSourceWebsiteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppButton(
-    label: 'Open website',
+    label: failure.kind == SourceRequestFailureKind.verificationRequired
+        ? 'Verify website'
+        : 'Open website',
     icon: Icons.open_in_new_rounded,
     variant: AppButtonVariant.tonal,
     size: AppButtonSize.small,
     onPressed: () async {
       try {
-        if (await launchUrl(
-          failure.website!,
-          mode: LaunchMode.externalApplication,
-        )) {
+        final mode = await supportsLaunchMode(LaunchMode.inAppWebView)
+            ? LaunchMode.inAppWebView
+            : LaunchMode.externalApplication;
+        if (await launchUrl(failure.website!, mode: mode)) {
           return;
         }
       } catch (_) {

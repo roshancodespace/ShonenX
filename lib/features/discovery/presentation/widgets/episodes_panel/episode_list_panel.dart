@@ -15,6 +15,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
@@ -54,6 +55,7 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
 
   final bool useScrollController;
   final bool isTv;
+  final bool showWebsiteAction;
 
   final void Function(UnifiedEpisode episode, SourceInfo sourceInfo)?
   onEpisodeTap;
@@ -81,6 +83,7 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
     this.imageFadeDirection = EpisodeImageFadeDirection.left,
     this.useScrollController = true,
     this.isTv = false,
+    this.showWebsiteAction = true,
     this.imageFadeStops,
     this.imageOpacity = 0.3,
     this.imageBlurSigma = 0,
@@ -100,6 +103,7 @@ class EpisodeListPanel extends ConsumerStatefulWidget {
        watchedProgress = 0,
        useScrollController = true,
        isTv = false,
+       showWebsiteAction = false,
        episodeActionsBuilder = null,
        imageFadeDirection = EpisodeImageFadeDirection.left,
        imageFadeStops = null,
@@ -176,13 +180,15 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
       _isRetrying = true;
     });
 
-    ref.invalidate(matchedMediaProvider(matchArgs));
-    await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
-
-    if (mounted) {
-      setState(() {
-        _isRetrying = false;
-      });
+    try {
+      ref.invalidate(matchedMediaProvider(matchArgs));
+      await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
+    } catch (_) {
+      // The providers expose the request failure to the panel.
+    } finally {
+      if (mounted) {
+        setState(() => _isRetrying = false);
+      }
     }
   }
 
@@ -332,39 +338,20 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     required String label,
     required String busyLabel,
   }) {
-    return FilledButton.tonalIcon(
+    return AppButton(
+      label: isBusy ? busyLabel : label,
+      icon: Icons.refresh_rounded,
+      variant: AppButtonVariant.tonal,
+      isLoading: isBusy,
       onPressed: isBusy ? null : onPressed,
-      style: FilledButton.styleFrom(
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: const StadiumBorder(),
-      ),
-      icon: isBusy
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: AppProgressIndicator(
-                type: AppProgressType.circular,
-                strokeWidth: 2,
-              ),
-            )
-          : const Icon(Icons.refresh_rounded, size: 18),
-      label: Text(isBusy ? busyLabel : label),
     );
   }
 
   Widget _buildManualMatchButton(BuildContext context, MediaArgs matchArgs) {
-    return FilledButton.icon(
+    return AppButton(
+      label: 'Manual Match',
+      icon: Icons.tune_rounded,
       onPressed: () => _openManualMatch(context, matchArgs),
-      style: FilledButton.styleFrom(
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: const StadiumBorder(),
-      ),
-      icon: const Icon(Icons.tune_rounded, size: 18),
-      label: const Text('Manual Match'),
     );
   }
 
@@ -464,8 +451,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         title: 'Match Failed',
         subtitle: failure.message,
         actions: [
-          ..._buildRecoveryActions(context, matchArgs, isBusy: isBusy),
-          if (failure.canOpenWebsite) OpenSourceWebsiteButton(failure: failure),
+          ..._buildRecoveryActions(
+            context,
+            matchArgs,
+            isBusy: _isRetrying || matchedMediaState.isLoading,
+          ),
+          if (widget.showWebsiteAction && failure.canOpenWebsite)
+            OpenSourceWebsiteButton(failure: failure),
         ],
       );
     }
@@ -525,8 +517,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               : 'Unable to Load Chapters',
           subtitle: failure.message,
           actions: [
-            ..._buildRecoveryActions(context, matchArgs, isBusy: isBusy),
-            if (failure.canOpenWebsite)
+            ..._buildRecoveryActions(
+              context,
+              matchArgs,
+              isBusy: _isRetrying || episodesAsync.isLoading,
+            ),
+            if (widget.showWebsiteAction && failure.canOpenWebsite)
               OpenSourceWebsiteButton(failure: failure),
           ],
         );

@@ -1,3 +1,5 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
@@ -247,6 +249,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         );
         final feedData = ref.watch(homeSectionFeedProvider(section));
         final metadataTracker = ref.watch(metadataSourceProvider);
+        final source = section.sourceInfo;
+        void retrySource() {
+          if (source != null) {
+            ref.invalidate(singleSourceFeedProvider((source, section.mediaType)));
+          }
+          ref.invalidate(homeSectionFeedProvider(section));
+        }
+
+        void searchSource() => context.pushDiscover(
+          source: source?.id,
+          type: section.mediaType,
+          title: source?.name,
+        );
 
         return HorizontalSection<UnifiedMedia>(
           title: localizedTitle,
@@ -257,13 +272,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             source: section.sourceInfo?.id,
           ),
           data: feedData,
+          compactStatus: source != null,
+          emptyWidget: source == null
+              ? null
+              : SourceFeedStatus(onRetry: retrySource, onSearch: searchSource),
           errorBuilder: (context, error, st) {
+            if (source != null) {
+              return SourceFeedStatus(
+                failure: SourceRequestFailure.from(
+                  error,
+                  sourceName: source.name,
+                  baseUrl: source.baseUrl,
+                ),
+                onRetry: retrySource,
+                onSearch: searchSource,
+              );
+            }
             return _DiscoverySectionErrorWidget(
               height: style.getLayout(isWideMode: isWide).height,
               sectionTitle: localizedTitle,
-              trackerType: section.sourceInfo != null
-                  ? null
-                  : metadataTracker.type,
+              trackerType: metadataTracker.type,
               error: error,
             );
           },

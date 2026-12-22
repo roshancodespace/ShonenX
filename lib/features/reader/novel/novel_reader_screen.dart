@@ -153,7 +153,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
           ),
         ),
         data: (paragraphs) => paragraphs.isEmpty
-            ? const AppEmptyState(icon: Icons.menu_book_outlined, title: 'Empty chapter')
+            ? const AppEmptyState(icon: Icons.menu_book_outlined, title: 'Empty chapter', subtitle: 'No readable text found.')
             : ColoredBox(color: background, child: Column(
           children: [
             Expanded(

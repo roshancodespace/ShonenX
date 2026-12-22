@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_grouped_results.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
@@ -35,6 +36,63 @@ class _DelayedMangaSource extends Fake implements MangaSource {
 }
 
 void main() {
+  test('source search retains failures instead of returning an empty page', () async {
+    const source = SourceInfo(
+      id: 'blocked',
+      name: 'Blocked source',
+      type: SourceType.extension,
+      mediaType: MediaType.MANGA,
+      baseUrl: 'https://example.org',
+    );
+    SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        availableMangaSourcesProvider.overrideWith((ref) async => [source]),
+        mangaSourceProvider(source).overrideWith(
+          (ref) => _DelayedMangaSource(() async {
+            throw const SourceRequestFailure(
+              SourceRequestFailureKind.verificationRequired,
+            );
+          }),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    const args = SearchArgs(
+      query: 'example',
+      type: MediaType.MANGA,
+      sources: ['blocked'],
+    );
+    final subscription = container.listen(
+      multiSourceSearchProvider(args),
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    for (var i = 0; i < 20; i++) {
+      if (container.read(multiSourceSearchProvider(args)).isDone) break;
+      await Future<void>.delayed(Duration.zero);
+    }
+    final grouped = container.read(multiSourceSearchProvider(args));
+    expect(grouped.isDone, isTrue);
+    expect(grouped.sections.single.items.hasError, isTrue);
+    expect(grouped.failedCount, 1);
+
+    final single = container.listen(searchProvider(args), (_, _) {});
+    addTearDown(single.close);
+    await expectLater(
+      container.read(searchProvider(args).future),
+      throwsA(
+        isA<SourceRequestFailure>()
+            .having((error) => error.kind, 'kind',
+                SourceRequestFailureKind.verificationRequired)
+            .having((error) => error.sourceName, 'source', 'Blocked source'),
+      ),
+    );
+  });
+
   testWidgets(
     'multiSourceSearchProvider streams results progressively and DiscoverGroupedResults shows variant lang and arrow callback',
     (tester) async {

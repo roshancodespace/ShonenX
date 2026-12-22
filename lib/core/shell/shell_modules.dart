@@ -43,6 +43,7 @@ class ShellPill extends StatelessWidget {
   final VoidCallback? onLongPress;
   final int badgeCount;
   final bool alwaysShowLabel;
+  final bool compactLabels;
   final BorderRadiusGeometry? radius;
   final BorderRadiusGeometry? pressedRadius;
   final Color? inactiveBg;
@@ -58,6 +59,7 @@ class ShellPill extends StatelessWidget {
     this.onLongPress,
     this.badgeCount = 0,
     this.alwaysShowLabel = false,
+    this.compactLabels = false,
     this.radius,
     this.pressedRadius,
     this.inactiveBg,
@@ -72,8 +74,8 @@ class ShellPill extends StatelessWidget {
       active: active,
       badgeCount: badgeCount,
       vertical: vertical,
-      alwaysShowLabel: alwaysShowLabel || labelMode == ShellNavLabelMode.always,
-      hideLabel: !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
+      alwaysShowLabel: !compactLabels && (alwaysShowLabel || labelMode == ShellNavLabelMode.always),
+      hideLabel: compactLabels ? !active : !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
       activeBg: shellTheme.activeBg,
       inactiveBg: inactiveBg,
       activeFg: shellTheme.activeFg,
@@ -558,6 +560,7 @@ class ShellSelectablesModule extends ConsumerWidget {
           : Row(mainAxisSize: MainAxisSize.min, children: previewItems);
     }
 
+    final compact = !vertical && MediaQuery.sizeOf(context).width < selectables.items.length * 106 + 36;
     final children = [
       for (var i = 0; i < selectables.items.length; i++) ...[
         if (i > 0 && gap > 0)
@@ -566,6 +569,8 @@ class ShellSelectablesModule extends ConsumerWidget {
           shellTheme: shellTheme,
           icon: selectables.items[i].icon,
           label: selectables.items[i].label,
+          badgeCount: selectables.items[i].badgeCount,
+          compactLabels: compact,
           active: selectables.items[i].id == selectables.selectedId,
           vertical: vertical,
           alwaysShowLabel: !vertical,
@@ -587,10 +592,7 @@ class ShellSelectablesModule extends ConsumerWidget {
     if (vertical) {
       return Column(mainAxisSize: MainAxisSize.min, children: children);
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
   }
 }
 

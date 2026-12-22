@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
@@ -66,8 +69,15 @@ void main() {
     () => _Selection(manga),
   );
 
+  late SharedPreferences storage;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    storage = await SharedPreferences.getInstance();
+  });
+
   ProviderContainer container() => ProviderContainer(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(storage),
       primaryTrackerProvider.overrideWith((ref) => ref.watch(selection)),
     ],
   );
@@ -123,6 +133,17 @@ void main() {
     await c.read(provider.notifier).refresh();
     expect(sub.read().value, isEmpty);
     expect(manga.requests, [MediaType.MANGA, MediaType.MANGA]);
+  });
+
+  test('disabled tracker media falls back to a local enabled type', () async {
+    final c = container();
+    addTearDown(c.dispose);
+    final sub = c.listen(libraryViewStateProvider, (_, _) {});
+    await c.read(contentPrefsProvider.notifier).setEnabledMediaTypes({MediaType.NOVEL});
+    await c.pump();
+    expect(sub.read().mode, LibraryMode.local);
+    expect(sub.read().mediaType, MediaType.NOVEL);
+    expect(c.read(libraryCloudParamsProvider), isNull);
   });
 
   test('unsupported media does not make a network request', () async {

@@ -22,6 +22,21 @@ class ContentSettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           SettingsSection(
+            title: 'Media types',
+            children: [
+              for (final type in MediaType.values)
+                SettingsSwitchTile(
+                  title: type.displayName,
+                  value: prefs.enabledMediaTypes.contains(type),
+                  onChanged: prefs.enabledMediaTypes.length == 1 &&
+                          prefs.enabledMediaTypes.contains(type)
+                      ? null
+                      : (enabled) => ref.read(contentPrefsProvider.notifier)
+                          .setMediaTypeEnabled(type, enabled),
+                ),
+            ],
+          ),
+          SettingsSection(
             title: context.l10n.settingsFilters,
             children: [
               SettingsChoiceTile<AdultContentMode>(

@@ -14,6 +14,8 @@ import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart
 import 'package:shonenx/shared/models/content_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
@@ -58,12 +60,14 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  List<MediaType> get _availableTypes => MediaType.values;
+  List<MediaType> get _availableTypes => MediaType.values
+      .where(ref.read(contentPrefsProvider).enabledMediaTypes.contains).toList();
 
   @override
   void initState() {
     super.initState();
-    _activeType = widget.initialType;
+    _activeType = _availableTypes.contains(widget.initialType)
+        ? widget.initialType : _availableTypes.first;
   }
 
   @override
@@ -71,7 +75,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     super.didUpdateWidget(oldWidget);
     if (widget.initialType != oldWidget.initialType) {
       setState(() {
-        _activeType = widget.initialType;
+        _activeType = _availableTypes.contains(widget.initialType)
+        ? widget.initialType : _availableTypes.first;
         _selectedIds.clear();
         _isSelectionMode = false;
       });
@@ -330,26 +335,32 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     return list;
   }
 
-  Widget _buildMediaTypeButtonGroup(
+  Widget _buildMediaTypeSelector(
     List<MediaType> types,
     Map<MediaType, int?> countsByType,
   ) {
-    return AppActionButtonGroup(
-      expandItems: true,
-      height: 42,
-      variant: AppActionGroupVariant.surface,
+    return AppDropdown<MediaType>(
+      compact: true,
+      value: _activeType,
       items: [
         for (final type in types)
-          AppActionItem(
-            icon: type.contentCategory == ContentCategory.watching
-                ? Icons.play_circle_outline_rounded
-                : Icons.auto_stories_rounded,
-            label: type.displayName,
-            badge: countsByType[type]?.toString(),
-            isSelected: _activeType == type,
-            onTap: () => _switchMediaType(type),
+          DropdownMenuItem(
+            value: type,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(type == MediaType.TV ? 'TV' : type.displayName),
+                if ((countsByType[type] ?? 0) > 0) ...[
+                  const SizedBox(width: 8),
+                  Badge(label: Text('${countsByType[type]}')),
+                ],
+              ],
+            ),
           ),
       ],
+      onChanged: (type) {
+        if (type != null) _switchMediaType(type);
+      },
     );
   }
 
@@ -544,7 +555,13 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     final threshold = ref.watch(
       trackingPrefsProvider.select((p) => p.syncThreshold),
     );
-    final types = _availableTypes;
+    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+    final types = MediaType.values.where(enabled.contains).toList();
+    if (!types.contains(_activeType)) {
+      _activeType = types.first;
+      _selectedIds.clear();
+      _isSelectionMode = false;
+    }
 
     final countsByType = <MediaType, int?>{
       for (final type in types)
@@ -568,13 +585,16 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
       title: isWatching
           ? context.l10n.homeContinueWatching
           : context.l10n.homeContinueReading,
-      subtitle: context.l10n.historyPickUpWhereYouLeftOff,
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _buildMediaTypeSelector(types, countsByType),
+        ),
+      ],
       body: isWideScreen
           ? _buildWideBody(
               context: context,
               cs: cs,
-              types: types,
-              countsByType: countsByType,
               activeHistoryAsync: activeHistoryAsync,
               filteredList: filteredList,
               threshold: threshold,
@@ -583,8 +603,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
           : _buildCompactBody(
               context: context,
               cs: cs,
-              types: types,
-              countsByType: countsByType,
               activeHistoryAsync: activeHistoryAsync,
               filteredList: filteredList,
               threshold: threshold,
@@ -596,8 +614,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   Widget _buildWideBody({
     required BuildContext context,
     required ColorScheme cs,
-    required List<MediaType> types,
-    required Map<MediaType, int?> countsByType,
     required AsyncValue<List<HistoryEntry>> activeHistoryAsync,
     required List<HistoryEntry> filteredList,
     required double threshold,
@@ -616,13 +632,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _SectionEyebrow(
-                    label: 'MEDIA TYPE',
-                    color: cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildMediaTypeButtonGroup(types, countsByType),
-                  const SizedBox(height: 22),
                   _SectionEyebrow(label: 'STATUS', color: cs.onSurfaceVariant),
                   const SizedBox(height: 8),
                   Wrap(
@@ -725,8 +734,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   Widget _buildCompactBody({
     required BuildContext context,
     required ColorScheme cs,
-    required List<MediaType> types,
-    required Map<MediaType, int?> countsByType,
     required AsyncValue<List<HistoryEntry>> activeHistoryAsync,
     required List<HistoryEntry> filteredList,
     required double threshold,
@@ -734,10 +741,6 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   }) {
     return Column(
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 8),
-          child: _buildMediaTypeButtonGroup(types, countsByType),
-        ),
         Padding(
           padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 8),
           child: _buildToolbar(

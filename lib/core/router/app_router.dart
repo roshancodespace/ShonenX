@@ -290,6 +290,10 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
               mode: mode,
             );
           }
+          if (mode is ReaderModeOffline &&
+              mode.filePath.toLowerCase().endsWith('.sxnovel')) {
+            return NovelReaderScreen(key: key, mode: mode);
+          }
           return ReaderScreen(key: key, mode: mode);
         },
       ),

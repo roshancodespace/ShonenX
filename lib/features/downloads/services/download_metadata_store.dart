@@ -24,12 +24,16 @@ class EpisodeMetadata {
     required this.fileName,
     this.title,
     this.downloadedAt,
+    this.episodeId,
+    this.sourceId,
   });
 
   final double? number;
   final String fileName;
   final String? title;
   final DateTime? downloadedAt;
+  final String? episodeId;
+  final String? sourceId;
 }
 
 class FolderMetadata {
@@ -95,6 +99,8 @@ class DownloadMetadataStore {
             fileName: fileName,
             title: (epTitle != null && epTitle.isNotEmpty) ? epTitle : null,
             downloadedAt: downloadedAt,
+            episodeId: value['episodeId'] as String?,
+            sourceId: value['sourceId'] as String?,
           );
         }
       }
@@ -119,6 +125,7 @@ class DownloadMetadataStore {
     required UnifiedMedia media,
     required UnifiedEpisode episode,
     required String fileName,
+    String? sourceId,
   }) async {
     final dir = Directory(mediaDirPath);
     if (!await dir.exists()) {
@@ -155,6 +162,8 @@ class DownloadMetadataStore {
 
     episodes[epKey] = {
       'fileName': fileName,
+      'episodeId': episode.id,
+      if (sourceId != null) 'sourceId': sourceId,
       if (episode.title != null && episode.title!.isNotEmpty)
         'title': episode.title,
       'downloadedAt': DateTime.now().toUtc().toIso8601String(),
@@ -303,8 +312,13 @@ class DownloadMetadataStore {
       try {
         final decoded = jsonDecode(await metaFile.readAsString());
         if (decoded is Map<String, dynamic> && decoded['episodes'] is Map) {
-          for (final key in (decoded['episodes'] as Map).keys) {
-            final numVal = double.tryParse(key.toString());
+          for (final entry in (decoded['episodes'] as Map).entries) {
+            final fileName = entry.value is Map ? entry.value['fileName'] : null;
+            if (fileName is String && fileName.endsWith('.sxnovel') &&
+                !await File(p.join(dir.path, p.basename(fileName))).exists()) {
+              continue;
+            }
+            final numVal = double.tryParse(entry.key.toString());
             if (numVal != null) result.add(numVal);
           }
         }
@@ -318,7 +332,8 @@ class DownloadMetadataStore {
       final lower = entity.path.toLowerCase();
       if (!lower.endsWith('.mp4') &&
           !lower.endsWith('.mkv') &&
-          !lower.endsWith('.cbz')) {
+          !lower.endsWith('.cbz') &&
+          !lower.endsWith('.sxnovel')) {
         continue;
       }
       final base = entity.path.split('/').last;
@@ -393,7 +408,8 @@ class DownloadMetadataStore {
     await for (final entity in dir.list(followLinks: false)) {
       if (entity is! File) continue;
       final lower = entity.path.toLowerCase();
-      if (!lower.endsWith('.mp4') && !lower.endsWith('.mkv')) continue;
+      if (!lower.endsWith('.mp4') && !lower.endsWith('.mkv') &&
+          !lower.endsWith('.sxnovel')) continue;
       final base = entity.path.split('/').last;
       final stem = base.replaceFirst(RegExp(r'\.[^.]+$'), '');
       final match = numRegex.allMatches(stem).lastOrNull;

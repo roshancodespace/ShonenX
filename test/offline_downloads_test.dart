@@ -122,6 +122,17 @@ void main() {
     },
   );
 
+  test('novel downloads are a separate offline media type', () async {
+    final file = File(p.join(root.path, 'Novel', 'Series', 'Chapter 1.sxnovel'));
+    await file.create(recursive: true);
+    await file.writeAsString('["Paragraph"]');
+    final items = (await container.read(offlineDownloadsProvider.future)).items;
+    final folder = items.single as OfflineFolder;
+    expect(folder.mediaType, OfflineMediaType.novel);
+    expect(folder.files.single.mediaType, OfflineMediaType.novel);
+    expect(folder.files.single.entity.path, file.path);
+  });
+
   Future<void> openDownloads(WidgetTester tester) async {
     await tester.runAsync(() async {
       container.listen(offlineDownloadsProvider, (_, _) {});

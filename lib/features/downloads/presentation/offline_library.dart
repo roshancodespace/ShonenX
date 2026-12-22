@@ -278,6 +278,7 @@ class OfflineFilters extends StatelessWidget {
           (null, 'All'),
           (OfflineMediaType.anime, 'Video'),
           (OfflineMediaType.manga, 'Manga'),
+          (OfflineMediaType.novel, 'Novel'),
         ])
           AppChip(
             label: label,

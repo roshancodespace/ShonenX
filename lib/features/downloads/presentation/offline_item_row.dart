@@ -16,8 +16,8 @@ ValueKey<(String, OfflineMediaType)> offlineItemKey(OfflineItem item) =>
 String offlineFolderSummary(OfflineFolder folder) {
   final count = folder.files.length;
   final unit = switch ((folder.mediaType, count)) {
-    (OfflineMediaType.manga, 1) => 'chapter',
-    (OfflineMediaType.manga, _) => 'chapters',
+    (final type, 1) when type.isReading => 'chapter',
+    (final type, _) when type.isReading => 'chapters',
     (_, 1) => 'episode',
     _ => 'episodes',
   };
@@ -93,7 +93,7 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
     final folder = item is OfflineFolder ? item : null;
     final file = item is OfflineFile ? item : null;
     final inFolder = widget.folder != null;
-    final isManga = item.mediaType == OfflineMediaType.manga;
+    final isReading = item.mediaType.isReading;
     final canOpenExternally = file?.file != null;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -105,8 +105,8 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
         : number % 1 == 0
         ? number.toInt().toString()
         : number.toString();
-    final numberPrefix = isManga ? 'CH' : 'EP';
-    final fullPrefix = isManga ? 'chapter' : 'episode';
+    final numberPrefix = isReading ? 'CH' : 'EP';
+    final fullPrefix = isReading ? 'chapter' : 'episode';
     final normalizedTitle = title.trim().toLowerCase();
     final showNumber =
         numberText != null &&
@@ -114,7 +114,7 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
         normalizedTitle != '${numberPrefix.toLowerCase()} $numberText';
     final openLabel = folder != null
         ? 'Open'
-        : isManga
+        : isReading
         ? 'Read'
         : 'Play';
     final details = [
@@ -140,7 +140,7 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
                 imageUrl: folder.cover,
                 width: 42,
                 height: 60,
-                fallback: isManga
+                fallback: isReading
                     ? Icons.menu_book_rounded
                     : Icons.folder_open_rounded,
               )
@@ -155,7 +155,7 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
               )
             else
               Icon(
-                isManga
+                isReading
                     ? Icons.menu_book_rounded
                     : Icons.play_circle_outline_rounded,
                 color: colors.primary,

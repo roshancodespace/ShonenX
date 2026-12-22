@@ -9,6 +9,7 @@ import 'package:shonenx/features/downloads/domain/download_repository.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
+import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -45,7 +46,7 @@ Future<void> openOfflineFile(
   } catch (_) {}
   if (!context.mounted || canOpen?.call() == false) return;
 
-  if (item.mediaType == OfflineMediaType.manga) {
+  if (item.mediaType.isReading) {
     final metaTitle = metadata?.title;
     final metaCover = metadata?.cover;
     final metaBanner = metadata?.banner;
@@ -66,9 +67,10 @@ Future<void> openOfflineFile(
         matchedTask?.episodeNumber ??
         item.episodeNumber ??
         _parseEpisodeNumber(item.name, 1);
+    final chapterMetadata = metadata?.episodesByFileName[p.basename(item.entity.path)];
     final sourceId = matchedTask?.sourceId.isNotEmpty == true
         ? matchedTask!.sourceId
-        : null;
+        : chapterMetadata?.sourceId;
     final resolvedMediaId =
         metadata?.origin?.id ??
         (matchedTask?.mediaId.isNotEmpty == true
@@ -89,13 +91,23 @@ Future<void> openOfflineFile(
         : null;
     final episode = media != null
         ? UnifiedEpisode(
-            id: item.entity.path,
+            id: chapterMetadata?.episodeId ?? item.entity.path,
             number: epNum,
             season: item.season,
             title: chapterTitle,
           )
         : null;
 
+    var startPosition = 1;
+    if (item.mediaType == OfflineMediaType.novel && media != null && episode != null) {
+      try {
+        final entries = await ref.read(historyForMediaProvider(media.storageKey).future);
+        final saved = entries.where((entry) => entry.itemNumber == episode.number &&
+            entry.mediaType == MediaType.NOVEL.id).firstOrNull;
+        if (saved != null && saved.progress > 0) startPosition = saved.progress;
+      } catch (_) {}
+    }
+    if (!context.mounted || canOpen?.call() == false) return;
     context.pushReader(
       ReaderModeOffline(
         filePath: item.entity.path,
@@ -104,6 +116,7 @@ Future<void> openOfflineFile(
         media: media,
         episode: episode,
         sourceId: sourceId,
+        startPosition: startPosition,
       ),
     );
     return;
@@ -179,7 +192,7 @@ Future<void> confirmDeleteOfflineItem(
   final isFolder = item is OfflineFolder;
   final kind = isFolder
       ? 'Folder'
-      : item.mediaType == OfflineMediaType.manga
+      : item.mediaType.isReading
       ? 'Chapter'
       : 'Episode';
 

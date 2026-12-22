@@ -10,7 +10,7 @@ part 'anilist_profile_community.dart';
 
 const _userFields = 'id name avatar { large } siteUrl isFollowing isFollower';
 const _mediaFields =
-    'id idMal type format title { userPreferred } coverImage { large } siteUrl';
+    'id idMal type format isAdult title { userPreferred } coverImage { large } siteUrl';
 const _pageSize = 20;
 
 typedef _Json = Map<String, dynamic>;

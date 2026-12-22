@@ -6,6 +6,7 @@ import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_bio_renderer.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
@@ -167,6 +168,11 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final mode = ref.watch(contentPrefsProvider.select((p) => p.adultContentMode));
+    final visibleItems = _items.where((item) {
+      final media = item.media;
+      return media == null || mode.allows(media.isAdult);
+    }).toList();
     final children = <Widget>[
       if (widget.filters.length > 1 || _hasSearch)
         Padding(
@@ -290,7 +296,7 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
             onPressed: () => _load(reset: !_hasMore, retain: true),
           ),
         ),
-      if (!_loading && _error == null && _items.isEmpty && !_hasMore)
+      if (!_loading && _error == null && visibleItems.isEmpty && !_hasMore)
         AppEmptyState(
           icon: _isSearchMode ? Icons.search_rounded : Icons.inbox_outlined,
           title: _isSearchMode && _submittedQuery.isEmpty
@@ -302,16 +308,16 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
               ? 'Enter a search and press Return.'
               : 'There are no entries to display.',
         ),
-      if (_items.isNotEmpty)
+      if (visibleItems.isNotEmpty)
         LayoutBuilder(
           builder: (context, constraints) {
-            final chartItems = _items
+            final chartItems = visibleItems
                 .where(
                   (item) =>
                       item.statKind != null && item.statEntries.isNotEmpty,
                 )
                 .toList();
-            final regularItems = _items
+            final regularItems = visibleItems
                 .where(
                   (item) => item.statKind == null || item.statEntries.isEmpty,
                 )
@@ -403,7 +409,7 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
                 ],
               );
             }
-            final hasBodies = _items.any(
+            final hasBodies = visibleItems.any(
               (item) => item.body != null && item.body!.trim().isNotEmpty,
             );
             final cols = hasBodies
@@ -416,7 +422,7 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
                 padding: EdgeInsets.zero,
                 gap: 4,
                 children: [
-                  for (final item in _items)
+                  for (final item in visibleItems)
                     ProfileItemTile(
                       item: item,
                       type: widget.type,
@@ -437,7 +443,7 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
               outerRadius: 20,
               innerRadius: 8,
               items: [
-                for (final item in _items)
+                for (final item in visibleItems)
                   AppCardGridItem(
                     span: item.statKind == ProfileStatKind.summary ? cols : 1,
                     padding: EdgeInsets.zero,

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 class NavBarSelectableItem {
+  final int badgeCount;
   final String id;
   final String label;
   final IconData icon;
 
   const NavBarSelectableItem({
+    this.badgeCount = 0,
     required this.id,
     required this.label,
     required this.icon,

@@ -32,11 +32,16 @@ enum EpisodeMetadataProviderType {
 }
 
 class ContentPrefs {
+  static const allMediaTypes = {
+    MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL, MediaType.TV, MediaType.MOVIE,
+  };
+  final Set<MediaType> enabledMediaTypes;
   final AdultContentMode adultContentMode;
   final TitlePreference titlePreference;
   final EpisodeMetadataProviderType episodeMetadataProvider;
 
   const ContentPrefs({
+    this.enabledMediaTypes = allMediaTypes,
     this.adultContentMode = AdultContentMode.safe,
     this.titlePreference = TitlePreference.english,
     this.episodeMetadataProvider = EpisodeMetadataProviderType.auto,
@@ -44,6 +49,7 @@ class ContentPrefs {
 
   Map<String, dynamic> toJson() {
     return {
+      'enabledMediaTypes': enabledMediaTypes.map((type) => type.name).toList(),
       'adultContentMode': adultContentMode.index,
       'titlePreference': titlePreference.name,
       'episodeMetadataProvider': episodeMetadataProvider.name,
@@ -51,7 +57,12 @@ class ContentPrefs {
   }
 
   factory ContentPrefs.fromJson(Map<String, dynamic> json) {
+    final storedTypes = json['enabledMediaTypes'];
+    final enabled = storedTypes is List
+        ? MediaType.values.where((type) => storedTypes.contains(type.name)).toSet()
+        : allMediaTypes;
     return ContentPrefs(
+      enabledMediaTypes: enabled.isEmpty ? allMediaTypes : Set.unmodifiable(enabled),
       adultContentMode:
           AdultContentMode.values.elementAtOrNull(
             json['adultContentMode'] as int? ?? 0,
@@ -69,11 +80,13 @@ class ContentPrefs {
   }
 
   ContentPrefs copyWith({
+    Set<MediaType>? enabledMediaTypes,
     AdultContentMode? adultContentMode,
     TitlePreference? titlePreference,
     EpisodeMetadataProviderType? episodeMetadataProvider,
   }) {
     return ContentPrefs(
+      enabledMediaTypes: enabledMediaTypes ?? this.enabledMediaTypes,
       adultContentMode: adultContentMode ?? this.adultContentMode,
       titlePreference: titlePreference ?? this.titlePreference,
       episodeMetadataProvider:
@@ -107,6 +120,21 @@ class ContentPrefsNotifier extends Notifier<ContentPrefs> {
     await ref
         .read(sharedPreferencesProvider)
         .setString(_keyPrefs, jsonEncode(prefs.toJson()));
+  }
+
+  Future<void> setEnabledMediaTypes(Set<MediaType> types) async {
+    if (types.isEmpty) return;
+    await _savePrefs(state.copyWith(enabledMediaTypes: Set.unmodifiable(types)));
+  }
+
+  Future<void> setMediaTypeEnabled(MediaType type, bool enabled) async {
+    final types = {...state.enabledMediaTypes};
+    if (enabled) {
+      types.add(type);
+    } else {
+      types.remove(type);
+    }
+    await setEnabledMediaTypes(types);
   }
 
   Future<void> setAdultContentMode(AdultContentMode mode) async {

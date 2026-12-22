@@ -17,6 +17,8 @@ import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -29,9 +31,11 @@ final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
   ref,
 ) {
   final mode = ref.watch(discoveryPrefsProvider.select((prefs) => prefs.mode));
-  return mode == MetadataMode.source
+  final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+  final supported = mode == MetadataMode.source
       ? MediaType.values
       : ref.watch(metadataSourceProvider).supportedMediaTypes;
+  return supported.where(enabled.contains).toList();
 });
 
 class DiscoverScreen extends ConsumerStatefulWidget {
@@ -438,6 +442,35 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final supported = ref.watch(_discoverMediaTypesProvider);
+    ref.listen(_discoverMediaTypesProvider, (prev, next) {
+      if (!listEquals(prev, next)) {
+        setState(() {
+          _supportedMediaTypes = next;
+          if (!_supportedMediaTypes.contains(_selectedType) &&
+              _supportedMediaTypes.isNotEmpty) {
+            _request = _request.copyWith(
+              type: _supportedMediaTypes.first,
+              clearCategory: true,
+              clearSource: true,
+              sources: const [],
+              filters: const {},
+            );
+          }
+        });
+        _syncNavSelectables();
+      }
+    });
+    if (supported.isEmpty) {
+      return const AppScaffold(
+        title: 'Discovery',
+        body: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'No supported media types',
+          subtitle: 'Enable a compatible media type or change your discovery provider.',
+        ),
+      );
+    }
     final prefs = ref.watch(discoveryPrefsProvider);
     final isTrackerMode = prefs.mode == MetadataMode.tracker;
     final isMultiSourceView = !isTrackerMode && _selectedSources.length != 1;
@@ -479,24 +512,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         );
       },
     );
-    ref.listen(_discoverMediaTypesProvider, (prev, next) {
-      if (!listEquals(prev, next)) {
-        setState(() {
-          _supportedMediaTypes = next;
-          if (!_supportedMediaTypes.contains(_selectedType) &&
-              _supportedMediaTypes.isNotEmpty) {
-            _request = _request.copyWith(
-              type: _supportedMediaTypes.first,
-              clearCategory: true,
-              clearSource: true,
-              sources: const [],
-              filters: const {},
-            );
-          }
-        });
-        _syncNavSelectables();
-      }
-    });
+
 
     if (searchArgs != null && !isMultiSourceView) {
       ref.listen(searchProvider(searchArgs), (_, next) {

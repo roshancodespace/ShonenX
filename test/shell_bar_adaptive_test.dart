@@ -1,9 +1,37 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/core/shell/shell_bar.dart';
 import 'package:shonenx/core/shell/shell_island.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
+import 'package:shonenx/core/shell/shell_modules.dart';
+import 'package:shonenx/shared/providers/navbar_action_provider.dart';
+
+class _TestNavBarNotifier extends NavBarNotifier {
+  @override
+  NavBarState build() => NavBarState(
+    globalSelectables: NavBarSelectables(
+      items: [
+        for (final label in ['Anime', 'Manga', 'Novel', 'TV', 'Movie'])
+          NavBarSelectableItem(
+            id: label,
+            label: label,
+            icon: Icons.book_outlined,
+            badgeCount: label == 'Manga' ? 7 : 0,
+          ),
+      ],
+      selectedId: 'Anime',
+      onSelected: (id) => setSelectables(
+        NavBarSelectables(
+          items: state.globalSelectables!.items,
+          selectedId: id,
+          onSelected: state.globalSelectables!.onSelected,
+        ),
+      ),
+    ),
+  );
+}
 
 void main() {
   ShellBarConfig makeConfig() => const ShellBarConfig(
@@ -119,6 +147,114 @@ void main() {
       ),
     );
   }
+
+  testWidgets('stacked lanes shrink in layout on every edge', (tester) async {
+    for (final edge in [ShellEdge.top, ShellEdge.bottom, ShellEdge.left, ShellEdge.right]) {
+      final vertical = edge.isVertical;
+      final theme = ShellTheme.resolve(
+        ShellStyle.material,
+        ColorScheme.fromSeed(seedColor: Colors.green),
+        layoutMode: ShellLayoutMode.floating,
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            height: 360,
+            child: Align(
+              alignment: Alignment.center,
+              child: ShellBar(
+                config: ShellBarConfig(
+                  edge: edge,
+                  containers: const [
+                    ShellContainer(items: [ShellItem.profile]),
+                    ShellContainer(items: [ShellItem.actions], breakBefore: true),
+                  ],
+                ),
+                effectiveEdge: edge,
+                shellTheme: theme,
+                layoutMode: ShellLayoutMode.floating,
+                hugCurveRadius: 18,
+                itemBuilder: (context, item, {required vertical}) => SizedBox(
+                  key: ValueKey(item),
+                  width: 32,
+                  height: 32,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final islands = find.byType(ShellIsland);
+      final first = tester.getRect(islands.at(0));
+      final second = tester.getRect(islands.at(1));
+      final reverse = edge == ShellEdge.bottom || edge == ShellEdge.right;
+      final primary = reverse ? second : first;
+      final secondary = reverse ? first : second;
+      final primaryDepth = vertical ? primary.width : primary.height;
+      final secondaryDepth = vertical ? secondary.width : secondary.height;
+      expect(secondaryDepth, closeTo(primaryDepth * 0.85, 0.1));
+      final gap = vertical ? second.left - first.right : second.top - first.bottom;
+      expect(gap, closeTo(6, 0.1));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('stacked media selector keeps all labels and badges at phone width', (tester) async {
+    final theme = ShellTheme.resolve(
+      ShellStyle.materialPill,
+      ColorScheme.fromSeed(seedColor: Colors.green),
+      layoutMode: ShellLayoutMode.floating,
+      screenWidth: 360,
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [navBarProvider.overrideWith(_TestNavBarNotifier.new)],
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ShellBar(
+              config: const ShellBarConfig(
+                edge: ShellEdge.bottom,
+                containers: [
+                  ShellContainer(items: [ShellItem.selectables]),
+                  ShellContainer(items: [ShellItem.navGroup], breakBefore: true),
+                ],
+              ),
+              effectiveEdge: ShellEdge.bottom,
+              shellTheme: theme,
+              layoutMode: ShellLayoutMode.floating,
+              hugCurveRadius: 18,
+              itemBuilder: (context, item, {required vertical}) =>
+                  item == ShellItem.selectables
+                  ? ShellSelectablesModule(
+                      shellTheme: theme, activeIndex: 0, vertical: vertical,
+                    )
+                  : const SizedBox(width: 180, height: 40),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    for (final label in ['Anime', 'Manga', 'Novel', 'TV', 'Movie']) {
+      final item = find.text(label);
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      expect(item.hitTestable(), findsOneWidget);
+    }
+    expect(find.text('7'), findsOneWidget);
+    await tester.ensureVisible(find.text('Manga'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manga'));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ShellSelectablesModule)),
+    );
+    expect(scope.read(navBarProvider).globalSelectables!.selectedId, 'Manga');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('floating containers match the media switcher height', (
     tester,

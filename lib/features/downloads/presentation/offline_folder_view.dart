@@ -47,7 +47,7 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
     final folder = widget.folder;
     const padding = AppPageInsets.horizontal;
     final theme = Theme.of(context);
-    final isManga = folder.mediaType == OfflineMediaType.manga;
+    final isReading = folder.mediaType.isReading;
     final banner = folder.banner ?? folder.cover;
     final colors = theme.colorScheme;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -119,7 +119,7 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
                             imageUrl: folder.cover,
                             width: 84,
                             height: 126,
-                            fallback: isManga
+                            fallback: isReading
                                 ? Icons.menu_book_rounded
                                 : Icons.movie_outlined,
                           ),
@@ -155,8 +155,8 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
                           children: [
                             if (folder.files.isNotEmpty)
                               AppButton(
-                                label: isManga ? 'Read' : 'Play',
-                                icon: isManga
+                                label: isReading ? 'Read' : 'Play',
+                                icon: isReading
                                     ? Icons.menu_book_rounded
                                     : Icons.play_arrow_rounded,
                                 size: AppButtonSize.small,
@@ -205,7 +205,7 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
               padding: EdgeInsets.fromLTRB(padding, 4, padding, 8),
               sliver: SliverToBoxAdapter(
                 child: Text(switch (season) {
-                  null => isManga ? 'Other chapters' : 'Other episodes',
+                  null => isReading ? 'Other chapters' : 'Other episodes',
                   0 => 'Specials',
                   final number => 'Season $number',
                 }, style: theme.textTheme.labelMedium),

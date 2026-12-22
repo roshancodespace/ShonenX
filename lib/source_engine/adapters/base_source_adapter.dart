@@ -3,6 +3,7 @@ import 'package:shonenx/source_engine/utils/source_filter_payload.dart';
 import 'dart:async';
 
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -370,6 +371,10 @@ abstract class BaseSourceAdapter implements MediaSource {
         );
       }
     } catch (e, st) {
+      if (SourceRequestFailure.from(e).kind !=
+          SourceRequestFailureKind.unknown) {
+        rethrow;
+      }
       log
           .child('getTrending')
           .e('Trending failed, falling back to search', e, st);

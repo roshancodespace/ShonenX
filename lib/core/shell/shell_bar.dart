@@ -179,7 +179,7 @@ class ShellBar extends StatelessWidget {
         Builder(
           builder: (_) {
             final level = reverseEdge ? (builtLanes.length - 1 - i) : i;
-            final laneScale = (1.0 - 0.15 * level).clamp(0.55, 1.0);
+            final laneScale = (1.0 - 0.075 * level).clamp(0.775, 1.0);
             if (laneScale == 1.0 || availableExtent <= 0) {
               return builtLanes[i];
             }

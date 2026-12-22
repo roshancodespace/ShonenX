@@ -171,8 +171,9 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       return MatchedMediaState(sourceInfo: prefs.sourceInfo);
     }
 
+    final match = result;
     _log.s(
-      'Matched → "${result.title.getPreferedTitle}" (${result.id}) on ${prefs.sourceInfo.name}',
+      'Matched → "${match.title.getPreferedTitle}" (${match.id}) on ${prefs.sourceInfo.name}',
     );
 
     // Cache the match in Isar DB to bypass matchmaker on next launch
@@ -181,8 +182,8 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       buildRef
           .read(mediaPreferenceProvider(args).notifier)
           .saveAutoMatch(
-            result.id,
-            result.title.getPreferedTitle,
+            match.id,
+            match.title.getPreferedTitle,
             expectedSource: prefs.sourceInfo,
           );
     });
@@ -190,8 +191,8 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
     return MatchedMediaState(
       sourceInfo: prefs.sourceInfo,
       matchedMedia: MatchedMedia(
-        id: result.id,
-        title: result.title.getPreferedTitle,
+        id: match.id,
+        title: match.title.getPreferedTitle,
       ),
     );
   }

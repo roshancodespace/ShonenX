@@ -111,6 +111,9 @@ final filteredWeekScheduleProvider =
     Provider.autoDispose<AsyncValue<Map<DateTime, List<CalendarEntry>>>>((ref) {
       final weekStart = ref.watch(selectedWeekStartProvider);
       final prefs = ref.watch(calendarPrefsProvider);
+      if (!ref.watch(calendarMediaTypesProvider).contains(prefs.mediaType)) {
+        return const AsyncData(<DateTime, List<CalendarEntry>>{});
+      }
       final query = ref.watch(calendarSearchQueryProvider).toLowerCase().trim();
       final libraryIds = ref.watch(calendarLibraryIdsProvider).value ?? {};
 

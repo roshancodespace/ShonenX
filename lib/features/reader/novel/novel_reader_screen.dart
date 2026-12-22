@@ -6,6 +6,11 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
+import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
+import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
+import 'package:shonenx/features/downloads/services/novel_download_store.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -21,7 +26,7 @@ import 'package:shonenx/features/settings/presentation/reader_settings_screen.da
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class NovelReaderScreen extends ConsumerStatefulWidget {
-  final ReaderModeOnline mode;
+  final ReaderMode mode;
 
   const NovelReaderScreen({super.key, required this.mode});
 
@@ -33,7 +38,14 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   final _positions = ItemPositionsListener.create();
   int? _savedPosition;
 
-  ReaderModeOnline get mode => widget.mode;
+  ReaderMode get mode => widget.mode;
+  ReaderModeOnline? get online => mode is ReaderModeOnline ? mode as ReaderModeOnline : null;
+  ReaderModeOffline? get offline => mode is ReaderModeOffline ? mode as ReaderModeOffline : null;
+  UnifiedMedia? get media => online?.media ?? offline?.media;
+  UnifiedEpisode? get episode => online?.episode ?? offline?.episode;
+  int get startPosition => online?.startPosition ?? offline?.startPosition ?? 1;
+  bool _downloading = false;
+  bool _downloaded = false;
 
   @override
   void initState() {
@@ -66,39 +78,70 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
         : visible.first.index + 1;
     if (position == _savedPosition) return;
     _savedPosition = position;
+    final currentMedia = media;
+    final currentEpisode = episode;
+    if (currentMedia == null || currentEpisode == null) return;
     final entry = HistoryEntry()
       ..mediaType = MediaType.NOVEL.id
-      ..mediaId = mode.media.storageKey
-      ..originJson = mode.media.detailsRef?.encode()
-      ..externalIds = mode.media.externalIds
-      ..mediaTitle = mode.media.title.getPreferedTitle
-      ..cover = mode.media.cover
-      ..banner = mode.media.banner
-      ..itemNumber = mode.episode.number
-      ..itemId = mode.episode.id
-      ..itemTitle = mode.episode.title
+      ..mediaId = currentMedia.storageKey
+      ..originJson = currentMedia.detailsRef?.encode()
+      ..externalIds = currentMedia.externalIds
+      ..mediaTitle = currentMedia.title.getPreferedTitle
+      ..cover = currentMedia.cover
+      ..banner = currentMedia.banner
+      ..itemNumber = currentEpisode.number
+      ..itemId = currentEpisode.id
+      ..itemTitle = currentEpisode.title
       ..progress = position
       ..total = total
-      ..sourceId = mode.sourceInfo.id
-      ..sourceName = mode.sourceInfo.name
-      ..providerId = mode.media.providerId != mode.media.id
-          ? mode.media.providerId
+      ..sourceId = online?.sourceInfo.id ?? offline?.sourceId
+      ..sourceName = online?.sourceInfo.name
+      ..providerId = currentMedia.providerId != currentMedia.id
+          ? currentMedia.providerId
           : null
       ..lastUpdated = DateTime.now();
     ref.read(historyRepositoryProvider).saveProgress(entry);
   }
 
   void _openChapter(UnifiedEpisode episode) {
+    final current = online;
+    if (current == null) return;
     final total = ref.read(novelChapterProvider(mode)).value?.length;
     if (total != null) _saveProgress(total);
     context.pushReplacement(
       '/reader',
       extra: ReaderModeOnline(
-        media: mode.media,
+        media: current.media,
         episode: episode,
-        sourceInfo: mode.sourceInfo,
+        sourceInfo: current.sourceInfo,
       ),
     );
+  }
+
+  Future<void> _download(List<String> paragraphs) async {
+    final current = online;
+    if (current == null || _downloading || _downloaded) return;
+    setState(() => _downloading = true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      final prefs = await ref.read(downloadPrefsProvider.future);
+      await NovelDownloadStore.save(
+        rootPath: prefs.downloadPath,
+        media: current.media,
+        episode: current.episode,
+        sourceId: current.sourceInfo.id,
+        paragraphs: paragraphs,
+      );
+      container.invalidate(offlineDownloadsProvider);
+      container.invalidate(downloadedDiskEpisodesProvider(current.media));
+      if (!mounted) return;
+      setState(() => _downloaded = true);
+      AppSnackbar.success(context, 'Chapter downloaded');
+    } catch (error) {
+      if (mounted) AppSnackbar.info(context, 'Download failed: $error');
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
   }
 
   @override
@@ -111,11 +154,14 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
       NovelTheme.dark => (const Color(0xff181818), const Color(0xffe8e8e8)),
     };
     final chapter = ref.watch(novelChapterProvider(mode));
-    final episodes = ref.watch(episodesListProvider(MediaArgs.fromMedia(mode.media))).value;
-    final chapters = episodes?.source == mode.sourceInfo
+    final current = online;
+    final episodes = current == null
+        ? null
+        : ref.watch(episodesListProvider(MediaArgs.fromMedia(current.media))).value;
+    final chapters = current != null && episodes?.source == current.sourceInfo
         ? episodes!.episodes
         : const <UnifiedEpisode>[];
-    final index = chapters.indexWhere((e) => e.id == mode.episode.id);
+    final index = chapters.indexWhere((e) => e.id == episode?.id);
     final previous = index > 0 ? chapters[index - 1] : null;
     final next = index >= 0 && index + 1 < chapters.length ? chapters[index + 1] : null;
 
@@ -125,9 +171,17 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
         if (didPop && total != null) _saveProgress(total);
       },
       child: AppScaffold(
-      title: mode.media.title.getPreferedTitle,
-      subtitle: mode.episode.title ?? 'Chapter ${mode.episode.number}',
+      title: media?.title.getPreferedTitle ?? offline?.title ?? 'Novel',
+      subtitle: episode?.title ?? offline?.chapterTitle ?? 'Chapter ${episode?.number ?? ''}',
       actions: [
+        if (current != null)
+          AppIconButton(
+            tooltip: _downloaded ? 'Downloaded' : 'Download chapter',
+            icon: Icon(_downloaded ? Icons.download_done_rounded : Icons.download_rounded),
+            onPressed: _downloaded || _downloading || chapter.value == null
+                ? null
+                : () => _download(chapter.value!),
+          ),
         AppIconButton(
           tooltip: 'Reading settings',
           icon: const Icon(Icons.tune_rounded),
@@ -166,9 +220,9 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                       return false;
                     },
                     child: ScrollablePositionedList.builder(
-                      initialScrollIndex: mode.startPosition == -1
+                      initialScrollIndex: startPosition == -1
                           ? paragraphs.length - 1
-                          : (mode.startPosition - 1).clamp(0, paragraphs.length - 1),
+                          : (startPosition - 1).clamp(0, paragraphs.length - 1),
                       itemPositionsListener: _positions,
                       padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
                       itemCount: paragraphs.length,
@@ -189,7 +243,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                 ),
               ),
             ),
-            Padding(
+            if (current != null) Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

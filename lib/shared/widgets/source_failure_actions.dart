@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:shonenx/core/widgets/website_webview.dart';
 
 class SourceFailureActions extends StatelessWidget {
   final SourceRequestFailure failure;
@@ -56,15 +56,9 @@ class OpenSourceWebsiteButton extends StatelessWidget {
     size: AppButtonSize.small,
     onPressed: () async {
       try {
-        final mode = await supportsLaunchMode(LaunchMode.inAppWebView)
-            ? LaunchMode.inAppWebView
-            : LaunchMode.externalApplication;
-        if (await launchUrl(failure.website!, mode: mode)) {
-          return;
-        }
-      } catch (_) {
-        // Report launch failures without altering the source request.
-      }
+        await WebsiteWebView.open(context, failure.website!);
+        return;
+      } catch (_) {}
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to open website')),

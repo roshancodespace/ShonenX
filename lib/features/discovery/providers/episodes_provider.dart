@@ -119,6 +119,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
 final episodesListProvider = AsyncNotifierProvider.family
     .autoDispose<EpisodesListNotifier, EpisodesListState, MediaArgs>(
       EpisodesListNotifier.new,
+      retry: (_, _) => null,
     );
 
 class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
@@ -207,4 +208,5 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
 final sourceEpisodesProvider = AsyncNotifierProvider.family
     .autoDispose<SourceEpisodesNotifier, EpisodesListState, SourceEpisodeArgs>(
       SourceEpisodesNotifier.new,
+      retry: (_, _) => null,
     );

@@ -1,3 +1,5 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -454,16 +456,17 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         widget.currentEpisodeNumber ?? historyEntries.firstOrNull?.itemNumber;
 
     if (matchedMediaState.hasError) {
-      final error = matchedMediaState.error;
+      final failure = SourceRequestFailure.from(matchedMediaState.error);
       return _buildStatusView(
         context,
         icon: Icons.error_outline_rounded,
         isError: true,
         title: 'Match Failed',
-        subtitle: error.toString().contains('Cloudflare')
-            ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
-            : 'Failed to match media: $error',
-        actions: _buildRecoveryActions(context, matchArgs, isBusy: isBusy),
+        subtitle: failure.message,
+        actions: [
+          ..._buildRecoveryActions(context, matchArgs, isBusy: isBusy),
+          if (failure.canOpenWebsite) OpenSourceWebsiteButton(failure: failure),
+        ],
       );
     }
 
@@ -506,16 +509,28 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         final progressMsg = ref.watch(episodeMetadataProgressProvider).value;
         return _buildLoadingView(context, message: progressMsg);
       },
-      error: (e, _) => _buildStatusView(
-        context,
-        icon: Icons.error_outline_rounded,
-        isError: true,
-        title: 'Unable to Load Episodes',
-        subtitle: e.toString().contains('Cloudflare')
-            ? 'Cloudflare verification failed. Try turning off "In-app Cloudflare Bypass" in settings to use the proxy, or perform a manual match.'
-            : 'Failed to fetch episodes: $e',
-        actions: _buildRecoveryActions(context, matchArgs, isBusy: isBusy),
-      ),
+      error: (e, _) {
+        final source = matchedMediaState.value?.sourceInfo;
+        final failure = SourceRequestFailure.from(
+          e,
+          sourceName: source?.name,
+          baseUrl: source?.baseUrl,
+        );
+        return _buildStatusView(
+          context,
+          icon: Icons.error_outline_rounded,
+          isError: true,
+          title: media.type.usesAnimeSources
+              ? 'Unable to Load Episodes'
+              : 'Unable to Load Chapters',
+          subtitle: failure.message,
+          actions: [
+            ..._buildRecoveryActions(context, matchArgs, isBusy: isBusy),
+            if (failure.canOpenWebsite)
+              OpenSourceWebsiteButton(failure: failure),
+          ],
+        );
+      },
       data: (state) {
         if (state.episodes.isEmpty) {
           if (isBusy) {

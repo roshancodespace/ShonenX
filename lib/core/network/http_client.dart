@@ -7,6 +7,7 @@ import 'package:rhttp/rhttp.dart' as rhttp;
 import 'package:shonenx/core/caching/cache_manager.dart';
 import 'package:shonenx/core/caching/domain/cache_entry.dart';
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/core/network/session_manager.dart';
 import 'package:shonenx/core/network/network_config.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -339,6 +340,11 @@ class HTTP {
     final lowerHeaders = res.headerMap.map(
       (k, v) => MapEntry(k.toLowerCase(), v),
     );
+    if (lowerHeaders['cf-mitigated']?.toLowerCase() == 'challenge') {
+      throw const SourceRequestFailure(
+        SourceRequestFailureKind.verificationRequired,
+      );
+    }
     final responseHeaders = <String, String>{
       if (lowerHeaders['content-type'] case final ct?) 'content-type': ct,
       if (lowerHeaders['set-cookie'] case final sc?) 'set-cookie': sc,

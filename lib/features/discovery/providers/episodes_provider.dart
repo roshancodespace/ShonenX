@@ -1,3 +1,4 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -155,21 +156,32 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
 
       List<UnifiedEpisode> episodes = [];
 
-      if (arg.type.usesAnimeSources) {
-        final animeSource = buildRef.watch(animeSourceProvider(sourceInfo));
-        log.i('Fetching episodes directly from ${sourceInfo.name}');
-        episodes = await animeSource.getEpisodes(
-          arg.providerId,
-          forceRefresh: force,
+      try {
+        if (arg.type.usesAnimeSources) {
+          final animeSource = buildRef.watch(animeSourceProvider(sourceInfo));
+          log.i('Fetching episodes directly from ${sourceInfo.name}');
+          episodes = await animeSource.getEpisodes(
+            arg.providerId,
+            forceRefresh: force,
+          );
+        } else {
+          final readingSource = buildRef.watch(readingSourceProvider(sourceInfo));
+          log.i('Fetching chapters directly from ${sourceInfo.name}');
+          final chapters = await readingSource.getChapters(
+            arg.providerId,
+            forceRefresh: force,
+          );
+          episodes = chapters.map((c) => UnifiedEpisode.fromChapter(c)).toList();
+        }
+      } catch (error, stackTrace) {
+        Error.throwWithStackTrace(
+          SourceRequestFailure.from(
+            error,
+            sourceName: sourceInfo.name,
+            baseUrl: sourceInfo.baseUrl,
+          ),
+          stackTrace,
         );
-      } else {
-        final readingSource = buildRef.watch(readingSourceProvider(sourceInfo));
-        log.i('Fetching chapters directly from ${sourceInfo.name}');
-        final chapters = await readingSource.getChapters(
-          arg.providerId,
-          forceRefresh: force,
-        );
-        episodes = chapters.map((c) => UnifiedEpisode.fromChapter(c)).toList();
       }
 
       if (!buildRef.mounted) throw StateError('Source request superseded');

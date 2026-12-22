@@ -13,7 +13,7 @@ class CloudflareWebView extends StatefulWidget {
 
   const CloudflareWebView({super.key, required this.url});
 
-  /// Helper to push this route and await resolution.
+  /// Opens the website. Closing it does not confirm source access.
   static Future<bool> open(BuildContext context, String url) {
     return Navigator.of(context)
         .push<bool>(
@@ -34,7 +34,6 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
   late final WebViewController _controller;
   bool _isLoading = true;
   double _progress = 0.0;
-  bool _synced = false;
   bool _canPop = false;
   bool _isSyncing = false;
 
@@ -104,9 +103,6 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
     _isSyncing = true;
     try {
       await _extractAndSaveSession();
-      if (mounted) {
-        setState(() => _synced = true);
-      }
     } catch (e, st) {
       _log.e('Error syncing Cloudflare session: $e', e, st);
     } finally {
@@ -206,9 +202,7 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
         cookie: cookieString.isNotEmpty ? cookieString : null,
         userAgent: userAgent.isNotEmpty ? userAgent : null,
       );
-      log.s(
-        'Session synced for $host (cookies: ${collectedCookies.length}, clearance: ${collectedCookies.containsKey('cf_clearance')})',
-      );
+      log.d('Session data collected for $host; source access not confirmed.');
     }
   }
 
@@ -231,21 +225,14 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
     await _syncSession();
 
     if (!mounted) return;
-    final cookies = SessionManager().getCookiesSync(widget.url);
-    final hasClearance = cookies.contains('cf_clearance');
-
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          hasClearance
-              ? 'Session synced! cf_clearance verified.'
-              : 'Session synced! (${cookies.isNotEmpty ? "Cookies captured" : "No cookies found"})',
-        ),
-        duration: const Duration(seconds: 2),
+      const SnackBar(
+        content: Text('Website closed. Source access has not been confirmed.'),
+        duration: Duration(seconds: 2),
       ),
     );
     setState(() => _canPop = true);
-    navigator.pop(true);
+    navigator.pop(false);
   }
 
   void _reload() {
@@ -287,7 +274,7 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
         await _syncSession();
         if (!mounted) return;
         setState(() => _canPop = true);
-        navigator.pop(true);
+        navigator.pop(false);
       },
       child: AppScaffold(
         title: _parsedUri.host.isNotEmpty
@@ -311,11 +298,8 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: FilledButton.tonalIcon(
               onPressed: _onSyncAndClose,
-              icon: Icon(
-                _synced ? Icons.check_circle_rounded : Icons.sync_rounded,
-                size: 18,
-              ),
-              label: Text(_synced ? 'Synced' : 'Sync & Close'),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('Close'),
             ),
           ),
           const SizedBox(width: 8),
@@ -349,7 +333,7 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Complete any Cloudflare challenge if presented. Cookies and session will sync automatically when done or on close.',
+                      'Complete any verification requested by the website. Closing this page does not confirm that the source can access it.',
                       style: TextStyle(
                         color: theme.colorScheme.onSecondaryContainer,
                         fontSize: 12,

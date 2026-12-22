@@ -43,7 +43,7 @@ class ShellPill extends StatelessWidget {
   final VoidCallback? onLongPress;
   final int badgeCount;
   final bool alwaysShowLabel;
-  final bool compactLabels;
+  final bool compact;
   final BorderRadiusGeometry? radius;
   final BorderRadiusGeometry? pressedRadius;
   final Color? inactiveBg;
@@ -59,7 +59,7 @@ class ShellPill extends StatelessWidget {
     this.onLongPress,
     this.badgeCount = 0,
     this.alwaysShowLabel = false,
-    this.compactLabels = false,
+    this.compact = false,
     this.radius,
     this.pressedRadius,
     this.inactiveBg,
@@ -74,16 +74,23 @@ class ShellPill extends StatelessWidget {
       active: active,
       badgeCount: badgeCount,
       vertical: vertical,
-      alwaysShowLabel: !compactLabels && (alwaysShowLabel || labelMode == ShellNavLabelMode.always),
-      hideLabel: compactLabels ? !active : !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
+      alwaysShowLabel: alwaysShowLabel || labelMode == ShellNavLabelMode.always,
+      hideLabel: !alwaysShowLabel && labelMode == ShellNavLabelMode.hidden,
       activeBg: shellTheme.activeBg,
       inactiveBg: inactiveBg,
       activeFg: shellTheme.activeFg,
       inactiveFg: shellTheme.inactiveFg,
       radius: radius ?? BorderRadius.circular(shellTheme.innerRadius),
       pressedRadius: pressedRadius,
-      iconSize: vertical ? shellTheme.iconSize : shellTheme.iconSize - 2,
-      horizontalVPadding: shellTheme.horizontalItemVPadding,
+      iconSize: vertical
+          ? shellTheme.iconSize
+          : compact
+          ? 18
+          : shellTheme.iconSize - 2,
+      horizontalVPadding: compact && !vertical
+          ? 6
+          : shellTheme.horizontalItemVPadding,
+      horizontalHPadding: compact && !vertical ? 8 : null,
       showDotIndicator:
           shellTheme.showDotIndicator ||
           shellTheme.indicatorStyle == ShellIndicatorStyle.dot,
@@ -541,6 +548,7 @@ class ShellSelectablesModule extends ConsumerWidget {
             active: previewSpecs[i].active,
             vertical: vertical,
             alwaysShowLabel: !vertical,
+            compact: !vertical,
             radius: _connectedPillRadius(
               index: i,
               count: previewSpecs.length,
@@ -560,7 +568,6 @@ class ShellSelectablesModule extends ConsumerWidget {
           : Row(mainAxisSize: MainAxisSize.min, children: previewItems);
     }
 
-    final compact = !vertical && MediaQuery.sizeOf(context).width < selectables.items.length * 106 + 36;
     final children = [
       for (var i = 0; i < selectables.items.length; i++) ...[
         if (i > 0 && gap > 0)
@@ -570,7 +577,7 @@ class ShellSelectablesModule extends ConsumerWidget {
           icon: selectables.items[i].icon,
           label: selectables.items[i].label,
           badgeCount: selectables.items[i].badgeCount,
-          compactLabels: compact,
+          compact: !vertical,
           active: selectables.items[i].id == selectables.selectedId,
           vertical: vertical,
           alwaysShowLabel: !vertical,

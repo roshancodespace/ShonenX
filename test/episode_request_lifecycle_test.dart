@@ -27,6 +27,8 @@ class _Settings extends SourceSettingsNotifier {
 
 class _DelayedSource extends Fake implements AnimeSource {
   final requests = <Completer<List<UnifiedEpisode>>>[];
+  final firstStarted = Completer<void>();
+  final secondStarted = Completer<void>();
 
   @override
   Future<List<UnifiedEpisode>> getEpisodes(
@@ -35,6 +37,8 @@ class _DelayedSource extends Fake implements AnimeSource {
   }) {
     final request = Completer<List<UnifiedEpisode>>();
     requests.add(request);
+    if (requests.length == 1) firstStarted.complete();
+    if (requests.length == 2) secondStarted.complete();
     return request.future;
   }
 }
@@ -60,16 +64,18 @@ void main() {
     final subscription = container.listen(provider, (_, _) {});
     addTearDown(subscription.close);
 
-    await container.pump();
+    await source.firstStarted.future.timeout(const Duration(seconds: 5));
     expect(source.requests, hasLength(1));
     container.read(provider.notifier).forceRefreshFetch();
-    await container.pump();
+    container.read(provider);
+    await source.secondStarted.future.timeout(const Duration(seconds: 5));
     expect(source.requests, hasLength(2));
 
     source.requests[1].complete([const UnifiedEpisode(id: 'new', number: 2)]);
     expect((await container.read(provider.future)).episodes.single.id, 'new');
 
     source.requests[0].complete([const UnifiedEpisode(id: 'old', number: 1)]);
+    await Future<void>.delayed(Duration.zero);
     await container.pump();
     expect(container.read(provider).requireValue.episodes.single.id, 'new');
   });

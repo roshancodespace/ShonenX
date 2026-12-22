@@ -182,7 +182,11 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
     try {
       ref.invalidate(matchedMediaProvider(matchArgs));
+      await ref.read(matchedMediaProvider(matchArgs).future);
+      if (!mounted) return;
       await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
+      if (!mounted) return;
+      await ref.read(episodesListProvider(matchArgs).future);
     } catch (_) {
       // The providers expose the request failure to the panel.
     } finally {
@@ -457,7 +461,10 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             isBusy: _isRetrying || matchedMediaState.isLoading,
           ),
           if (widget.showWebsiteAction && failure.canOpenWebsite)
-            OpenSourceWebsiteButton(failure: failure),
+            OpenSourceWebsiteButton(
+              failure: failure,
+              onRetry: () => _triggerRetry(matchArgs),
+            ),
         ],
       );
     }
@@ -523,7 +530,10 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               isBusy: _isRetrying || episodesAsync.isLoading,
             ),
             if (widget.showWebsiteAction && failure.canOpenWebsite)
-              OpenSourceWebsiteButton(failure: failure),
+              OpenSourceWebsiteButton(
+                failure: failure,
+                onRetry: () => _triggerRetry(matchArgs),
+              ),
           ],
         );
       },

@@ -19,6 +19,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/onboarding/onboarding_provider.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
@@ -131,6 +132,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await showPrivacyPolicyDialog(context, ref);
       if (!mounted || !ref.read(privacyPolicyAcceptedProvider)) return;
     }
+    await ref.read(contentPrefsProvider.notifier).setEnabledMediaTypes(_contentFocus);
+    if (!mounted) return;
     ref.read(onboardingProvider.notifier).completeOnboarding();
     if (mounted) {
       context.goHome();

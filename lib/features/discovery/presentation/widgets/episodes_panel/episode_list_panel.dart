@@ -181,10 +181,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     });
 
     try {
-      ref.invalidate(matchedMediaProvider(matchArgs));
-      await ref.read(matchedMediaProvider(matchArgs).future);
-      if (!mounted) return;
-      await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
+      final match = ref.read(matchedMediaProvider(matchArgs)).value;
+      if (match?.matchedMedia == null) {
+        ref.invalidate(matchedMediaProvider(matchArgs));
+        await ref.read(matchedMediaProvider(matchArgs).future);
+      } else {
+        await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
+      }
       if (!mounted) return;
       await ref.read(episodesListProvider(matchArgs).future);
     } catch (_) {

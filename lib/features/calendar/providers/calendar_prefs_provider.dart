@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/calendar/domain/models/calendar_source.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+
+List<MediaType> calendarMediaTypes(CalendarSource source, Set<MediaType> enabled) =>
+    source.supportedMediaTypes.where(enabled.contains).toList();
 
 class CalendarPrefsState {
   final CalendarSource source;
@@ -53,8 +57,10 @@ class CalendarPrefsNotifier extends Notifier<CalendarPrefsState> {
         mediaType = MediaType.values.firstWhere((t) => t.name == mediaTypeName);
       } catch (_) {}
     }
-    if (!source.supportedMediaTypes.contains(mediaType)) {
-      mediaType = source.supportedMediaTypes.first;
+    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+    final supported = calendarMediaTypes(source, enabled);
+    if (!supported.contains(mediaType)) {
+      mediaType = supported.firstOrNull ?? source.supportedMediaTypes.first;
     }
 
     final onlyInLibrary = prefs.getBool(_keyOnlyInLibrary) ?? false;
@@ -70,8 +76,9 @@ class CalendarPrefsNotifier extends Notifier<CalendarPrefsState> {
 
   void setSource(CalendarSource source) {
     var mediaType = state.mediaType;
-    if (!source.supportedMediaTypes.contains(mediaType)) {
-      mediaType = source.supportedMediaTypes.first;
+    final supported = calendarMediaTypes(source, ref.read(contentPrefsProvider).enabledMediaTypes);
+    if (!supported.contains(mediaType)) {
+      mediaType = supported.firstOrNull ?? source.supportedMediaTypes.first;
       ref
           .read(sharedPreferencesProvider)
           .setString(_keyMediaType, mediaType.name);
@@ -81,7 +88,7 @@ class CalendarPrefsNotifier extends Notifier<CalendarPrefsState> {
   }
 
   void setMediaType(MediaType type) {
-    if (!state.source.supportedMediaTypes.contains(type)) return;
+    if (!calendarMediaTypes(state.source, ref.read(contentPrefsProvider).enabledMediaTypes).contains(type)) return;
     state = state.copyWith(mediaType: type);
     ref.read(sharedPreferencesProvider).setString(_keyMediaType, type.name);
   }
@@ -101,3 +108,9 @@ final calendarPrefsProvider =
     NotifierProvider.autoDispose<CalendarPrefsNotifier, CalendarPrefsState>(
       CalendarPrefsNotifier.new,
     );
+
+final calendarMediaTypesProvider = Provider.autoDispose<List<MediaType>>((ref) {
+  final source = ref.watch(calendarPrefsProvider.select((p) => p.source));
+  final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+  return calendarMediaTypes(source, enabled);
+});

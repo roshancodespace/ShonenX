@@ -29,6 +29,7 @@ class CalendarWeekHeader extends ConsumerWidget {
     final weekStart = ref.watch(selectedWeekStartProvider);
     final weekEnd = weekStart.add(const Duration(days: 6));
     final prefs = ref.watch(calendarPrefsProvider);
+    final types = ref.watch(calendarMediaTypesProvider);
     final prefsNotifier = ref.read(calendarPrefsProvider.notifier);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -102,8 +103,8 @@ class CalendarWeekHeader extends ConsumerWidget {
     );
 
     final filterChips = <Widget>[
-      if (prefs.source.supportedMediaTypes.length > 1) ...[
-        for (final type in prefs.source.supportedMediaTypes)
+      if (types.length > 1) ...[
+        for (final type in types)
           AppChip(
             label: type.displayName,
             selected: prefs.mediaType == type,

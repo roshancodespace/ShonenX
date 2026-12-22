@@ -14,7 +14,10 @@ import 'package:shonenx/features/tv_mode/presentation/widgets/tv_backdrop_backgr
 import 'package:shonenx/features/tv_mode/presentation/widgets/tv_smart_image.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -170,14 +173,33 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final padding = context.tvPadding;
+    final isTrackerMode = ref.watch(
+      discoveryPrefsProvider.select((p) => p.mode == MetadataMode.tracker),
+    );
+    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+    final supported = isTrackerMode
+        ? ref.watch(metadataSourceProvider).supportedMediaTypes
+        : MediaType.values;
+    final types = supported.where(enabled.contains).toList();
+    if (types.isEmpty) {
+      return const Scaffold(
+        body: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'No supported media types',
+          subtitle: 'Enable a compatible media type or change your discovery provider.',
+        ),
+      );
+    }
+    if (!types.contains(_selectedType)) {
+      _selectedType = types.first;
+      _selectedGenre = null;
+      _selectedTag = null;
+      _selectedSource = null;
+    }
     final searchArgs = _currentSearchArgs;
     final searchState = _isSearchingOrFiltering
         ? ref.watch(searchProvider(searchArgs))
         : null;
-
-    final isTrackerMode = ref.watch(
-      discoveryPrefsProvider.select((p) => p.mode == MetadataMode.tracker),
-    );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -200,7 +222,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildHeader(cs),
+                      _buildHeader(cs, types),
                       if (_isSearchingOrFiltering) ...[
                         const SizedBox(height: 12),
                         _buildActiveFilterChips(cs),
@@ -334,7 +356,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     );
   }
 
-  Widget _buildHeader(ColorScheme cs) {
+  Widget _buildHeader(ColorScheme cs, List<MediaType> types) {
     final radius = GlobalUI.uiRoundness;
 
     return Row(
@@ -384,6 +406,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         ),
         const SizedBox(width: 16),
         _TvTypeToggle(
+          types: types,
           selectedType: _selectedType,
           onTypeChanged: (type) {
             setState(() {
@@ -741,10 +764,12 @@ class _TvSectionPillToggle extends StatelessWidget {
 }
 
 class _TvTypeToggle extends StatelessWidget {
+  final List<MediaType> types;
   final MediaType selectedType;
   final ValueChanged<MediaType> onTypeChanged;
 
   const _TvTypeToggle({
+    required this.types,
     required this.selectedType,
     required this.onTypeChanged,
   });
@@ -765,19 +790,21 @@ class _TvTypeToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _TvTypePill(
-            label: 'Anime',
-            icon: Icons.movie_outlined,
-            isSelected: selectedType == MediaType.ANIME,
-            onTap: () => onTypeChanged(MediaType.ANIME),
-          ),
-          const SizedBox(width: 4),
-          _TvTypePill(
-            label: 'Manga',
-            icon: Icons.menu_book_outlined,
-            isSelected: selectedType == MediaType.MANGA,
-            onTap: () => onTypeChanged(MediaType.MANGA),
-          ),
+          for (var i = 0; i < types.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            _TvTypePill(
+              label: types[i] == MediaType.TV ? 'TV' : types[i].displayName,
+              icon: switch (types[i]) {
+                MediaType.ANIME => Icons.movie_outlined,
+                MediaType.MANGA => Icons.menu_book_outlined,
+                MediaType.NOVEL => Icons.auto_stories_outlined,
+                MediaType.TV => Icons.tv_outlined,
+                MediaType.MOVIE => Icons.local_movies_outlined,
+              },
+              isSelected: selectedType == types[i],
+              onTap: () => onTypeChanged(types[i]),
+            ),
+          ],
         ],
       ),
     );

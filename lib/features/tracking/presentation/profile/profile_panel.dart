@@ -168,10 +168,12 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final mode = ref.watch(contentPrefsProvider.select((p) => p.adultContentMode));
+    final prefs = ref.watch(contentPrefsProvider);
     final visibleItems = _items.where((item) {
       final media = item.media;
-      return media == null || mode.allows(media.isAdult);
+      return media == null ||
+          (prefs.enabledMediaTypes.contains(media.type) &&
+              prefs.adultContentMode.allows(media.isAdult));
     }).toList();
     final children = <Widget>[
       if (widget.filters.length > 1 || _hasSearch)

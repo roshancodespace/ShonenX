@@ -61,6 +61,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final prefs = ref.watch(calendarPrefsProvider);
+    final types = ref.watch(calendarMediaTypesProvider);
     final weekStart = ref.watch(selectedWeekStartProvider);
     final weekScheduleAsync = ref.watch(filteredWeekScheduleProvider);
     final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
@@ -85,6 +86,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
 
     void refreshSchedule() {
+      if (types.isEmpty) return;
       ref.invalidate(
         calendarWeekScheduleProvider((
           source: prefs.source,
@@ -95,6 +97,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }
 
     Widget buildDayTimeline(int dayIndex, {EdgeInsetsGeometry? padding}) {
+      if (types.isEmpty) {
+        return const AppEmptyState(
+          icon: Icons.event_busy_rounded,
+          title: 'No compatible media types',
+          subtitle: 'Choose another calendar provider or enable a supported media type.',
+        );
+      }
       final dayDate = weekStart.add(Duration(days: dayIndex));
       final dayKey = DateTime(dayDate.year, dayDate.month, dayDate.day);
 

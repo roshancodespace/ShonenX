@@ -16,6 +16,9 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'novel_reader_provider.dart';
+import 'novel_reader_prefs.dart';
+import 'package:shonenx/features/settings/presentation/reader_settings_screen.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class NovelReaderScreen extends ConsumerStatefulWidget {
   final ReaderModeOnline mode;
@@ -28,7 +31,6 @@ class NovelReaderScreen extends ConsumerStatefulWidget {
 
 class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   final _positions = ItemPositionsListener.create();
-  double _fontSize = 18;
   int? _savedPosition;
 
   ReaderModeOnline get mode => widget.mode;
@@ -101,6 +103,13 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final prefs = ref.watch(novelReaderPrefsProvider);
+    final theme = Theme.of(context);
+    final (background, foreground) = switch (prefs.theme) {
+      NovelTheme.system => (theme.colorScheme.surface, theme.colorScheme.onSurface),
+      NovelTheme.paper => (const Color(0xfff4ecd8), const Color(0xff392f23)),
+      NovelTheme.dark => (const Color(0xff181818), const Color(0xffe8e8e8)),
+    };
     final chapter = ref.watch(novelChapterProvider(mode));
     final episodes = ref.watch(episodesListProvider(MediaArgs.fromMedia(mode.media))).value;
     final chapters = episodes?.source == mode.sourceInfo
@@ -120,14 +129,13 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
       subtitle: mode.episode.title ?? 'Chapter ${mode.episode.number}',
       actions: [
         AppIconButton(
-          tooltip: 'Smaller text',
-          icon: const Icon(Icons.text_decrease_rounded),
-          onPressed: _fontSize > 14 ? () => setState(() => _fontSize -= 2) : null,
-        ),
-        AppIconButton(
-          tooltip: 'Larger text',
-          icon: const Icon(Icons.text_increase_rounded),
-          onPressed: _fontSize < 30 ? () => setState(() => _fontSize += 2) : null,
+          tooltip: 'Reading settings',
+          icon: const Icon(Icons.tune_rounded),
+          onPressed: () => AppSheet.show(
+            context: context,
+            title: 'Reading settings',
+            child: const SingleChildScrollView(child: NovelReaderSettings()),
+          ),
         ),
         const SizedBox(width: 8),
       ],
@@ -144,12 +152,14 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
             onPressed: () => ref.invalidate(novelChapterProvider(mode)),
           ),
         ),
-        data: (paragraphs) => Column(
+        data: (paragraphs) => paragraphs.isEmpty
+            ? const AppEmptyState(icon: Icons.menu_book_outlined, title: 'Empty chapter', subtitle: 'No readable text found.')
+            : ColoredBox(color: background, child: Column(
           children: [
             Expanded(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: BoxConstraints(maxWidth: prefs.maxWidth),
                   child: NotificationListener<ScrollEndNotification>(
                     onNotification: (_) {
                       _saveProgress(paragraphs.length);
@@ -163,12 +173,14 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                       padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
                       itemCount: paragraphs.length,
                       itemBuilder: (context, index) => Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: EdgeInsets.only(bottom: prefs.paragraphGap),
                         child: Text(
                           paragraphs[index],
                           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontSize: _fontSize,
-                            height: 1.65,
+                            fontSize: prefs.fontSize,
+                            height: prefs.lineHeight,
+                            fontFamily: prefs.serif ? 'serif' : null,
+                            color: foreground,
                           ),
                         ),
                       ),
@@ -198,7 +210,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
               ),
             ),
           ],
-        ),
+        )),
       ),
       ),
     );

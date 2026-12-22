@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/localization/l10n_extension.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
+import 'package:shonenx/features/reader/novel/novel_reader_prefs.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
@@ -30,8 +31,9 @@ class ReaderSettingsContent extends ConsumerWidget {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 50),
       children: [
+        const NovelReaderSettings(),
         SettingsSection(
-          title: l10n.settingsDisplay,
+          title: 'Manga · ${l10n.settingsDisplay}',
           children: [
             SettingsChoiceTile<ReaderBackgroundColor>(
               title: l10n.readerBackgroundColor,
@@ -71,7 +73,7 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: l10n.readerMode,
+          title: 'Manga · ${l10n.readerMode}',
           children: [
             SettingsDropdownTile<ReaderDirection>(
               icon: Icons.chrome_reader_mode_outlined,
@@ -171,7 +173,7 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: 'Image Loading',
+          title: 'Manga · Image Loading',
           children: [
             SettingsDropdownTile<ReaderImageQuality>(
               icon: Icons.high_quality_outlined,
@@ -210,7 +212,7 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: l10n.readerControlsBehavior,
+          title: 'Manga · ${l10n.readerControlsBehavior}',
           children: [
             SettingsSwitchTile(
               icon: Icons.swipe_vertical_rounded,
@@ -242,6 +244,78 @@ class ReaderSettingsContent extends ConsumerWidget {
               onChanged: (val) => prefsNotifier.updateKeepScreenOn(val),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class NovelReaderSettings extends ConsumerWidget {
+  const NovelReaderSettings({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(novelReaderPrefsProvider);
+    final notifier = ref.read(novelReaderPrefsProvider.notifier);
+    return SettingsSection(
+      title: 'Novel · Reading appearance',
+      children: [
+        SettingsDropdownTile<NovelTheme>(
+          icon: Icons.palette_outlined,
+          title: 'Theme',
+          value: prefs.theme,
+          items: const [
+            DropdownMenuItem(value: NovelTheme.system, child: Text('System')),
+            DropdownMenuItem(value: NovelTheme.paper, child: Text('Paper')),
+            DropdownMenuItem(value: NovelTheme.dark, child: Text('Dark')),
+          ],
+          onChanged: (theme) => notifier.update(theme: theme),
+        ),
+        SettingsSwitchTile(
+          icon: Icons.font_download_outlined,
+          title: 'Serif font',
+          value: prefs.serif,
+          onChanged: (value) => notifier.update(serif: value),
+        ),
+        SettingsSliderTile(
+          icon: Icons.format_size_rounded,
+          title: 'Font size',
+          value: prefs.fontSize,
+          min: 14,
+          max: 32,
+          divisions: 9,
+          label: '${prefs.fontSize.toInt()}',
+          onChanged: (v) => notifier.update(fontSize: v),
+        ),
+        SettingsSliderTile(
+          icon: Icons.format_line_spacing_rounded,
+          title: 'Line height',
+          value: prefs.lineHeight,
+          min: 1.2,
+          max: 2.2,
+          divisions: 10,
+          label: prefs.lineHeight.toStringAsFixed(2),
+          onChanged: (v) => notifier.update(lineHeight: v),
+        ),
+        SettingsSliderTile(
+          icon: Icons.format_align_left_rounded,
+          title: 'Paragraph spacing',
+          value: prefs.paragraphGap,
+          min: 0,
+          max: 32,
+          divisions: 8,
+          label: '${prefs.paragraphGap.toInt()} px',
+          onChanged: (v) => notifier.update(paragraphGap: v),
+        ),
+        SettingsSliderTile(
+          icon: Icons.width_normal_outlined,
+          title: 'Reading width',
+          value: prefs.maxWidth,
+          min: 480,
+          max: 960,
+          divisions: 8,
+          label: '${prefs.maxWidth.toInt()} px',
+          onChanged: (v) => notifier.update(maxWidth: v),
         ),
       ],
     );

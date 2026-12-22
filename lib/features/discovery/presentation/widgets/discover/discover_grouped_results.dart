@@ -1,3 +1,5 @@
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -186,6 +188,32 @@ class DiscoverGroupedResults extends ConsumerWidget {
                     ],
                     onMoreTap: () => onOpenSource(source),
                     data: section.items,
+                    errorBuilder: (context, error, _) {
+                      final failure = SourceRequestFailure.from(
+                        error,
+                        sourceName: source.name,
+                        baseUrl: source.baseUrl,
+                      );
+                      return Center(
+                        child: Padding(
+                          padding: AppPageInsets.sides,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                failure.message,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              SourceFailureActions(
+                                failure: failure,
+                                onRetry: onRetry,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                     skeletonItemBuilder: (context, skeletonIndex) {
                       return MediaCard(
                         media: UnifiedMedia(

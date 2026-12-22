@@ -80,11 +80,13 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           titlePreference: contentPrefs.titlePreference,
         );
 
+        if (!buildRef.mounted) throw StateError('Episode request superseded');
         return EpisodesListState(
           source: sourceEpisodesState.source,
           episodes: enrichedEpisodes,
         );
       } catch (enrichErr, enrichSt) {
+        if (!buildRef.mounted) rethrow;
         log.w('Episode enrichment failed, keeping raw source episodes', [
           enrichErr,
           enrichSt,
@@ -92,7 +94,9 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         return sourceEpisodesState;
       }
     } catch (e, st) {
-      log.e('Failed to fetch episodes for "$title"', [e, st]);
+      if (buildRef.mounted) {
+        log.e('Failed to fetch episodes for "$title"', [e, st]);
+      }
       rethrow;
     }
   }
@@ -175,6 +179,7 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
           episodes = chapters.map((c) => UnifiedEpisode.fromChapter(c)).toList();
         }
       } catch (error, stackTrace) {
+        if (!buildRef.mounted) rethrow;
         Error.throwWithStackTrace(
           SourceRequestFailure.from(
             error,
@@ -194,7 +199,9 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
 
       return EpisodesListState(source: sourceInfo, episodes: episodes);
     } catch (e, st) {
-      log.e('Failed to fetch episodes for source ${arg.sourceId}', [e, st]);
+      if (buildRef.mounted) {
+        log.e('Failed to fetch episodes for source ${arg.sourceId}', [e, st]);
+      }
       rethrow;
     }
   }

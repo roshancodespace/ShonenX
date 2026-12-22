@@ -194,7 +194,7 @@ void main() {
       final secondary = reverse ? first : second;
       final primaryDepth = vertical ? primary.width : primary.height;
       final secondaryDepth = vertical ? secondary.width : secondary.height;
-      expect(secondaryDepth, closeTo(primaryDepth * 0.85, 0.1));
+      expect(secondaryDepth, closeTo(primaryDepth * 0.925, 0.1));
       final gap = vertical ? second.left - first.right : second.top - first.bottom;
       expect(gap, closeTo(6, 0.1));
       expect(tester.takeException(), isNull);

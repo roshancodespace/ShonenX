@@ -127,6 +127,7 @@ final singleSourceFeedProvider = FutureProvider.autoDispose
       retry: (retryCount, error) => null,
       (ref, arg) async {
         retainProviderFor(ref, const Duration(minutes: 5));
+        final forceRefresh = ref.isRefresh;
         final (info, mediaType) = arg;
         try {
           final source = mediaType.usesAnimeSources
@@ -138,11 +139,9 @@ final singleSourceFeedProvider = FutureProvider.autoDispose
             items = await source.getTrending();
           } on UnsupportedError {
             items = const [];
-          } on UnimplementedError {
-            items = const [];
           }
           if (items.isEmpty && ref.mounted) {
-            return await source.search('', mediaType);
+            return await source.search('', mediaType, forceRefresh: forceRefresh);
           }
           return items;
         } catch (error, stackTrace) {

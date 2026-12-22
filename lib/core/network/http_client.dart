@@ -10,6 +10,7 @@ import 'package:shonenx/core/network/doh/doh_resolver.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/core/network/session_manager.dart';
 import 'package:shonenx/core/network/network_config.dart';
+import 'package:shonenx/core/network/get_request_coalescer.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 
 class HttpResponse {
@@ -94,7 +95,7 @@ class HTTP {
 
   final rhttp.RhttpClient _client;
   CacheManager? _cache;
-  final Map<String, Future<HttpResponse>> _inFlightGetRequests = {};
+  final _inFlightGetRequests = GetRequestCoalescer<HttpResponse>();
 
   String _normalizeBody(String input) {
     return input.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -165,29 +166,21 @@ class HTTP {
     String? Function(String)? cacheInterceptor,
   }) async {
     if (method == 'GET') {
-      final requestKey = _buildRequestKey(url, headers, queryParameters, body);
-      final inFlight = _inFlightGetRequests[requestKey];
-      if (inFlight != null) return inFlight;
-
-      late final Future<HttpResponse> request;
-      request =
-          _sendRequest(
-            method,
-            url,
-            headers: headers,
-            queryParameters: queryParameters,
-            body: body,
-            cacheDuration: cacheDuration,
-            suppressLogs: suppressLogs,
-            forceRefresh: forceRefresh,
-            cacheInterceptor: cacheInterceptor,
-          ).whenComplete(() {
-            if (identical(_inFlightGetRequests[requestKey], request)) {
-              _inFlightGetRequests.remove(requestKey);
-            }
-          });
-      _inFlightGetRequests[requestKey] = request;
-      return request;
+      return _inFlightGetRequests.run(
+        _buildRequestKey(url, headers, queryParameters, body),
+        forceRefresh: forceRefresh,
+        request: () => _sendRequest(
+          method,
+          url,
+          headers: headers,
+          queryParameters: queryParameters,
+          body: body,
+          cacheDuration: cacheDuration,
+          suppressLogs: suppressLogs,
+          forceRefresh: forceRefresh,
+          cacheInterceptor: cacheInterceptor,
+        ),
+      );
     }
 
     return _sendRequest(

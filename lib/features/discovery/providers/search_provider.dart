@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/core/utils/concurrency.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -134,6 +135,26 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
   SourceInfo info,
   int page,
 ) async {
+  try {
+    return await _fetchSourcePage(ref, arg, info, page);
+  } catch (error, stackTrace) {
+    Error.throwWithStackTrace(
+      SourceRequestFailure.from(
+        error,
+        sourceName: info.name,
+        baseUrl: info.baseUrl,
+      ),
+      stackTrace,
+    );
+  }
+}
+
+Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
+  Ref ref,
+  SearchArgs arg,
+  SourceInfo info,
+  int page,
+) async {
   final source = arg.type.usesAnimeSources
       ? ref.read(animeSourceProvider(info))
       : ref.read(readingSourceProvider(info));
@@ -170,7 +191,12 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
       if (items.isNotEmpty) {
         return (items: items, hasNextPage: items.length >= 8);
       }
-    } catch (_) {}
+    } catch (error) {
+      if (SourceRequestFailure.from(error).kind !=
+          SourceRequestFailureKind.unknown) {
+        rethrow;
+      }
+    }
     if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
     return search('');
   }
@@ -409,6 +435,7 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
       } catch (e, st) {
         if (!buildRef.mounted || runId != _runId) return;
         statuses[info] = AsyncError(e, st);
+        completedOrder.add(info);
         failedCount++;
         firstError ??= e;
       } finally {
@@ -512,6 +539,9 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
       return const PaginatedResult(items: [], hasNextPage: false);
     }
     var anyHasNextPage = false;
+    var successfulCount = 0;
+    Object? firstError;
+    StackTrace? firstStack;
     final remainingSources = targetSources
         .where((s) => !exhausted.contains(s))
         .toList();
@@ -523,17 +553,23 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
         try {
           final res = await _fetchFromSource(requestRef, arg, info, page);
           if (!requestRef.mounted) return <UnifiedMedia>[];
+          successfulCount++;
           if (res.hasNextPage) {
             anyHasNextPage = true;
           } else {
             exhausted.add(info);
           }
           return res.items;
-        } catch (_) {
+        } catch (error, stackTrace) {
+          firstError ??= error;
+          firstStack ??= stackTrace;
           return <UnifiedMedia>[];
         }
       },
     );
+    if (successfulCount == 0 && firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
+    }
 
     final merged = results.expand((list) => list).toList();
 

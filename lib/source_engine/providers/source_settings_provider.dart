@@ -38,47 +38,68 @@ class SourceSettingsNotifier extends Notifier<Map<String, dynamic>> {
     return map;
   }
 
-  void updateSetting(
+  final _pending = <String>{};
+
+  Future<bool> updateSetting(
     String settingId,
     dynamic value, {
     MediaSource? mediaSource,
-  }) {
-    final key = 'source_setting_${sourceId}_$settingId';
+  }) async {
+    if (value is! String && value is! bool && value is! int &&
+        value is! double && value is! List) return false;
+    if (!_pending.add(settingId)) return false;
 
-    if (value is String) {
-      _storage.setString(key, value);
-    } else if (value is bool) {
-      _storage.setBool(key, value);
-    } else if (value is int) {
-      _storage.setInt(key, value);
-    } else if (value is double) {
-      _storage.setDouble(key, value);
-    } else if (value is List<String>) {
-      _storage.setStringList(key, value);
-    } else if (value is List) {
-      final strList = value.map((e) => e.toString()).toList();
-      _storage.setStringList(key, strList);
-    }
+    final adapter = mediaSource is BaseSourceAdapter ? mediaSource : null;
+    try {
+      if (adapter != null && !await adapter.saveSetting(settingId, value)) {
+        return false;
+      }
+      if (!ref.mounted) return false;
 
-    state = {...state, settingId: value};
-
-    if (mediaSource is BaseSourceAdapter) {
-      mediaSource.saveSetting(settingId, value);
+      final key = 'source_setting_${sourceId}_$settingId';
+      var persisted = false;
+      try {
+        persisted = await _persist(key, value);
+      } catch (_) {
+        // For extension settings, the runtime is authoritative.
+      }
+      if (!ref.mounted || (!persisted && adapter == null)) return false;
+      state = {...state, settingId: value};
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _pending.remove(settingId);
     }
   }
 
-  void syncSchemaDefaults(List<SourceSetting> schema) {
+  Future<bool> _persist(String key, dynamic value) {
+    if (value is String) return _storage.setString(key, value);
+    if (value is bool) return _storage.setBool(key, value);
+    if (value is int) return _storage.setInt(key, value);
+    if (value is double) return _storage.setDouble(key, value);
+    if (value is List) {
+      return _storage.setStringList(key, value.map((e) => e.toString()).toList());
+    }
+    return Future.value(false);
+  }
+
+  void syncSchemaDefaults(
+    List<SourceSetting> schema, {
+    bool runtimeAuthoritative = false,
+  }) {
     final updated = Map<String, dynamic>.from(state);
-    bool changed = false;
+    var changed = false;
     for (final setting in schema) {
-      if (!updated.containsKey(setting.id) && setting.defaultValue != null) {
-        updated[setting.id] = setting.defaultValue;
+      final value = setting.defaultValue;
+      if (_pending.contains(setting.id) || value == null) continue;
+      if ((!updated.containsKey(setting.id) || runtimeAuthoritative) &&
+          updated[setting.id] != value) {
+        updated[setting.id] = value;
         changed = true;
       }
     }
-    if (changed) {
-      state = updated;
-    }
+    if (changed) state = updated;
   }
 
   dynamic getSetting(String settingId, {dynamic defaultValue}) {

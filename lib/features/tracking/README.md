@@ -110,6 +110,7 @@ see its [license and attribution](https://mangabaka.org/developers/concepts/lice
 
 Use one OAuth client ID for all platforms, with the registered redirect
 `https://roshancodespace.github.io/ShonenX/oauth/trakt/callback`.
-Public/native clients should leave the secret empty and use PKCE. A secret
-embedded in a distributed native build is extractable; do not use a confidential
-credential for public builds.
+Register the bundled client as a Native App with Public application enabled.
+ShonenX uses PKCE without a bundled client secret. Custom credentials may
+include a secret for an existing confidential client, but public/native clients
+must leave that field empty.

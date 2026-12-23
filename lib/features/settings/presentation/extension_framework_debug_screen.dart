@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:shonenx/features/settings/presentation/extension_batch_tab.dart';
+
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +15,7 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 /// Tabbed debug workbench for testing all [ExtensionFramework] features
 /// using ShonenX's shared M3 Expressive UI components.
 class ExtensionFrameworkDebugScreen extends ConsumerStatefulWidget {
@@ -33,6 +37,7 @@ class _ExtensionFrameworkDebugScreenState
 
   bool _jvmAvailable = false;
   bool _busy = false;
+  bool _batchBusy = false;
   String _statusLine = 'Idle';
   double? _progress;
 
@@ -53,12 +58,13 @@ class _ExtensionFrameworkDebugScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    unawaited(_activeToken?.cancel() ?? Future<void>.value());
     _logSub?.cancel();
     _runtimeSub?.cancel();
     _repoController.dispose();
@@ -71,8 +77,11 @@ class _ExtensionFrameworkDebugScreenState
     _logSub ??= service.framework.logger.stream.listen((record) {
       if (!mounted) return;
       setState(() {
-        _logs.insert(0, record.toString());
-        if (_logs.length > 120) _logs.removeLast();
+        _logs.insert(
+          0,
+          '${record.timestamp.toIso8601String()} ${record.toString()}${record.stackTrace == null ? '' : '\n${record.stackTrace}'}',
+        );
+        if (_logs.length > 2000) _logs.removeLast();
       });
     });
     final jvm = service.framework.runtimes.find('jvm');
@@ -93,6 +102,7 @@ class _ExtensionFrameworkDebugScreenState
     String label,
     Future<void> Function() action,
   ) async {
+    if (_busy || _batchBusy) return;
     service.framework.logger.info('DebugUI', 'Starting: $label');
     setState(() {
       _busy = true;
@@ -177,6 +187,10 @@ class _ExtensionFrameworkDebugScreenState
                         ? 'Tester'
                         : 'Tester: ${_selectedSource!.name}',
                   ),
+                  const Tab(
+                    icon: Icon(Icons.playlist_play_rounded),
+                    text: 'Batch',
+                  ),
                   Tab(
                     icon: const Icon(Icons.terminal_rounded),
                     text: 'Logs (${_logs.length})',
@@ -190,6 +204,12 @@ class _ExtensionFrameworkDebugScreenState
                     _buildRuntimeTab(service),
                     _buildCatalogTab(service),
                     _buildTesterTab(service),
+                    ExtensionBatchTab(
+                      service: service,
+                      blocked: _busy,
+                      onBusyChanged: (busy) =>
+                          setState(() => _batchBusy = busy),
+                    ),
                     _buildLogsTab(),
                   ],
                 ),
@@ -264,7 +284,7 @@ class _ExtensionFrameworkDebugScreenState
               trailing: SettingsValueChip(
                 label: jvm?.status.state.name ?? 'missing',
               ),
-              onTap: _busy
+              onTap: (_busy || _batchBusy)
                   ? () {}
                   : () => _runTask(
                       service,
@@ -282,7 +302,7 @@ class _ExtensionFrameworkDebugScreenState
                     icon: Icons.refresh_rounded,
                     variant: AppButtonVariant.tonal,
                     size: AppButtonSize.small,
-                    onPressed: _busy
+                    onPressed: (_busy || _batchBusy)
                         ? null
                         : () => _runTask(
                             service,
@@ -295,7 +315,7 @@ class _ExtensionFrameworkDebugScreenState
                     icon: Icons.download_rounded,
                     variant: AppButtonVariant.primary,
                     size: AppButtonSize.small,
-                    onPressed: _busy
+                    onPressed: (_busy || _batchBusy)
                         ? null
                         : () => _runTask(service, 'Provisioning JVM', () async {
                             await service.provisionJvmRuntime(
@@ -315,7 +335,7 @@ class _ExtensionFrameworkDebugScreenState
                     icon: Icons.play_arrow_rounded,
                     variant: AppButtonVariant.outlined,
                     size: AppButtonSize.small,
-                    onPressed: _busy
+                    onPressed: (_busy || _batchBusy)
                         ? null
                         : () => _runTask(service, 'Initializing JVM', () async {
                             await service.framework.runtimes.acquireTransport(
@@ -344,19 +364,21 @@ class _ExtensionFrameworkDebugScreenState
                       return ChoiceChip(
                         label: Text(e.displayName),
                         selected: e.id == _selectedEngineId,
-                        onSelected: (_) {
-                          setState(() {
-                            _selectedEngineId = e.id;
-                            _available = const [];
-                            _installed = const [];
-                            _selectedSource = null;
-                            _mediaItems = const [];
-                            _detail = null;
-                            _pages = const [];
-                            _videos = const [];
-                          });
-                          _refreshEngineState(service);
-                        },
+                        onSelected: (_busy || _batchBusy)
+                            ? null
+                            : (_) {
+                                setState(() {
+                                  _selectedEngineId = e.id;
+                                  _available = const [];
+                                  _installed = const [];
+                                  _selectedSource = null;
+                                  _mediaItems = const [];
+                                  _detail = null;
+                                  _pages = const [];
+                                  _videos = const [];
+                                });
+                                _refreshEngineState(service);
+                              },
                       );
                     }).toList(),
                   ),
@@ -409,7 +431,7 @@ class _ExtensionFrameworkDebugScreenState
                       AppButton(
                         label: 'Add',
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(service, 'Adding repo', () async {
                                 final url = _repoController.text.trim();
@@ -446,7 +468,7 @@ class _ExtensionFrameworkDebugScreenState
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11),
                               ),
-                              onDeleted: _busy
+                              onDeleted: (_busy || _batchBusy)
                                   ? null
                                   : () => _runTask(
                                       service,
@@ -473,7 +495,7 @@ class _ExtensionFrameworkDebugScreenState
                         icon: Icons.cloud_download_outlined,
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(
                                 service,
@@ -496,7 +518,7 @@ class _ExtensionFrameworkDebugScreenState
                         icon: Icons.inventory_2_outlined,
                         variant: AppButtonVariant.tonal,
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(
                                 service,
@@ -559,7 +581,7 @@ class _ExtensionFrameworkDebugScreenState
                         ),
                         IconButton(
                           icon: const Icon(Icons.delete_outline_rounded),
-                          onPressed: _busy
+                          onPressed: (_busy || _batchBusy)
                               ? null
                               : () => _runTask(
                                   service,
@@ -615,34 +637,30 @@ class _ExtensionFrameworkDebugScreenState
                           label: 'Install',
                           variant: AppButtonVariant.primary,
                           size: AppButtonSize.small,
-                          onPressed: _busy
+                          onPressed: (_busy || _batchBusy)
                               ? null
-                              : () => _runTask(
-                                  service,
-                                  'Installing ${s.name}',
-                                  () async {
-                                    await service.framework.install(
-                                      s,
-                                      onProgress: (p) {
-                                        if (mounted) {
-                                          setState(() => _progress = p);
-                                        }
-                                      },
-                                    );
-                                    final list = await service.framework
-                                        .fetchInstalled(
-                                          engineId: _selectedEngineId,
-                                        );
-                                    service.framework.logger.info(
-                                      'DebugUI',
-                                      'fetchInstalled($_selectedEngineId) -> ${list.length} source(s)',
-                                    );
-                                    setState(() {
-                                      _installed = list;
-                                      _statusLine = 'Installed: ${list.length}';
-                                    });
-                                  },
-                                ),
+                              : () => _runTask(service, 'Installing ${s.name}', () async {
+                                  await service.framework.install(
+                                    s,
+                                    onProgress: (p) {
+                                      if (mounted) {
+                                        setState(() => _progress = p);
+                                      }
+                                    },
+                                  );
+                                  final list = await service.framework
+                                      .fetchInstalled(
+                                        engineId: _selectedEngineId,
+                                      );
+                                  service.framework.logger.info(
+                                    'DebugUI',
+                                    'fetchInstalled($_selectedEngineId) -> ${list.length} source(s)',
+                                  );
+                                  setState(() {
+                                    _installed = list;
+                                    _statusLine = 'Installed: ${list.length}';
+                                  });
+                                }),
                         ),
                 );
               }),
@@ -689,7 +707,7 @@ class _ExtensionFrameworkDebugScreenState
                       AppButton(
                         label: 'Search',
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(
                                 service,
@@ -722,7 +740,7 @@ class _ExtensionFrameworkDebugScreenState
                         label: 'Popular',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(service, 'getPopular', () async {
                                 _activeToken = CancellationToken();
@@ -751,7 +769,7 @@ class _ExtensionFrameworkDebugScreenState
                         label: 'Latest',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.small,
-                        onPressed: _busy
+                        onPressed: (_busy || _batchBusy)
                             ? null
                             : () => _runTask(service, 'getLatest', () async {
                                 _activeToken = CancellationToken();
@@ -829,7 +847,7 @@ class _ExtensionFrameworkDebugScreenState
                     icon: Icons.play_arrow_rounded,
                     title: ep.name,
                     subtitle: ep.url,
-                    onTap: _busy
+                    onTap: (_busy || _batchBusy)
                         ? () {}
                         : () => _runTask(
                             service,
@@ -871,7 +889,7 @@ class _ExtensionFrameworkDebugScreenState
                     icon: Icons.movie_outlined,
                     title: item.title,
                     subtitle: item.url,
-                    onTap: _busy
+                    onTap: (_busy || _batchBusy)
                         ? () {}
                         : () => _runTask(service, 'getDetail', () async {
                             final session = service.framework.openSession(
@@ -916,6 +934,15 @@ class _ExtensionFrameworkDebugScreenState
             children: [
               SettingsValueChip(label: '${_logs.length} entries'),
               const Spacer(),
+              AppButton(
+                label: 'Copy',
+                icon: Icons.copy,
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+                onPressed: () => Clipboard.setData(
+                  ClipboardData(text: _logs.reversed.join('\n\n')),
+                ),
+              ),
               AppButton(
                 label: 'Clear',
                 icon: Icons.delete_sweep_outlined,

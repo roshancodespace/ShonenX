@@ -11,20 +11,25 @@ import 'package:shonenx/features/tracking/domain/models/tracker_auth_mode.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_credentials.dart';
 
 class MangaBakaAuthenticator implements Authenticator {
-  MangaBakaAuthenticator({this.customCredentials, required this.authMode});
+  MangaBakaAuthenticator({
+    this.customCredentials,
+    required this.authMode,
+    HTTP? http,
+  }) : _http = http;
 
   final TrackerCredentials? customCredentials;
   final TrackerAuthMode authMode;
+  final HTTP? _http;
 
   static const redirect =
       'https://roshancodespace.github.io/ShonenX/oauth/trakt/callback';
 
   String get _clientId => customCredentials?.clientId.trim().isNotEmpty == true
       ? customCredentials!.clientId.trim()
-      : Env.MANGABAKA_CLIENT_ID;
+      : Env.MANGABAKA_CLIENT_ID.trim();
   String get _secret => customCredentials?.clientId.trim().isNotEmpty == true
       ? customCredentials!.clientSecret.trim()
-      : Env.MANGABAKA_CLIENT_SECRET;
+      : '';
 
   bool get _webview => switch (authMode) {
     TrackerAuthMode.webview => true,
@@ -107,12 +112,32 @@ class MangaBakaAuthenticator implements Authenticator {
     );
   }
 
+  static String? _oauthError(String body) {
+    try {
+      final data = jsonDecode(body);
+      final error = data is Map ? data['error'] : null;
+      const knownErrors = {
+        'invalid_request',
+        'invalid_client',
+        'invalid_grant',
+        'unauthorized_client',
+        'unsupported_grant_type',
+        'invalid_scope',
+        'server_error',
+        'temporarily_unavailable',
+      };
+      return error is String && knownErrors.contains(error) ? error : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<AuthTokenBundle> _exchange(
     Map<String, String> params,
     String clientId,
     String secret,
   ) async {
-    final response = await HTTP().post(
+    final response = await (_http ?? HTTP()).post(
       'https://mangabaka.org/auth/oauth2/token',
       body: Uri(
         queryParameters: {
@@ -121,19 +146,23 @@ class MangaBakaAuthenticator implements Authenticator {
           if (secret.isNotEmpty) 'client_secret': secret,
         },
       ).query,
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json',
+      },
       suppressLogs: true,
     );
     if (response.statusCode != 200) {
-      if (params['grant_type'] == 'refresh_token' &&
-          response.statusCode == 400) {
-        final error = jsonDecode(response.body);
-        if (error is Map && error['error'] == 'invalid_grant') {
-          throw const RefreshTokenRejected();
-        }
+      final error = _oauthError(response.body);
+      if (params['grant_type'] == 'refresh_token' && error == 'invalid_grant') {
+        throw const RefreshTokenRejected();
       }
+      final detail = error == null ? '' : ': $error';
+      final hint = error == 'invalid_client'
+          ? ' Check the client ID and public application registration.'
+          : '';
       throw StateError(
-        'MangaBaka token exchange failed (${response.statusCode}).',
+        'MangaBaka token exchange failed (${response.statusCode}$detail).$hint',
       );
     }
     final data = response.json as Map;

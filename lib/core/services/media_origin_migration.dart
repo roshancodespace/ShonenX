@@ -22,9 +22,10 @@ Future<void> migrateMediaOrigins(Isar isar) async {
           .add(origin);
       (targets[origin.id] ??= {}).add(key);
       if (entry.mediaId == key) continue;
-      final existing = await isar.historyEntrys.getByMediaIdItemNumber(
+      final existing = await isar.historyEntrys.getByMediaIdItemNumberSeason(
         key,
         entry.itemNumber,
+        entry.season,
       );
       // Don't replace an existing record while migrating.
       if (existing != null) continue;

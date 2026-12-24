@@ -118,6 +118,11 @@ const HistoryEntrySchema = CollectionSchema(
           type: IndexType.value,
           caseSensitive: false,
         ),
+        IndexPropertySchema(
+          name: r'season',
+          type: IndexType.value,
+          caseSensitive: false,
+        ),
       ],
     ),
     r'mediaType': IndexSchema(
@@ -372,106 +377,111 @@ void _historyEntryAttach(
 }
 
 extension HistoryEntryByIndex on IsarCollection<HistoryEntry> {
-  Future<HistoryEntry?> getByMediaIdItemNumber(
+  Future<HistoryEntry?> getByMediaIdItemNumberSeason(
     String mediaId,
     double itemNumber,
+    int? season,
   ) {
-    return getByIndex(r'mediaId_itemNumber', [mediaId, itemNumber]);
+    return getByIndex(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
   }
 
-  HistoryEntry? getByMediaIdItemNumberSync(String mediaId, double itemNumber) {
-    return getByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber]);
+  HistoryEntry? getByMediaIdItemNumberSeasonSync(String mediaId, double itemNumber, int? season) {
+    return getByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
   }
 
-  Future<bool> deleteByMediaIdItemNumber(String mediaId, double itemNumber) {
-    return deleteByIndex(r'mediaId_itemNumber', [mediaId, itemNumber]);
+  Future<bool> deleteByMediaIdItemNumberSeason(String mediaId, double itemNumber, int? season) {
+    return deleteByIndex(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
   }
 
-  bool deleteByMediaIdItemNumberSync(String mediaId, double itemNumber) {
-    return deleteByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber]);
+  bool deleteByMediaIdItemNumberSeasonSync(String mediaId, double itemNumber, int? season) {
+    return deleteByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
   }
 
-  Future<List<HistoryEntry?>> getAllByMediaIdItemNumber(
+  Future<List<HistoryEntry?>> getAllByMediaIdItemNumberSeason(
     List<String> mediaIdValues,
     List<double> itemNumberValues,
+    List<int?> seasonValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len,
+      itemNumberValues.length == len && seasonValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i]]);
+      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
     }
 
     return getAllByIndex(r'mediaId_itemNumber', values);
   }
 
-  List<HistoryEntry?> getAllByMediaIdItemNumberSync(
+  List<HistoryEntry?> getAllByMediaIdItemNumberSeasonSync(
     List<String> mediaIdValues,
     List<double> itemNumberValues,
+    List<int?> seasonValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len,
+      itemNumberValues.length == len && seasonValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i]]);
+      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
     }
 
     return getAllByIndexSync(r'mediaId_itemNumber', values);
   }
 
-  Future<int> deleteAllByMediaIdItemNumber(
+  Future<int> deleteAllByMediaIdItemNumberSeason(
     List<String> mediaIdValues,
     List<double> itemNumberValues,
+    List<int?> seasonValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len,
+      itemNumberValues.length == len && seasonValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i]]);
+      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
     }
 
     return deleteAllByIndex(r'mediaId_itemNumber', values);
   }
 
-  int deleteAllByMediaIdItemNumberSync(
+  int deleteAllByMediaIdItemNumberSeasonSync(
     List<String> mediaIdValues,
     List<double> itemNumberValues,
+    List<int?> seasonValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len,
+      itemNumberValues.length == len && seasonValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i]]);
+      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
     }
 
     return deleteAllByIndexSync(r'mediaId_itemNumber', values);
   }
 
-  Future<Id> putByMediaIdItemNumber(HistoryEntry object) {
+  Future<Id> putByMediaIdItemNumberSeason(HistoryEntry object) {
     return putByIndex(r'mediaId_itemNumber', object);
   }
 
-  Id putByMediaIdItemNumberSync(HistoryEntry object, {bool saveLinks = true}) {
+  Id putByMediaIdItemNumberSeasonSync(HistoryEntry object, {bool saveLinks = true}) {
     return putByIndexSync(r'mediaId_itemNumber', object, saveLinks: saveLinks);
   }
 
-  Future<List<Id>> putAllByMediaIdItemNumber(List<HistoryEntry> objects) {
+  Future<List<Id>> putAllByMediaIdItemNumberSeason(List<HistoryEntry> objects) {
     return putAllByIndex(r'mediaId_itemNumber', objects);
   }
 
-  List<Id> putAllByMediaIdItemNumberSync(
+  List<Id> putAllByMediaIdItemNumberSeasonSync(
     List<HistoryEntry> objects, {
     bool saveLinks = true,
   }) {

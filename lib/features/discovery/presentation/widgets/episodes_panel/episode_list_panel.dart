@@ -11,6 +11,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/sheets/batch_dow
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_match_sheet.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
+import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -387,17 +388,26 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     }
     final media = widget.media!;
     final matchArgs = MediaArgs.fromMedia(media);
+    final selectedSource = ref.watch(
+      mediaPreferenceProvider(
+        matchArgs,
+      ).select((prefs) => prefs.value?.sourceInfo),
+    );
     final matchedMediaState = ref.watch(matchedMediaProvider(matchArgs));
     final episodesAsync = ref.watch(episodesListProvider(matchArgs));
+    final match = matchedMediaState.value;
+    final activeSource = selectedSource ?? match?.sourceInfo;
 
     final isMatching =
         matchedMediaState.isLoading ||
-        (matchedMediaState.value?.isLoading ?? false);
+        (!matchedMediaState.hasError &&
+            ((match?.isLoading ?? false) ||
+                (match != null && match.sourceInfo != activeSource)));
     final isSourceMismatch =
-        matchedMediaState.value != null &&
+        (!episodesAsync.hasError || episodesAsync.isLoading) &&
+        activeSource != null &&
         episodesAsync.value != null &&
-        matchedMediaState.value!.sourceInfo.id !=
-            episodesAsync.value!.source.id;
+        episodesAsync.value!.source != activeSource;
     final isBusy =
         _isRetrying ||
         episodesAsync.isRefreshing ||
@@ -452,8 +462,12 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     final effectiveCurrentEpisodeNumber =
         widget.currentEpisodeNumber ?? historyEntries.firstOrNull?.itemNumber;
 
-    if (matchedMediaState.hasError) {
-      final failure = SourceRequestFailure.from(matchedMediaState.error);
+    if (matchedMediaState.hasError && !isMatching) {
+      final failure = SourceRequestFailure.from(
+        matchedMediaState.error,
+        sourceName: activeSource?.name,
+        baseUrl: activeSource?.baseUrl,
+      );
       return _buildStatusView(
         context,
         icon: Icons.error_outline_rounded,
@@ -476,7 +490,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     }
 
     if (isMatching || isSourceMismatch) {
-      final sourceName = matchedMediaState.value?.sourceInfo.name;
+      final sourceName = activeSource?.name;
       return _buildLoadingView(
         context,
         message: isMatching
@@ -510,12 +524,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
     return episodesAsync.when(
       skipLoadingOnReload: false,
+      skipError: episodesAsync.isLoading,
       loading: () {
         final progressMsg = ref.watch(episodeMetadataProgressProvider).value;
         return _buildLoadingView(context, message: progressMsg);
       },
       error: (e, _) {
-        final source = matchedMediaState.value?.sourceInfo;
+        final source = activeSource;
         final failure = SourceRequestFailure.from(
           e,
           sourceName: source?.name,

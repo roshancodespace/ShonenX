@@ -537,9 +537,10 @@ class _EpisodesHeader extends ConsumerWidget {
     final isMatchingNewSource =
         sourceState != null &&
         matchedMediaState.value != null &&
-        matchedMediaState.value!.sourceInfo.id != sourceState.sourceInfo.id;
+        matchedMediaState.value!.sourceInfo != sourceState.sourceInfo;
 
-    final bool hasError = matchedMediaState.hasError;
+    final bool hasError =
+        matchedMediaState.hasError && !matchedMediaState.isLoading;
     final String matchedTitle;
 
     if (hasError) {

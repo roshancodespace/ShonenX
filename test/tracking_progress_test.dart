@@ -40,7 +40,7 @@ void main() {
     expect(
       HistoryEntrySchema.indexes['mediaId_itemNumber']!.properties
           .map((property) => property.name),
-      ['mediaId', 'itemNumber', 'season'],
+      ['mediaId', 'season', 'itemNumber'],
     );
   });
 

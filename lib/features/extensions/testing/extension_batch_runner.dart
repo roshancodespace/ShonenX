@@ -160,8 +160,9 @@ class ExtensionBatchRunner {
 
   Future<void> runSources(
     List<ExtensionSource> sources,
-    ExtensionSession Function(ExtensionSource) openSession,
-  ) async {
+    ExtensionSession Function(ExtensionSource) openSession, {
+    void Function(ExtensionSource)? onSourceCompleted,
+  }) async {
     final jobs = <(ExtensionSource, List<int>)>[
       for (final source in sources)
         if (options.overlapRounds)
@@ -170,11 +171,21 @@ class ExtensionBatchRunner {
         else
           (source, List.generate(options.repetitions, (i) => i + 1)),
     ];
+    final remaining = <String, int>{};
+    for (final (source, _) in jobs) {
+      remaining.update(
+        source.uniqueKey,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
     var next = 0;
     Future<void> worker() async {
       while (!stopped && next < jobs.length) {
         final (source, rounds) = jobs[next++];
         await _runSource(source, rounds, openSession);
+        final count = remaining.update(source.uniqueKey, (count) => count - 1);
+        if (count == 0 && !stopped) onSourceCompleted?.call(source);
       }
     }
 
@@ -182,7 +193,7 @@ class ExtensionBatchRunner {
     for (final (source, rounds) in jobs.skip(next)) {
       onEvent(
         ProbeEvent(
-          source.uniqueKey,
+          '${source.name} · ${source.lang} · ${source.uniqueKey}',
           'Rounds ${rounds.join(', ')}',
           ProbeStatus.skipped,
           detail: 'Run stopped before this source started.',
@@ -295,8 +306,6 @@ class ExtensionBatchRunner {
               describe: (page) => '${page.items.length} results',
             );
           }
-          if (!stopped)
-            await Future<void>.delayed(const Duration(milliseconds: 400));
         }
         if (options.extended) {
           if (source.supportsPopular) {

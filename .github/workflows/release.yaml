@@ -268,10 +268,18 @@ jobs:
             echo "Verified $apk (API=${api_level:-unknown}, NEEDED=$(echo "$needed" | tr '\n' ' '))"
           done
 
+      - name: Archive Android debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-android-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/android/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload Android Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: android-apks
+          name: release-android-apks
           path: build/app/outputs/flutter-apk/*-release.apk
 
   build-linux:
@@ -397,10 +405,18 @@ jobs:
           flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --repo=repo build-dir flatpak/com.roshancodespace.shonenx.yml
           flatpak build-bundle repo ShonenX-linux-x86_64.flatpak com.roshancodespace.shonenx
 
+      - name: Archive Linux debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-linux-bundle-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/linux/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: linux-artifacts
+          name: release-linux-artifacts
           path: |
             ShonenX-linux.zip
             ShonenX-linux-x86_64.flatpak
@@ -584,10 +600,18 @@ jobs:
             exit 1
           fi
 
+      - name: Archive AppImage debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-linux-appimage-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/linux/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload AppImage Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: linux-appimage
+          name: release-linux-appimage
           path: |
             ShonenX-x86_64.AppImage
             ShonenX-x86_64.AppImage.zsync
@@ -707,10 +731,18 @@ jobs:
           Copy-Item "build/windows/x64/installer/Release/*.exe" -Destination "."
           Get-ChildItem -Path . -Filter "*.exe"
 
+      - name: Archive Windows debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-windows-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/windows/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-artifacts
+          name: release-windows-artifacts
           path: |
             *.exe
             ShonenX-windows-portable.zip
@@ -810,10 +842,18 @@ jobs:
           cd build/macos/Build/Products/Release
           zip -r ../../../../../ShonenX-macOS.zip *.app
 
+      - name: Archive macOS debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-macos-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/macos/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: macos-bundle
+          name: release-macos-bundle
           path: ShonenX-macOS.zip
 
   build-ios:
@@ -910,10 +950,18 @@ jobs:
           mv *.app Payload/
           zip -qq -r ../../../ShonenX-iOS-Unsigned.ipa Payload
 
+      - name: Archive iOS debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbols-ios-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/symbols/ios/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Upload iOS Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ios-unsigned-ipa
+          name: release-ios-unsigned-ipa
           path: ShonenX-iOS-Unsigned.ipa
 
   create-release:
@@ -938,6 +986,7 @@ jobs:
       - name: Download all finalized artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: release-artifacts
           merge-multiple: true
 

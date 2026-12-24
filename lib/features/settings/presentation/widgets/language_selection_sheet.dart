@@ -29,60 +29,62 @@ class LanguageSelectionSheet extends ConsumerWidget {
       decimalDigits: 1,
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsGroup(
-          padding: EdgeInsets.zero,
-          children: [
-            SettingsSelectionTile(
-              title: t.settings.systemDefault,
-              subtitle: t.settings.followSystemLanguage,
-              isSelected: activeLocale == null,
-              onSelect: () {
-                ref.read(appLocaleProvider.notifier).setLocale(null);
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SettingsGroup(
-          padding: EdgeInsets.zero,
-          children: kSupportedAppLanguages.map((lang) {
-            final translated = translatedMessageCounts[lang.code] ?? 0;
-            final percent = numberFormat.format(
-              (translated * 1000 ~/ translationMessageCount) / 10,
-            );
-            return SettingsSelectionTile(
-              title: lang.nativeName,
-              subtitle: t.settings.translationCoverage(
-                percent: percent,
-                translated: translated,
-                total: translationMessageCount,
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsGroup(
+            padding: EdgeInsets.zero,
+            children: [
+              SettingsSelectionTile(
+                title: t.settings.systemDefault,
+                subtitle: t.settings.followSystemLanguage,
+                isSelected: activeLocale == null,
+                onSelect: () {
+                  ref.read(appLocaleProvider.notifier).setLocale(null);
+                  Navigator.of(context).pop();
+                },
               ),
-              footer: ExcludeSemantics(
-                child: LinearProgressIndicator(
-                  value: translated / translationMessageCount,
-                  minHeight: 4,
-                  borderRadius: BorderRadius.circular(4),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SettingsGroup(
+            padding: EdgeInsets.zero,
+            children: kSupportedAppLanguages.map((lang) {
+              final translated = translatedMessageCounts[lang.code] ?? 0;
+              final percent = numberFormat.format(
+                (translated * 1000 ~/ translationMessageCount) / 10,
+              );
+              return SettingsSelectionTile(
+                title: lang.nativeName,
+                subtitle: t.settings.translationCoverage(
+                  percent: percent,
+                  translated: translated,
+                  total: translationMessageCount,
                 ),
-              ),
-              isSelected: activeLocale?.languageCode == lang.code,
-              onSelect: () {
-                ref.read(appLocaleProvider.notifier).setLocale(lang.locale);
-                Navigator.of(context).pop();
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          t.settings.translationCoverageNote,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+                footer: ExcludeSemantics(
+                  child: LinearProgressIndicator(
+                    value: translated / translationMessageCount,
+                    minHeight: 4,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                isSelected: activeLocale?.languageCode == lang.code,
+                onSelect: () {
+                  ref.read(appLocaleProvider.notifier).setLocale(lang.locale);
+                  Navigator.of(context).pop();
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            t.settings.translationCoverageNote,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

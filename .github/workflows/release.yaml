@@ -210,7 +210,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APKs
-        run: flutter build apk --release --split-per-abi --dart-define-from-file=keys.json
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/android --dart-define-from-file=keys.json
 
       - name: Verify Android native helper packaging and API 26 compatibility
         shell: bash
@@ -378,7 +378,7 @@ jobs:
 
       - &linux-build
         name: Build Linux app
-        run: flutter build linux --release --dart-define-from-file=keys.json
+        run: flutter build linux --release --obfuscate --split-debug-info=build/symbols/linux --dart-define-from-file=keys.json
 
       - name: Zip Linux bundle
         run: |
@@ -686,10 +686,10 @@ jobs:
       - name: Build Windows app
         shell: pwsh
         run: |
-          flutter build windows --release --dart-define-from-file=keys.json
+          flutter build windows --release --obfuscate --split-debug-info=build/symbols/windows --dart-define-from-file=keys.json
           if ($LASTEXITCODE -ne 0) {
             Write-Host "First build failed. Retrying with verbose logs..."
-            flutter build windows --release --verbose --dart-define-from-file=keys.json
+            flutter build windows --release --obfuscate --split-debug-info=build/symbols/windows --verbose --dart-define-from-file=keys.json
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
@@ -803,7 +803,7 @@ jobs:
         run: flutter pub get
 
       - name: Build macOS app
-        run: flutter build macos --release --dart-define-from-file=keys.json
+        run: flutter build macos --release --obfuscate --split-debug-info=build/symbols/macos --dart-define-from-file=keys.json
 
       - name: Zip macOS bundle
         run: |
@@ -901,7 +901,7 @@ jobs:
         run: flutter pub get
 
       - name: Build iOS app (Unsigned)
-        run: flutter build ios --release --no-codesign --dart-define-from-file=keys.json
+        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/symbols/ios --dart-define-from-file=keys.json
 
       - name: Package iOS IPA
         run: |

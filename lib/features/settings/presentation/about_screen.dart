@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -254,9 +255,9 @@ class AboutScreen extends ConsumerWidget {
                         clipBehavior: Clip.none,
                         alignment: Alignment.centerLeft,
                         children: [
-                          const CircleAvatar(
+                          CircleAvatar(
                             radius: 18,
-                            backgroundImage: NetworkImage(
+                            backgroundImage: CachedNetworkImageProvider(
                               'https://github.com/roshancodespace.png',
                             ),
                           ),
@@ -270,9 +271,9 @@ class AboutScreen extends ConsumerWidget {
                                 ),
                                 shape: BoxShape.circle,
                               ),
-                              child: const CircleAvatar(
+                              child: CircleAvatar(
                                 radius: 13,
-                                backgroundImage: NetworkImage(
+                                backgroundImage: CachedNetworkImageProvider(
                                   'https://github.com/Darkx-Dev.png',
                                 ),
                               ),
@@ -337,7 +338,9 @@ class AboutScreen extends ConsumerWidget {
               )
             : null,
       ),
-      child: CircleAvatar(backgroundImage: NetworkImage(avatarUrl)),
+      child: CircleAvatar(
+        backgroundImage: CachedNetworkImageProvider(avatarUrl),
+      ),
     );
   }
 }

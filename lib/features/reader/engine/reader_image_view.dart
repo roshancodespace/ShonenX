@@ -58,10 +58,14 @@ class ReaderImageView extends StatefulWidget {
       final url = page.url.trim();
       if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
       precacheImage(
-        CachedNetworkImageProvider(
-          url,
-          headers: page.headers,
-          maxWidth: quality.maxWidthDiskCache,
+        ResizeImage.resizeIfNeeded(
+          quality.maxWidthDiskCache,
+          null,
+          CachedNetworkImageProvider(
+            url,
+            headers: page.headers,
+            maxWidth: quality.maxWidthDiskCache,
+          ),
         ),
         context,
       );

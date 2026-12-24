@@ -56,9 +56,7 @@ class CacheManager {
         }
 
         await _isar.writeTxn(() async {
-          for (final key in keysToDelete) {
-            await _isar.cacheEntrys.deleteByKey(key);
-          }
+          await _isar.cacheEntrys.deleteAllByKey(keysToDelete);
         });
 
         deletedEntries += keysToDelete.length;

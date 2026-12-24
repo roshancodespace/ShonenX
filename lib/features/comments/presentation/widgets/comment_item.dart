@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +38,7 @@ class CommentItem extends StatelessWidget {
           CircleAvatar(
             radius: isReply ? 14 : 16,
             backgroundImage: comment.avatarUrl != null
-                ? NetworkImage(comment.avatarUrl!)
+                ? CachedNetworkImageProvider(comment.avatarUrl!)
                 : null,
             backgroundColor: cs.surfaceContainerHighest,
             child: comment.avatarUrl == null

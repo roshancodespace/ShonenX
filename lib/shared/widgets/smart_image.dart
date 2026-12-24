@@ -164,13 +164,21 @@ class SmartImage extends StatelessWidget {
           sessionManager.getUserAgentSync(cleanUrl) ??
           NetworkConfig.globalUserAgent;
 
-      final finalHeaders = {
-        'User-Agent': userAgent,
-        if (cookies.isNotEmpty) 'Cookie': cookies,
-        ...NetworkConfig.globalHeaders,
-        ...?httpHeaders,
-        ...encodedHeaders,
-      };
+      final Map<String, String> finalHeaders;
+      if (cookies.isEmpty &&
+          httpHeaders == null &&
+          encodedHeaders.isEmpty &&
+          NetworkConfig.globalHeaders['User-Agent'] == userAgent) {
+        finalHeaders = NetworkConfig.globalHeaders;
+      } else {
+        finalHeaders = {
+          'User-Agent': userAgent,
+          if (cookies.isNotEmpty) 'Cookie': cookies,
+          ...NetworkConfig.globalHeaders,
+          ...?httpHeaders,
+          ...encodedHeaders,
+        };
+      }
 
       return _applyEffects(
         CachedNetworkImage(

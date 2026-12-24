@@ -27,7 +27,6 @@ dependencies:
     path: packages/media_kit/media_kit
   media_kit_video:
     path: packages/media_kit/media_kit_video
-  get: ^4.7.3
   google_fonts: ^9.0.0
   shared_preferences: ^2.5.5
   cached_network_image: ^3.4.1

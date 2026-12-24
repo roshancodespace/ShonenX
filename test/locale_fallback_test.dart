@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    as flutter_l10n;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/localization/app_translation_scope.dart';
@@ -85,15 +83,7 @@ void main() {
         builder: (context, locale, _) => MaterialApp(
           locale: locale,
           supportedLocales: supported,
-          localizationsDelegates: const [
-            CantoneseMaterialLocalizationsDelegate(),
-            CantoneseFlutterMaterialLocalizationsDelegate(),
-            CantoneseCupertinoLocalizationsDelegate(),
-            ...GlobalMaterialLocalizations.delegates,
-            flutter_l10n.GlobalMaterialLocalizations.delegate,
-            flutter_l10n.GlobalWidgetsLocalizations.delegate,
-            flutter_l10n.GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: appLocalizationsDelegates,
           builder: (context, child) => AppTranslationScope(child: child!),
           home: Builder(
             builder: (context) => Scaffold(

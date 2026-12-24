@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/source_media_type_gate.dart';
 import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
@@ -37,6 +38,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: SourceMediaTypeGate(
               media: UnifiedMedia(
                 id: 'result',

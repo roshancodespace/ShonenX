@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
 import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -55,6 +56,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -145,6 +147,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -214,6 +217,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(

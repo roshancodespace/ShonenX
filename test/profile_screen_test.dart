@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -108,7 +109,10 @@ void main() {
           ]),
           primaryTrackerProvider.overrideWithValue(anilist),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: (context, child) => AppTranslationScope(child: child!),
+        ),
       ),
     );
     await tester.pumpAndSettle();

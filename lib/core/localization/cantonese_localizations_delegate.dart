@@ -1,13 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino_ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
     as flutter_material
     show MaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_l10n
-    show GlobalMaterialLocalizations;
+    show GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    show GlobalCupertinoLocalizations;
 
 /// Provides Flutter framework MaterialLocalizations for Cantonese (`yue`).
 ///
@@ -42,7 +41,9 @@ class CantoneseCupertinoLocalizationsDelegate
 
   @override
   Future<CupertinoLocalizations> load(Locale locale) {
-    return GlobalCupertinoLocalizations.delegate.load(const Locale('zh', 'HK'));
+    return flutter_l10n.GlobalCupertinoLocalizations.delegate.load(
+      const Locale('zh', 'HK'),
+    );
   }
 
   @override
@@ -66,3 +67,30 @@ class CantoneseFlutterMaterialLocalizationsDelegate
   @override
   bool shouldReload(CantoneseFlutterMaterialLocalizationsDelegate old) => false;
 }
+
+class CantoneseCupertinoUiLocalizationsDelegate
+    extends LocalizationsDelegate<cupertino_ui.CupertinoLocalizations> {
+  const CantoneseCupertinoUiLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'yue';
+
+  @override
+  Future<cupertino_ui.CupertinoLocalizations> load(Locale locale) =>
+      cupertino_ui.GlobalCupertinoLocalizations.delegate.load(
+        const Locale('zh', 'HK'),
+      );
+
+  @override
+  bool shouldReload(CantoneseCupertinoUiLocalizationsDelegate old) => false;
+}
+
+const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  CantoneseMaterialLocalizationsDelegate(),
+  CantoneseFlutterMaterialLocalizationsDelegate(),
+  CantoneseCupertinoLocalizationsDelegate(),
+  CantoneseCupertinoUiLocalizationsDelegate(),
+  ...GlobalMaterialLocalizations.delegates,
+  flutter_l10n.GlobalMaterialLocalizations.delegate,
+  flutter_l10n.GlobalCupertinoLocalizations.delegate,
+];

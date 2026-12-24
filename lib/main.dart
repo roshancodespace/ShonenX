@@ -6,12 +6,6 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shonenx/features/player/presentation/widgets/in_app_pip_host.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    as flutter_l10n
-    show
-        GlobalCupertinoLocalizations,
-        GlobalMaterialLocalizations,
-        GlobalWidgetsLocalizations;
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/localization/cantonese_localizations_delegate.dart';
 import 'package:shonenx/core/localization/app_translation_scope.dart';
@@ -181,15 +175,7 @@ class ShonenXApp extends ConsumerWidget {
           debugShowCheckedModeBanner: false,
           title: 'ShonenX',
           locale: appLocale,
-          localizationsDelegates: const [
-            CantoneseMaterialLocalizationsDelegate(),
-            CantoneseFlutterMaterialLocalizationsDelegate(),
-            CantoneseCupertinoLocalizationsDelegate(),
-            ...GlobalMaterialLocalizations.delegates,
-            flutter_l10n.GlobalMaterialLocalizations.delegate,
-            flutter_l10n.GlobalWidgetsLocalizations.delegate,
-            flutter_l10n.GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocaleUtils.supportedLocales,
           themeMode: themePrefs.themeMode,
           theme: lightTheme,

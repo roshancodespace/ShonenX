@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/notifications/domain/airing_reminders.dart';
 import 'package:shonenx/features/notifications/domain/models/airing_schedule.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
@@ -93,6 +94,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(

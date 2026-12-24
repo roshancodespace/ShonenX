@@ -104,6 +104,7 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
     try {
       final response = await _client.listComments(
         mediaId: arg.mediaId,
+        mediaProvider: arg.mediaProvider,
         limit: 20,
         cursor: current.nextCursor,
         episodeNumber: arg.episodeNumber,
@@ -226,7 +227,11 @@ class CommentsNotifier extends AsyncNotifier<CommentsState> {
         final oldVote = c.userVote ?? 0;
         final finalVote = (oldVote == newVote) ? null : newVote;
         final scoreDiff = (finalVote ?? 0) - oldVote;
-        return c.copyWith(score: c.score + scoreDiff, userVote: finalVote);
+        return c.copyWith(
+          score: c.score + scoreDiff,
+          userVote: finalVote,
+          clearUserVote: finalVote == null,
+        );
       }
       if (c.replies.isNotEmpty) {
         return c.copyWith(

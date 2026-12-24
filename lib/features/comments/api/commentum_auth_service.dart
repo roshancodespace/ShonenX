@@ -19,9 +19,10 @@ class CommentumAuthService {
 
   Future<void> signIn(
     CommentumProvider provider,
-    String providerAccessToken,
-  ) async {
-    await _client.login(provider, providerAccessToken);
+    String providerAccessToken, {
+    String? clientId,
+  }) async {
+    await _client.login(provider, providerAccessToken, clientId: clientId);
   }
 
   Future<void> signOut([CommentumProvider? provider]) async {

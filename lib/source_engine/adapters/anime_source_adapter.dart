@@ -4,6 +4,7 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
+
 import 'base_source_adapter.dart';
 
 class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
@@ -135,8 +136,8 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       return videos.map((e) {
         final finalHeaders = {
           ...e.headers,
-          'User-Agent':
-              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36',
+          if (!e.headers.keys.any((key) => key.toLowerCase() == 'user-agent'))
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36',
         };
         return VideoStream(
           url: e.url,

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -47,14 +48,14 @@ class SourceFeedStatus extends StatelessWidget {
                 alignment: WrapAlignment.center,
                 children: [
                   AppButton(
-                    label: 'Search source',
+                    label: context.t.source.searchSource,
                     icon: Icons.search_rounded,
                     variant: AppButtonVariant.tonal,
                     size: AppButtonSize.small,
                     onPressed: onSearch,
                   ),
                   AppButton(
-                    label: 'Retry',
+                    label: context.t.common.retry,
                     icon: Icons.refresh_rounded,
                     variant: AppButtonVariant.text,
                     size: AppButtonSize.small,

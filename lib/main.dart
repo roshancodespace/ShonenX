@@ -183,6 +183,7 @@ class ShonenXApp extends ConsumerWidget {
           locale: appLocale,
           localizationsDelegates: const [
             CantoneseMaterialLocalizationsDelegate(),
+            CantoneseFlutterMaterialLocalizationsDelegate(),
             CantoneseCupertinoLocalizationsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
             flutter_l10n.GlobalMaterialLocalizations.delegate,

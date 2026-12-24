@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,7 +191,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Enter PIN to unlock',
+                      context.t.security.enterPinToUnlock,
                       style: textTheme.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -212,7 +214,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                     if (hasBiometrics) ...[
                       const SizedBox(height: 24),
                       AppButton(
-                        label: 'Unlock with Biometrics',
+                        label: context.t.security.unlockWithBiometrics,
                         icon: Icons.fingerprint_rounded,
                         variant: AppButtonVariant.tonal,
                         onPressed: _isProcessing

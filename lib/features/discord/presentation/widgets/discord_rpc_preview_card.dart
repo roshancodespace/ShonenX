@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
 import 'package:shonenx/features/discord/models/discord_user.dart';
@@ -40,44 +41,53 @@ class _DiscordRpcPreviewCardState extends State<DiscordRpcPreviewCard> {
       RpcPreviewTab.reading => !s.enableReaderPresence,
     };
 
-    final (header, title, line1, line2, coverUrl, isIdle, progress, start, end) =
-        switch (_activeTab) {
-          RpcPreviewTab.idle => (
-            'Playing',
-            'ShonenX',
-            s.idleActivity,
-            s.idleDetails,
-            null,
-            true,
-            0.0,
-            '',
-            '',
-          ),
-          RpcPreviewTab.watching => (
-            'Watching',
-            'One Piece',
-            s.showEpisodeNumber
-                ? 'Episode 7 – I Will Become King!'
-                : 'I Will Become King!',
-            'Viewing Episode',
-            s.showMediaImage ? _previewCoverUrl : null,
-            false,
-            0.6,
-            '12:00',
-            '20:00',
-          ),
-          RpcPreviewTab.reading => (
-            'Reading',
-            'One Piece',
-            s.showEpisodeNumber ? 'Chapter 236 · Page 14/20' : 'Page 14/20',
-            'Reading Chapter',
-            s.showMediaImage ? _previewCoverUrl : null,
-            false,
-            0.7,
-            '12:00',
-            '20:00',
-          ),
-        };
+    final (
+      header,
+      title,
+      line1,
+      line2,
+      coverUrl,
+      isIdle,
+      progress,
+      start,
+      end,
+    ) = switch (_activeTab) {
+      RpcPreviewTab.idle => (
+        'Playing',
+        'ShonenX',
+        s.idleActivity,
+        s.idleDetails,
+        null,
+        true,
+        0.0,
+        '',
+        '',
+      ),
+      RpcPreviewTab.watching => (
+        'Watching',
+        'One Piece',
+        s.showEpisodeNumber
+            ? 'Episode 7 – I Will Become King!'
+            : 'I Will Become King!',
+        'Viewing Episode',
+        s.showMediaImage ? _previewCoverUrl : null,
+        false,
+        0.6,
+        '12:00',
+        '20:00',
+      ),
+      RpcPreviewTab.reading => (
+        'Reading',
+        'One Piece',
+        s.showEpisodeNumber ? 'Chapter 236 · Page 14/20' : 'Page 14/20',
+        'Reading Chapter',
+        s.showMediaImage ? _previewCoverUrl : null,
+        false,
+        0.7,
+        '12:00',
+        '20:00',
+      ),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,13 +96,19 @@ class _DiscordRpcPreviewCardState extends State<DiscordRpcPreviewCard> {
           expandSegments: true,
           height: 34,
           selected: {_activeTab},
-          segments: const [
-            ButtonSegment(value: RpcPreviewTab.idle, label: Text('Idle')),
+          segments: [
+            ButtonSegment(
+              value: RpcPreviewTab.idle,
+              label: Text(context.t.discord.idle),
+            ),
             ButtonSegment(
               value: RpcPreviewTab.watching,
-              label: Text('Watching'),
+              label: Text(context.t.tracking.statusWatching),
             ),
-            ButtonSegment(value: RpcPreviewTab.reading, label: Text('Reading')),
+            ButtonSegment(
+              value: RpcPreviewTab.reading,
+              label: Text(context.t.tracking.statusReading),
+            ),
           ],
           onSelectionChanged: (sel) {
             if (sel.isNotEmpty) setState(() => _activeTab = sel.first);
@@ -298,8 +314,8 @@ class _DiscordRpcPreviewCardState extends State<DiscordRpcPreviewCard> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               alignment: Alignment.center,
-                              child: const Text(
-                                'View on ShonenX',
+                              child: Text(
+                                context.t.discord.viewOnShonenX,
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,

@@ -170,7 +170,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       .watch(allAvailableSourcesProvider)
                       .isLoading;
                   if (discPrefs.activeSources.isNotEmpty && isLoadingSources) {
-                    return const SliverFillRemaining(
+                    return SliverFillRemaining(
                       hasScrollBody: false,
                       child: Center(
                         child: Padding(
@@ -182,7 +182,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 type: AppProgressType.circular,
                               ),
                               SizedBox(height: 12),
-                              Text('Loading sources...'),
+                              Text(context.t.source.loadingSources),
                             ],
                           ),
                         ),
@@ -193,10 +193,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     hasScrollBody: false,
                     child: AppEmptyState(
                       icon: Icons.explore_off_rounded,
-                      title: 'No Discovery Sources Selected',
-                      subtitle: 'Pick one or more installed sources to browse videos, manga and novels on your home feed.',
+                      title: context.t.discovery.noDiscoverySourcesSelected,
+                      subtitle: context.t.discovery.pickOneMoreInstalledSources,
                       action: AppButton(
-                        label: 'Select Sources',
+                        label: context.t.source.selectSources,
                         onPressed: () => DiscoveryModeSheet.show(context),
                       ),
                     ),
@@ -418,7 +418,7 @@ class _TrackerOutageBanner extends ConsumerWidget {
                   shape: RoundedRectangleBorder(borderRadius: radius),
                 ),
                 onPressed: () => DiscoveryModeSheet.show(context),
-                child: const Text('Switch'),
+                child: Text(context.t.common.switchAction),
               ),
             ],
           ),
@@ -616,7 +616,7 @@ class _DiscoverySectionErrorWidget extends ConsumerWidget {
                       size: 14,
                       color: cs.secondary,
                     ),
-                    label: 'Extensions',
+                    label: context.t.settings.extensions,
                     onTap: () => _switchSource(
                       context: context,
                       ref: ref,
@@ -628,7 +628,7 @@ class _DiscoverySectionErrorWidget extends ConsumerWidget {
                         size: 16,
                         color: Colors.white,
                       ),
-                      label: 'Extensions',
+                      label: context.t.settings.extensions,
                       roundness: r,
                     ),
                   ),
@@ -640,7 +640,7 @@ class _DiscoverySectionErrorWidget extends ConsumerWidget {
                       size: 14,
                       color: cs.onSurfaceVariant,
                     ),
-                    label: 'Options',
+                    label: context.t.common.options,
                     onTap: () => TrackerErrorSheet.show(
                       context,
                       failedTracker: tracker,

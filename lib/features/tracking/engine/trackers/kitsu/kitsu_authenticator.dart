@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/core/network/http_client.dart';
@@ -7,6 +8,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class KitsuAuthenticator implements Authenticator {
   @override
   String get providerName => TrackerType.kitsu.name;
@@ -167,15 +169,15 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Enter your Kitsu email (or username) and password to sync your library.',
+        Text(
+          context.t.tracking.enterKitsuEmailUsernamePassword,
           style: TextStyle(fontSize: 13, color: Colors.grey),
         ),
         const SizedBox(height: 16),
         AppTextField(
           controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email or Username',
+          decoration: InputDecoration(
+            labelText: context.t.tracking.emailOrUsername,
             prefixIcon: Icon(Icons.person_outline),
             border: OutlineInputBorder(),
           ),
@@ -188,7 +190,7 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
           controller: _passwordController,
           obscureText: _obscurePassword,
           decoration: InputDecoration(
-            labelText: 'Password',
+            labelText: context.t.tracking.password,
             prefixIcon: const Icon(Icons.lock_outline),
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
@@ -218,7 +220,7 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
               onPressed: _isLoading
                   ? null
                   : () => Navigator.of(context).pop(null),
-              child: const Text('Cancel'),
+              child: Text(context.t.common.cancel),
             ),
             const SizedBox(width: 8),
             FilledButton(
@@ -232,7 +234,7 @@ class _KitsuLoginFormState extends State<_KitsuLoginForm> {
                         strokeWidth: 2,
                       ),
                     )
-                  : const Text('Login'),
+                  : Text(context.t.tracking.login),
             ),
           ],
         ),

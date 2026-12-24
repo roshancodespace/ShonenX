@@ -372,7 +372,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     final cs = Theme.of(context).colorScheme;
     AppSheet.show(
       context: context,
-      title: 'Sort & Filter',
+      title: context.t.history.sortFilter,
       child: StatefulBuilder(
         builder: (context, setSheetState) {
           return Column(
@@ -793,7 +793,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
           ),
           error: (err, _) => AppEmptyState(
             icon: Icons.error_outline_rounded,
-            title: 'Failed to load history',
+            title: context.t.history.failedLoad,
             subtitle: err.toString(),
           ),
           data: (rawEntries) {
@@ -810,12 +810,12 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             if (filteredList.isEmpty) {
               return AppEmptyState(
                 icon: Icons.filter_list_off_rounded,
-                title: 'No matching history items',
+                title: context.t.history.noMatchingItems,
                 subtitle: _searchQuery.isNotEmpty
                     ? 'Try a different search query or clear filters.'
                     : 'No ${_activeType.displayName.toLowerCase()} entries match this filter.',
                 action: AppButton(
-                  label: 'Reset Filters',
+                  label: context.t.common.resetFilters,
                   icon: Icons.refresh_rounded,
                   variant: AppButtonVariant.tonal,
                   size: AppButtonSize.small,
@@ -1252,12 +1252,12 @@ class _ContinueSpotlightCard extends StatelessWidget {
                           ),
                           AppActionItem(
                             icon: Icons.info_outline_rounded,
-                            tooltip: 'Details',
+                            tooltip: context.t.common.details,
                             onTap: onOpenDetails,
                           ),
                           AppActionItem(
                             icon: Icons.more_horiz_rounded,
-                            tooltip: 'More options',
+                            tooltip: context.t.common.moreOptions,
                             onTap: onMore,
                           ),
                         ],

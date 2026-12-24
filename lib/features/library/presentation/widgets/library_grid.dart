@@ -52,9 +52,12 @@ class LibraryGridWidget extends ConsumerWidget {
       ),
       error: (err, stack) => AppEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Failed to load library',
+        title: context.t.library.failedLoad,
         subtitle: '$err',
-        action: FilledButton(onPressed: onRefresh, child: const Text('Retry')),
+        action: FilledButton(
+          onPressed: onRefresh,
+          child: Text(context.t.common.retry),
+        ),
       ),
       data: (entries) {
         if (entries.isEmpty) {
@@ -73,7 +76,7 @@ class LibraryGridWidget extends ConsumerWidget {
                 ? null
                 : TextButton(
                     onPressed: onRefresh,
-                    child: const Text('Refresh'),
+                    child: Text(context.t.common.refresh),
                   ),
           );
         }

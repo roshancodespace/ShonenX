@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_match_search_mixin.dart';
 
 import 'package:shonenx/shared/widgets/smart_image.dart';
@@ -14,6 +15,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class TvManualMatchDialog {
   static Future<void> show(
     BuildContext context, {
@@ -156,7 +158,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent>
                         ),
                       ),
                       child: Text(
-                        'Reset Auto',
+                        context.t.tv.resetAuto,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -186,7 +188,7 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent>
             onSubmitted: performSearch,
             style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(
-              hintText: 'Search title on provider...',
+              hintText: context.t.tv.searchTitleOnProvider,
               hintStyle: TextStyle(
                 color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                 fontSize: 14,
@@ -262,8 +264,8 @@ class _TvManualMatchContentState extends ConsumerState<_TvManualMatchContent>
             children: [
               Icon(Icons.search_off_rounded, size: 36, color: cs.outline),
               const SizedBox(height: 10),
-              const Text(
-                'No matches found on this source',
+              Text(
+                context.t.tv.noMatchesFoundOnThisSource,
                 style: TextStyle(color: Colors.white70, fontSize: 13.5),
               ),
             ],

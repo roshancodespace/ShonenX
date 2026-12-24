@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -106,8 +108,8 @@ class _AppShellState extends ConsumerState<AppShell>
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              const SnackBar(
-                content: Text('Press back again to exit'),
+              SnackBar(
+                content: Text(context.t.shell.pressBackAgainToExit),
                 duration: Duration(seconds: 2),
               ),
             );

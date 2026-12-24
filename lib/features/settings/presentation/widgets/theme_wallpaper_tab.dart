@@ -261,7 +261,7 @@ class _WallpaperAdjustmentsSectionState
   @override
   Widget build(BuildContext context) {
     return SettingsSection(
-      title: 'Adjustments',
+      title: context.t.settings.adjustments,
       children: [
         if (_processing)
           const Padding(
@@ -270,7 +270,7 @@ class _WallpaperAdjustmentsSectionState
           ),
         SettingsSliderTile(
           icon: Icons.opacity_rounded,
-          title: 'Opacity',
+          title: context.t.settings.opacity,
           value: _opacity,
           min: 0.05,
           max: 1.0,
@@ -281,7 +281,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.blur_on_rounded,
-          title: 'Blur',
+          title: context.t.settings.blur,
           value: _blur,
           min: 0.0,
           max: 25.0,
@@ -292,7 +292,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.color_lens_rounded,
-          title: 'Saturation',
+          title: context.t.settings.saturation,
           value: _saturation,
           min: 0.0,
           max: 2.0,
@@ -303,7 +303,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.light_mode_rounded,
-          title: 'Brightness',
+          title: context.t.settings.brightness,
           value: _brightness,
           min: 0.5,
           max: 1.5,

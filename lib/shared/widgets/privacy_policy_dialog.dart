@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,7 +175,7 @@ class _PrivacyPolicyDialogContentState
               ),
             ),
             AppButton(
-              label: 'Browser',
+              label: context.t.tracking.authBrowser,
               icon: Icons.open_in_new_rounded,
               variant: AppButtonVariant.text,
               size: AppButtonSize.small,
@@ -184,7 +185,7 @@ class _PrivacyPolicyDialogContentState
         ),
         const SizedBox(height: 12),
         AppButton(
-          label: 'Accept & Continue',
+          label: context.t.common.acceptContinue,
           icon: Icons.check_rounded,
           variant: AppButtonVariant.primary,
           size: AppButtonSize.medium,

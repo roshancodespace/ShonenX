@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/manual_match_search_mixin.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class ManualMatchSheet extends ConsumerStatefulWidget {
   final String mediaTitle;
   final MediaType type;
@@ -69,7 +71,7 @@ class _ManualMatchSheetState extends ConsumerState<ManualMatchSheet>
   @override
   Widget build(BuildContext context) {
     return AppSheet(
-      title: 'Manual Match',
+      title: context.t.details.manualMatch,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +97,7 @@ class _ManualMatchSheetState extends ConsumerState<ManualMatchSheet>
                     )
                   : AppIconButton(
                       icon: const Icon(Icons.search_rounded),
-                      tooltip: 'Search',
+                      tooltip: context.t.common.search,
                       onPressed: () => performSearch(_controller.text),
                     ),
             ),

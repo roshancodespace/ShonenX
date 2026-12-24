@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -8,7 +10,8 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
+    show TorrentStats;
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -70,7 +73,8 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                 child: ValueListenableBuilder<TorrentStats?>(
                   valueListenable: widget.controller.torrentStats,
                   builder: (_, stats, _) {
-                    final active = isBuffering || playback.status == PlayerStatus.loading;
+                    final active =
+                        isBuffering || playback.status == PlayerStatus.loading;
                     if (active && stats != null) {
                       return AppCardSurface(
                         color: theme.colorScheme.surfaceContainerHigh,
@@ -90,7 +94,10 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                                     strokeWidth: 2,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text('Buffering', style: theme.textTheme.labelLarge),
+                                  Text(
+                                    context.t.player.buffering2,
+                                    style: theme.textTheme.labelLarge,
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -100,7 +107,10 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                         ),
                       );
                     }
-                    return _BufferingIndicator(active: active, color: theme.colorScheme.primary);
+                    return _BufferingIndicator(
+                      active: active,
+                      color: theme.colorScheme.primary,
+                    );
                   },
                 ),
               ),

@@ -153,7 +153,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
         : AppChip(
             label: widget.mediaType.displayName,
             icon: Icons.edit_outlined,
-            tooltip: 'Change media type',
+            tooltip: context.t.discovery.changeMediaType,
             onTap: onChangeMediaType,
           );
     final useNewUi = ref.watch(uiPrefsProvider.select((p) => p.useNewUi));
@@ -623,7 +623,10 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                                   AppActionItem(
                                                     icon:
                                                         Icons.comment_outlined,
-                                                    tooltip: 'Comments',
+                                                    tooltip: context
+                                                        .t
+                                                        .common
+                                                        .comments,
                                                     onTap: () =>
                                                         _showCommentsSheet(
                                                           context,
@@ -632,7 +635,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                                   ),
                                                   AppActionItem(
                                                     icon: Icons.share_rounded,
-                                                    tooltip: 'Share',
+                                                    tooltip:
+                                                        context.t.common.share,
                                                     onTap: () => shareMedia(
                                                       displayMedia,
                                                       mediaType:
@@ -675,7 +679,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                       items: [
                                         AppActionItem(
                                           icon: Icons.comment_outlined,
-                                          tooltip: 'Comments',
+                                          tooltip: context.t.common.comments,
                                           onTap: () => _showCommentsSheet(
                                             context,
                                             displayMedia,
@@ -683,7 +687,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                                         ),
                                         AppActionItem(
                                           icon: Icons.share_rounded,
-                                          tooltip: 'Share',
+                                          tooltip: context.t.common.share,
                                           onTap: () => shareMedia(
                                             displayMedia,
                                             mediaType: widget.mediaType,
@@ -736,7 +740,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
                     backgroundColor: colorScheme.surfaceContainerHighest
                         .withValues(alpha: 0.92),
                     foregroundColor: colorScheme.onSurface,
-                    tooltip: 'Back to top',
+                    tooltip: context.t.discovery.backToTop,
                     onPressed: _scrollToTop,
                   ),
                 ),

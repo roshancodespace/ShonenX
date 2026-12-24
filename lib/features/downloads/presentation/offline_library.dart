@@ -1,6 +1,8 @@
+
 import 'dart:async';
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -65,8 +67,8 @@ class _OfflineLibraryState extends ConsumerState<OfflineLibrary> {
     var move = false;
     await ConfirmationBottomSheet.show(
       context,
-      title: 'Organize Existing Downloads',
-      message: 'Move existing downloads into the Anime and Manga folders?',
+      title: context.t.downloads.organizeExistingDownloads,
+      message: context.t.downloads.moveExistingDownloadsIntoAnime,
       confirmText: 'Move Files',
       cancelText: 'Later',
       onConfirm: () => move = true,
@@ -226,10 +228,10 @@ class _OfflineLibraryState extends ConsumerState<OfflineLibrary> {
     if (state.hasError) {
       return AppEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Could not load downloaded files',
+        title: context.t.downloads.couldNotLoadFiles,
         subtitle: state.error.toString(),
         action: AppButton(
-          label: 'Retry',
+          label: context.t.common.retry,
           icon: Icons.refresh_rounded,
           variant: AppButtonVariant.tonal,
           onPressed: _refresh,
@@ -245,16 +247,16 @@ class _OfflineLibraryState extends ConsumerState<OfflineLibrary> {
       );
     }
     if (isFiltered) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.video_library_outlined,
-        title: 'No matching downloads',
-        subtitle: 'Choose a different media filter to see other downloads.',
+        title: context.t.downloads.noMatchingFiles,
+        subtitle: context.t.downloads.chooseDifferentMediaFilterSee,
       );
     }
-    return const AppEmptyState(
+    return AppEmptyState(
       icon: Icons.video_library_outlined,
-      title: 'No downloaded files',
-      subtitle: 'Downloaded episodes and chapters will appear here.',
+      title: context.t.downloads.noFiles,
+      subtitle: context.t.downloads.downloadedFilesSubtitle,
     );
   }
 }

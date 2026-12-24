@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/domain/subtitle_translation_models.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
@@ -5,6 +6,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class SubtitleTranslationControlCard extends StatelessWidget {
   final RuntimeTranslationState translationState;
   final SubtitleTranslationConfig translationConfig;
@@ -31,10 +33,11 @@ class SubtitleTranslationControlCard extends StatelessWidget {
   void _showLanguagePicker(BuildContext context) {
     AppSheet.show(
       context: context,
-      title: 'Target Language',
+      title: context.t.player.subtitleTargetLanguage,
       titleIcon: Icons.language_rounded,
       child: _QuickLanguagePicker(
-        selectedLang: translationState.targetLanguage ??
+        selectedLang:
+            translationState.targetLanguage ??
             translationConfig.defaultTargetLanguage,
         onSelect: (code) {
           Navigator.pop(context);
@@ -48,10 +51,12 @@ class SubtitleTranslationControlCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isTranslating = translationState.isTranslating;
-    final isTranslated = translationState.isEnabled &&
+    final isTranslated =
+        translationState.isEnabled &&
         translationState.translatedCues != null &&
         !isTranslating;
-    final targetLang = translationState.targetLanguage ??
+    final targetLang =
+        translationState.targetLanguage ??
         translationConfig.defaultTargetLanguage;
 
     return Container(
@@ -77,34 +82,35 @@ class SubtitleTranslationControlCard extends StatelessWidget {
               isTranslating
                   ? 'Translating (${(translationState.progress * 100).toInt()}%)...'
                   : (isTranslated
-                      ? 'Translated (${_getLanguageDisplayName(targetLang)})'
-                      : 'Translate Subtitles'),
+                        ? 'Translated (${_getLanguageDisplayName(targetLang)})'
+                        : 'Translate Subtitles'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: isTranslated ? FontWeight.w600 : FontWeight.w500,
                 color: isTranslated ? cs.primary : cs.onSurface,
               ),
             ),
-            subtitle: isTranslating && translationState.activeProviderName != null
+            subtitle:
+                isTranslating && translationState.activeProviderName != null
                 ? Text(
                     'Via ${translationState.activeProviderName}',
                     style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   )
                 : (translationState.error != null && !isTranslating
-                    ? Text(
-                        'Failed: ${translationState.error}',
-                        style: TextStyle(fontSize: 11, color: cs.error),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      )
-                    : null),
+                      ? Text(
+                          'Failed: ${translationState.error}',
+                          style: TextStyle(fontSize: 11, color: cs.error),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isTranslated)
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    tooltip: 'Revert to original',
+                    tooltip: context.t.player.revertToOriginal,
                     visualDensity: VisualDensity.compact,
                     onPressed: onDisableTranslation,
                   ),
@@ -113,19 +119,21 @@ class SubtitleTranslationControlCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  onPressed: hasActiveSub ? () => _showLanguagePicker(context) : null,
+                  onPressed: hasActiveSub
+                      ? () => _showLanguagePicker(context)
+                      : null,
                   child: Text(
                     isTranslated
                         ? 'Change'
                         : (hasActiveSub
-                            ? _getLanguageDisplayName(targetLang)
-                            : 'No track'),
+                              ? _getLanguageDisplayName(targetLang)
+                              : 'No track'),
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.tune_rounded, size: 18),
-                  tooltip: 'Settings',
+                  tooltip: context.t.nav.settings,
                   visualDensity: VisualDensity.compact,
                   onPressed: onOpenSettings,
                 ),
@@ -137,9 +145,13 @@ class SubtitleTranslationControlCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: AppProgressIndicator(type: AppProgressType.linear, value: translationState.progress > 0
+                child: AppProgressIndicator(
+                  type: AppProgressType.linear,
+                  value: translationState.progress > 0
                       ? translationState.progress
-                      : null, height: 2),
+                      : null,
+                  height: 2,
+                ),
               ),
             ),
         ],
@@ -190,7 +202,7 @@ class _QuickLanguagePickerState extends State<_QuickLanguagePicker> {
           child: AppTextField(
             controller: _searchController,
             decoration: InputDecoration(
-              hintText: 'Search languages...',
+              hintText: context.t.player.searchLanguages,
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               filled: true,
               fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),

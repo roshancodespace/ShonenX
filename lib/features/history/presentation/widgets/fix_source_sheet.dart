@@ -1,4 +1,7 @@
+
 import 'dart:async';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +19,7 @@ import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 enum _FixStep { selectSource, searchMatch }
 
 class FixSourceSheet extends ConsumerStatefulWidget {
@@ -84,9 +88,8 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
       final results = await source.search(cleanQuery, widget.type);
       if (mounted) setState(() => _results = results);
     } catch (e, st) {
-      AppLogger.scope(
-        'FixSourceSheet',
-      ).e('Search failed for "$cleanQuery"', e, st);
+      AppLogger.scope('FixSourceSheet')
+          .e('Search failed for "$cleanQuery"', e, st);
       if (mounted) setState(() => _results = []);
     } finally {
       if (mounted) setState(() => _isSearching = false);
@@ -139,10 +142,8 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Bro watched peak fiction, deleted all extensions, and expects me to magically find the episodes. Go install an extension first! 💀',
-                  ),
+                SnackBar(
+                  content: Text(context.t.history.broWatchedPeakFictionDeleted),
                   duration: Duration(seconds: 4),
                   backgroundColor: Colors.redAccent,
                 ),
@@ -206,11 +207,11 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                const Text('No matches found.'),
+                Text(context.t.source.noMatches),
                 const SizedBox(height: 8),
                 TextButton.icon(
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Re-select Source'),
+                  label: Text(context.t.history.reSelectSource),
                   onPressed: () =>
                       setState(() => _currentStep = _FixStep.selectSource),
                 ),
@@ -239,7 +240,7 @@ class _FixSourceSheetState extends ConsumerState<FixSourceSheet> {
           ? [
               AppActionItem(
                 icon: Icons.arrow_back_ios_new_outlined,
-                tooltip: 'Change Source',
+                tooltip: context.t.source.changeSource,
                 onTap: () =>
                     setState(() => _currentStep = _FixStep.selectSource),
               ),

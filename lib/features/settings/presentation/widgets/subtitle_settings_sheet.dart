@@ -48,13 +48,13 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
               ? Icons.visibility_rounded
               : Icons.visibility_off_rounded,
           isSelected: _showLivePreview,
-          tooltip: 'Toggle Preview',
+          tooltip: context.t.settings.togglePreview,
           onTap: () => setState(() => _showLivePreview = !_showLivePreview),
         ),
         AppActionItem(
           icon: Icons.refresh_rounded,
           isDestructive: true,
-          tooltip: 'Reset',
+          tooltip: context.t.common.reset,
           onTap: () {
             notifier.updatePrefs(const SubtitlePrefs());
             AppSnackbar.info(context, 'Subtitle settings reset');
@@ -155,13 +155,13 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
         items: [
           AppActionItem(
             icon: Icons.palette_outlined,
-            label: 'Style',
+            label: context.t.settings.style,
             isSelected: _tabIndex == 0,
             onTap: () => setState(() => _tabIndex = 0),
           ),
           AppActionItem(
             icon: Icons.tune_rounded,
-            label: 'Layout',
+            label: context.t.settings.layout,
             isSelected: _tabIndex == 1,
             onTap: () => setState(() => _tabIndex = 1),
           ),
@@ -337,7 +337,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                         ),
                         AppActionItem(
                           icon: Icons.format_italic_rounded,
-                          tooltip: 'Italic',
+                          tooltip: context.t.settings.italic,
                           isSelected: prefs.italic,
                           onTap: () => notifier.updatePrefs(
                             prefs.copyWith(italic: !prefs.italic),
@@ -345,7 +345,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                         ),
                         AppActionItem(
                           icon: Icons.format_underlined_rounded,
-                          tooltip: 'Underline',
+                          tooltip: context.t.settings.underline,
                           isSelected: prefs.underline,
                           onTap: () => notifier.updatePrefs(
                             prefs.copyWith(underline: !prefs.underline),

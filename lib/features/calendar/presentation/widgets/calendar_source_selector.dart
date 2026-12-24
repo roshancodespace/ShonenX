@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,7 +24,7 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
   static void show(BuildContext context) {
     AppSheet.show(
       context: context,
-      title: 'Calendar Source',
+      title: context.t.calendar.calendarSource,
       child: const CalendarSourceSelectorSheet(),
     );
   }
@@ -42,8 +43,7 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
         children: [
           SelectionCardGroup(
             title: 'Schedule Source',
-            subtitle:
-                'Select the provider for weekly airing schedules and release timetables.',
+            subtitle: 'Select the provider for weekly airing schedules and release timetables.',
             children: sources.asMap().entries.map((entry) {
               final idx = entry.key;
               final source = entry.value;
@@ -69,7 +69,7 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           AppButton(
-            label: 'Done',
+            label: context.t.common.done,
             isExpanded: true,
             onPressed: context.pop,
           ),

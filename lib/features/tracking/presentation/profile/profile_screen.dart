@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,9 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'profile_panel.dart';
+
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 part 'local_profile_editor.dart';
@@ -154,7 +157,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             size: 36,
             radius: 18,
             backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.72),
-            tooltip: 'Manage trackers',
+            tooltip: context.t.tracking.manageTrackers,
             onPressed: manage,
             icon: const Icon(Icons.settings_outlined, size: 18),
           ),
@@ -175,29 +178,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   : AppEmptyState(
                       icon: Icons.person_off_outlined,
                       title: '${type.displayName} is unavailable',
-                      subtitle:
-                          'Enable and connect this tracker in Tracking settings.',
+                      subtitle: context
+                          .t
+                          .tracking
+                          .enableConnectTrackerTrackingSettings,
                       action: AppButton(
-                        label: 'Manage trackers',
+                        label: context.t.tracking.manageTrackers,
                         onPressed: manage,
                       ),
                     );
             }
             if (!viewingSelf && !adapter.supportsPeople) {
-              return const AppEmptyState(
+              return AppEmptyState(
                 icon: Icons.person_off_outlined,
-                title: 'Profile unavailable',
-                subtitle: 'This tracker does not expose other users’ profiles.',
+                title: context.t.tracking.profileUnavailable,
+                subtitle: context.t.tracking.trackerDoesNotExposeOther,
               );
             }
             if (remote != null && viewingSelf && viewer == null) {
               return AppEmptyState(
                 icon: Icons.sync_rounded,
-                title: 'Load your profile',
+                title: context.t.tracking.loadYourProfile,
                 subtitle:
                     'Retrieve your account information from ${type.displayName}.',
                 action: AppButton(
-                  label: 'Refresh profile',
+                  label: context.t.tracking.refreshProfile,
                   isLoading: _busy,
                   onPressed: () => _accountAction(() => _refresh(remote)),
                 ),
@@ -241,7 +246,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 if (viewingSelf && primary != type)
                   AppActionItem(
                     icon: Icons.star_outline_rounded,
-                    label: 'Set primary',
+                    label: context.t.tracking.setPrimary,
                     enabled: !_busy,
                     onTap: () => ref
                         .read(trackingPrefsProvider.notifier)
@@ -378,10 +383,10 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
         if (snapshot.hasError) {
           return AppEmptyState(
             icon: Icons.person_off_outlined,
-            title: 'Couldn’t load profile',
+            title: context.t.tracking.couldnTLoadProfile,
             subtitle: profileError(snapshot.error!),
             action: AppButton(
-              label: 'Retry',
+              label: context.t.common.retry,
               onPressed: () => setState(_refreshProfile),
             ),
           );
@@ -427,7 +432,7 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
       if (canOpenWeb)
         AppActionItem(
           icon: Icons.link_rounded,
-          label: 'Copy link',
+          label: context.t.tracking.copyLink,
           onTap: () async {
             await Clipboard.setData(ClipboardData(text: uri.toString()));
             if (mounted) {
@@ -466,7 +471,7 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
               return Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: AppButton(
-                  label: 'Retry profile actions',
+                  label: context.t.tracking.retryProfileActions,
                   variant: AppButtonVariant.text,
                   size: AppButtonSize.small,
                   onPressed: () => setState(
@@ -505,46 +510,46 @@ class _ProfileSubjectViewState extends ConsumerState<_ProfileSubjectView> {
     final tabs = sections.length <= 1
         ? const SizedBox.shrink()
         : Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 14),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.only(top: 4, bottom: 14),
+            child: Align(
               alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final entry in sections)
-                    Tooltip(
-                      key: ValueKey(entry),
-                      message: entry.label,
-                      child: AppPillNavItem(
-                        icon: _sectionIcon(entry),
-                        label: entry.label,
-                        active: section == entry,
-                        activeBg: cs.primaryContainer,
-                        activeFg: cs.onPrimaryContainer,
-                        iconSize: 18,
-                        horizontalVPadding: 10,
-                        onTap: () => widget.onSection(entry),
-                      ),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final entry in sections)
+                          Tooltip(
+                            key: ValueKey(entry),
+                            message: entry.label,
+                            child: AppPillNavItem(
+                              icon: _sectionIcon(entry),
+                              label: entry.label,
+                              active: section == entry,
+                              activeBg: cs.primaryContainer,
+                              activeFg: cs.onPrimaryContainer,
+                              iconSize: 18,
+                              horizontalVPadding: 10,
+                              onTap: () => widget.onSection(entry),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
+          );
     Widget content({required bool scrolling}) {
       if (section == null) {
         const empty = SizedBox.shrink();

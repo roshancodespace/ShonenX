@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
@@ -6,6 +7,7 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'manage_repos_sheet.dart';
 import 'runtime_setup_sheet.dart';
 
@@ -44,7 +46,7 @@ class _ExtensionBeginnerSheetState
     final needsJvm = selectedEngine.requiredRuntimeId == 'jvm' && !jvmReady;
 
     return AppSheet(
-      title: 'Setup Walkthrough',
+      title: context.t.extensions.setupWalkthrough,
       titleIcon: Icons.help_outline_rounded,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -86,7 +88,7 @@ class _ExtensionBeginnerSheetState
                       if (!jvmReady) ...[
                         const SizedBox(width: 8),
                         AppButton(
-                          label: 'Setup',
+                          label: context.t.common.setup,
                           size: AppButtonSize.small,
                           variant: AppButtonVariant.primary,
                           onPressed: () {
@@ -105,7 +107,7 @@ class _ExtensionBeginnerSheetState
               cs: cs,
               textTheme: textTheme,
               stepNumber: '1',
-              title: 'Choose an engine',
+              title: context.t.extensions.chooseAnEngine,
               isLast: false,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,7 +137,7 @@ class _ExtensionBeginnerSheetState
               cs: cs,
               textTheme: textTheme,
               stepNumber: '2',
-              title: 'Find a repository',
+              title: context.t.extensions.findARepository,
               isLast: false,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +172,7 @@ class _ExtensionBeginnerSheetState
               cs: cs,
               textTheme: textTheme,
               stepNumber: '3',
-              title: 'Add to ShonenX',
+              title: context.t.extensions.addToShonenX,
               isLast: true,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,7 +186,7 @@ class _ExtensionBeginnerSheetState
                   ),
                   const SizedBox(height: 12),
                   AppButton(
-                    label: 'Open Manage Repos',
+                    label: context.t.extensions.openManageRepos,
                     icon: Icons.folder_copy_rounded,
                     variant: AppButtonVariant.primary,
                     size: AppButtonSize.small,
@@ -203,7 +205,7 @@ class _ExtensionBeginnerSheetState
             ),
             const SizedBox(height: 16),
             AppButton(
-              label: 'Close',
+              label: context.t.common.close,
               variant: AppButtonVariant.text,
               size: AppButtonSize.medium,
               isExpanded: true,

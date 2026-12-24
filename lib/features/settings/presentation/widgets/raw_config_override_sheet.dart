@@ -1,7 +1,9 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class RawConfigOverrideSheet {
   static Future<void> show({
     required BuildContext context,
@@ -34,7 +36,7 @@ class RawConfigOverrideSheet {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Use with caution! Raw configuration overrides directly alter internal engine parameters and may cause instability or crashes if misconfigured.',
+                    context.t.settings.useCautionRawConfigurationOverrides,
                     style: TextStyle(color: cs.onErrorContainer, fontSize: 13),
                   ),
                 ),
@@ -48,7 +50,7 @@ class RawConfigOverrideSheet {
             decoration: InputDecoration(
               hintText: hintText,
               border: const OutlineInputBorder(),
-              labelText: 'Raw Configuration Strings',
+              labelText: context.t.settings.rawConfigurationStrings,
             ),
           ),
         ],
@@ -56,14 +58,14 @@ class RawConfigOverrideSheet {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
             onSave(controller.text.trim());
             Navigator.pop(context);
           },
-          child: const Text('Save Override'),
+          child: Text(context.t.settings.saveOverride),
         ),
       ],
     ).whenComplete(() => controller.dispose());

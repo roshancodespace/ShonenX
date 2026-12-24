@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -72,7 +74,7 @@ class BatchDownloadSheet extends ConsumerStatefulWidget {
   }) {
     return AppSheet.show(
       context: context,
-      title: 'Batch Download',
+      title: context.t.downloads.batchDownload,
       child: BatchDownloadSheet(
         episodes: episodes,
         watchedProgress: watchedProgress,
@@ -425,8 +427,8 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           final granted = await PermissionSheet.show(
             context,
             permission: permission,
-            title: 'Storage Permission',
-            description: 'To download episodes, ShonenX needs access to your device storage.',
+            title: context.t.discovery.storagePermission,
+            description: context.t.discovery.downloadEpisodesShonenxNeedsAccess,
             rationale: 'Used only to save downloaded video files to your chosen folder.',
           );
           if (!granted) return;
@@ -439,8 +441,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           await PermissionSheet.show(
             context,
             permission: Permission.ignoreBatteryOptimizations,
-            title: 'Background Download Permission',
-            description: 'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.',
+            title: context.t.discovery.backgroundDownloadPermission,
+            description:
+                context.t.discovery.keepDownloadsRunningShonenxBackground,
             rationale: 'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
           );
         }
@@ -745,19 +748,17 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
   void showCancelDialog(BuildContext context) {
     AppDialog.show(
       context: context,
-      title: 'Cancel Batch Download?',
-      child: const Text(
-        'Do you want to stop queueing the remaining episodes? You can also optionally cancel the downloads that have already been started in this batch.',
-      ),
+      title: context.t.discovery.cancelBatchDownload,
+      child: Text(context.t.discovery.doWantStopQueueingRemaining),
       actions: [
         AppButton(
-          label: 'Continue',
+          label: context.t.common.continueAction,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppButton(
-          label: 'Stop Only',
+          label: context.t.discovery.stopOnly,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () {
@@ -767,7 +768,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           },
         ),
         AppButton(
-          label: 'Stop & Cancel Downloads',
+          label: context.t.discovery.stopCancelDownloads,
           variant: AppButtonVariant.destructive,
           size: AppButtonSize.small,
           onPressed: () {

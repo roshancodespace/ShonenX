@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/downloads/presentation/download_layout.dart';
@@ -172,7 +173,7 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
                                 ),
                               ),
                             AppButton(
-                              label: 'Delete Folder',
+                              label: context.t.downloads.deleteFolder,
                               icon: Icons.delete_outline_rounded,
                               variant: AppButtonVariant.destructive,
                               size: AppButtonSize.small,
@@ -191,12 +192,12 @@ class _OfflineFolderViewState extends ConsumerState<OfflineFolderView> {
           ),
         ),
         if (folder.files.isEmpty)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: AppEmptyState(
               icon: Icons.folder_off_outlined,
-              title: 'Folder is empty',
-              subtitle: 'No downloaded files remain in this folder.',
+              title: context.t.downloads.emptyFolder,
+              subtitle: context.t.downloads.noDownloadedFilesRemainInThisFolder,
             ),
           ),
         for (final MapEntry(key: season, value: files) in seasons.entries) ...[

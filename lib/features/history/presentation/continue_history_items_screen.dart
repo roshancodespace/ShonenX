@@ -119,7 +119,7 @@ class _ContinueHistoryItemsScreenState
         title: fallbackTitle,
         body: AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Failed to load history',
+          title: context.t.history.failedLoad,
           subtitle: err.toString(),
           action: AppButton(
             label: context.t.common.back,

@@ -29,8 +29,8 @@ class _GestureCustomizationScreenState
     final notifier = ref.read(playerPrefsProvider.notifier);
 
     return AppScaffold(
-      title: 'Gesture Controls',
-      subtitle: 'Adjust and preview player gestures',
+      title: context.t.settings.gestureControls,
+      subtitle: context.t.settings.adjustAndPreviewPlayerGestures,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final previewHeight = math.min(constraints.maxHeight * 0.4, 300.0);
@@ -646,7 +646,7 @@ class _GestureSettingsList extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 40),
       children: [
         SettingsSection(
-          title: 'Gestures',
+          title: context.t.settings.gestures,
           children: [
             SettingsSwitchTile(
               icon: Icons.touch_app_rounded,
@@ -675,7 +675,7 @@ class _GestureSettingsList extends StatelessWidget {
         ),
         if (p.enableGestures) ...[
           SettingsSection(
-            title: 'Tap & Seek',
+            title: context.t.settings.tapSeek,
             children: [
               _switch(
                 Icons.touch_app_outlined,
@@ -687,7 +687,7 @@ class _GestureSettingsList extends StatelessWidget {
               if (p.enableDoubleTapSeek) ...[
                 _dropdown<int>(
                   icon: Icons.replay_10_rounded,
-                  title: 'Seek Backward',
+                  title: context.t.settings.seekBackward,
                   value: p.seekBackwardSeconds,
                   options: _seekSteps,
                   fallback: 10,
@@ -696,7 +696,7 @@ class _GestureSettingsList extends StatelessWidget {
                 ),
                 _dropdown<int>(
                   icon: Icons.forward_10_rounded,
-                  title: 'Seek Forward',
+                  title: context.t.settings.seekForward,
                   value: p.seekForwardSeconds,
                   options: _seekSteps,
                   fallback: 10,
@@ -706,20 +706,20 @@ class _GestureSettingsList extends StatelessWidget {
               ],
               SettingsDropdownTile<CenterDoubleTapAction>(
                 icon: Icons.play_circle_outline_rounded,
-                title: 'Center Double-Tap',
+                title: context.t.settings.centerDoubleTap,
                 value: p.centerDoubleTapAction,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: CenterDoubleTapAction.togglePlayPause,
-                    child: Text('Play / Pause'),
+                    child: Text(context.t.settings.playPause),
                   ),
                   DropdownMenuItem(
                     value: CenterDoubleTapAction.toggleControls,
-                    child: Text('Toggle Controls'),
+                    child: Text(context.t.settings.toggleControls),
                   ),
                   DropdownMenuItem(
                     value: CenterDoubleTapAction.none,
-                    child: Text('Disabled'),
+                    child: Text(context.t.common.disabled),
                   ),
                 ],
                 onChanged: (v) {
@@ -731,7 +731,7 @@ class _GestureSettingsList extends StatelessWidget {
                 if (p.enableDoubleTapSeek)
                   SettingsSliderTile(
                     icon: Icons.horizontal_split_rounded,
-                    title: 'Double-Tap Zone Width',
+                    title: context.t.settings.doubleTapZoneWidth,
                     value: p.doubleTapWidth,
                     min: 0.15,
                     max: 0.5,
@@ -741,7 +741,7 @@ class _GestureSettingsList extends StatelessWidget {
                   ),
                 _dropdown<int>(
                   icon: Icons.timer_outlined,
-                  title: 'Double-Tap Window',
+                  title: context.t.settings.doubleTapWindow,
                   value: p.doubleTapTimeoutMs,
                   options: _tapWindows,
                   fallback: 240,
@@ -752,7 +752,7 @@ class _GestureSettingsList extends StatelessWidget {
             ],
           ),
           SettingsSection(
-            title: 'Swipe',
+            title: context.t.settings.swipe,
             children: [
               _switch(
                 Icons.swipe_rounded,
@@ -788,7 +788,7 @@ class _GestureSettingsList extends StatelessWidget {
                 if (p.enableHorizontalSeek)
                   _dropdown<double>(
                     icon: Icons.tune_rounded,
-                    title: 'Swipe Seek Range',
+                    title: context.t.settings.swipeSeekRange,
                     value: p.horizontalSeekSensitivity,
                     options: _seekRanges,
                     fallback: 90.0,
@@ -798,7 +798,7 @@ class _GestureSettingsList extends StatelessWidget {
                 if (p.enableBrightnessSwipe)
                   _dropdown<double>(
                     icon: Icons.brightness_medium_rounded,
-                    title: 'Brightness Sensitivity',
+                    title: context.t.settings.brightnessSensitivity,
                     value: p.brightnessSensitivity,
                     options: _sensitivities,
                     fallback: 1.5,
@@ -808,7 +808,7 @@ class _GestureSettingsList extends StatelessWidget {
                 if (p.enableVolumeSwipe)
                   _dropdown<double>(
                     icon: Icons.volume_down_rounded,
-                    title: 'Volume Sensitivity',
+                    title: context.t.settings.volumeSensitivity,
                     value: p.volumeSensitivity,
                     options: _sensitivities,
                     fallback: 1.5,
@@ -835,7 +835,7 @@ class _GestureSettingsList extends StatelessWidget {
             ],
           ),
           SettingsSection(
-            title: 'Hold to Speed',
+            title: context.t.settings.holdToSpeed,
             children: [
               _switch(
                 Icons.fast_forward_outlined,
@@ -847,20 +847,20 @@ class _GestureSettingsList extends StatelessWidget {
               if (p.enableHoldSpeed) ...[
                 SettingsDropdownTile<HoldSpeedZone>(
                   icon: Icons.crop_free_rounded,
-                  title: 'Trigger Zone',
+                  title: context.t.settings.triggerZone,
                   value: p.holdSpeedZone,
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: HoldSpeedZone.rightOnly,
-                      child: Text('Right Side'),
+                      child: Text(context.t.settings.rightSide),
                     ),
                     DropdownMenuItem(
                       value: HoldSpeedZone.leftAndRight,
-                      child: Text('Left & Right'),
+                      child: Text(context.t.settings.leftRight),
                     ),
                     DropdownMenuItem(
                       value: HoldSpeedZone.anywhere,
-                      child: Text('Anywhere'),
+                      child: Text(context.t.settings.anywhere),
                     ),
                   ],
                   onChanged: (v) {
@@ -869,7 +869,7 @@ class _GestureSettingsList extends StatelessWidget {
                 ),
                 _dropdown<double>(
                   icon: Icons.shutter_speed_rounded,
-                  title: 'Default Hold Speed',
+                  title: context.t.settings.defaultHoldSpeed,
                   value: p.defaultHoldSpeed,
                   options: _holdSpeeds,
                   fallback: 2.0,
@@ -887,7 +887,7 @@ class _GestureSettingsList extends StatelessWidget {
                   if (p.enableHoldSpeedDragAdjust)
                     _dropdown<double>(
                       icon: Icons.linear_scale_rounded,
-                      title: 'Speed Step',
+                      title: context.t.settings.speedStep,
                       value: p.holdSpeedStep,
                       options: _speedSteps,
                       fallback: 0.25,
@@ -915,12 +915,12 @@ class _GestureSettingsList extends StatelessWidget {
           ),
         ],
         SettingsSection(
-          title: 'Reset',
+          title: context.t.common.reset,
           children: [
             SettingsActionTile(
               icon: Icons.restart_alt_rounded,
-              title: 'Reset Gesture Defaults',
-              subtitle: 'Restore every gesture zone and preference',
+              title: context.t.settings.resetGestureDefaults,
+              subtitle: context.t.settings.restoreEveryGestureZoneAndPreference,
               isDestructive: true,
               onTap: () => _confirmReset(context),
             ),
@@ -933,11 +933,9 @@ class _GestureSettingsList extends StatelessWidget {
   Future<void> _confirmReset(BuildContext context) async {
     await AppDialog.show(
       context: context,
-      title: 'Reset gesture defaults?',
+      title: context.t.settings.resetGestureDefaults2,
       maxWidth: 420,
-      child: const Text(
-        'This restores every gesture zone and preference to its default value.',
-      ),
+      child: Text(context.t.settings.restoresEveryGestureZonePreference),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -948,7 +946,7 @@ class _GestureSettingsList extends StatelessWidget {
             onReset();
             Navigator.of(context).pop();
           },
-          child: const Text('Reset'),
+          child: Text(context.t.common.reset),
         ),
       ],
     );

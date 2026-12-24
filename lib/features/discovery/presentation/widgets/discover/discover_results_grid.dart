@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,10 +64,10 @@ class DiscoverResultsGrid extends ConsumerWidget {
     if (error != null) {
       return AppEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Failed to load results',
+        title: context.t.discovery.failedLoadResults,
         subtitle: error.toString(),
         action: AppButton(
-          label: 'Retry',
+          label: context.t.common.retry,
           icon: Icons.refresh_rounded,
           variant: AppButtonVariant.outlined,
           size: AppButtonSize.small,
@@ -81,16 +82,16 @@ class DiscoverResultsGrid extends ConsumerWidget {
         title: query.isNotEmpty
             ? 'No results for "$query"'
             : 'No media matches the current filters',
-        subtitle: 'Try a different search term or clear active filters.',
+        subtitle: context.t.discovery.tryDifferentSearch,
         action: hasNextPage && onLoadMore != null
             ? AppButton(
-                label: 'Search more results',
+                label: context.t.discovery.searchMoreResults,
                 icon: Icons.expand_more_rounded,
                 onPressed: onLoadMore,
               )
             : (query.isNotEmpty || hasActiveFilters)
             ? AppButton(
-                label: 'Reset All',
+                label: context.t.common.resetAll,
                 variant: AppButtonVariant.tonal,
                 size: AppButtonSize.small,
                 onPressed: onResetAll,
@@ -102,7 +103,7 @@ class DiscoverResultsGrid extends ConsumerWidget {
     final showBottomLoader = isLoading || (isLoadingMore && hasNextPage);
     final footer = hasNextPage && !showBottomLoader && onLoadMore != null
         ? AppButton(
-            label: 'Load more',
+            label: context.t.common.loadMore,
             size: AppButtonSize.small,
             onPressed: onLoadMore,
           )

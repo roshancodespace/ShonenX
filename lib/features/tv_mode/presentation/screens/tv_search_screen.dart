@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class TvSearchScreen extends ConsumerStatefulWidget {
   const TvSearchScreen({super.key});
 
@@ -176,17 +179,19 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final isTrackerMode = ref.watch(
       discoveryPrefsProvider.select((p) => p.mode == MetadataMode.tracker),
     );
-    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+    final enabled = ref.watch(
+      contentPrefsProvider.select((p) => p.enabledMediaTypes),
+    );
     final supported = isTrackerMode
         ? ref.watch(metadataSourceProvider).supportedMediaTypes
         : MediaType.values;
     final types = supported.where(enabled.contains).toList();
     if (types.isEmpty) {
-      return const Scaffold(
+      return Scaffold(
         body: AppEmptyState(
           icon: Icons.search_off_rounded,
-          title: 'No supported media types',
-          subtitle: 'Enable a compatible media type or change your discovery provider.',
+          title: context.t.discovery.noSupportedMediaTypes,
+          subtitle: context.t.discovery.enableCompatibleMedia,
         ),
       );
     }
@@ -257,14 +262,14 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Failed to load search results',
+                            context.t.discovery.failedLoadSearch,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           const SizedBox(height: 12),
                           AppButton(
-                            label: 'Retry',
+                            label: context.t.common.retry,
                             icon: Icons.refresh_rounded,
                             variant: AppButtonVariant.outlined,
                             onPressed: () =>
@@ -289,19 +294,19 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                'No titles found',
+                                context.t.tv.noTitlesFound,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Try a different keyword or clear active filters',
+                                context.t.tv.tryDifferentKeywordClearActive,
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                               const SizedBox(height: 16),
                               AppButton(
-                                label: 'Clear Search & Filters',
+                                label: context.t.tv.clearSearchFilters,
                                 icon: Icons.close_rounded,
                                 variant: AppButtonVariant.primary,
                                 onPressed: _clearAllFilters,
@@ -464,7 +469,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         ],
         const Spacer(),
         AppButton(
-          label: 'Clear All',
+          label: context.t.common.clearAll,
           icon: Icons.clear_all_rounded,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
@@ -510,8 +515,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         final tags = state.tags;
 
         if (genres.isEmpty && tags.isEmpty) {
-          return const SliverFillRemaining(
-            child: Center(child: Text('No genres or tags available')),
+          return SliverFillRemaining(
+            child: Center(child: Text(context.t.tv.noGenresOrTagsAvailable)),
           );
         }
 
@@ -607,8 +612,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       ),
       data: (List<SourceInfo> sources) {
         if (sources.isEmpty) {
-          return const SliverFillRemaining(
-            child: Center(child: Text('No sources available')),
+          return SliverFillRemaining(
+            child: Center(child: Text(context.t.source.noSources)),
           );
         }
 

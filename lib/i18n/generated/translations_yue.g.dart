@@ -74,6 +74,9 @@ class TranslationsYue extends Translations with BaseTranslations<AppLocale, Tran
 	@override late final _Translations$presets$yue presets = _Translations$presets$yue._(_root);
 	@override late final _Translations$subtitle$yue subtitle = _Translations$subtitle$yue._(_root);
 	@override late final _Translations$theme$yue theme = _Translations$theme$yue._(_root);
+	@override late final _Translations$onboarding$yue onboarding = _Translations$onboarding$yue._(_root);
+	@override late final _Translations$calendar$yue calendar = _Translations$calendar$yue._(_root);
+	@override late final _Translations$comments$yue comments = _Translations$comments$yue._(_root);
 }
 
 // Path: nav
@@ -130,6 +133,53 @@ class _Translations$common$yue extends Translations$common$en {
 	@override String get warning => '警告';
 	@override String get failed => '失敗';
 	@override String get remove => '移除';
+	@override String get all => '全部';
+	@override String get install => '安裝';
+	@override String get uninstall => '解除安裝';
+	@override String get update => '更新';
+	@override String get installed => '已安裝';
+	@override String get enabled => '已啟用';
+	@override String get disabled => '已停用';
+	@override String get defaultValue => '預設';
+	@override String get selectAll => '全選';
+	@override String get clearAll => '清除全部';
+	@override String get resetFilters => '重設篩選';
+	@override String get viewAll => '睇晒';
+	@override String get moreActions => '更多操作';
+	@override String get reload => '重新載入';
+	@override String get openInBrowser => '用瀏覽器開啟';
+	@override String get forward => '向前';
+	@override String get importFile => '匯入檔案';
+	@override String get importAction => '匯入';
+	@override String get exportAction => '匯出';
+	@override String get dismiss => '關閉';
+	@override String get signIn => '登入';
+	@override String get next => '下一步';
+	@override String get previous => '上一步';
+	@override String get continueAction => '繼續';
+	@override String get skip => '略過';
+	@override String get noResults => '搵唔到結果';
+	@override String get add => '新增';
+	@override String get more => '更多';
+	@override String get options => '選項';
+	@override String get moreOptions => '更多選項';
+	@override String get manage => '管理';
+	@override String get switchAction => '切換';
+	@override String get loadMore => '載入更多';
+	@override String get resume => '繼續';
+	@override String get setup => '設定';
+	@override String get deleteAll => '全部刪除';
+	@override String get copyUrl => '複製網址';
+	@override String get recheck => '重新檢查';
+	@override String get clearAllLower => '清除全部';
+	@override String get resetAll => '全部重設';
+	@override String get download => '下載';
+	@override String get audio => '音訊';
+	@override String get details => '詳情';
+	@override String get comments => '留言';
+	@override String get screenshot => '螢幕截圖';
+	@override String get logOut => '登出';
+	@override String get privacyPolicy => '私隱政策';
 }
 
 // Path: home
@@ -194,6 +244,16 @@ class _Translations$discovery$yue extends Translations$discovery$en {
 	@override String get year => '年份';
 	@override String get format => '格式';
 	@override String get status => '狀態';
+	@override String get noSupportedMediaTypes => '冇支援嘅媒體類型';
+	@override String get enableCompatibleMedia => '啟用相容嘅媒體類型，或者更改探索供應商。';
+	@override String get failedLoadSearch => '載入搜尋結果失敗';
+	@override String get changeMediaType => '更改媒體類型';
+	@override String get chooseMediaType => '選擇媒體類型';
+	@override String get failedLoadResults => '載入結果失敗';
+	@override String get tryDifferentSearch => '試吓其他搜尋字詞，或者清除目前嘅篩選。';
+	@override String get applyFilters => '套用篩選';
+	@override String get switchSource => '切換來源';
+	@override String get categories => '類別';
 }
 
 // Path: details
@@ -246,6 +306,7 @@ class _Translations$details$yue extends Translations$details$en {
 	@override String get romaji => '羅馬拼音';
 	@override String get native => '原文';
 	@override String get synonyms => '其他譯名';
+	@override String get notReleased => '尚未推出';
 }
 
 // Path: player
@@ -310,6 +371,17 @@ class _Translations$player$yue extends Translations$player$en {
 	@override String get enableGesturesSubtitle => '允許滑動以快轉、調整音量同亮度';
 	@override String get swapVolumeBrightness => '對調音量與亮度';
 	@override String get swapVolumeBrightnessSubtitle => '將音量放喺左邊，亮度放喺右邊';
+	@override String get pipTitle => '子母畫面';
+	@override String get pipBehavior => '子母畫面行為';
+	@override String get pauseOnInactive => '開啟通知或控制面板時暫停';
+	@override String get pauseOnInactiveSubtitle => '拉低通知或控制面板時自動暫停播放';
+	@override String get playback => '播放';
+	@override String get selectQuality => '選擇畫質';
+	@override String get playbackSpeed => '播放速度';
+	@override String get videoQuality => '影片畫質';
+	@override String get playerSettings => '播放器設定';
+	@override String get keyboardShortcuts => '鍵盤快捷鍵';
+	@override String get noServers => '冇可用伺服器';
 }
 
 // Path: reader
@@ -349,6 +421,12 @@ class _Translations$reader$yue extends Translations$reader$en {
 	@override String get tapToTurnPagesSubtitle => '輕觸螢幕邊緣翻頁，輕觸中間顯示控制項';
 	@override String get keepScreenAwake => '保持螢幕長亮';
 	@override String get keepScreenAwakeSubtitle => '閱讀時防止螢幕休眠';
+	@override String get failedLoadChapters => '載入章節失敗';
+	@override String get failedLoadPages => '載入頁面失敗';
+	@override String get emptyChapter => '空白章節';
+	@override String get noReadableText => '搵唔到可閱讀嘅文字。';
+	@override String get autoScroll => '自動捲動';
+	@override String get stopAutoScroll => '停止自動捲動';
 }
 
 // Path: library
@@ -366,6 +444,7 @@ class _Translations$library$yue extends Translations$library$en {
 	@override String get cloud => '雲端媒體庫';
 	@override String get local => '本地媒體庫';
 	@override String get emptyList => '清單係空嘅';
+	@override String get failedLoad => '載入收藏庫失敗';
 }
 
 // Path: tracking
@@ -422,6 +501,10 @@ class _Translations$tracking$yue extends Translations$tracking$en {
 	@override String get customApiCredsTooltip => '自訂 API 憑證';
 	@override String get addCredentials => '新增憑證';
 	@override String get login => '登入';
+	@override String get manageTrackers => '管理追蹤';
+	@override String get refreshProfile => '重新整理個人檔案';
+	@override String get saveChanges => '儲存變更';
+	@override String get about => '關於 SHONENX';
 }
 
 // Path: downloads
@@ -447,6 +530,18 @@ class _Translations$downloads$yue extends Translations$downloads$en {
 	@override String get offlineFiles => '離線檔案';
 	@override String get queueEmpty => '排程係空嘅';
 	@override String get queueEmptySubtitle => '進行中嘅下載會喺度顯示';
+	@override String get clearCompleted => '清除已完成';
+	@override String get failedLoadQueue => '載入下載隊列失敗';
+	@override String get noFiles => '冇已下載檔案';
+	@override String get noMatchingFiles => '冇符合條件嘅下載';
+	@override String get deleteFolder => '刪除資料夾';
+	@override String get emptyFolder => '資料夾係空嘅';
+	@override String get batchDownload => '批量下載';
+	@override String get downloadChapter => '下載章節';
+	@override String get downloadStarted => '已開始下載';
+	@override String get deleteDownload => '刪除下載';
+	@override String get downloadedFilesSubtitle => '已下載嘅集數同章節會喺呢度顯示。';
+	@override String get couldNotLoadFiles => '載入已下載檔案失敗';
 }
 
 // Path: settings
@@ -565,6 +660,14 @@ class _Translations$settings$yue extends Translations$settings$en {
 	@override String get standardSchemes => '標準配色方案';
 	@override String get exclusiveSchemes => '獨家配色方案';
 	@override String get topGeneratedSchemes => '頂級生成配色';
+	@override String get followSystemLanguage => '跟隨裝置系統語言';
+	@override String translationCoverage({required Object percent, required Object translated, required Object total}) => '已翻譯 ${percent}% · ${translated}/${total}';
+	@override String get translationCoverageNote => '已登記介面文字嘅翻譯覆蓋率。未有翻譯嘅項目會顯示英文。部分畫面可能仍有未翻譯嘅文字。';
+	@override String get immersiveMode => '沉浸模式';
+	@override String get shellCustomizer => '自訂介面';
+	@override String get style => '樣式';
+	@override String get layout => '版面配置';
+	@override String get lineHeight => '行高';
 }
 
 // Path: tv
@@ -674,6 +777,8 @@ class _Translations$history$yue extends Translations$history$en {
 	);
 	@override String get removed => '已從紀錄移除';
 	@override String get openDetails => '睇詳情（唔播放）';
+	@override String get failedLoad => '載入紀錄失敗';
+	@override String get noMatchingItems => '冇符合條件嘅紀錄';
 }
 
 // Path: ui
@@ -830,6 +935,19 @@ class _Translations$source$yue extends Translations$source$en {
 	@override String get settingsDefault => '預設';
 	@override String get settingsCfDisableHint => '停用「應用程式內 Cloudflare 繞過」先可以使用自訂代理。';
 	@override String get settingsMinOneOption => '至少要揀選一個選項。';
+	@override String get noSources => '冇可用來源';
+	@override String get switchSource => '切換來源';
+	@override String get changeSource => '更改來源';
+	@override String get fixMatch => '修正配對';
+	@override String get noMatches => '搵唔到配對結果。';
+	@override String get unableOpenWebsite => '開唔到網站';
+	@override String get retrySource => '重試來源';
+	@override String get searchSource => '搜尋來源';
+	@override String get failedLoadSources => '載入來源失敗';
+	@override String get selectSource => '選擇來源';
+	@override String get selectSources => '選擇來源';
+	@override String get loadingSources => '載入來源中…';
+	@override String get searchSources => '搜尋來源…';
 }
 
 // Path: updates
@@ -1055,6 +1173,21 @@ class _Translations$extensions$yue extends Translations$extensions$en {
 	@override String get engineCloudStreamDesc => '影片串流擴充功能嘅外部執行引擎';
 	@override String get engineKotatsuDesc => '漫畫閱讀擴充功能嘅外部執行引擎';
 	@override String get engineSoraDesc => '小說與動漫擴充功能嘅外部執行引擎';
+	@override String get setupRuntime => '設定執行環境';
+	@override String get filterExtensions => '篩選擴充功能';
+	@override String get allRepositories => '全部儲存庫';
+	@override String get addRepository => '新增儲存庫';
+	@override String get removeRepository => '移除儲存庫';
+	@override String get refreshRepository => '重新整理儲存庫';
+	@override String get failedLoad => '載入擴充功能失敗';
+	@override String get sourceSettings => '來源設定';
+	@override String get updateAll => '全部更新';
+	@override String get installAll => '全部安裝';
+	@override String get manageExtensions => '管理擴充功能';
+	@override String get noInstalled => '冇已安裝嘅擴充功能';
+	@override String get extensionRuntime => '擴充功能執行環境';
+	@override String get language => '介面語言';
+	@override String get checkForUpdates => '檢查是否有更新';
 }
 
 // Path: troubleshoot
@@ -1360,4 +1493,84 @@ class _Translations$theme$yue extends Translations$theme$en {
 	@override String get wallpaperApplyBtn => '套用桌布';
 	@override String countThemes({required String count}) => '${count} 個主題';
 	@override String countPalettes({required String count}) => '${count} 個色盤';
+}
+
+// Path: onboarding
+class _Translations$onboarding$yue extends Translations$onboarding$en {
+	_Translations$onboarding$yue._(TranslationsYue root) : this._root = root, super.internal(root);
+
+	final TranslationsYue _root; // ignore: unused_field
+
+	// Translations
+	@override String get skipSetup => '略過設定';
+	@override String get welcomeToShonenX => '歡迎使用 ShonenX';
+	@override String get whatAreYouExploring => '你想探索啲乜？';
+	@override String get community => '社群';
+	@override String get accentPalette => '強調色調色板';
+	@override String get pureBlackAmoled => '純黑（AMOLED）';
+	@override String get browseThemePresets => '瀏覽主題預設';
+	@override String get navigationShell => '導覽同介面';
+	@override String get layout => '版面配置';
+	@override String get style => '樣式';
+	@override String get largeScreenTv => '大螢幕同電視';
+	@override String get experimentalTvUi => '實驗性電視介面';
+	@override String get optimizedForTvDesktopLargeDisplays => '針對電視、桌面同大螢幕優化';
+	@override String get cardPresentationStyle => '卡片顯示樣式';
+	@override String get browse => '瀏覽';
+	@override String get homeFeed => '首頁動態';
+	@override String get libraryRows => '收藏庫列';
+	@override String get homeDiscovery => '首頁同探索';
+	@override String get discoveryEngine => '探索引擎';
+	@override String get trackerFeeds => '追蹤器動態';
+	@override String get sourceMode => '來源模式';
+	@override String get syncSources => '同步同來源';
+	@override String get extensionsRuntime => '擴充功能同執行環境';
+	@override String get integrationsAlerts => '整合同通知';
+	@override String get connectedForGatewaySync => '已連接閘道同步';
+	@override String get autoDetectsRunningDiscordApp => '自動偵測運行中嘅 Discord';
+	@override String get tokenSignInIsOptionalOnDesktop => '桌面版可以選擇唔用權杖登入。';
+	@override String get tokenSignIn => '權杖登入';
+	@override String get signInWithDiscordToken => '用 Discord 權杖登入';
+	@override String get presencePrivacy => '在線狀態私隱';
+	@override String get releaseDownloadAlerts => '上架同下載通知';
+	@override String get allowNotifications => '允許通知';
+	@override String get exactAlarms => '精確鬧鐘';
+	@override String get youReAllSet => '搞掂晒';
+	@override String get themeMode => '主題色彩';
+	@override String get presets => '預設';
+	@override String get trackers => '追蹤器';
+	@override String get discordRichPresence => 'DISCORD RICH PRESENCE';
+	@override String get discoverStreamReadTrackAnime => '探索、收睇、閱讀同追蹤動畫、漫畫、小說、電影同電視劇。';
+	@override String get fineTuneThemeModeAccent => '按你喜好微調主題模式、強調色同精選預設。';
+	@override String get deepPitchBlackBackgroundsOled => 'OLED 螢幕專用純黑背景';
+	@override String get pickPresetCustomizeHowNavigation => '選擇預設，或者自訂應用程式導覽列同側邊導覽列嘅外觀。';
+	@override String get discoveryRowsLoadDynamicallyActive => '探索列會由已啟用嘅擴充功能動態載入。';
+	@override String get chooseMetadataEngineToggleWhich => '選擇中繼資料引擎同首頁要顯示嘅部分。';
+	@override String get connectTrackingAccountsSetUp => '連接追蹤帳戶，同埋設定串流同閱讀用嘅擴充功能執行環境。';
+	@override String get getNotifiedExactMinuteNew => '新一集播出時即刻收到通知，仲可以追蹤背景下載。';
+	@override String get shonenxNeedsNotificationAccessKeep => 'ShonenX 需要通知權限先可以畀你收到最新消息。';
+	@override String get allowShonenxSchedulePreciseNotifications => '允許 ShonenX 排程準時嘅上架提醒通知。';
+	@override String get everythingConfiguredAlwaysFineTune => '全部設定完成。之後可以隨時喺設定入面微調。';
+}
+
+// Path: calendar
+class _Translations$calendar$yue extends Translations$calendar$en {
+	_Translations$calendar$yue._(TranslationsYue root) : this._root = root, super.internal(root);
+
+	final TranslationsYue _root; // ignore: unused_field
+
+	// Translations
+	@override String get filters => '篩選';
+	@override String get next => '下一步';
+}
+
+// Path: comments
+class _Translations$comments$yue extends Translations$comments$en {
+	_Translations$comments$yue._(TranslationsYue root) : this._root = root, super.internal(root);
+
+	final TranslationsYue _root; // ignore: unused_field
+
+	// Translations
+	@override String get loadMore => '載入更多';
+	@override String get signIn => '登入';
 }

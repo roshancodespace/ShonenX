@@ -255,11 +255,11 @@ class DownloadSettingsScreen extends ConsumerWidget {
               ],
             ),
             SettingsSection(
-              title: 'Manga Downloads',
+              title: context.t.settings.mangaDownloads,
               children: [
                 SettingsDropdownTile<MangaDownloadFormat>(
                   icon: Icons.menu_book_outlined,
-                  title: 'Manga Storage Format',
+                  title: context.t.settings.mangaStorageFormat,
                   subtitle: prefs.mangaFormat == MangaDownloadFormat.cbz
                       ? 'Single compressed .cbz archive per chapter'
                       : 'Folder of page images per chapter',
@@ -280,8 +280,11 @@ class DownloadSettingsScreen extends ConsumerWidget {
                 ),
                 SettingsSliderTile(
                   icon: Icons.burst_mode_outlined,
-                  title: 'Concurrent Page Downloads',
-                  subtitle: 'Pages downloaded simultaneously per chapter',
+                  title: context.t.settings.concurrentPageDownloads,
+                  subtitle: context
+                      .t
+                      .settings
+                      .pagesDownloadedSimultaneouslyPerChapter,
                   value: prefs.concurrentMangaPages.toDouble(),
                   min: 1,
                   max: 8,
@@ -326,7 +329,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, controller.text),
-                child: const Text('Save'),
+                child: Text(context.t.common.save),
               ),
             ],
             child: Column(
@@ -355,8 +358,8 @@ class DownloadSettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AppTextField(
                   controller: controller,
-                  decoration: const InputDecoration(
-                    labelText: 'Template',
+                  decoration: InputDecoration(
+                    labelText: context.t.settings.template,
                     hintText: '{title} - {number}',
                     helperText: 'Placeholders: {title}, {number}',
                   ),

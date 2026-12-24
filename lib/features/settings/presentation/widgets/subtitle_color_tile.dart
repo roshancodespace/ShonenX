@@ -112,7 +112,7 @@ class _SubtitleColorTileState extends State<SubtitleColorTile> {
                 items: [
                   AppActionItem(
                     icon: Icons.colorize_rounded,
-                    tooltip: 'Custom color',
+                    tooltip: context.t.settings.customColor,
                     isSelected: _expanded,
                     onTap: () => setState(() => _expanded = !_expanded),
                   ),

@@ -759,7 +759,7 @@ class _TrackingSettingsScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'This product uses the Trakt API but is not endorsed or certified by Trakt.',
+                  context.t.settings.thisProductUsesTheTraktApiButIsNot,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -776,7 +776,7 @@ class _TrackingSettingsScreenState
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
-                      'Privacy Policy',
+                      context.t.common.privacyPolicy,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w700,

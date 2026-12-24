@@ -1,8 +1,11 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
+    show TorrentStats;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_stream_selector.dart';
@@ -25,7 +28,8 @@ class PlaybackPreparationPanel extends StatefulWidget {
   final VoidCallback? onEpisodes;
 
   @override
-  State<PlaybackPreparationPanel> createState() => _PlaybackPreparationPanelState();
+  State<PlaybackPreparationPanel> createState() =>
+      _PlaybackPreparationPanelState();
 }
 
 class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
@@ -41,7 +45,8 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
   @override
   void didUpdateWidget(covariant PlaybackPreparationPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.isLoading != widget.state.isLoading) _updateVisibility();
+    if (oldWidget.state.isLoading != widget.state.isLoading)
+      _updateVisibility();
   }
 
   void _updateVisibility() {
@@ -79,35 +84,72 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final controller = widget.controller;
-    final failure = state.failure ??
-        (state.error == null ? null : const PlaybackFailure(PlaybackFailureKind.unknown));
+    final failure =
+        state.failure ??
+        (state.error == null
+            ? null
+            : const PlaybackFailure(PlaybackFailureKind.unknown));
 
     if (failure == null && (!_visible || !state.isLoading)) {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
-    final hasAlternatives = state.servers.any((s) => s != state.activeServer) ||
+    final hasAlternatives =
+        state.servers.any((s) => s != state.activeServer) ||
         state.streams.any((s) => s != state.activeStream);
     final (title, message) = switch (failure?.kind) {
-      PlaybackFailureKind.missingAddon => ('TorrServer required', 'Install the addon to play this torrent.'),
-      PlaybackFailureKind.unsupportedAddon => ('Torrent playback unavailable', 'This device does not support TorrServer.'),
-      PlaybackFailureKind.noServers => ('No servers available', 'The source returned no servers for this episode.'),
-      PlaybackFailureKind.noStreams => ('No streams available', 'This server returned no playable streams.'),
-      PlaybackFailureKind.timeout => ('Connection timed out', 'Try again or choose another stream.'),
-      PlaybackFailureKind.torrentUnavailable => ('Torrent unavailable', 'The server could not prepare this torrent. It may have too few peers.'),
-      PlaybackFailureKind.torrentFiles => ('No matching video', 'A playable episode could not be selected from this torrent.'),
-      PlaybackFailureKind.cancelled => ('Playback cancelled', 'You can try again.'),
-      PlaybackFailureKind.offlineFile => ('File unavailable', 'The downloaded file could not be found.'),
-      PlaybackFailureKind.unknown => ('Unable to play', 'Try again or choose another stream.'),
-      null => (switch (state.phase) {
-        PlaybackPhase.findingServers => 'Finding servers',
-        PlaybackPhase.findingStreams => 'Fetching streams',
-        PlaybackPhase.extractingQualities => 'Checking qualities',
-        PlaybackPhase.startingTorrent => 'Starting TorrServer',
-        PlaybackPhase.addingTorrent => 'Connecting to torrent',
-        PlaybackPhase.findingTorrentFiles => 'Finding torrent files',
-        PlaybackPhase.openingPlayer => 'Opening player',
-      }, null),
+      PlaybackFailureKind.missingAddon => (
+        'TorrServer required',
+        'Install the addon to play this torrent.',
+      ),
+      PlaybackFailureKind.unsupportedAddon => (
+        'Torrent playback unavailable',
+        'This device does not support TorrServer.',
+      ),
+      PlaybackFailureKind.noServers => (
+        'No servers available',
+        'The source returned no servers for this episode.',
+      ),
+      PlaybackFailureKind.noStreams => (
+        'No streams available',
+        'This server returned no playable streams.',
+      ),
+      PlaybackFailureKind.timeout => (
+        'Connection timed out',
+        'Try again or choose another stream.',
+      ),
+      PlaybackFailureKind.torrentUnavailable => (
+        'Torrent unavailable',
+        'The server could not prepare this torrent. It may have too few peers.',
+      ),
+      PlaybackFailureKind.torrentFiles => (
+        'No matching video',
+        'A playable episode could not be selected from this torrent.',
+      ),
+      PlaybackFailureKind.cancelled => (
+        'Playback cancelled',
+        'You can try again.',
+      ),
+      PlaybackFailureKind.offlineFile => (
+        'File unavailable',
+        'The downloaded file could not be found.',
+      ),
+      PlaybackFailureKind.unknown => (
+        'Unable to play',
+        'Try again or choose another stream.',
+      ),
+      null => (
+        switch (state.phase) {
+          PlaybackPhase.findingServers => 'Finding servers',
+          PlaybackPhase.findingStreams => 'Fetching streams',
+          PlaybackPhase.extractingQualities => 'Checking qualities',
+          PlaybackPhase.startingTorrent => 'Starting TorrServer',
+          PlaybackPhase.addingTorrent => 'Connecting to torrent',
+          PlaybackPhase.findingTorrentFiles => 'Finding torrent files',
+          PlaybackPhase.openingPlayer => 'Opening player',
+        },
+        null,
+      ),
     };
 
     return Center(
@@ -126,16 +168,30 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
                   Row(
                     children: [
                       if (failure == null)
-                        const AppProgressIndicator(type: AppProgressType.circular, size: 22, strokeWidth: 2)
+                        const AppProgressIndicator(
+                          type: AppProgressType.circular,
+                          size: 22,
+                          strokeWidth: 2,
+                        )
                       else
-                        Icon(Icons.info_outline_rounded, color: theme.colorScheme.primary),
+                        Icon(
+                          Icons.info_outline_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+                      Expanded(
+                        child: Text(title, style: theme.textTheme.titleMedium),
+                      ),
                     ],
                   ),
                   if (message != null) ...[
                     const SizedBox(height: 8),
-                    Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    Text(
+                      message,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                   ValueListenableBuilder<TorrentStats?>(
                     valueListenable: controller.torrentStats,
@@ -152,23 +208,44 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
                     runSpacing: 8,
                     children: [
                       if (failure == null)
-                        AppButton(label: 'Cancel', variant: AppButtonVariant.text, onPressed: controller.cancelPreparation)
+                        AppButton(
+                          label: context.t.common.cancel,
+                          variant: AppButtonVariant.text,
+                          onPressed: controller.cancelPreparation,
+                        )
                       else ...[
                         if (failure.kind == PlaybackFailureKind.missingAddon)
-                          AppButton(label: 'Set up TorrServer', icon: Icons.extension_outlined, onPressed: _setupAddon)
-                        else if (failure.kind != PlaybackFailureKind.unsupportedAddon)
-                          AppButton(label: 'Retry', icon: Icons.refresh_rounded, onPressed: controller.retryPlayback),
+                          AppButton(
+                            label: context.t.player.setUpTorrServer,
+                            icon: Icons.extension_outlined,
+                            onPressed: _setupAddon,
+                          )
+                        else if (failure.kind !=
+                            PlaybackFailureKind.unsupportedAddon)
+                          AppButton(
+                            label: context.t.common.retry,
+                            icon: Icons.refresh_rounded,
+                            onPressed: controller.retryPlayback,
+                          ),
                         if (hasAlternatives)
-                          AppButton(label: 'Other streams', variant: AppButtonVariant.tonal, onPressed: _chooseStream),
+                          AppButton(
+                            label: context.t.player.otherStreams,
+                            variant: AppButtonVariant.tonal,
+                            onPressed: _chooseStream,
+                          ),
                         if (widget.onEpisodes != null)
-                          AppButton(label: 'Episodes', variant: AppButtonVariant.text, onPressed: widget.onEpisodes),
+                          AppButton(
+                            label: context.t.details.episodes,
+                            variant: AppButtonVariant.text,
+                            onPressed: widget.onEpisodes,
+                          ),
                         if (failure.detail != null)
                           AppButton(
-                            label: 'Details',
+                            label: context.t.common.details,
                             variant: AppButtonVariant.text,
                             onPressed: () => AppSheet.show(
                               context: context,
-                              title: 'Playback details',
+                              title: context.t.player.playbackDetails,
                               child: SelectableText(failure.detail!),
                             ),
                           ),

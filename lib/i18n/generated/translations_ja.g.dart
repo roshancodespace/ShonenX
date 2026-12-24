@@ -74,6 +74,9 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$presets$ja presets = _Translations$presets$ja._(_root);
 	@override late final _Translations$subtitle$ja subtitle = _Translations$subtitle$ja._(_root);
 	@override late final _Translations$theme$ja theme = _Translations$theme$ja._(_root);
+	@override late final _Translations$onboarding$ja onboarding = _Translations$onboarding$ja._(_root);
+	@override late final _Translations$calendar$ja calendar = _Translations$calendar$ja._(_root);
+	@override late final _Translations$comments$ja comments = _Translations$comments$ja._(_root);
 }
 
 // Path: nav
@@ -130,6 +133,53 @@ class _Translations$common$ja extends Translations$common$en {
 	@override String get warning => '警告';
 	@override String get failed => '失敗';
 	@override String get remove => '削除';
+	@override String get all => 'すべて';
+	@override String get install => 'インストール';
+	@override String get uninstall => 'アンインストール';
+	@override String get update => '更新';
+	@override String get installed => 'インストール済み';
+	@override String get enabled => '有効';
+	@override String get disabled => '無効';
+	@override String get defaultValue => 'デフォルト';
+	@override String get selectAll => 'すべて選択';
+	@override String get clearAll => 'すべてクリア';
+	@override String get resetFilters => 'フィルターをリセット';
+	@override String get viewAll => 'すべて表示';
+	@override String get moreActions => 'その他の操作';
+	@override String get reload => '再読み込み';
+	@override String get openInBrowser => 'ブラウザで開く';
+	@override String get forward => '進む';
+	@override String get importFile => 'ファイルをインポート';
+	@override String get importAction => 'インポート';
+	@override String get exportAction => 'エクスポート';
+	@override String get dismiss => '閉じる';
+	@override String get signIn => 'ログイン';
+	@override String get next => '次へ';
+	@override String get previous => '前へ';
+	@override String get continueAction => '続行';
+	@override String get skip => 'スキップ';
+	@override String get noResults => '結果が見つかりません';
+	@override String get add => '追加';
+	@override String get more => 'その他';
+	@override String get options => 'オプション';
+	@override String get moreOptions => 'その他のオプション';
+	@override String get manage => '管理';
+	@override String get switchAction => '切り替え';
+	@override String get loadMore => 'さらに読み込む';
+	@override String get resume => '再開';
+	@override String get setup => '設定';
+	@override String get deleteAll => 'すべて削除';
+	@override String get copyUrl => 'URL をコピー';
+	@override String get recheck => '再確認';
+	@override String get clearAllLower => 'すべてクリア';
+	@override String get resetAll => 'すべてリセット';
+	@override String get download => 'ダウンロード';
+	@override String get audio => '音声';
+	@override String get details => '詳細';
+	@override String get comments => 'コメント';
+	@override String get screenshot => 'スクリーンショット';
+	@override String get logOut => 'ログアウト';
+	@override String get privacyPolicy => 'プライバシーポリシー';
 }
 
 // Path: home
@@ -194,6 +244,16 @@ class _Translations$discovery$ja extends Translations$discovery$en {
 	@override String get year => '年';
 	@override String get format => 'フォーマット';
 	@override String get status => '状態';
+	@override String get noSupportedMediaTypes => '対応するメディアタイプがありません';
+	@override String get enableCompatibleMedia => '対応するメディアタイプを有効にするか、検索プロバイダーを変更してください。';
+	@override String get failedLoadSearch => '検索結果を読み込めませんでした';
+	@override String get changeMediaType => 'メディアタイプを変更';
+	@override String get chooseMediaType => 'メディアタイプを選択';
+	@override String get failedLoadResults => '結果を読み込めませんでした';
+	@override String get tryDifferentSearch => '別の検索語を試すか、有効なフィルターを解除してください。';
+	@override String get applyFilters => 'フィルターを適用';
+	@override String get switchSource => 'ソースを切り替え';
+	@override String get categories => 'カテゴリ';
 }
 
 // Path: details
@@ -246,6 +306,7 @@ class _Translations$details$ja extends Translations$details$en {
 	@override String get romaji => 'ローマ字';
 	@override String get native => '原語';
 	@override String get synonyms => '別名・同義語';
+	@override String get notReleased => '未公開';
 }
 
 // Path: player
@@ -310,6 +371,17 @@ class _Translations$player$ja extends Translations$player$en {
 	@override String get enableGesturesSubtitle => 'スワイプでシーク、音量、明るさを調整できるようにします';
 	@override String get swapVolumeBrightness => '音量と明るさを入れ替える';
 	@override String get swapVolumeBrightnessSubtitle => '音量を左側、明るさを右側に配置します';
+	@override String get pipTitle => 'ピクチャーインピクチャー';
+	@override String get pipBehavior => 'PiP の動作';
+	@override String get pauseOnInactive => '通知・コントロールパネル表示時に一時停止';
+	@override String get pauseOnInactiveSubtitle => '通知パネルまたはコントロールパネルを開くと自動で再生を一時停止';
+	@override String get playback => '再生';
+	@override String get selectQuality => '画質を選択';
+	@override String get playbackSpeed => '再生速度';
+	@override String get videoQuality => '動画の画質';
+	@override String get playerSettings => 'プレーヤー設定';
+	@override String get keyboardShortcuts => 'キーボードショートカット';
+	@override String get noServers => '利用可能なサーバーがありません';
 }
 
 // Path: reader
@@ -349,6 +421,12 @@ class _Translations$reader$ja extends Translations$reader$en {
 	@override String get tapToTurnPagesSubtitle => '画面端のタップでページめくり、中央でコントロール表示';
 	@override String get keepScreenAwake => '画面を常時点灯';
 	@override String get keepScreenAwakeSubtitle => '読書中に画面がスリープしないようにします';
+	@override String get failedLoadChapters => 'チャプターを読み込めませんでした';
+	@override String get failedLoadPages => 'ページを読み込めませんでした';
+	@override String get emptyChapter => '空のチャプター';
+	@override String get noReadableText => '読み取り可能なテキストが見つかりません。';
+	@override String get autoScroll => '自動スクロール';
+	@override String get stopAutoScroll => '自動スクロールを停止';
 }
 
 // Path: library
@@ -366,6 +444,7 @@ class _Translations$library$ja extends Translations$library$en {
 	@override String get cloud => 'クラウドライブラリ';
 	@override String get local => 'ローカルライブラリ';
 	@override String get emptyList => 'リストは空です';
+	@override String get failedLoad => 'ライブラリを読み込めませんでした';
 }
 
 // Path: tracking
@@ -422,6 +501,10 @@ class _Translations$tracking$ja extends Translations$tracking$en {
 	@override String get customApiCredsTooltip => 'カスタム API 認証情報';
 	@override String get addCredentials => '認証情報を追加';
 	@override String get login => 'ログイン';
+	@override String get manageTrackers => 'トラッカーを管理';
+	@override String get refreshProfile => 'プロフィールを更新';
+	@override String get saveChanges => '変更を保存';
+	@override String get about => 'SHONENX について';
 }
 
 // Path: downloads
@@ -447,6 +530,18 @@ class _Translations$downloads$ja extends Translations$downloads$en {
 	@override String get offlineFiles => 'オフラインファイル';
 	@override String get queueEmpty => 'キューは空です';
 	@override String get queueEmptySubtitle => '進行中のダウンロードがここに表示されます';
+	@override String get clearCompleted => '完了済みを消去';
+	@override String get failedLoadQueue => 'ダウンロードキューを読み込めませんでした';
+	@override String get noFiles => 'ダウンロード済みファイルはありません';
+	@override String get noMatchingFiles => '一致するダウンロードがありません';
+	@override String get deleteFolder => 'フォルダーを削除';
+	@override String get emptyFolder => 'フォルダーは空です';
+	@override String get batchDownload => '一括ダウンロード';
+	@override String get downloadChapter => 'チャプターをダウンロード';
+	@override String get downloadStarted => 'ダウンロードを開始しました';
+	@override String get deleteDownload => 'ダウンロードを削除';
+	@override String get downloadedFilesSubtitle => 'ダウンロードしたエピソードやチャプターはここに表示されます。';
+	@override String get couldNotLoadFiles => 'ダウンロード済みファイルを読み込めませんでした';
 }
 
 // Path: settings
@@ -565,6 +660,14 @@ class _Translations$settings$ja extends Translations$settings$en {
 	@override String get standardSchemes => '標準カラースキーム';
 	@override String get exclusiveSchemes => '限定カラースキーム';
 	@override String get topGeneratedSchemes => 'トップ生成スキーム';
+	@override String get followSystemLanguage => '端末のシステム言語に従う';
+	@override String translationCoverage({required Object percent, required Object translated, required Object total}) => '${percent}% 翻訳済み · ${translated}/${total}';
+	@override String get translationCoverageNote => '登録済みのUI文言の翻訳率です。未翻訳の項目は英語で表示されます。一部の画面には未翻訳の文言が残っている場合があります。';
+	@override String get immersiveMode => '没入モード';
+	@override String get shellCustomizer => 'シェルのカスタマイズ';
+	@override String get style => 'スタイル';
+	@override String get layout => 'レイアウト';
+	@override String get lineHeight => '行間';
 }
 
 // Path: tv
@@ -674,6 +777,8 @@ class _Translations$history$ja extends Translations$history$en {
 	);
 	@override String get removed => '履歴から削除しました';
 	@override String get openDetails => '詳細を開く（再生しない）';
+	@override String get failedLoad => '履歴を読み込めませんでした';
+	@override String get noMatchingItems => '一致する履歴がありません';
 }
 
 // Path: ui
@@ -830,6 +935,19 @@ class _Translations$source$ja extends Translations$source$en {
 	@override String get settingsDefault => 'デフォルト';
 	@override String get settingsCfDisableHint => 'カスタムプロキシを使うには「アプリ内 Cloudflare バイパス」を無効にしてください。';
 	@override String get settingsMinOneOption => '少なくとも1つのオプションを選択する必要があります。';
+	@override String get noSources => '利用可能なソースがありません';
+	@override String get switchSource => 'ソースを切り替え';
+	@override String get changeSource => 'ソースを変更';
+	@override String get fixMatch => '一致を修正';
+	@override String get noMatches => '一致する項目がありません。';
+	@override String get unableOpenWebsite => 'ウェブサイトを開けません';
+	@override String get retrySource => 'ソースを再試行';
+	@override String get searchSource => 'ソース内を検索';
+	@override String get failedLoadSources => 'ソースを読み込めませんでした';
+	@override String get selectSource => 'ソースを選択';
+	@override String get selectSources => 'ソースを選択';
+	@override String get loadingSources => 'ソースを読み込み中…';
+	@override String get searchSources => 'ソースを検索…';
 }
 
 // Path: updates
@@ -1055,6 +1173,21 @@ class _Translations$extensions$ja extends Translations$extensions$en {
 	@override String get engineCloudStreamDesc => '動画ストリーミング拡張機能用の外部ランタイムエンジン';
 	@override String get engineKotatsuDesc => 'マンガ閲覧拡張機能用の外部ランタイムエンジン';
 	@override String get engineSoraDesc => '小説・アニメ拡張機能用の外部ランタイムエンジン';
+	@override String get setupRuntime => 'ランタイムの設定';
+	@override String get filterExtensions => '拡張機能を絞り込む';
+	@override String get allRepositories => 'すべてのリポジトリ';
+	@override String get addRepository => 'リポジトリを追加';
+	@override String get removeRepository => 'リポジトリを削除';
+	@override String get refreshRepository => 'リポジトリを更新';
+	@override String get failedLoad => '拡張機能を読み込めませんでした';
+	@override String get sourceSettings => 'ソース設定';
+	@override String get updateAll => 'すべて更新';
+	@override String get installAll => 'すべてインストール';
+	@override String get manageExtensions => '拡張機能を管理';
+	@override String get noInstalled => '拡張機能がインストールされていません';
+	@override String get extensionRuntime => '拡張機能ランタイム';
+	@override String get language => '言語';
+	@override String get checkForUpdates => 'アップデートを確認';
 }
 
 // Path: troubleshoot
@@ -1360,4 +1493,84 @@ class _Translations$theme$ja extends Translations$theme$en {
 	@override String get wallpaperApplyBtn => '壁紙を適用';
 	@override String countThemes({required String count}) => '${count} テーマ';
 	@override String countPalettes({required String count}) => '${count} パレット';
+}
+
+// Path: onboarding
+class _Translations$onboarding$ja extends Translations$onboarding$en {
+	_Translations$onboarding$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+	final TranslationsJa _root; // ignore: unused_field
+
+	// Translations
+	@override String get skipSetup => '設定をスキップ';
+	@override String get welcomeToShonenX => 'ShonenX へようこそ';
+	@override String get whatAreYouExploring => '何を探しますか？';
+	@override String get community => 'コミュニティ';
+	@override String get accentPalette => 'アクセントカラーパレット';
+	@override String get pureBlackAmoled => 'ピュアブラック（AMOLED）';
+	@override String get browseThemePresets => 'テーマプリセットを閲覧';
+	@override String get navigationShell => 'ナビゲーションとシェル';
+	@override String get layout => 'レイアウト';
+	@override String get style => 'スタイル';
+	@override String get largeScreenTv => '大画面とテレビ';
+	@override String get experimentalTvUi => '試験的なテレビ UI';
+	@override String get optimizedForTvDesktopLargeDisplays => 'テレビ、デスクトップ、大画面向けに最適化';
+	@override String get cardPresentationStyle => 'カードの表示スタイル';
+	@override String get browse => '閲覧';
+	@override String get homeFeed => 'ホームフィード';
+	@override String get libraryRows => 'ライブラリの行';
+	@override String get homeDiscovery => 'ホームと探索';
+	@override String get discoveryEngine => '探索エンジン';
+	@override String get trackerFeeds => 'トラッカーフィード';
+	@override String get sourceMode => 'ソースモード';
+	@override String get syncSources => '同期とソース';
+	@override String get extensionsRuntime => '拡張機能とランタイム';
+	@override String get integrationsAlerts => '連携と通知';
+	@override String get connectedForGatewaySync => 'ゲートウェイ同期に接続済み';
+	@override String get autoDetectsRunningDiscordApp => '実行中の Discord アプリを自動検出';
+	@override String get tokenSignInIsOptionalOnDesktop => 'デスクトップではトークンによるログインは任意です。';
+	@override String get tokenSignIn => 'トークンでログイン';
+	@override String get signInWithDiscordToken => 'Discord トークンでログイン';
+	@override String get presencePrivacy => 'プレゼンスのプライバシー';
+	@override String get releaseDownloadAlerts => '配信・ダウンロード通知';
+	@override String get allowNotifications => '通知を許可';
+	@override String get exactAlarms => '正確なアラーム';
+	@override String get youReAllSet => '準備完了';
+	@override String get themeMode => 'テーマモード';
+	@override String get presets => 'プリセット';
+	@override String get trackers => 'トラッカー';
+	@override String get discordRichPresence => 'DISCORD RICH PRESENCE';
+	@override String get discoverStreamReadTrackAnime => 'アニメ、漫画、小説、映画、テレビ番組を見つけ、視聴・読書・記録しましょう。';
+	@override String get fineTuneThemeModeAccent => 'テーマモード、アクセントカラー、プリセットを好みに合わせて調整できます。';
+	@override String get deepPitchBlackBackgroundsOled => 'OLED ディスプレイ向けの真っ黒な背景';
+	@override String get pickPresetCustomizeHowNavigation => 'プリセットを選ぶか、アプリのナビゲーションバーとレールをカスタマイズしてください。';
+	@override String get discoveryRowsLoadDynamicallyActive => '探索の行は有効な拡張機能から動的に読み込まれます。';
+	@override String get chooseMetadataEngineToggleWhich => 'メタデータエンジンとホームフィードに表示するセクションを選択してください。';
+	@override String get connectTrackingAccountsSetUp => 'トラッカーアカウントを接続し、視聴・読書用の拡張機能ランタイムを設定してください。';
+	@override String get getNotifiedExactMinuteNew => '新しいエピソードの配信開始時に通知を受け取り、バックグラウンドのダウンロードを追跡できます。';
+	@override String get shonenxNeedsNotificationAccessKeep => '最新情報をお知らせするには ShonenX に通知の許可が必要です。';
+	@override String get allowShonenxSchedulePreciseNotifications => 'ShonenX に配信リマインダーの正確な通知を予定することを許可してください。';
+	@override String get everythingConfiguredAlwaysFineTune => '設定が完了しました。これらの設定は後から設定画面でいつでも変更できます。';
+}
+
+// Path: calendar
+class _Translations$calendar$ja extends Translations$calendar$en {
+	_Translations$calendar$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+	final TranslationsJa _root; // ignore: unused_field
+
+	// Translations
+	@override String get filters => 'フィルター';
+	@override String get next => '次へ';
+}
+
+// Path: comments
+class _Translations$comments$ja extends Translations$comments$en {
+	_Translations$comments$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+	final TranslationsJa _root; // ignore: unused_field
+
+	// Translations
+	@override String get loadMore => 'さらに読み込む';
+	@override String get signIn => 'ログイン';
 }

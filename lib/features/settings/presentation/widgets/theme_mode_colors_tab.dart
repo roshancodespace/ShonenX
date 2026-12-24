@@ -109,7 +109,7 @@ class ThemeModeColorsTab extends ConsumerWidget {
             ),
             SettingsActionTile(
               icon: Icons.colorize_rounded,
-              title: 'Custom Scheme Creator',
+              title: context.t.settings.customSchemeCreator,
               subtitle:
                   (themePrefs.colorSeed != null ||
                       themePrefs.primaryColor != null)

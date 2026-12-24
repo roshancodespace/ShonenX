@@ -55,7 +55,7 @@ class _NotificationsSettingsScreenState
       actions: [
         if (_tab == 0 && unreadCount > 0) ...[
           AppButton(
-            label: 'Read all',
+            label: context.t.notifications.readAll,
             icon: Icons.done_all_rounded,
             variant: AppButtonVariant.tonal,
             size: AppButtonSize.small,
@@ -70,7 +70,7 @@ class _NotificationsSettingsScreenState
               Icons.delete_sweep_rounded,
               color: Theme.of(context).colorScheme.error,
             ),
-            tooltip: 'Clear history',
+            tooltip: context.t.notifications.clearHistory,
             onPressed: () =>
                 ref.read(notificationCenterProvider.notifier).clearHistory(),
           ),
@@ -98,7 +98,10 @@ class _NotificationsSettingsScreenState
                         : 'Upcoming',
                   ),
                 ),
-                const ButtonSegment(value: 2, label: Text('Subscriptions')),
+                ButtonSegment(
+                  value: 2,
+                  label: Text(context.t.notifications.subscriptions),
+                ),
               ],
               onSelectionChanged: (sel) {
                 if (sel.isNotEmpty) setState(() => _tab = sel.first);
@@ -126,11 +129,11 @@ class _InboxTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (items.isEmpty) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.notifications_none_rounded,
-        title: 'All caught up',
+        title: context.t.notifications.allCaughtUp,
         subtitle:
-            'Missed, delivered, and skipped notifications will show up here.',
+            context.t.notifications.missedDeliveredSkippedNotificationsShow,
       );
     }
 
@@ -168,10 +171,10 @@ class _UpcomingTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (items.isEmpty) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.schedule_rounded,
-        title: 'No upcoming notifications',
-        subtitle: 'Scheduled airing reminders and timers will appear here.',
+        title: context.t.notifications.noUpcomingNotifications,
+        subtitle: context.t.notifications.scheduledAiringRemindersTimersAppear,
       );
     }
 
@@ -277,9 +280,12 @@ class _SubscriptionsTab extends ConsumerWidget {
                         final saved = await provider.setEnabled(sub, enabled);
                         if (!saved && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
-                                'No upcoming release is available for this reminder.',
+                                context
+                                    .t
+                                    .notifications
+                                    .noUpcomingReleaseAvailableReminder,
                               ),
                             ),
                           );
@@ -292,7 +298,7 @@ class _SubscriptionsTab extends ConsumerWidget {
                         color: cs.error,
                         size: 20,
                       ),
-                      tooltip: 'Unsubscribe',
+                      tooltip: context.t.notifications.unsubscribe,
                       onPressed: () => provider.deleteSubscription(sub.id),
                     ),
                   ],
@@ -393,7 +399,7 @@ class _NotificationTile extends StatelessWidget {
                   size: 18,
                   color: cs.onSurfaceVariant,
                 ),
-                tooltip: 'Remove',
+                tooltip: context.t.common.remove,
                 onPressed: onDismiss,
               ),
             ],
@@ -405,7 +411,7 @@ class _NotificationTile extends StatelessWidget {
               children: [
                 if (onSkip != null)
                   AppButton(
-                    label: 'Skip',
+                    label: context.t.common.skip,
                     variant: AppButtonVariant.text,
                     size: AppButtonSize.small,
                     onPressed: onSkip,
@@ -413,7 +419,7 @@ class _NotificationTile extends StatelessWidget {
                 if (onMarkRead != null) ...[
                   const SizedBox(width: 8),
                   AppButton(
-                    label: 'Mark Read',
+                    label: context.t.notifications.markRead,
                     variant: AppButtonVariant.tonal,
                     size: AppButtonSize.small,
                     onPressed: onMarkRead,

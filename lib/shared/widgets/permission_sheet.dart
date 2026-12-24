@@ -1,4 +1,7 @@
+
 import 'dart:io';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -109,7 +112,9 @@ class _PermissionSheetState extends State<PermissionSheet>
     if (_status == null) {
       return const SizedBox(
         height: 250,
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       );
     }
 
@@ -167,7 +172,7 @@ class _PermissionSheetState extends State<PermissionSheet>
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Why we need this',
+                      context.t.common.whyWeNeedThis,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -208,7 +213,7 @@ class _PermissionSheetState extends State<PermissionSheet>
               shape: const StadiumBorder(),
             ),
             child: Text(
-              'Not now',
+              context.t.common.notNow,
               style: TextStyle(
                 color: cs.onSurfaceVariant,
                 fontWeight: FontWeight.w600,

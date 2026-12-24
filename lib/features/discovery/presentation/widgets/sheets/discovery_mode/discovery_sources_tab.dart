@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
@@ -41,7 +42,7 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
         AppSearchBar(
           controller: _searchController,
           autofocus: false,
-          hintText: 'Search sources...',
+          hintText: context.t.source.searchSources,
           leading: const Icon(Icons.search_rounded),
           onBackPressed: () => Navigator.of(context).pop(),
           onClearPressed: _searchController.clear,
@@ -51,11 +52,11 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
         sources.when(
           data: (sources) {
             if (sources.isEmpty) {
-              return const AppEmptyState(
+              return AppEmptyState(
                 icon: Icons.extension_off_rounded,
-                title: 'No sources available',
+                title: context.t.source.noSources,
                 subtitle:
-                    'Install extensions to discover content from sources.',
+                    context.t.discovery.installExtensionsDiscoverContentSources,
               );
             }
 
@@ -79,7 +80,7 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
           ),
           error: (error, _) => AppEmptyState(
             icon: Icons.error_outline_rounded,
-            title: 'Failed to load sources',
+            title: context.t.source.failedLoadSources,
             subtitle: error.toString(),
           ),
         ),
@@ -116,7 +117,9 @@ class _SourceGroups extends StatelessWidget {
   static (String, IconData) _categoryMeta(MediaType type) => switch (type) {
     MediaType.MANGA => ('Manga sources', Icons.menu_book_outlined),
     MediaType.NOVEL => ('Novel sources', Icons.auto_stories_outlined),
-    MediaType.ANIME || MediaType.TV || MediaType.MOVIE => ('Video sources', Icons.live_tv_outlined),
+    MediaType.ANIME ||
+    MediaType.TV ||
+    MediaType.MOVIE => ('Video sources', Icons.live_tv_outlined),
   };
 
   @override
@@ -146,7 +149,7 @@ class _SourceGroups extends StatelessWidget {
         child: AppEmptyState(
           icon: Icons.search_off_rounded,
           title: 'No sources matching "$query"',
-          subtitle: 'Try searching by source name, language, or engine.',
+          subtitle: context.t.discovery.trySearchingSourceNameLanguage,
         ),
       );
     }
@@ -229,4 +232,3 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
     );
   }
 }
-

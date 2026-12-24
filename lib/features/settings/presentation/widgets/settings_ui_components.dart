@@ -1151,6 +1151,7 @@ class SettingsSelectionTile extends StatelessWidget {
   final Widget? leading;
   final String title;
   final String subtitle;
+  final Widget? footer;
   final bool isSelected;
   final VoidCallback? onSelect;
   final VoidCallback? onCustomize;
@@ -1162,6 +1163,7 @@ class SettingsSelectionTile extends StatelessWidget {
     this.leading,
     required this.title,
     required this.subtitle,
+    this.footer,
     required this.isSelected,
     this.onSelect,
     this.onCustomize,
@@ -1197,6 +1199,7 @@ class SettingsSelectionTile extends StatelessWidget {
         color: isSelected ? colors.onPrimaryContainer : null,
         weight: isSelected ? FontWeight.w700 : FontWeight.normal,
       ),
+      footer: footer,
       control: onCustomize == null
           ? null
           : FilledButton.tonalIcon(

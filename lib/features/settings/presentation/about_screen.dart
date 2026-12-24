@@ -154,8 +154,8 @@ class AboutScreen extends ConsumerWidget {
               ),
               SettingsActionTile(
                 icon: Icons.privacy_tip_outlined,
-                title: 'Privacy Policy',
-                subtitle: 'How ShonenX handles your data & tracker tokens',
+                title: context.t.common.privacyPolicy,
+                subtitle: context.t.settings.howShonenxHandlesDataTracker,
                 onTap: () => launchUrl(
                   Uri.parse(
                     'https://github.com/roshancodespace/ShonenX/blob/main/docs/privacy-policy.md',
@@ -167,11 +167,11 @@ class AboutScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: 'Legal & Attributions',
+            title: context.t.settings.legalAttributions,
             child: SettingsActionTile(
               icon: Icons.movie_filter_outlined,
               title: 'Trakt API',
-              subtitle: 'This product uses the Trakt API but is not endorsed or certified by Trakt.',
+              subtitle: context.t.settings.thisProductUsesTheTraktApiButIsNot,
               onTap: () => launchUrl(
                 Uri.parse('https://trakt.tv'),
                 mode: LaunchMode.externalApplication,
@@ -282,7 +282,10 @@ class AboutScreen extends ConsumerWidget {
                       ),
                     ),
                     title: 'roshancodespace ⟷ Darkx-Dev',
-                    subtitle: 'One developer pretending to be two contributors',
+                    subtitle: context
+                        .t
+                        .settings
+                        .oneDeveloperPretendingTwoContributors,
                     onTap: () {},
                   ),
                   ...sorted.take(10).map((contributor) {

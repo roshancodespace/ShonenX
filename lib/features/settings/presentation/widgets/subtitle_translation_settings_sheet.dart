@@ -467,7 +467,7 @@ class _SubtitleTranslationSettingsSheetState
             obscureText: true,
             decoration: InputDecoration(
               labelText: t.subtitle.transApiKeyLabel,
-              hintText: 'sk-...',
+              hintText: context.t.settings.sk,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -478,7 +478,7 @@ class _SubtitleTranslationSettingsSheetState
             controller: modelController,
             decoration: InputDecoration(
               labelText: t.subtitle.transModelLabel,
-              hintText: 'gpt-4o-mini',
+              hintText: context.t.settings.gpt4oMini,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

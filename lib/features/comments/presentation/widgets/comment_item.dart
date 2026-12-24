@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -191,7 +192,7 @@ class CommentItem extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     AppButton(
-                      label: 'Reply',
+                      label: context.t.comments.reply,
                       variant: AppButtonVariant.text,
                       size: AppButtonSize.small,
                       onPressed: () => onReply(comment),
@@ -214,14 +215,14 @@ class CommentItem extends StatelessWidget {
                           if (val == 'delete') onDelete(comment);
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'report',
-                            child: Text('Report'),
+                            child: Text(context.t.comments.report),
                           ),
                           if (canDelete)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete'),
+                              child: Text(context.t.common.delete),
                             ),
                         ],
                       ),

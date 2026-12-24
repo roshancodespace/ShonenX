@@ -344,7 +344,7 @@ class _ExtensionsSettingsScreenState
               const SizedBox(width: 6),
               AppChip(
                 icon: Icons.memory_rounded,
-                label: 'Setup Runtime',
+                label: context.t.extensions.setupRuntime,
                 showBorder: false,
                 onTap: () => showRuntimeSetupSheet(context, ref),
               ),
@@ -379,7 +379,7 @@ class _ExtensionsSettingsScreenState
                 }
 
                 return AppSheet(
-                  title: 'Filter Extensions',
+                  title: context.t.extensions.filterExtensions,
                   titleIcon: Icons.tune_rounded,
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -388,7 +388,7 @@ class _ExtensionsSettingsScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AppChipGroup(
-                          title: 'ENGINE',
+                          title: context.t.extensions.engine,
                           children: [
                             AppChip(
                               label: context.t.extensions.allEngines,
@@ -431,10 +431,10 @@ class _ExtensionsSettingsScreenState
                         if (repos.isNotEmpty) ...[
                           const SizedBox(height: 18),
                           AppChipGroup(
-                            title: 'REPOSITORY',
+                            title: context.t.extensions.repository,
                             children: [
                               AppChip(
-                                label: 'All Repositories',
+                                label: context.t.extensions.allRepositories,
                                 icon: Icons.folder_copy_outlined,
                                 selected: _selectedRepoFilter == 'All',
                                 showCheckmark: false,
@@ -465,7 +465,7 @@ class _ExtensionsSettingsScreenState
                         ],
                         const SizedBox(height: 18),
                         AppChipGroup(
-                          title: 'LANGUAGE',
+                          title: context.t.extensions.language,
                           children: langs.map((lang) {
                             return AppChip(
                               label: lang == 'All'
@@ -501,7 +501,7 @@ class _ExtensionsSettingsScreenState
                             const SizedBox(width: 8),
                             Expanded(
                               child: AppButton(
-                                label: 'Done',
+                                label: context.t.common.done,
                                 icon: Icons.check_rounded,
                                 variant: AppButtonVariant.primary,
                                 isExpanded: true,
@@ -615,7 +615,7 @@ class _ExtensionsSettingsScreenState
                 ),
               )
             : const Icon(Icons.refresh_rounded),
-        tooltip: 'Check for updates',
+        tooltip: context.t.extensions.checkForUpdates,
         size: 44,
         onPressed: processing.isEmpty
             ? () => controller.refreshAll(context)
@@ -625,8 +625,8 @@ class _ExtensionsSettingsScreenState
         padding: const EdgeInsetsDirectional.only(end: 8),
         child: AppDropdown<VoidCallback>(
           value: null,
-          customTrigger: const Tooltip(
-            message: 'More actions',
+          customTrigger: Tooltip(
+            message: context.t.common.moreActions,
             child: SizedBox.square(
               dimension: 44,
               child: Icon(Icons.more_vert_rounded),
@@ -741,7 +741,10 @@ class _ExtensionsSettingsScreenState
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'JVM runtime is not set up. Only Sora works until configured.',
+                                    context
+                                        .t
+                                        .extensions
+                                        .jvmRuntimeIsNotSetUpOnlySoraWorks,
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: cs.onErrorContainer,
@@ -751,7 +754,7 @@ class _ExtensionsSettingsScreenState
                                 ),
                                 const SizedBox(width: 8),
                                 AppButton(
-                                  label: 'Setup',
+                                  label: context.t.common.setup,
                                   size: AppButtonSize.small,
                                   variant: AppButtonVariant.primary,
                                   onPressed: () {

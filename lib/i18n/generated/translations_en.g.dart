@@ -76,6 +76,10 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$presets$en presets = Translations$presets$en.internal(_root);
 	late final Translations$subtitle$en subtitle = Translations$subtitle$en.internal(_root);
 	late final Translations$theme$en theme = Translations$theme$en.internal(_root);
+	late final Translations$calendar$en calendar = Translations$calendar$en.internal(_root);
+	late final Translations$onboarding$en onboarding = Translations$onboarding$en.internal(_root);
+	late final Translations$comments$en comments = Translations$comments$en.internal(_root);
+	late final Translations$shell$en shell = Translations$shell$en.internal(_root);
 }
 
 // Path: nav
@@ -284,6 +288,156 @@ class Translations$common$en {
 	///
 	/// en: 'Remove'
 	String get remove => 'Remove';
+
+	/// en: 'All'
+	String get all => 'All';
+
+	/// en: 'Install'
+	String get install => 'Install';
+
+	/// en: 'Uninstall'
+	String get uninstall => 'Uninstall';
+
+	/// en: 'Update'
+	String get update => 'Update';
+
+	/// en: 'Installed'
+	String get installed => 'Installed';
+
+	/// en: 'Enabled'
+	String get enabled => 'Enabled';
+
+	/// en: 'Disabled'
+	String get disabled => 'Disabled';
+
+	/// en: 'Default'
+	String get defaultValue => 'Default';
+
+	/// en: 'Select All'
+	String get selectAll => 'Select All';
+
+	/// en: 'Clear All'
+	String get clearAll => 'Clear All';
+
+	/// en: 'Reset Filters'
+	String get resetFilters => 'Reset Filters';
+
+	/// en: 'View All'
+	String get viewAll => 'View All';
+
+	/// en: 'More actions'
+	String get moreActions => 'More actions';
+
+	/// en: 'Reload'
+	String get reload => 'Reload';
+
+	/// en: 'Open in browser'
+	String get openInBrowser => 'Open in browser';
+
+	/// en: 'Forward'
+	String get forward => 'Forward';
+
+	/// en: 'Import file'
+	String get importFile => 'Import file';
+
+	/// en: 'Import'
+	String get importAction => 'Import';
+
+	/// en: 'Export'
+	String get exportAction => 'Export';
+
+	/// en: 'Dismiss'
+	String get dismiss => 'Dismiss';
+
+	/// en: 'Sign in'
+	String get signIn => 'Sign in';
+
+	/// en: 'Next'
+	String get next => 'Next';
+
+	/// en: 'Previous'
+	String get previous => 'Previous';
+
+	/// en: 'Continue'
+	String get continueAction => 'Continue';
+
+	/// en: 'Skip'
+	String get skip => 'Skip';
+
+	/// en: 'No results found'
+	String get noResults => 'No results found';
+
+	/// en: 'Add'
+	String get add => 'Add';
+
+	/// en: 'More'
+	String get more => 'More';
+
+	/// en: 'Options'
+	String get options => 'Options';
+
+	/// en: 'More options'
+	String get moreOptions => 'More options';
+
+	/// en: 'Manage'
+	String get manage => 'Manage';
+
+	/// en: 'Switch'
+	String get switchAction => 'Switch';
+
+	/// en: 'Load more'
+	String get loadMore => 'Load more';
+
+	/// en: 'Resume'
+	String get resume => 'Resume';
+
+	/// en: 'Setup'
+	String get setup => 'Setup';
+
+	/// en: 'Delete All'
+	String get deleteAll => 'Delete All';
+
+	/// en: 'Copy URL'
+	String get copyUrl => 'Copy URL';
+
+	/// en: 'Recheck'
+	String get recheck => 'Recheck';
+
+	/// en: 'Clear all'
+	String get clearAllLower => 'Clear all';
+
+	/// en: 'Reset All'
+	String get resetAll => 'Reset All';
+
+	/// en: 'Download'
+	String get download => 'Download';
+
+	/// en: 'Audio'
+	String get audio => 'Audio';
+
+	/// en: 'Details'
+	String get details => 'Details';
+
+	/// en: 'Comments'
+	String get comments => 'Comments';
+
+	/// en: 'Screenshot'
+	String get screenshot => 'Screenshot';
+
+	/// en: 'Log Out'
+	String get logOut => 'Log Out';
+
+	/// en: 'Privacy Policy'
+	String get privacyPolicy => 'Privacy Policy';
+
+	/// en: 'Accept & Continue'
+	String get acceptContinue => 'Accept & Continue';
+
+	/// en: 'Why we need this'
+	String get whyWeNeedThis => 'Why we need this';
+
+	/// en: 'Not now'
+	String get notNow => 'Not now';
 }
 
 // Path: home
@@ -532,6 +686,264 @@ class Translations$discovery$en {
 	///
 	/// en: 'Status'
 	String get status => 'Status';
+
+	/// en: 'No supported media types'
+	String get noSupportedMediaTypes => 'No supported media types';
+
+	/// en: 'Enable a compatible media type or change your discovery provider.'
+	String get enableCompatibleMedia => 'Enable a compatible media type or change your discovery provider.';
+
+	/// en: 'Failed to load search results'
+	String get failedLoadSearch => 'Failed to load search results';
+
+	/// en: 'Change media type'
+	String get changeMediaType => 'Change media type';
+
+	/// en: 'Choose media type'
+	String get chooseMediaType => 'Choose media type';
+
+	/// en: 'Failed to load results'
+	String get failedLoadResults => 'Failed to load results';
+
+	/// en: 'Try a different search term or clear active filters.'
+	String get tryDifferentSearch => 'Try a different search term or clear active filters.';
+
+	/// en: 'Apply Filters'
+	String get applyFilters => 'Apply Filters';
+
+	/// en: 'Filters & Search'
+	String get filtersSearch => 'Filters & Search';
+
+	/// en: 'Discovery'
+	String get discovery => 'Discovery';
+
+	/// en: 'No Discovery Sources Selected'
+	String get noDiscoverySourcesSelected => 'No Discovery Sources Selected';
+
+	/// en: 'Match Failed'
+	String get matchFailed => 'Match Failed';
+
+	/// en: 'Refresh Episodes'
+	String get refreshEpisodes => 'Refresh Episodes';
+
+	/// en: 'Try another source or refresh.'
+	String get tryAnotherSourceOrRefresh => 'Try another source or refresh.';
+
+	/// en: 'No streams found for this server.'
+	String get noStreamsFoundForThisServer => 'No streams found for this server.';
+
+	/// en: 'Select Subtitles'
+	String get selectSubtitles => 'Select Subtitles';
+
+	/// en: 'Storage Permission'
+	String get storagePermission => 'Storage Permission';
+
+	/// en: 'Background Download Permission'
+	String get backgroundDownloadPermission => 'Background Download Permission';
+
+	/// en: 'Sent stream to 1DM'
+	String get sentStreamTo1dm => 'Sent stream to 1DM';
+
+	/// en: 'Failed to launch 1DM'
+	String get failedToLaunch1dm => 'Failed to launch 1DM';
+
+	/// en: 'Stream URL copied to clipboard!'
+	String get streamUrlCopiedToClipboard => 'Stream URL copied to clipboard!';
+
+	/// en: 'Opening stream in external player...'
+	String get openingStreamInExternalPlayer => 'Opening stream in external player...';
+
+	/// en: 'Copy Stream Link'
+	String get copyStreamLink => 'Copy Stream Link';
+
+	/// en: 'Play in External Player'
+	String get playInExternalPlayer => 'Play in External Player';
+
+	/// en: 'Download via 1DM'
+	String get downloadVia1dm => 'Download via 1DM';
+
+	/// en: 'No streams found.'
+	String get noStreamsFound => 'No streams found.';
+
+	/// en: 'Halted'
+	String get halted => 'Halted';
+
+	/// en: 'Feeds Paused'
+	String get feedsPaused => 'Feeds Paused';
+
+	/// en: 'Library Sync'
+	String get librarySync => 'Library Sync';
+
+	/// en: 'SWITCH SOURCE'
+	String get switchSource => 'SWITCH SOURCE';
+
+	/// en: 'All Options'
+	String get allOptions => 'All Options';
+
+	/// en: 'Accounts'
+	String get accounts => 'Accounts';
+
+	/// en: 'Retry Connection'
+	String get retryConnection => 'Retry Connection';
+
+	/// en: 'Resolving links and queuing tasks...'
+	String get resolvingLinksAndQueuingTasks => 'Resolving links and queuing tasks...';
+
+	/// en: 'Cancel Queueing'
+	String get cancelQueueing => 'Cancel Queueing';
+
+	/// en: 'Selected Episodes'
+	String get selectedEpisodes => 'Selected Episodes';
+
+	/// en: 'Watched'
+	String get watched => 'Watched';
+
+	/// en: 'Select Episode Range'
+	String get selectEpisodeRange => 'Select Episode Range';
+
+	/// en: 'From Episode'
+	String get fromEpisode => 'From Episode';
+
+	/// en: 'To Episode'
+	String get toEpisode => 'To Episode';
+
+	/// en: 'Apply Range'
+	String get applyRange => 'Apply Range';
+
+	/// en: 'No servers available.'
+	String get noServersAvailable => 'No servers available.';
+
+	/// en: 'No stream links found for this server.'
+	String get noStreamLinksFoundForThisServer => 'No stream links found for this server.';
+
+	/// en: 'No subtitles available for this episode.'
+	String get noSubtitlesAvailableForThisEpisode => 'No subtitles available for this episode.';
+
+	/// en: 'SUBTITLE MATCHING TEMPLATE'
+	String get subtitleMatchingTemplate => 'SUBTITLE MATCHING TEMPLATE';
+
+	/// en: 'Some episodes failed to queue'
+	String get someEpisodesFailedToQueue => 'Some episodes failed to queue';
+
+	/// en: 'Retry Failed'
+	String get retryFailed => 'Retry Failed';
+
+	/// en: 'Cancel Batch Download?'
+	String get cancelBatchDownload => 'Cancel Batch Download?';
+
+	/// en: 'Stop Only'
+	String get stopOnly => 'Stop Only';
+
+	/// en: 'Stop & Cancel Downloads'
+	String get stopCancelDownloads => 'Stop & Cancel Downloads';
+
+	/// en: 'Failed to load filters'
+	String get failedToLoadFilters => 'Failed to load filters';
+
+	/// en: 'Try reopening the filter sheet.'
+	String get tryReopeningTheFilterSheet => 'Try reopening the filter sheet.';
+
+	/// en: 'No filters available'
+	String get noFiltersAvailable => 'No filters available';
+
+	/// en: 'Discovery Mode'
+	String get discoveryMode => 'Discovery Mode';
+
+	/// en: 'Tracker'
+	String get tracker => 'Tracker';
+
+	/// en: 'Character'
+	String get character => 'Character';
+
+	/// en: 'Search character or voice actor...'
+	String get searchCharacterOrVoiceActor => 'Search character or voice actor...';
+
+	/// en: 'No matching characters'
+	String get noMatchingCharacters => 'No matching characters';
+
+	/// en: 'VOICED BY'
+	String get voicedBy => 'VOICED BY';
+
+	/// en: 'BIOGRAPHY'
+	String get biography => 'BIOGRAPHY';
+
+	/// en: 'No bio available for this character.'
+	String get noBioAvailableForThisCharacter => 'No bio available for this character.';
+
+	/// en: 'Play Downloaded'
+	String get playDownloaded => 'Play Downloaded';
+
+	/// en: 'Stream Online'
+	String get streamOnline => 'Stream Online';
+
+	/// en: 'Stream / Download'
+	String get streamDownload => 'Stream / Download';
+
+	/// en: 'Get extensions'
+	String get getExtensions => 'Get extensions';
+
+	/// en: 'Check your connection or try again.'
+	String get checkYourConnectionOrTryAgain => 'Check your connection or try again.';
+
+	/// en: 'CATEGORIES'
+	String get categories => 'CATEGORIES';
+
+	/// en: 'Install or enable sources to search.'
+	String get installOrEnableSourcesToSearch => 'Install or enable sources to search.';
+
+	/// en: 'Search more results'
+	String get searchMoreResults => 'Search more results';
+
+	/// en: 'Back to top'
+	String get backToTop => 'Back to top';
+
+	/// en: 'Pick one or more installed sources to browse videos, manga and novels on your home feed.'
+	String get pickOneMoreInstalledSources => 'Pick one or more installed sources to browse videos, manga and novels on your home feed.';
+
+	/// en: 'The provider may still be indexing, or the match might need to be retried.'
+	String get providerMayStillIndexingMatch => 'The provider may still be indexing, or the match might need to be retried.';
+
+	/// en: 'Install extensions to discover content from sources.'
+	String get installExtensionsDiscoverContentSources => 'Install extensions to discover content from sources.';
+
+	/// en: 'Try searching by source name, language, or engine.'
+	String get trySearchingSourceNameLanguage => 'Try searching by source name, language, or engine.';
+
+	/// en: 'Torrents are not supported by the internal downloader. Please use 1DM.'
+	String get torrentsNotSupportedInternalDownloader => 'Torrents are not supported by the internal downloader. Please use 1DM.';
+
+	/// en: 'To download episodes, ShonenX needs access to your device storage.'
+	String get downloadEpisodesShonenxNeedsAccess => 'To download episodes, ShonenX needs access to your device storage.';
+
+	/// en: 'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.'
+	String get keepDownloadsRunningShonenxBackground => 'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.';
+
+	/// en: 'Could not launch external player. Make sure MPV, VLC, or a video player is installed.'
+	String get couldNotLaunchExternalPlayer => 'Could not launch external player. Make sure MPV, VLC, or a video player is installed.';
+
+	/// en: 'Trending and seasonal catalogs cannot load.'
+	String get trendingSeasonalCatalogsCannotLoad => 'Trending and seasonal catalogs cannot load.';
+
+	/// en: 'In Auto mode, changing your primary account automatically switches discovery.'
+	String get autoModeChangingPrimaryAccount => 'In Auto mode, changing your primary account automatically switches discovery.';
+
+	/// en: 'Do you want to stop queueing the remaining episodes? You can also optionally cancel the downloads that have already been started in this batch.'
+	String get doWantStopQueueingRemaining => 'Do you want to stop queueing the remaining episodes? You can also optionally cancel the downloads that have already been started in this batch.';
+
+	/// en: 'This source does not expose additional search filters.'
+	String get sourceDoesNotExposeAdditional => 'This source does not expose additional search filters.';
+
+	/// en: 'Save bandwidth — you can switch to stream anytime in player'
+	String get saveBandwidthSwitchStreamAnytime => 'Save bandwidth — you can switch to stream anytime in player';
+
+	/// en: 'This will remove the downloaded file from your device.'
+	String get removeDownloadedFileDevice => 'This will remove the downloaded file from your device.';
+
+	/// en: 'Use the search bar above to find media directly.'
+	String get useSearchBarAboveFind => 'Use the search bar above to find media directly.';
+
+	/// en: 'Install extensions to discover content directly from sources.'
+	String get installExtensionsDiscoverContentDirectly => 'Install extensions to discover content directly from sources.';
 }
 
 // Path: details
@@ -756,6 +1168,9 @@ class Translations$details$en {
 	///
 	/// en: 'Synonyms'
 	String get synonyms => 'Synonyms';
+
+	/// en: 'Not released yet'
+	String get notReleased => 'Not released yet';
 }
 
 // Path: player
@@ -1050,6 +1465,228 @@ class Translations$player$en {
 	///
 	/// en: 'Automatically pause playback when pulling down the notification shade or control panel'
 	String get pauseOnInactiveSubtitle => 'Automatically pause playback when pulling down the notification shade or control panel';
+
+	/// en: 'Picture-in-Picture'
+	String get pipTitle => 'Picture-in-Picture';
+
+	/// en: 'PiP Behavior'
+	String get pipBehavior => 'PiP Behavior';
+
+	/// en: 'Playback'
+	String get playback => 'Playback';
+
+	/// en: 'Select Quality'
+	String get selectQuality => 'Select Quality';
+
+	/// en: 'Playback Speed'
+	String get playbackSpeed => 'Playback Speed';
+
+	/// en: 'Video Quality'
+	String get videoQuality => 'Video Quality';
+
+	/// en: 'Player Settings'
+	String get playerSettings => 'Player Settings';
+
+	/// en: 'Keyboard Shortcuts'
+	String get keyboardShortcuts => 'Keyboard Shortcuts';
+
+	/// en: 'No servers available'
+	String get noServers => 'No servers available';
+
+	/// en: 'Stream Tracks'
+	String get streamTracks => 'Stream Tracks';
+
+	/// en: 'Use ASMS Subtitles'
+	String get useAsmsSubtitles => 'Use ASMS Subtitles';
+
+	/// en: 'Automatically parse HLS/DASH subtitles'
+	String get automaticallyParseHlsDashSubtitles => 'Automatically parse HLS/DASH subtitles';
+
+	/// en: 'Use ASMS Audio Tracks'
+	String get useAsmsAudioTracks => 'Use ASMS Audio Tracks';
+
+	/// en: 'Automatically parse HLS/DASH audio tracks'
+	String get automaticallyParseHlsDashAudioTracks => 'Automatically parse HLS/DASH audio tracks';
+
+	/// en: 'Video Cache'
+	String get videoCache => 'Video Cache';
+
+	/// en: 'Enable Video Cache'
+	String get enableVideoCache => 'Enable Video Cache';
+
+	/// en: 'Max Cache Size'
+	String get maxCacheSize => 'Max Cache Size';
+
+	/// en: 'Waiting for live torrent statistics…'
+	String get waitingForLiveTorrentStatistics => 'Waiting for live torrent statistics…';
+
+	/// en: 'Last known statistics'
+	String get lastKnownStatistics => 'Last known statistics';
+
+	/// en: 'Preload'
+	String get preload => 'Preload';
+
+	/// en: 'Buffering'
+	String get buffering2 => 'Buffering';
+
+	/// en: 'Video Aspect Ratio'
+	String get videoAspectRatio => 'Video Aspect Ratio';
+
+	/// en: 'Customization'
+	String get customization => 'Customization';
+
+	/// en: 'Color Adjustments'
+	String get colorAdjustments => 'Color Adjustments';
+
+	/// en: 'Brightness, contrast, saturation, hue'
+	String get brightnessContrastSaturationHue => 'Brightness, contrast, saturation, hue';
+
+	/// en: 'Subtitle Customization'
+	String get subtitleCustomization => 'Subtitle Customization';
+
+	/// en: 'Font, colors, size, and background'
+	String get fontColorsSizeAndBackground => 'Font, colors, size, and background';
+
+	/// en: 'View shortcuts and hotkey bindings'
+	String get viewShortcutsAndHotkeyBindings => 'View shortcuts and hotkey bindings';
+
+	/// en: 'ADVANCED ENGINE'
+	String get advancedEngine => 'ADVANCED ENGINE';
+
+	/// en: 'Quick Actions'
+	String get quickActions => 'Quick Actions';
+
+	/// en: 'Discussion & Comments'
+	String get discussionComments => 'Discussion & Comments';
+
+	/// en: 'Open episode discussion panel'
+	String get openEpisodeDiscussionPanel => 'Open episode discussion panel';
+
+	/// en: 'Take Screenshot'
+	String get takeScreenshot => 'Take Screenshot';
+
+	/// en: 'Capture and share current frame'
+	String get captureAndShareCurrentFrame => 'Capture and share current frame';
+
+	/// en: 'Decoder'
+	String get decoder => 'Decoder';
+
+	/// en: 'Hardware acceleration'
+	String get hardwareAcceleration => 'Hardware acceleration';
+
+	/// en: 'Decoder Mode'
+	String get decoderMode => 'Decoder Mode';
+
+	/// en: 'HW+ Decoder (Performance)'
+	String get hwDecoderPerformance => 'HW+ Decoder (Performance)';
+
+	/// en: 'HW Decoder (Standard)'
+	String get hwDecoderStandard => 'HW Decoder (Standard)';
+
+	/// en: 'HW Decoder (Safe Mode)'
+	String get hwDecoderSafeMode => 'HW Decoder (Safe Mode)';
+
+	/// en: 'SW Decoder (Software)'
+	String get swDecoderSoftware => 'SW Decoder (Software)';
+
+	/// en: 'Video output'
+	String get videoOutput => 'Video output';
+
+	/// en: 'Auto (Platform default)'
+	String get autoPlatformDefault => 'Auto (Platform default)';
+
+	/// en: 'libmpv (Desktop)'
+	String get libmpvDesktop => 'libmpv (Desktop)';
+
+	/// en: 'GPU (Android)'
+	String get gpuAndroid => 'GPU (Android)';
+
+	/// en: 'Min pre-buffer'
+	String get minPreBuffer => 'Min pre-buffer';
+
+	/// en: 'Max buffer'
+	String get maxBuffer => 'Max buffer';
+
+	/// en: 'Low latency mode'
+	String get lowLatencyMode => 'Low latency mode';
+
+	/// en: 'Audio channel'
+	String get audioChannel => 'Audio channel';
+
+	/// en: 'Boost volume'
+	String get boostVolume => 'Boost volume';
+
+	/// en: 'Volume Stabilization'
+	String get volumeStabilization => 'Volume Stabilization';
+
+	/// en: 'Subtitle Engine'
+	String get subtitleEngine => 'Subtitle Engine';
+
+	/// en: 'Native libass rendering'
+	String get nativeLibassRendering => 'Native libass rendering';
+
+	/// en: 'MPV Configuration Overrides'
+	String get mpvConfigurationOverrides => 'MPV Configuration Overrides';
+
+	/// en: 'MPV Raw Configuration'
+	String get mpvRawConfiguration => 'MPV Raw Configuration';
+
+	/// en: 'Tap to reset'
+	String get tapToReset => 'Tap to reset';
+
+	/// en: 'Set up TorrServer'
+	String get setUpTorrServer => 'Set up TorrServer';
+
+	/// en: 'Other streams'
+	String get otherStreams => 'Other streams';
+
+	/// en: 'Playback details'
+	String get playbackDetails => 'Playback details';
+
+	/// en: 'Video Engine Required'
+	String get videoEngineRequired => 'Video Engine Required';
+
+	/// en: 'Use BetterPlayer Instead'
+	String get useBetterPlayerInstead => 'Use BetterPlayer Instead';
+
+	/// en: 'Keyboard Shortcuts & Controls'
+	String get keyboardShortcutsControls => 'Keyboard Shortcuts & Controls';
+
+	/// en: 'Torrent status'
+	String get torrentStatus => 'Torrent status';
+
+	/// en: 'Stream Quality'
+	String get streamQuality => 'Stream Quality';
+
+	/// en: 'Toggle Orientation'
+	String get toggleOrientation => 'Toggle Orientation';
+
+	/// en: 'Load Local Subtitle'
+	String get loadLocalSubtitle => 'Load Local Subtitle';
+
+	/// en: 'Customize Subtitles'
+	String get customizeSubtitles => 'Customize Subtitles';
+
+	/// en: 'Playback Source & Servers'
+	String get playbackSourceServers => 'Playback Source & Servers';
+
+	/// en: 'Revert to original'
+	String get revertToOriginal => 'Revert to original';
+
+	/// en: 'Search languages...'
+	String get searchLanguages => 'Search languages...';
+
+	/// en: 'Cache video chunks to storage to save bandwidth'
+	String get cacheVideoChunksStorageSave => 'Cache video chunks to storage to save bandwidth';
+
+	/// en: 'Configure translation providers and API keys'
+	String get configureTranslationProvidersApiKeys => 'Configure translation providers and API keys';
+
+	/// en: 'Always show this shortcuts guide on player startup'
+	String get alwaysShowShortcutsGuidePlayer => 'Always show this shortcuts guide on player startup';
+
+	/// en: 'Uncheck once you are familiar with the desktop controls'
+	String get uncheckOnceFamiliarDesktopControls => 'Uncheck once you are familiar with the desktop controls';
 }
 
 // Path: reader
@@ -1209,6 +1846,39 @@ class Translations$reader$en {
 	///
 	/// en: 'Prevent display from sleeping while reading'
 	String get keepScreenAwakeSubtitle => 'Prevent display from sleeping while reading';
+
+	/// en: 'Failed to load chapters'
+	String get failedLoadChapters => 'Failed to load chapters';
+
+	/// en: 'Failed to load pages'
+	String get failedLoadPages => 'Failed to load pages';
+
+	/// en: 'Empty chapter'
+	String get emptyChapter => 'Empty chapter';
+
+	/// en: 'No readable text found.'
+	String get noReadableText => 'No readable text found.';
+
+	/// en: 'Auto Scroll'
+	String get autoScroll => 'Auto Scroll';
+
+	/// en: 'Stop Auto Scroll'
+	String get stopAutoScroll => 'Stop Auto Scroll';
+
+	/// en: 'CURRENT'
+	String get current => 'CURRENT';
+
+	/// en: 'Slower'
+	String get slower => 'Slower';
+
+	/// en: 'Faster'
+	String get faster => 'Faster';
+
+	/// en: 'Reading settings'
+	String get readingSettings => 'Reading settings';
+
+	/// en: 'Unable to load chapter'
+	String get unableToLoadChapter => 'Unable to load chapter';
 }
 
 // Path: library
@@ -1258,6 +1928,12 @@ class Translations$library$en {
 	///
 	/// en: 'Empty list'
 	String get emptyList => 'Empty list';
+
+	/// en: 'Failed to load library'
+	String get failedLoad => 'Failed to load library';
+
+	/// en: 'Filter library...'
+	String get filterLibrary => 'Filter library...';
 }
 
 // Path: tracking
@@ -1502,6 +2178,108 @@ class Translations$tracking$en {
 	///
 	/// en: 'Login'
 	String get login => 'Login';
+
+	/// en: 'Manage trackers'
+	String get manageTrackers => 'Manage trackers';
+
+	/// en: 'Profile unavailable'
+	String get profileUnavailable => 'Profile unavailable';
+
+	/// en: 'Load your profile'
+	String get loadYourProfile => 'Load your profile';
+
+	/// en: 'Refresh profile'
+	String get refreshProfile => 'Refresh profile';
+
+	/// en: 'Set primary'
+	String get setPrimary => 'Set primary';
+
+	/// en: 'Couldn’t load profile'
+	String get couldnTLoadProfile => 'Couldn’t load profile';
+
+	/// en: 'Copy link'
+	String get copyLink => 'Copy link';
+
+	/// en: 'Retry profile actions'
+	String get retryProfileActions => 'Retry profile actions';
+
+	/// en: 'Couldn’t load this section'
+	String get couldnTLoadThisSection => 'Couldn’t load this section';
+
+	/// en: 'LOCAL ACTIVITY'
+	String get localActivity => 'LOCAL ACTIVITY';
+
+	/// en: 'PROFILE DETAILS'
+	String get profileDetails => 'PROFILE DETAILS';
+
+	/// en: 'Save changes'
+	String get saveChanges => 'Save changes';
+
+	/// en: 'Pick Image File'
+	String get pickImageFile => 'Pick Image File';
+
+	/// en: 'Paste Image URL'
+	String get pasteImageUrl => 'Paste Image URL';
+
+	/// en: 'Remove Image'
+	String get removeImage => 'Remove Image';
+
+	/// en: 'ABOUT'
+	String get about => 'ABOUT';
+
+	/// en: 'Login required'
+	String get loginRequired => 'Login required';
+
+	/// en: 'Remove Connection'
+	String get removeConnection => 'Remove Connection';
+
+	/// en: 'Also remove remote entry'
+	String get alsoRemoveRemoteEntry => 'Also remove remote entry';
+
+	/// en: 'Failed to load'
+	String get failedToLoad => 'Failed to load';
+
+	/// en: 'Not in list'
+	String get notInList => 'Not in list';
+
+	/// en: 'Relink'
+	String get relink => 'Relink';
+
+	/// en: 'Unlink'
+	String get unlink => 'Unlink';
+
+	/// en: 'Edit Tracking'
+	String get editTracking => 'Edit Tracking';
+
+	/// en: 'Progress'
+	String get progress => 'Progress';
+
+	/// en: 'Edit Progress'
+	String get editProgress => 'Edit Progress';
+
+	/// en: 'Link'
+	String get link => 'Link';
+
+	/// en: 'Email or Username'
+	String get emailOrUsername => 'Email or Username';
+
+	/// en: 'Password'
+	String get password => 'Password';
+
+	/// en: 'Enable and connect this tracker in Tracking settings.'
+	String get enableConnectTrackerTrackingSettings => 'Enable and connect this tracker in Tracking settings.';
+
+	/// en: 'This tracker does not expose other users’ profiles.'
+	String get trackerDoesNotExposeOther => 'This tracker does not expose other users’ profiles.';
+
+	/// en: 'Deletes tracked progress from remote service.'
+	String get deletesTrackedProgressRemoteService => 'Deletes tracked progress from remote service.';
+
+	/// en: 'Try a different title or alternative spelling.'
+	String get tryDifferentTitleAlternativeSpelling => 'Try a different title or alternative spelling.';
+
+	/// en: 'Enter your Kitsu email (or username) and password to sync your library.'
+	String get enterKitsuEmailUsernamePassword => 'Enter your Kitsu email (or username) and password to sync your library.';
 }
 
 // Path: downloads
@@ -1580,6 +2358,75 @@ class Translations$downloads$en {
 	///
 	/// en: 'Active downloads will appear here'
 	String get queueEmptySubtitle => 'Active downloads will appear here';
+
+	/// en: 'Clear Completed'
+	String get clearCompleted => 'Clear Completed';
+
+	/// en: 'Could not load download queue'
+	String get failedLoadQueue => 'Could not load download queue';
+
+	/// en: 'No downloaded files'
+	String get noFiles => 'No downloaded files';
+
+	/// en: 'No matching downloads'
+	String get noMatchingFiles => 'No matching downloads';
+
+	/// en: 'Delete Folder'
+	String get deleteFolder => 'Delete Folder';
+
+	/// en: 'Folder is empty'
+	String get emptyFolder => 'Folder is empty';
+
+	/// en: 'Batch Download'
+	String get batchDownload => 'Batch Download';
+
+	/// en: 'Download Chapter'
+	String get downloadChapter => 'Download Chapter';
+
+	/// en: 'Download started'
+	String get downloadStarted => 'Download started';
+
+	/// en: 'Delete Download'
+	String get deleteDownload => 'Delete Download';
+
+	/// en: 'Downloaded episodes and chapters will appear here.'
+	String get downloadedFilesSubtitle => 'Downloaded episodes and chapters will appear here.';
+
+	/// en: 'Could not load downloaded files'
+	String get couldNotLoadFiles => 'Could not load downloaded files';
+
+	/// en: 'Clear unfinished downloads'
+	String get clearUnfinishedDownloads => 'Clear unfinished downloads';
+
+	/// en: 'Clear unfinished downloads?'
+	String get clearUnfinishedDownloads2 => 'Clear unfinished downloads?';
+
+	/// en: 'Clear completed tasks?'
+	String get clearCompletedTasks => 'Clear completed tasks?';
+
+	/// en: 'Download Interrupted'
+	String get downloadInterrupted => 'Download Interrupted';
+
+	/// en: 'Organize Existing Downloads'
+	String get organizeExistingDownloads => 'Organize Existing Downloads';
+
+	/// en: 'Open Externally'
+	String get openExternally => 'Open Externally';
+
+	/// en: 'No downloaded files remain in this folder.'
+	String get noDownloadedFilesRemainInThisFolder => 'No downloaded files remain in this folder.';
+
+	/// en: 'This will cancel and remove all active, queued, paused, and failed tasks from the queue.'
+	String get cancelRemoveAllActiveQueued => 'This will cancel and remove all active, queued, paused, and failed tasks from the queue.';
+
+	/// en: 'This removes completed entries from the queue list. Your downloaded files stay safe.'
+	String get removesCompletedEntriesQueueList => 'This removes completed entries from the queue list. Your downloaded files stay safe.';
+
+	/// en: 'Move existing downloads into the Anime and Manga folders?'
+	String get moveExistingDownloadsIntoAnime => 'Move existing downloads into the Anime and Manga folders?';
+
+	/// en: 'Choose a different media filter to see other downloads.'
+	String get chooseDifferentMediaFilterSee => 'Choose a different media filter to see other downloads.';
 }
 
 // Path: settings
@@ -2134,6 +2981,387 @@ class Translations$settings$en {
 	///
 	/// en: 'Top Generated Schemes'
 	String get topGeneratedSchemes => 'Top Generated Schemes';
+
+	/// en: 'Follow device system language'
+	String get followSystemLanguage => 'Follow device system language';
+
+	/// en: '{percent: String}% translated · {translated: int}/{total: int}'
+	String translationCoverage({required String percent, required int translated, required int total}) => '${percent}% translated · ${translated}/${total}';
+
+	/// en: 'Coverage of registered interface strings. Missing translations use English. Some screens may still contain untranslated text.'
+	String get translationCoverageNote => 'Coverage of registered interface strings. Missing translations use English. Some screens may still contain untranslated text.';
+
+	/// en: 'Immersive Mode'
+	String get immersiveMode => 'Immersive Mode';
+
+	/// en: 'Shell Customizer'
+	String get shellCustomizer => 'Shell Customizer';
+
+	/// en: 'In-App on Exit + System on Leave'
+	String get inAppOnExitSystemOnLeave => 'In-App on Exit + System on Leave';
+
+	/// en: 'In-App Mini Player on Exit'
+	String get inAppMiniPlayerOnExit => 'In-App Mini Player on Exit';
+
+	/// en: 'System PiP on Leave (Android)'
+	String get systemPiPOnLeaveAndroid => 'System PiP on Leave (Android)';
+
+	/// en: 'PiP Subtitle Scale'
+	String get pipSubtitleScale => 'PiP Subtitle Scale';
+
+	/// en: 'MPV Native Engine'
+	String get mpvNativeEngine => 'MPV Native Engine';
+
+	/// en: 'Tracker Bio Debug'
+	String get trackerBioDebug => 'Tracker Bio Debug';
+
+	/// en: 'Enter Markdown bio here...'
+	String get enterMarkdownBioHere => 'Enter Markdown bio here...';
+
+	/// en: 'Legal & Attributions'
+	String get legalAttributions => 'Legal & Attributions';
+
+	/// en: 'This product uses the Trakt API but is not endorsed or certified by Trakt.'
+	String get thisProductUsesTheTraktApiButIsNot => 'This product uses the Trakt API but is not endorsed or certified by Trakt.';
+
+	/// en: 'Stable'
+	String get stable => 'Stable';
+
+	/// en: 'Pre-release'
+	String get preRelease => 'Pre-release';
+
+	/// en: 'Check for extension updates'
+	String get checkForExtensionUpdates => 'Check for extension updates';
+
+	/// en: 'Check installed extensions on startup'
+	String get checkInstalledExtensionsOnStartup => 'Check installed extensions on startup';
+
+	/// en: 'Manga Downloads'
+	String get mangaDownloads => 'Manga Downloads';
+
+	/// en: 'Manga Storage Format'
+	String get mangaStorageFormat => 'Manga Storage Format';
+
+	/// en: 'Concurrent Page Downloads'
+	String get concurrentPageDownloads => 'Concurrent Page Downloads';
+
+	/// en: 'Pages downloaded simultaneously per chapter'
+	String get pagesDownloadedSimultaneouslyPerChapter => 'Pages downloaded simultaneously per chapter';
+
+	/// en: 'Template'
+	String get template => 'Template';
+
+	/// en: 'ShonenX Backup'
+	String get shonenxBackup => 'ShonenX Backup';
+
+	/// en: 'Toggle Preview'
+	String get togglePreview => 'Toggle Preview';
+
+	/// en: 'Style'
+	String get style => 'Style';
+
+	/// en: 'Layout'
+	String get layout => 'Layout';
+
+	/// en: 'Italic'
+	String get italic => 'Italic';
+
+	/// en: 'Underline'
+	String get underline => 'Underline';
+
+	/// en: 'Choose parts to apply'
+	String get choosePartsToApply => 'Choose parts to apply';
+
+	/// en: 'Theme & Colors'
+	String get themeColors => 'Theme & Colors';
+
+	/// en: 'Background / Wallpaper'
+	String get backgroundWallpaper => 'Background / Wallpaper';
+
+	/// en: 'Card & List Styles'
+	String get cardListStyles => 'Card & List Styles';
+
+	/// en: 'App Shell'
+	String get appShell => 'App Shell';
+
+	/// en: 'Apply Selected'
+	String get applySelected => 'Apply Selected';
+
+	/// en: 'Scheme Creator'
+	String get schemeCreator => 'Scheme Creator';
+
+	/// en: 'Seed'
+	String get seed => 'Seed';
+
+	/// en: 'Palette'
+	String get palette => 'Palette';
+
+	/// en: 'sk-...'
+	String get sk => 'sk-...';
+
+	/// en: 'gpt-4o-mini'
+	String get gpt4oMini => 'gpt-4o-mini';
+
+	/// en: 'Repos'
+	String get repos => 'Repos';
+
+	/// en: 'Could not load repository'
+	String get couldNotLoadRepository => 'Could not load repository';
+
+	/// en: 'No presets found'
+	String get noPresetsFound => 'No presets found';
+
+	/// en: 'Add Preset Repository'
+	String get addPresetRepository => 'Add Preset Repository';
+
+	/// en: 'Enter a GitHub repo (e.g. owner/repo), GitHub URL, or direct raw index.json URL.'
+	String get enterAGitHubRepoEGOwnerRepoGitHub => 'Enter a GitHub repo (e.g. owner/repo), GitHub URL, or direct raw index.json URL.';
+
+	/// en: 'Repository URL or owner/repo'
+	String get repositoryUrlOrOwnerRepo => 'Repository URL or owner/repo';
+
+	/// en: 'roshancodespace/shonenx-presets'
+	String get roshancodespaceShonenxPresets => 'roshancodespace/shonenx-presets';
+
+	/// en: 'Display Name (optional)'
+	String get displayNameOptional => 'Display Name (optional)';
+
+	/// en: 'Add & Load'
+	String get addLoad => 'Add & Load';
+
+	/// en: 'Target Screen'
+	String get targetScreen => 'Target Screen';
+
+	/// en: 'Include Wallpaper (Lossless)'
+	String get includeWallpaperLossless => 'Include Wallpaper (Lossless)';
+
+	/// en: 'Include Wallpaper'
+	String get includeWallpaper => 'Include Wallpaper';
+
+	/// en: '.sxtheme (Recommended)'
+	String get sxthemeRecommended => '.sxtheme (Recommended)';
+
+	/// en: '.json'
+	String get json => '.json';
+
+	/// en: 'Preview screenshot'
+	String get previewScreenshot => 'Preview screenshot';
+
+	/// en: 'Raw Configuration Strings'
+	String get rawConfigurationStrings => 'Raw Configuration Strings';
+
+	/// en: 'Save Override'
+	String get saveOverride => 'Save Override';
+
+	/// en: 'Custom Scheme Creator'
+	String get customSchemeCreator => 'Custom Scheme Creator';
+
+	/// en: 'Custom color'
+	String get customColor => 'Custom color';
+
+	/// en: 'Adjustments'
+	String get adjustments => 'Adjustments';
+
+	/// en: 'Opacity'
+	String get opacity => 'Opacity';
+
+	/// en: 'Blur'
+	String get blur => 'Blur';
+
+	/// en: 'Saturation'
+	String get saturation => 'Saturation';
+
+	/// en: 'Brightness'
+	String get brightness => 'Brightness';
+
+	/// en: 'Media types'
+	String get mediaTypes => 'Media types';
+
+	/// en: 'Anizip → Tenrai → Kitsu'
+	String get anizipTenraiKitsu => 'Anizip → Tenrai → Kitsu';
+
+	/// en: 'Expressive UI Style'
+	String get expressiveUiStyle => 'Expressive UI Style';
+
+	/// en: 'Customize layout, style, bars & blocks'
+	String get customizeLayoutStyleBarsBlocks => 'Customize layout, style, bars & blocks';
+
+	/// en: 'Page Layout'
+	String get pageLayout => 'Page Layout';
+
+	/// en: 'Offset Cover Page'
+	String get offsetCoverPage => 'Offset Cover Page';
+
+	/// en: 'Keep page 1 as a single cover before spreads'
+	String get keepPage1AsASingleCoverBeforeSpreads => 'Keep page 1 as a single cover before spreads';
+
+	/// en: 'Spread Gap'
+	String get spreadGap => 'Spread Gap';
+
+	/// en: 'Webtoon Page Width'
+	String get webtoonPageWidth => 'Webtoon Page Width';
+
+	/// en: 'Max width on tablet and desktop (1400 = wide)'
+	String get maxWidthOnTabletAndDesktop1400Wide => 'Max width on tablet and desktop (1400 = wide)';
+
+	/// en: 'Page Spacing'
+	String get pageSpacing => 'Page Spacing';
+
+	/// en: 'Manga · Image Loading'
+	String get mangaImageLoading => 'Manga · Image Loading';
+
+	/// en: 'Image Quality'
+	String get imageQuality => 'Image Quality';
+
+	/// en: 'Preload Pages'
+	String get preloadPages => 'Preload Pages';
+
+	/// en: 'Prefetch upcoming pages in the background'
+	String get prefetchUpcomingPagesInTheBackground => 'Prefetch upcoming pages in the background';
+
+	/// en: 'Show Loading Progress'
+	String get showLoadingProgress => 'Show Loading Progress';
+
+	/// en: 'Seamless Chapter Transition'
+	String get seamlessChapterTransition => 'Seamless Chapter Transition';
+
+	/// en: 'Novel · Reading appearance'
+	String get novelReadingAppearance => 'Novel · Reading appearance';
+
+	/// en: 'Theme'
+	String get theme => 'Theme';
+
+	/// en: 'Paper'
+	String get paper => 'Paper';
+
+	/// en: 'Serif font'
+	String get serifFont => 'Serif font';
+
+	/// en: 'Font size'
+	String get fontSize => 'Font size';
+
+	/// en: 'Line height'
+	String get lineHeight => 'Line height';
+
+	/// en: 'Paragraph spacing'
+	String get paragraphSpacing => 'Paragraph spacing';
+
+	/// en: 'Reading width'
+	String get readingWidth => 'Reading width';
+
+	/// en: 'Unsupported'
+	String get unsupported => 'Unsupported';
+
+	/// en: 'Running'
+	String get running => 'Running';
+
+	/// en: 'Gesture Controls'
+	String get gestureControls => 'Gesture Controls';
+
+	/// en: 'Adjust and preview player gestures'
+	String get adjustAndPreviewPlayerGestures => 'Adjust and preview player gestures';
+
+	/// en: 'Gestures'
+	String get gestures => 'Gestures';
+
+	/// en: 'Tap & Seek'
+	String get tapSeek => 'Tap & Seek';
+
+	/// en: 'Seek Backward'
+	String get seekBackward => 'Seek Backward';
+
+	/// en: 'Seek Forward'
+	String get seekForward => 'Seek Forward';
+
+	/// en: 'Center Double-Tap'
+	String get centerDoubleTap => 'Center Double-Tap';
+
+	/// en: 'Play / Pause'
+	String get playPause => 'Play / Pause';
+
+	/// en: 'Toggle Controls'
+	String get toggleControls => 'Toggle Controls';
+
+	/// en: 'Double-Tap Zone Width'
+	String get doubleTapZoneWidth => 'Double-Tap Zone Width';
+
+	/// en: 'Double-Tap Window'
+	String get doubleTapWindow => 'Double-Tap Window';
+
+	/// en: 'Swipe'
+	String get swipe => 'Swipe';
+
+	/// en: 'Swipe Seek Range'
+	String get swipeSeekRange => 'Swipe Seek Range';
+
+	/// en: 'Brightness Sensitivity'
+	String get brightnessSensitivity => 'Brightness Sensitivity';
+
+	/// en: 'Volume Sensitivity'
+	String get volumeSensitivity => 'Volume Sensitivity';
+
+	/// en: 'Hold to Speed'
+	String get holdToSpeed => 'Hold to Speed';
+
+	/// en: 'Trigger Zone'
+	String get triggerZone => 'Trigger Zone';
+
+	/// en: 'Right Side'
+	String get rightSide => 'Right Side';
+
+	/// en: 'Left & Right'
+	String get leftRight => 'Left & Right';
+
+	/// en: 'Anywhere'
+	String get anywhere => 'Anywhere';
+
+	/// en: 'Default Hold Speed'
+	String get defaultHoldSpeed => 'Default Hold Speed';
+
+	/// en: 'Speed Step'
+	String get speedStep => 'Speed Step';
+
+	/// en: 'Reset Gesture Defaults'
+	String get resetGestureDefaults => 'Reset Gesture Defaults';
+
+	/// en: 'Restore every gesture zone and preference'
+	String get restoreEveryGestureZoneAndPreference => 'Restore every gesture zone and preference';
+
+	/// en: 'Reset gesture defaults?'
+	String get resetGestureDefaults2 => 'Reset gesture defaults?';
+
+	/// en: 'How ShonenX handles your data & tracker tokens'
+	String get howShonenxHandlesDataTracker => 'How ShonenX handles your data & tracker tokens';
+
+	/// en: 'One developer pretending to be two contributors'
+	String get oneDeveloperPretendingTwoContributors => 'One developer pretending to be two contributors';
+
+	/// en: 'Mode, scheme, gradients, noise, roundness & scale'
+	String get modeSchemeGradientsNoiseRoundness => 'Mode, scheme, gradients, noise, roundness & scale';
+
+	/// en: 'Media cards, continue watching, episode view & badges'
+	String get mediaCardsContinueWatchingEpisode => 'Media cards, continue watching, episode view & badges';
+
+	/// en: 'This repository has no presets matching your filter.'
+	String get repositoryNoPresetsMatchingFilter => 'This repository has no presets matching your filter.';
+
+	/// en: 'Clipboard copy is disabled while wallpaper is included to avoid huge payloads. Use Export & Share instead.'
+	String get clipboardCopyDisabledWhileWallpaper => 'Clipboard copy is disabled while wallpaper is included to avoid huge payloads. Use Export & Share instead.';
+
+	/// en: 'Use with caution! Raw configuration overrides directly alter internal engine parameters and may cause instability or crashes if misconfigured.'
+	String get useCautionRawConfigurationOverrides => 'Use with caution! Raw configuration overrides directly alter internal engine parameters and may cause instability or crashes if misconfigured.';
+
+	/// en: 'Hide system bars or window frame across the app'
+	String get hideSystemBarsWindowFrame => 'Hide system bars or window frame across the app';
+
+	/// en: 'Display circular progress while pages download'
+	String get displayCircularProgressWhilePages => 'Display circular progress while pages download';
+
+	/// en: 'Show transition card at chapter ends and continue scrolling'
+	String get showTransitionCardChapterEnds => 'Show transition card at chapter ends and continue scrolling';
+
+	/// en: 'This restores every gesture zone and preference to its default value.'
+	String get restoresEveryGestureZonePreference => 'This restores every gesture zone and preference to its default value.';
 }
 
 // Path: tv
@@ -2168,6 +3396,57 @@ class Translations$tv$en {
 	///
 	/// en: 'Settings'
 	String get settings => 'Settings';
+
+	/// en: 'TV Hero Spotlight Placeholder'
+	String get tvHeroSpotlightPlaceholder => 'TV Hero Spotlight Placeholder';
+
+	/// en: 'CF Bypass'
+	String get cfBypass => 'CF Bypass';
+
+	/// en: 'No content found for this source'
+	String get noContentFoundForThisSource => 'No content found for this source';
+
+	/// en: 'FILLER'
+	String get filler => 'FILLER';
+
+	/// en: 'Reset Auto'
+	String get resetAuto => 'Reset Auto';
+
+	/// en: 'Search title on provider...'
+	String get searchTitleOnProvider => 'Search title on provider...';
+
+	/// en: 'No matches found on this source'
+	String get noMatchesFoundOnThisSource => 'No matches found on this source';
+
+	/// en: 'Select Source Provider'
+	String get selectSourceProvider => 'Select Source Provider';
+
+	/// en: 'Trailer'
+	String get trailer => 'Trailer';
+
+	/// en: 'Characters & Cast'
+	String get charactersCast => 'Characters & Cast';
+
+	/// en: 'Information & Details'
+	String get informationDetails => 'Information & Details';
+
+	/// en: 'More Like This'
+	String get moreLikeThis => 'More Like This';
+
+	/// en: 'No titles found'
+	String get noTitlesFound => 'No titles found';
+
+	/// en: 'Clear Search & Filters'
+	String get clearSearchFilters => 'Clear Search & Filters';
+
+	/// en: 'No genres or tags available'
+	String get noGenresOrTagsAvailable => 'No genres or tags available';
+
+	/// en: 'Track titles or bookmark them to see them here.'
+	String get trackTitlesBookmarkThemSee => 'Track titles or bookmark them to see them here.';
+
+	/// en: 'Try a different keyword or clear active filters'
+	String get tryDifferentKeywordClearActive => 'Try a different keyword or clear active filters';
 }
 
 // Path: episodes
@@ -2280,6 +3559,54 @@ class Translations$notifications$en {
 	///
 	/// en: 'Next reminder: {time: String}'
 	String nextReminder({required String time}) => 'Next reminder: ${time}';
+
+	/// en: 'Airing reminders'
+	String get airingReminders => 'Airing reminders';
+
+	/// en: 'Remove reminders'
+	String get removeReminders => 'Remove reminders';
+
+	/// en: 'Save reminders'
+	String get saveReminders => 'Save reminders';
+
+	/// en: 'Match on AniList'
+	String get matchOnAniList => 'Match on AniList';
+
+	/// en: 'Remind me'
+	String get remindMe => 'Remind me';
+
+	/// en: 'Read all'
+	String get readAll => 'Read all';
+
+	/// en: 'Clear history'
+	String get clearHistory => 'Clear history';
+
+	/// en: 'Subscriptions'
+	String get subscriptions => 'Subscriptions';
+
+	/// en: 'All caught up'
+	String get allCaughtUp => 'All caught up';
+
+	/// en: 'No upcoming notifications'
+	String get noUpcomingNotifications => 'No upcoming notifications';
+
+	/// en: 'Unsubscribe'
+	String get unsubscribe => 'Unsubscribe';
+
+	/// en: 'Mark Read'
+	String get markRead => 'Mark Read';
+
+	/// en: 'Desktop preview. Reminders can be saved here, but this platform won’t deliver them.'
+	String get desktopPreviewRemindersSavedHere => 'Desktop preview. Reminders can be saved here, but this platform won’t deliver them.';
+
+	/// en: 'Missed, delivered, and skipped notifications will show up here.'
+	String get missedDeliveredSkippedNotificationsShow => 'Missed, delivered, and skipped notifications will show up here.';
+
+	/// en: 'Scheduled airing reminders and timers will appear here.'
+	String get scheduledAiringRemindersTimersAppear => 'Scheduled airing reminders and timers will appear here.';
+
+	/// en: 'No upcoming release is available for this reminder.'
+	String get noUpcomingReleaseAvailableReminder => 'No upcoming release is available for this reminder.';
 }
 
 // Path: items
@@ -2369,6 +3696,21 @@ class Translations$history$en {
 	///
 	/// en: 'Open Details (No Play)'
 	String get openDetails => 'Open Details (No Play)';
+
+	/// en: 'Failed to load history'
+	String get failedLoad => 'Failed to load history';
+
+	/// en: 'No matching history items'
+	String get noMatchingItems => 'No matching history items';
+
+	/// en: 'Sort & Filter'
+	String get sortFilter => 'Sort & Filter';
+
+	/// en: 'Re-select Source'
+	String get reSelectSource => 'Re-select Source';
+
+	/// en: 'Bro watched peak fiction, deleted all extensions, and expects me to magically find the episodes. Go install an extension first! 💀'
+	String get broWatchedPeakFictionDeleted => 'Bro watched peak fiction, deleted all extensions, and expects me to magically find the episodes. Go install an extension first! 💀';
 }
 
 // Path: ui
@@ -2897,6 +4239,66 @@ class Translations$source$en {
 	///
 	/// en: 'At least one option must be selected.'
 	String get settingsMinOneOption => 'At least one option must be selected.';
+
+	/// en: 'No sources available'
+	String get noSources => 'No sources available';
+
+	/// en: 'Switch Source'
+	String get switchSource => 'Switch Source';
+
+	/// en: 'Change Source'
+	String get changeSource => 'Change Source';
+
+	/// en: 'Fix Match'
+	String get fixMatch => 'Fix Match';
+
+	/// en: 'No matches found.'
+	String get noMatches => 'No matches found.';
+
+	/// en: 'Unable to open website'
+	String get unableOpenWebsite => 'Unable to open website';
+
+	/// en: 'Retry source'
+	String get retrySource => 'Retry source';
+
+	/// en: 'Search source'
+	String get searchSource => 'Search source';
+
+	/// en: 'Failed to load sources'
+	String get failedLoadSources => 'Failed to load sources';
+
+	/// en: 'Select Source'
+	String get selectSource => 'Select Source';
+
+	/// en: 'Select Sources'
+	String get selectSources => 'Select Sources';
+
+	/// en: 'Loading sources...'
+	String get loadingSources => 'Loading sources...';
+
+	/// en: 'Search sources...'
+	String get searchSources => 'Search sources...';
+
+	/// en: 'No matches found'
+	String get noMatchesFound => 'No matches found';
+
+	/// en: 'Match'
+	String get match => 'Match';
+
+	/// en: 'AVAILABLE SOURCES'
+	String get availableSources => 'AVAILABLE SOURCES';
+
+	/// en: 'Try opening it in your browser.'
+	String get tryOpeningItInYourBrowser => 'Try opening it in your browser.';
+
+	/// en: 'Select an extension for media playback and chapter reading.'
+	String get selectExtensionMediaPlaybackChapter => 'Select an extension for media playback and chapter reading.';
+
+	/// en: 'Website closed. Source access has not been confirmed.'
+	String get websiteClosedSourceAccessNot => 'Website closed. Source access has not been confirmed.';
+
+	/// en: 'Complete any verification requested by the website. Closing this page does not confirm that the source can access it.'
+	String get completeAnyVerificationRequestedWebsite => 'Complete any verification requested by the website. Closing this page does not confirm that the source can access it.';
 }
 
 // Path: updates
@@ -2986,6 +4388,57 @@ class Translations$updates$en {
 	///
 	/// en: 'No releases found.'
 	String get noneFound => 'No releases found.';
+
+	/// en: 'Linux 64-bit • Quick Update'
+	String get linux64BitQuickUpdate => 'Linux 64-bit • Quick Update';
+
+	/// en: 'Restart ShonenX'
+	String get restartShonenX => 'Restart ShonenX';
+
+	/// en: 'Retry Update'
+	String get retryUpdate => 'Retry Update';
+
+	/// en: 'Update Now'
+	String get updateNow => 'Update Now';
+
+	/// en: 'Android App Installer'
+	String get androidAppInstaller => 'Android App Installer';
+
+	/// en: 'Install APK Now'
+	String get installApkNow => 'Install APK Now';
+
+	/// en: 'Exit ShonenX & Install'
+	String get exitShonenXInstall => 'Exit ShonenX & Install';
+
+	/// en: 'Relaunch Installer'
+	String get relaunchInstaller => 'Relaunch Installer';
+
+	/// en: '[Preview] Installer relaunched!'
+	String get previewInstallerRelaunched => '[Preview] Installer relaunched!';
+
+	/// en: 'Retry Download'
+	String get retryDownload => 'Retry Download';
+
+	/// en: 'Download & Install'
+	String get downloadInstall => 'Download & Install';
+
+	/// en: 'Later'
+	String get later => 'Later';
+
+	/// en: 'Terminal Command'
+	String get terminalCommand => 'Terminal Command';
+
+	/// en: 'Quick Update'
+	String get quickUpdate => 'Quick Update';
+
+	/// en: 'In-App Install'
+	String get inAppInstall => 'In-App Install';
+
+	/// en: '[Preview Mode] On Linux, this launches the updated ShonenX binary and exits the current process.'
+	String get previewModeLinuxLaunchesUpdated => '[Preview Mode] On Linux, this launches the updated ShonenX binary and exits the current process.';
+
+	/// en: '[Preview Mode] On Windows, this exits ShonenX so setup can update files.'
+	String get previewModeWindowsExitsShonenx => '[Preview Mode] On Windows, this exits ShonenX so setup can update files.';
 }
 
 // Path: backup
@@ -3518,6 +4971,12 @@ class Translations$security$en {
 	///
 	/// en: 'Resolved to: {addresses: String}'
 	String resolvedTo({required String addresses}) => 'Resolved to: ${addresses}';
+
+	/// en: 'Enter PIN to unlock'
+	String get enterPinToUnlock => 'Enter PIN to unlock';
+
+	/// en: 'Unlock with Biometrics'
+	String get unlockWithBiometrics => 'Unlock with Biometrics';
 }
 
 // Path: discord
@@ -3702,6 +5161,21 @@ class Translations$discord$en {
 	///
 	/// en: 'Add a clickable button to the Anilist page'
 	String get showViewButtonsSubtitle => 'Add a clickable button to the Anilist page';
+
+	/// en: 'Idle'
+	String get idle => 'Idle';
+
+	/// en: 'View on ShonenX'
+	String get viewOnShonenX => 'View on ShonenX';
+
+	/// en: 'Discord Login'
+	String get discordLogin => 'Discord Login';
+
+	/// en: 'Reset session'
+	String get resetSession => 'Reset session';
+
+	/// en: 'Self-bot token login is against Discord Terms of Service. Use with caution.'
+	String get selfBotTokenLoginAgainst => 'Self-bot token login is against Discord Terms of Service. Use with caution.';
 }
 
 // Path: extensions
@@ -3806,6 +5280,120 @@ class Translations$extensions$en {
 	///
 	/// en: 'External runtime engine for Novel & Anime extensions'
 	String get engineSoraDesc => 'External runtime engine for Novel & Anime extensions';
+
+	/// en: 'Setup Runtime'
+	String get setupRuntime => 'Setup Runtime';
+
+	/// en: 'Filter Extensions'
+	String get filterExtensions => 'Filter Extensions';
+
+	/// en: 'All Repositories'
+	String get allRepositories => 'All Repositories';
+
+	/// en: 'Add Repository'
+	String get addRepository => 'Add Repository';
+
+	/// en: 'Remove Repository'
+	String get removeRepository => 'Remove Repository';
+
+	/// en: 'Refresh Repository'
+	String get refreshRepository => 'Refresh Repository';
+
+	/// en: 'Failed to load extensions'
+	String get failedLoad => 'Failed to load extensions';
+
+	/// en: 'Source Settings'
+	String get sourceSettings => 'Source Settings';
+
+	/// en: 'Update All'
+	String get updateAll => 'Update All';
+
+	/// en: 'Install All'
+	String get installAll => 'Install All';
+
+	/// en: 'Manage Extensions'
+	String get manageExtensions => 'Manage Extensions';
+
+	/// en: 'No extensions installed'
+	String get noInstalled => 'No extensions installed';
+
+	/// en: 'Extension Runtime'
+	String get extensionRuntime => 'Extension Runtime';
+
+	/// en: 'ENGINE'
+	String get engine => 'ENGINE';
+
+	/// en: 'REPOSITORY'
+	String get repository => 'REPOSITORY';
+
+	/// en: 'LANGUAGE'
+	String get language => 'LANGUAGE';
+
+	/// en: 'Check for updates'
+	String get checkForUpdates => 'Check for updates';
+
+	/// en: 'JVM runtime is not set up. Only Sora works until configured.'
+	String get jvmRuntimeIsNotSetUpOnlySoraWorks => 'JVM runtime is not set up. Only Sora works until configured.';
+
+	/// en: 'Repository In Use'
+	String get repositoryInUse => 'Repository In Use';
+
+	/// en: 'Delete All Repositories?'
+	String get deleteAllRepositories => 'Delete All Repositories?';
+
+	/// en: 'Manage Repositories'
+	String get manageRepositories => 'Manage Repositories';
+
+	/// en: 'Add Repo'
+	String get addRepo => 'Add Repo';
+
+	/// en: 'No repositories added'
+	String get noRepositoriesAdded => 'No repositories added';
+
+	/// en: 'Remove JVM Runtime?'
+	String get removeJvmRuntime => 'Remove JVM Runtime?';
+
+	/// en: 'Release'
+	String get release => 'Release';
+
+	/// en: 'Force Reinitialize'
+	String get forceReinitialize => 'Force Reinitialize';
+
+	/// en: 'Re-download Bridge + JRE'
+	String get reDownloadBridgeJre => 'Re-download Bridge + JRE';
+
+	/// en: 'Remove runtime & extensions'
+	String get removeRuntimeExtensions => 'Remove runtime & extensions';
+
+	/// en: 'Setup Walkthrough'
+	String get setupWalkthrough => 'Setup Walkthrough';
+
+	/// en: 'Extensions Guide'
+	String get extensionsGuide => 'Extensions Guide';
+
+	/// en: 'Uninstall all variants'
+	String get uninstallAllVariants => 'Uninstall all variants';
+
+	/// en: 'Choose an engine'
+	String get chooseAnEngine => 'Choose an engine';
+
+	/// en: 'Find a repository'
+	String get findARepository => 'Find a repository';
+
+	/// en: 'Add to ShonenX'
+	String get addToShonenX => 'Add to ShonenX';
+
+	/// en: 'Open Manage Repos'
+	String get openManageRepos => 'Open Manage Repos';
+
+	/// en: 'This will remove all added extension repositories across all engines.'
+	String get removeAllAddedExtensionRepositories => 'This will remove all added extension repositories across all engines.';
+
+	/// en: 'Add a repository for an extension engine to browse its sources.'
+	String get addRepositoryExtensionEngineBrowse => 'Add a repository for an extension engine to browse its sources.';
+
+	/// en: 'Try a different search query or reset your active filters.'
+	String get tryDifferentSearchQueryReset => 'Try a different search query or reset your active filters.';
 }
 
 // Path: troubleshoot
@@ -5007,4 +6595,340 @@ class Translations$theme$en {
 	///
 	/// en: '{count: String} Palettes'
 	String countPalettes({required String count}) => '${count} Palettes';
+}
+
+// Path: calendar
+class Translations$calendar$en {
+	Translations$calendar$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: '· TODAY'
+	String get today => '·  TODAY';
+
+	/// en: 'No releases scheduled'
+	String get noReleasesScheduled => 'No releases scheduled';
+
+	/// en: 'THIS WEEK'
+	String get thisWeek => 'THIS WEEK';
+
+	/// en: 'Previous Week'
+	String get previousWeek => 'Previous Week';
+
+	/// en: 'Next Week'
+	String get nextWeek => 'Next Week';
+
+	/// en: 'Hide Aired'
+	String get hideAired => 'Hide Aired';
+
+	/// en: 'FILTERS'
+	String get filters => 'FILTERS';
+
+	/// en: 'TODAY'
+	String get today2 => 'TODAY';
+
+	/// en: 'AIRING'
+	String get airing => 'AIRING';
+
+	/// en: 'NEXT'
+	String get next => 'NEXT';
+
+	/// en: 'Calendar Source'
+	String get calendarSource => 'Calendar Source';
+
+	/// en: 'No compatible media types'
+	String get noCompatibleMediaTypes => 'No compatible media types';
+
+	/// en: 'Failed to load schedule'
+	String get failedToLoadSchedule => 'Failed to load schedule';
+
+	/// en: 'Airing Calendar'
+	String get airingCalendar => 'Airing Calendar';
+
+	/// en: 'This Week'
+	String get thisWeek2 => 'This Week';
+
+	/// en: 'Search anime release...'
+	String get searchAnimeRelease => 'Search anime release...';
+
+	/// en: 'Nothing matches your current filters for this day. Try another day or adjust filters.'
+	String get nothingMatchesCurrentFiltersDay => 'Nothing matches your current filters for this day. Try another day or adjust filters.';
+
+	/// en: 'Choose another calendar provider or enable a supported media type.'
+	String get chooseAnotherCalendarProviderEnable => 'Choose another calendar provider or enable a supported media type.';
+}
+
+// Path: onboarding
+class Translations$onboarding$en {
+	Translations$onboarding$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Skip setup'
+	String get skipSetup => 'Skip setup';
+
+	/// en: 'Welcome to ShonenX'
+	String get welcomeToShonenX => 'Welcome to ShonenX';
+
+	/// en: 'WHAT ARE YOU EXPLORING?'
+	String get whatAreYouExploring => 'WHAT ARE YOU EXPLORING?';
+
+	/// en: 'COMMUNITY'
+	String get community => 'COMMUNITY';
+
+	/// en: 'THEME MODE'
+	String get themeMode => 'THEME MODE';
+
+	/// en: 'ACCENT PALETTE'
+	String get accentPalette => 'ACCENT PALETTE';
+
+	/// en: 'Pure Black (AMOLED)'
+	String get pureBlackAmoled => 'Pure Black (AMOLED)';
+
+	/// en: 'Browse Theme Presets'
+	String get browseThemePresets => 'Browse Theme Presets';
+
+	/// en: 'Navigation & Shell'
+	String get navigationShell => 'Navigation & Shell';
+
+	/// en: 'PRESETS'
+	String get presets => 'PRESETS';
+
+	/// en: 'LAYOUT'
+	String get layout => 'LAYOUT';
+
+	/// en: 'STYLE'
+	String get style => 'STYLE';
+
+	/// en: 'LARGE SCREEN & TV'
+	String get largeScreenTv => 'LARGE SCREEN & TV';
+
+	/// en: 'Experimental TV UI'
+	String get experimentalTvUi => 'Experimental TV UI';
+
+	/// en: 'Optimized for TV, desktop & large displays'
+	String get optimizedForTvDesktopLargeDisplays => 'Optimized for TV, desktop & large displays';
+
+	/// en: 'Card Presentation Style'
+	String get cardPresentationStyle => 'Card Presentation Style';
+
+	/// en: 'Browse'
+	String get browse => 'Browse';
+
+	/// en: 'HOME FEED'
+	String get homeFeed => 'HOME FEED';
+
+	/// en: 'LIBRARY ROWS'
+	String get libraryRows => 'LIBRARY ROWS';
+
+	/// en: 'Home & Discovery'
+	String get homeDiscovery => 'Home & Discovery';
+
+	/// en: 'DISCOVERY ENGINE'
+	String get discoveryEngine => 'DISCOVERY ENGINE';
+
+	/// en: 'Tracker Feeds'
+	String get trackerFeeds => 'Tracker Feeds';
+
+	/// en: 'Source Mode'
+	String get sourceMode => 'Source Mode';
+
+	/// en: 'Sync & Sources'
+	String get syncSources => 'Sync & Sources';
+
+	/// en: 'TRACKERS'
+	String get trackers => 'TRACKERS';
+
+	/// en: 'EXTENSIONS & RUNTIME'
+	String get extensionsRuntime => 'EXTENSIONS & RUNTIME';
+
+	/// en: 'Integrations & Alerts'
+	String get integrationsAlerts => 'Integrations & Alerts';
+
+	/// en: 'DISCORD RICH PRESENCE'
+	String get discordRichPresence => 'DISCORD RICH PRESENCE';
+
+	/// en: 'Connected for Gateway Sync'
+	String get connectedForGatewaySync => 'Connected for Gateway Sync';
+
+	/// en: 'Auto-detects running Discord app'
+	String get autoDetectsRunningDiscordApp => 'Auto-detects running Discord app';
+
+	/// en: 'Token sign-in is optional on desktop.'
+	String get tokenSignInIsOptionalOnDesktop => 'Token sign-in is optional on desktop.';
+
+	/// en: 'Token Sign-in'
+	String get tokenSignIn => 'Token Sign-in';
+
+	/// en: 'Sign in with Discord Token'
+	String get signInWithDiscordToken => 'Sign in with Discord Token';
+
+	/// en: 'PRESENCE PRIVACY'
+	String get presencePrivacy => 'PRESENCE PRIVACY';
+
+	/// en: 'RELEASE & DOWNLOAD ALERTS'
+	String get releaseDownloadAlerts => 'RELEASE & DOWNLOAD ALERTS';
+
+	/// en: 'Allow Notifications'
+	String get allowNotifications => 'Allow Notifications';
+
+	/// en: 'Exact Alarms'
+	String get exactAlarms => 'Exact Alarms';
+
+	/// en: 'You're All Set'
+	String get youReAllSet => 'You\'re All Set';
+
+	/// en: 'Discover, stream, read, and track anime, manga, novels, movies and TV.'
+	String get discoverStreamReadTrackAnime => 'Discover, stream, read, and track anime, manga, novels, movies and TV.';
+
+	/// en: 'Fine-tune theme mode, accent palette, and curated presets to match your setup.'
+	String get fineTuneThemeModeAccent => 'Fine-tune theme mode, accent palette, and curated presets to match your setup.';
+
+	/// en: 'Deep pitch-black backgrounds for OLED displays'
+	String get deepPitchBlackBackgroundsOled => 'Deep pitch-black backgrounds for OLED displays';
+
+	/// en: 'Pick a preset or customize how navigation bars and rails appear across the app.'
+	String get pickPresetCustomizeHowNavigation => 'Pick a preset or customize how navigation bars and rails appear across the app.';
+
+	/// en: 'Discovery rows load dynamically from your active extensions.'
+	String get discoveryRowsLoadDynamicallyActive => 'Discovery rows load dynamically from your active extensions.';
+
+	/// en: 'Choose your metadata engine and toggle which sections appear on your Home feed.'
+	String get chooseMetadataEngineToggleWhich => 'Choose your metadata engine and toggle which sections appear on your Home feed.';
+
+	/// en: 'Connect your tracking accounts and set up extension runtimes for streaming and reading.'
+	String get connectTrackingAccountsSetUp => 'Connect your tracking accounts and set up extension runtimes for streaming and reading.';
+
+	/// en: 'Get notified the exact minute new episodes air and track background downloads.'
+	String get getNotifiedExactMinuteNew => 'Get notified the exact minute new episodes air and track background downloads.';
+
+	/// en: 'ShonenX needs notification access to keep you updated.'
+	String get shonenxNeedsNotificationAccessKeep => 'ShonenX needs notification access to keep you updated.';
+
+	/// en: 'Allow ShonenX to schedule precise notifications for release reminders.'
+	String get allowShonenxSchedulePreciseNotifications => 'Allow ShonenX to schedule precise notifications for release reminders.';
+
+	/// en: 'Everything is configured. You can always fine-tune any of these preferences later in Settings.'
+	String get everythingConfiguredAlwaysFineTune => 'Everything is configured. You can always fine-tune any of these preferences later in Settings.';
+}
+
+// Path: comments
+class Translations$comments$en {
+	Translations$comments$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Reply'
+	String get reply => 'Reply';
+
+	/// en: 'Report'
+	String get report => 'Report';
+
+	/// en: 'Comment Accounts'
+	String get commentAccounts => 'Comment Accounts';
+
+	/// en: 'Select Episode Discussion'
+	String get selectEpisodeDiscussion => 'Select Episode Discussion';
+
+	/// en: 'Filter:'
+	String get filter => 'Filter:';
+
+	/// en: 'All Series'
+	String get allSeries => 'All Series';
+
+	/// en: 'Could not load discussion'
+	String get couldNotLoadDiscussion => 'Could not load discussion';
+
+	/// en: 'No comments yet'
+	String get noCommentsYet => 'No comments yet';
+
+	/// en: 'Be the first to share your thoughts.'
+	String get beTheFirstToShareYourThoughts => 'Be the first to share your thoughts.';
+
+	/// en: 'Load More'
+	String get loadMore => 'Load More';
+
+	/// en: 'Sign in to join the discussion'
+	String get signInToJoinTheDiscussion => 'Sign in to join the discussion';
+
+	/// en: 'Refresh Comments'
+	String get refreshComments => 'Refresh Comments';
+
+	/// en: 'Sign In'
+	String get signIn => 'Sign In';
+
+	/// en: 'Placeholder User'
+	String get placeholderUser => 'Placeholder User';
+}
+
+// Path: shell
+class Translations$shell$en {
+	Translations$shell$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Import Shell Config'
+	String get importShellConfig => 'Import Shell Config';
+
+	/// en: 'Paste exported JSON here...'
+	String get pasteExportedJsonHere => 'Paste exported JSON here...';
+
+	/// en: 'Look'
+	String get look => 'Look';
+
+	/// en: 'Bar 1'
+	String get bar1 => 'Bar 1';
+
+	/// en: 'Bar 2'
+	String get bar2 => 'Bar 2';
+
+	/// en: 'Revert'
+	String get revert => 'Revert';
+
+	/// en: 'This bar is currently off.'
+	String get thisBarIsCurrentlyOff => 'This bar is currently off.';
+
+	/// en: 'Shell'
+	String get shell => 'Shell';
+
+	/// en: 'STYLE OVERRIDE'
+	String get styleOverride => 'STYLE OVERRIDE';
+
+	/// en: 'CORNER RADIUS'
+	String get cornerRadius => 'CORNER RADIUS';
+
+	/// en: 'Reset Radius'
+	String get resetRadius => 'Reset Radius';
+
+	/// en: 'ITEM SPACING'
+	String get itemSpacing => 'ITEM SPACING';
+
+	/// en: 'CONTAINERS'
+	String get containers => 'CONTAINERS';
+
+	/// en: 'New Container'
+	String get newContainer => 'New Container';
+
+	/// en: 'Add Item'
+	String get addItem => 'Add Item';
+
+	/// en: 'Remove Container'
+	String get removeContainer => 'Remove Container';
+
+	/// en: 'Empty container — tap "+ Item" to add items.'
+	String get emptyContainerTapItemToAddItems => 'Empty container — tap "+ Item" to add items.';
+
+	/// en: 'Press back again to exit'
+	String get pressBackAgainToExit => 'Press back again to exit';
+
+	/// en: 'No containers yet — tap "New Container" to add one.'
+	String get noContainersYetTapNew => 'No containers yet — tap "New Container" to add one.';
 }

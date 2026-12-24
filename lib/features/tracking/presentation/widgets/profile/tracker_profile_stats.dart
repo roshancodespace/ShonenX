@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -102,7 +103,9 @@ class _TrackerProfileStatsSectionState
           if (hasSecondary) const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 560 ? stats.length.clamp(2, 4) : 2;
+              final cols = constraints.maxWidth >= 560
+                  ? stats.length.clamp(2, 4)
+                  : 2;
               return AppCardGrid.count(
                 crossAxisCount: cols,
                 padding: EdgeInsets.zero,
@@ -151,7 +154,7 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'LOCAL ACTIVITY',
+          context.t.tracking.localActivity,
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 10,
             fontWeight: FontWeight.w800,
@@ -398,7 +401,10 @@ class _StatusDistribution extends StatelessWidget {
           children: [
             for (final e in counts.entries)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(999),

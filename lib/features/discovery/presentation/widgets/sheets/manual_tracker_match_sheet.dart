@@ -1,4 +1,7 @@
+
 import 'dart:async';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +19,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class ManualTrackerMatchSheet extends ConsumerStatefulWidget {
   final String mediaTitle;
   final MediaType type;
@@ -131,7 +135,7 @@ class _ManualTrackerMatchSheetState
   @override
   Widget build(BuildContext context) {
     return AppSheet(
-      title: 'Manual Match',
+      title: context.t.details.manualMatch,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,7 +162,7 @@ class _ManualTrackerMatchSheetState
                     )
                   : AppIconButton(
                       icon: const Icon(Icons.search_rounded),
-                      tooltip: 'Search',
+                      tooltip: context.t.common.search,
                       onPressed: () => _search(_controller.text),
                     ),
             ),

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -26,13 +27,13 @@ class DiscoveryModeSheet extends ConsumerWidget {
     final showSources = mode == MetadataMode.source;
 
     return AppSheet(
-      title: 'Discovery Mode',
+      title: context.t.discovery.discoveryMode,
       footer: Row(
         children: [
           if (showSources) ...[
             Expanded(
               child: AppButton(
-                label: 'Manage',
+                label: context.t.common.manage,
                 icon: Icons.extension_rounded,
                 variant: AppButtonVariant.tonal,
                 onPressed: () {
@@ -45,7 +46,7 @@ class DiscoveryModeSheet extends ConsumerWidget {
           ],
           Expanded(
             child: AppButton(
-              label: 'Done',
+              label: context.t.common.done,
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
@@ -61,15 +62,15 @@ class DiscoveryModeSheet extends ConsumerWidget {
             AppButtonGroup<MetadataMode>(
               expandSegments: true,
               height: 44,
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: MetadataMode.tracker,
-                  label: Text('Tracker'),
+                  label: Text(context.t.discovery.tracker),
                   icon: Icon(Icons.cloud_rounded),
                 ),
                 ButtonSegment(
                   value: MetadataMode.source,
-                  label: Text('Sources'),
+                  label: Text(context.t.extensions.sourcesTitle),
                   icon: Icon(Icons.extension_rounded),
                 ),
               ],

@@ -74,6 +74,9 @@ class TranslationsBn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$presets$bn presets = _Translations$presets$bn._(_root);
 	@override late final _Translations$subtitle$bn subtitle = _Translations$subtitle$bn._(_root);
 	@override late final _Translations$theme$bn theme = _Translations$theme$bn._(_root);
+	@override late final _Translations$onboarding$bn onboarding = _Translations$onboarding$bn._(_root);
+	@override late final _Translations$calendar$bn calendar = _Translations$calendar$bn._(_root);
+	@override late final _Translations$comments$bn comments = _Translations$comments$bn._(_root);
 }
 
 // Path: nav
@@ -130,6 +133,53 @@ class _Translations$common$bn extends Translations$common$en {
 	@override String get warning => 'সতর্কতা';
 	@override String get failed => 'ব্যর্থ হয়েছে';
 	@override String get remove => 'অপসারণ';
+	@override String get all => 'সব';
+	@override String get install => 'ইনস্টল করুন';
+	@override String get uninstall => 'আনইনস্টল করুন';
+	@override String get update => 'আপডেট করুন';
+	@override String get installed => 'ইনস্টল করা';
+	@override String get enabled => 'চালু';
+	@override String get disabled => 'বন্ধ';
+	@override String get defaultValue => 'ডিফল্ট';
+	@override String get selectAll => 'সব নির্বাচন করুন';
+	@override String get clearAll => 'সব মুছুন';
+	@override String get resetFilters => 'ফিল্টার রিসেট করুন';
+	@override String get viewAll => 'সব দেখুন';
+	@override String get moreActions => 'আরও কার্যকলাপ';
+	@override String get reload => 'আবার লোড করুন';
+	@override String get openInBrowser => 'ব্রাউজারে খুলুন';
+	@override String get forward => 'সামনে';
+	@override String get importFile => 'ফাইল ইমপোর্ট করুন';
+	@override String get importAction => 'ইমপোর্ট';
+	@override String get exportAction => 'এক্সপোর্ট';
+	@override String get dismiss => 'বন্ধ করুন';
+	@override String get signIn => 'সাইন ইন';
+	@override String get next => 'পরবর্তী';
+	@override String get previous => 'পূর্ববর্তী';
+	@override String get continueAction => 'চালিয়ে যান';
+	@override String get skip => 'এড়িয়ে যান';
+	@override String get noResults => 'কোনো ফলাফল পাওয়া যায়নি';
+	@override String get add => 'যোগ করুন';
+	@override String get more => 'আরও';
+	@override String get options => 'বিকল্প';
+	@override String get moreOptions => 'আরও বিকল্প';
+	@override String get manage => 'পরিচালনা';
+	@override String get switchAction => 'বদলান';
+	@override String get loadMore => 'আরও লোড করুন';
+	@override String get resume => 'আবার শুরু করুন';
+	@override String get setup => 'সেটআপ';
+	@override String get deleteAll => 'সব মুছুন';
+	@override String get copyUrl => 'URL কপি করুন';
+	@override String get recheck => 'আবার পরীক্ষা করুন';
+	@override String get clearAllLower => 'সব মুছুন';
+	@override String get resetAll => 'সব রিসেট করুন';
+	@override String get download => 'ডাউনলোড';
+	@override String get audio => 'অডিও';
+	@override String get details => 'বিস্তারিত';
+	@override String get comments => 'মন্তব্য';
+	@override String get screenshot => 'স্ক্রিনশট';
+	@override String get logOut => 'লগ আউট';
+	@override String get privacyPolicy => 'গোপনীয়তা নীতি';
 }
 
 // Path: home
@@ -194,6 +244,16 @@ class _Translations$discovery$bn extends Translations$discovery$en {
 	@override String get year => 'বছর';
 	@override String get format => 'ফরম্যাট';
 	@override String get status => 'অবস্থা';
+	@override String get noSupportedMediaTypes => 'কোনো সমর্থিত মিডিয়া ধরন নেই';
+	@override String get enableCompatibleMedia => 'একটি সামঞ্জস্যপূর্ণ মিডিয়া ধরন চালু করুন বা ডিসকভারি প্রোভাইডার বদলান।';
+	@override String get failedLoadSearch => 'অনুসন্ধানের ফলাফল লোড করা যায়নি';
+	@override String get changeMediaType => 'মিডিয়া ধরন বদলান';
+	@override String get chooseMediaType => 'মিডিয়া ধরন নির্বাচন করুন';
+	@override String get failedLoadResults => 'ফলাফল লোড করা যায়নি';
+	@override String get tryDifferentSearch => 'অন্য অনুসন্ধান শব্দ চেষ্টা করুন বা সক্রিয় ফিল্টার মুছুন।';
+	@override String get applyFilters => 'ফিল্টার প্রয়োগ করুন';
+	@override String get switchSource => 'সোর্স বদলান';
+	@override String get categories => 'বিভাগসমূহ';
 }
 
 // Path: details
@@ -246,6 +306,7 @@ class _Translations$details$bn extends Translations$details$en {
 	@override String get romaji => 'রোমাজি';
 	@override String get native => 'মূল ভাষা';
 	@override String get synonyms => 'প্রতিশব্দ';
+	@override String get notReleased => 'এখনও প্রকাশিত হয়নি';
 }
 
 // Path: player
@@ -310,6 +371,17 @@ class _Translations$player$bn extends Translations$player$en {
 	@override String get enableGesturesSubtitle => 'সিক করতে, ভলিউম এবং উজ্জ্বলতা পরিবর্তন করতে সোয়াইপ করার অনুমতি দিন';
 	@override String get swapVolumeBrightness => 'ভলিউম ও উজ্জ্বলতা অদলবদল করুন';
 	@override String get swapVolumeBrightnessSubtitle => 'বামে ভলিউম এবং ডানে উজ্জ্বলতা রাখুন';
+	@override String get pipTitle => 'পিকচার-ইন-পিকচার';
+	@override String get pipBehavior => 'পিকচার-ইন-পিকচার আচরণ';
+	@override String get pauseOnInactive => 'নোটিফিকেশন বা কন্ট্রোল প্যানেল খুললে বিরতি';
+	@override String get pauseOnInactiveSubtitle => 'নোটিফিকেশন বা কন্ট্রোল প্যানেল নামালে স্বয়ংক্রিয়ভাবে প্লেব্যাক বিরতি';
+	@override String get playback => 'প্লেব্যাক';
+	@override String get selectQuality => 'কোয়ালিটি নির্বাচন করুন';
+	@override String get playbackSpeed => 'প্লেব্যাকের গতি';
+	@override String get videoQuality => 'ভিডিও কোয়ালিটি';
+	@override String get playerSettings => 'প্লেয়ার সেটিংস';
+	@override String get keyboardShortcuts => 'কীবোর্ড শর্টকাট';
+	@override String get noServers => 'কোনো সার্ভার উপলব্ধ নেই';
 }
 
 // Path: reader
@@ -349,6 +421,12 @@ class _Translations$reader$bn extends Translations$reader$en {
 	@override String get tapToTurnPagesSubtitle => 'পৃষ্ঠা উল্টাতে স্ক্রিনের প্রান্তে ট্যাপ করুন, নিয়ন্ত্রণ দেখতে কেন্দ্রে ট্যাপ করুন';
 	@override String get keepScreenAwake => 'স্ক্রিন চালু রাখুন';
 	@override String get keepScreenAwakeSubtitle => 'পড়ার সময় ডিসপ্লে বন্ধ হওয়া রোধ করুন';
+	@override String get failedLoadChapters => 'অধ্যায় লোড করা যায়নি';
+	@override String get failedLoadPages => 'পৃষ্ঠা লোড করা যায়নি';
+	@override String get emptyChapter => 'খালি অধ্যায়';
+	@override String get noReadableText => 'পড়ার মতো কোনো লেখা পাওয়া যায়নি।';
+	@override String get autoScroll => 'স্বয়ংক্রিয় স্ক্রল';
+	@override String get stopAutoScroll => 'স্বয়ংক্রিয় স্ক্রল বন্ধ করুন';
 }
 
 // Path: library
@@ -366,6 +444,7 @@ class _Translations$library$bn extends Translations$library$en {
 	@override String get cloud => 'ক্লাউড লাইব্রেরি';
 	@override String get local => 'লোকাল লাইব্রেরি';
 	@override String get emptyList => 'খালি তালিকা';
+	@override String get failedLoad => 'লাইব্রেরি লোড করা যায়নি';
 }
 
 // Path: tracking
@@ -422,6 +501,10 @@ class _Translations$tracking$bn extends Translations$tracking$en {
 	@override String get customApiCredsTooltip => 'কাস্টম API ক্রেডেনশিয়াল';
 	@override String get addCredentials => 'ক্রেডেনশিয়াল যোগ করুন';
 	@override String get login => 'লগইন';
+	@override String get manageTrackers => 'ট্র্যাকার পরিচালনা করুন';
+	@override String get refreshProfile => 'প্রোফাইল রিফ্রেশ করুন';
+	@override String get saveChanges => 'পরিবর্তন সংরক্ষণ করুন';
+	@override String get about => 'সম্পর্কে';
 }
 
 // Path: downloads
@@ -448,6 +531,18 @@ class _Translations$downloads$bn extends Translations$downloads$en {
 	@override String get offlineFiles => 'অফলাইন ফাইল';
 	@override String get queueEmpty => 'সারি খালি';
 	@override String get queueEmptySubtitle => 'সক্রিয় ডাউনলোডগুলো এখানে প্রদর্শিত হবে';
+	@override String get clearCompleted => 'সম্পন্নগুলো মুছুন';
+	@override String get failedLoadQueue => 'ডাউনলোড সারি লোড করা যায়নি';
+	@override String get noFiles => 'কোনো ডাউনলোড করা ফাইল নেই';
+	@override String get noMatchingFiles => 'মিলে যাওয়া কোনো ডাউনলোড নেই';
+	@override String get deleteFolder => 'ফোল্ডার মুছুন';
+	@override String get emptyFolder => 'ফোল্ডার খালি';
+	@override String get batchDownload => 'ব্যাচ ডাউনলোড';
+	@override String get downloadChapter => 'অধ্যায় ডাউনলোড করুন';
+	@override String get downloadStarted => 'ডাউনলোড শুরু হয়েছে';
+	@override String get deleteDownload => 'ডাউনলোড মুছুন';
+	@override String get downloadedFilesSubtitle => 'ডাউনলোড করা পর্ব ও অধ্যায় এখানে দেখা যাবে।';
+	@override String get couldNotLoadFiles => 'ডাউনলোড করা ফাইল লোড করা যায়নি';
 }
 
 // Path: settings
@@ -566,6 +661,14 @@ class _Translations$settings$bn extends Translations$settings$en {
 	@override String get standardSchemes => 'স্ট্যান্ডার্ড রঙের স্কিম';
 	@override String get exclusiveSchemes => 'এক্সক্লুসিভ রঙের স্কিম';
 	@override String get topGeneratedSchemes => 'শীর্ষ উত্পন্ন স্কিম';
+	@override String get followSystemLanguage => 'ডিভাইসের সিস্টেম ভাষা অনুসরণ করুন';
+	@override String translationCoverage({required Object percent, required Object translated, required Object total}) => '${percent}% অনূদিত · ${translated}/${total}';
+	@override String get translationCoverageNote => 'নিবন্ধিত ইন্টারফেস লেখার অনুবাদ। অনুপস্থিত অনুবাদ ইংরেজিতে দেখানো হয়। কিছু স্ক্রিনে এখনও অনূদিত না হওয়া লেখা থাকতে পারে।';
+	@override String get immersiveMode => 'ইমারসিভ মোড';
+	@override String get shellCustomizer => 'শেল কাস্টমাইজার';
+	@override String get style => 'স্টাইল';
+	@override String get layout => 'লেআউট';
+	@override String get lineHeight => 'লাইন উচ্চতা';
 }
 
 // Path: tv
@@ -681,6 +784,8 @@ class _Translations$history$bn extends Translations$history$en {
 	);
 	@override String get removed => 'ইতিহাস থেকে সরানো হয়েছে';
 	@override String get openDetails => 'বিস্তারিত দেখুন (চালু না করে)';
+	@override String get failedLoad => 'ইতিহাস লোড করা যায়নি';
+	@override String get noMatchingItems => 'মিলে যাওয়া কোনো ইতিহাস নেই';
 }
 
 // Path: ui
@@ -837,6 +942,19 @@ class _Translations$source$bn extends Translations$source$en {
 	@override String get settingsDefault => 'ডিফল্ট';
 	@override String get settingsCfDisableHint => 'কাস্টম প্রক্সি ব্যবহার করতে "ইন-অ্যাপ Cloudflare বাইপাস" নিষ্ক্রিয় করুন।';
 	@override String get settingsMinOneOption => 'অন্তত একটি বিকল্প নির্বাচন করতে হবে।';
+	@override String get noSources => 'কোনো সোর্স উপলব্ধ নেই';
+	@override String get switchSource => 'সোর্স বদলান';
+	@override String get changeSource => 'সোর্স পরিবর্তন করুন';
+	@override String get fixMatch => 'মিল ঠিক করুন';
+	@override String get noMatches => 'কোনো মিল পাওয়া যায়নি।';
+	@override String get unableOpenWebsite => 'ওয়েবসাইট খোলা যায়নি';
+	@override String get retrySource => 'সোর্স আবার চেষ্টা করুন';
+	@override String get searchSource => 'সোর্সে খুঁজুন';
+	@override String get failedLoadSources => 'সোর্স লোড করা যায়নি';
+	@override String get selectSource => 'সোর্স নির্বাচন করুন';
+	@override String get selectSources => 'সোর্সগুলো নির্বাচন করুন';
+	@override String get loadingSources => 'সোর্স লোড হচ্ছে...';
+	@override String get searchSources => 'সোর্স খুঁজুন...';
 }
 
 // Path: updates
@@ -1062,6 +1180,21 @@ class _Translations$extensions$bn extends Translations$extensions$en {
 	@override String get engineCloudStreamDesc => 'ভিডিও স্ট্রিমিং এক্সটেনশনের জন্য বাহ্যিক রানটাইম ইঞ্জিন';
 	@override String get engineKotatsuDesc => 'মাঙ্গা পড়ার এক্সটেনশনের জন্য বাহ্যিক রানটাইম ইঞ্জিন';
 	@override String get engineSoraDesc => 'নভেল ও অ্যানিমে এক্সটেনশনের জন্য বাহ্যিক রানটাইম ইঞ্জিন';
+	@override String get setupRuntime => 'রানটাইম সেটআপ';
+	@override String get filterExtensions => 'এক্সটেনশন ফিল্টার করুন';
+	@override String get allRepositories => 'সব রিপোজিটরি';
+	@override String get addRepository => 'রিপোজিটরি যোগ করুন';
+	@override String get removeRepository => 'রিপোজিটরি সরান';
+	@override String get refreshRepository => 'রিপোজিটরি রিফ্রেশ করুন';
+	@override String get failedLoad => 'এক্সটেনশন লোড করা যায়নি';
+	@override String get sourceSettings => 'সোর্স সেটিংস';
+	@override String get updateAll => 'সব আপডেট করুন';
+	@override String get installAll => 'সব ইনস্টল করুন';
+	@override String get manageExtensions => 'এক্সটেনশন পরিচালনা করুন';
+	@override String get noInstalled => 'কোনো এক্সটেনশন ইনস্টল করা নেই';
+	@override String get extensionRuntime => 'এক্সটেনশন রানটাইম';
+	@override String get language => 'ভাষা';
+	@override String get checkForUpdates => 'আপডেট চেক করুন';
 }
 
 // Path: troubleshoot
@@ -1367,4 +1500,84 @@ class _Translations$theme$bn extends Translations$theme$en {
 	@override String get wallpaperApplyBtn => 'ওয়ালপেপার প্রয়োগ করুন';
 	@override String countThemes({required String count}) => '${count}টি থিম';
 	@override String countPalettes({required String count}) => '${count}টি প্যালেট';
+}
+
+// Path: onboarding
+class _Translations$onboarding$bn extends Translations$onboarding$en {
+	_Translations$onboarding$bn._(TranslationsBn root) : this._root = root, super.internal(root);
+
+	final TranslationsBn _root; // ignore: unused_field
+
+	// Translations
+	@override String get skipSetup => 'সেটআপ এড়িয়ে যান';
+	@override String get welcomeToShonenX => 'ShonenX-এ স্বাগতম';
+	@override String get whatAreYouExploring => 'কী অন্বেষণ করছেন?';
+	@override String get community => 'কমিউনিটি';
+	@override String get accentPalette => 'অ্যাকসেন্ট প্যালেট';
+	@override String get pureBlackAmoled => 'বিশুদ্ধ কালো (AMOLED)';
+	@override String get browseThemePresets => 'থিম প্রিসেট ব্রাউজ করুন';
+	@override String get navigationShell => 'নেভিগেশন ও শেল';
+	@override String get layout => 'লেআউট';
+	@override String get style => 'স্টাইল';
+	@override String get largeScreenTv => 'বড় স্ক্রিন ও টিভি';
+	@override String get experimentalTvUi => 'পরীক্ষামূলক টিভি UI';
+	@override String get optimizedForTvDesktopLargeDisplays => 'টিভি, ডেস্কটপ ও বড় ডিসপ্লের জন্য অপ্টিমাইজ করা';
+	@override String get cardPresentationStyle => 'কার্ড প্রদর্শনের ধরন';
+	@override String get browse => 'ব্রাউজ করুন';
+	@override String get homeFeed => 'হোম ফিড';
+	@override String get libraryRows => 'লাইব্রেরি সারি';
+	@override String get homeDiscovery => 'হোম ও ডিসকভারি';
+	@override String get discoveryEngine => 'ডিসকভারি ইঞ্জিন';
+	@override String get trackerFeeds => 'ট্র্যাকার ফিড';
+	@override String get sourceMode => 'সোর্স মোড';
+	@override String get syncSources => 'সিঙ্ক ও সোর্স';
+	@override String get extensionsRuntime => 'এক্সটেনশন ও রানটাইম';
+	@override String get integrationsAlerts => 'ইন্টিগ্রেশন ও সতর্কতা';
+	@override String get connectedForGatewaySync => 'গেটওয়ে সিঙ্কের জন্য সংযুক্ত';
+	@override String get autoDetectsRunningDiscordApp => 'চলমান Discord অ্যাপ স্বয়ংক্রিয়ভাবে শনাক্ত করে';
+	@override String get tokenSignInIsOptionalOnDesktop => 'ডেস্কটপে টোকেন সাইন-ইন ঐচ্ছিক।';
+	@override String get tokenSignIn => 'টোকেন সাইন-ইন';
+	@override String get signInWithDiscordToken => 'Discord টোকেন দিয়ে সাইন ইন';
+	@override String get presencePrivacy => 'প্রেজেন্স গোপনীয়তা';
+	@override String get releaseDownloadAlerts => 'রিলিজ ও ডাউনলোড সতর্কতা';
+	@override String get allowNotifications => 'বিজ্ঞপ্তি অনুমতি দিন';
+	@override String get exactAlarms => 'নির্ভুল অ্যালার্ম';
+	@override String get youReAllSet => 'সব প্রস্তুত';
+	@override String get themeMode => 'থিম মোড';
+	@override String get presets => 'প্রিসেট';
+	@override String get trackers => 'ট্র্যাকারসমূহ';
+	@override String get discordRichPresence => 'DISCORD রিচ প্রেজেন্স';
+	@override String get discoverStreamReadTrackAnime => 'অ্যানিমে, মাঙ্গা, উপন্যাস, সিনেমা ও টিভি আবিষ্কার, স্ট্রিম, পড়ুন এবং ট্র্যাক করুন।';
+	@override String get fineTuneThemeModeAccent => 'থিম মোড, অ্যাকসেন্ট প্যালেট ও বাছাই করা প্রিসেট নিজের মতো সাজান।';
+	@override String get deepPitchBlackBackgroundsOled => 'OLED ডিসপ্লের জন্য গভীর কালো ব্যাকগ্রাউন্ড';
+	@override String get pickPresetCustomizeHowNavigation => 'একটি প্রিসেট বেছে নিন বা অ্যাপের নেভিগেশন বার ও রেল কাস্টমাইজ করুন।';
+	@override String get discoveryRowsLoadDynamicallyActive => 'সক্রিয় এক্সটেনশন থেকে ডিসকভারি সারি গতিশীলভাবে লোড হয়।';
+	@override String get chooseMetadataEngineToggleWhich => 'মেটাডেটা ইঞ্জিন বেছে নিন এবং হোম ফিডে কোন সেকশন থাকবে তা ঠিক করুন।';
+	@override String get connectTrackingAccountsSetUp => 'ট্র্যাকিং অ্যাকাউন্ট সংযোগ করুন এবং স্ট্রিমিং ও পড়ার জন্য এক্সটেনশন রানটাইম সেটআপ করুন।';
+	@override String get getNotifiedExactMinuteNew => 'নতুন পর্ব প্রকাশের সময়ই বিজ্ঞপ্তি পান এবং ব্যাকগ্রাউন্ড ডাউনলোড ট্র্যাক করুন।';
+	@override String get shonenxNeedsNotificationAccessKeep => 'আপনাকে আপডেট রাখতে ShonenX-এর বিজ্ঞপ্তির অনুমতি প্রয়োজন।';
+	@override String get allowShonenxSchedulePreciseNotifications => 'রিলিজ রিমাইন্ডারের নির্ভুল বিজ্ঞপ্তি নির্ধারণের অনুমতি ShonenX-কে দিন।';
+	@override String get everythingConfiguredAlwaysFineTune => 'সবকিছু কনফিগার করা হয়েছে। পরে সেটিংস থেকে পছন্দগুলো ঠিক করতে পারবেন।';
+}
+
+// Path: calendar
+class _Translations$calendar$bn extends Translations$calendar$en {
+	_Translations$calendar$bn._(TranslationsBn root) : this._root = root, super.internal(root);
+
+	final TranslationsBn _root; // ignore: unused_field
+
+	// Translations
+	@override String get filters => 'ফিল্টার';
+	@override String get next => 'পরবর্তী';
+}
+
+// Path: comments
+class _Translations$comments$bn extends Translations$comments$en {
+	_Translations$comments$bn._(TranslationsBn root) : this._root = root, super.internal(root);
+
+	final TranslationsBn _root; // ignore: unused_field
+
+	// Translations
+	@override String get loadMore => 'আরও লোড করুন';
+	@override String get signIn => 'সাইন ইন';
 }

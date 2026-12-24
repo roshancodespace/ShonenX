@@ -167,10 +167,16 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
 
   Widget _buildTrailing(AddonInfo addon, ColorScheme cs) {
     if (!addon.isSupported) {
-      return Text('Unsupported', style: TextStyle(color: cs.onSurfaceVariant));
+      return Text(
+        context.t.settings.unsupported,
+        style: TextStyle(color: cs.onSurfaceVariant),
+      );
     }
     if (addon.isRunning) {
-      return Text('Running', style: TextStyle(color: cs.primary));
+      return Text(
+        context.t.settings.running,
+        style: TextStyle(color: cs.primary),
+      );
     }
     if (addon.isDownloading) {
       return Row(

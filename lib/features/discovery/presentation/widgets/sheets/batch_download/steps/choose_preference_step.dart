@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/core/utils/subtitle_extractor.dart';
@@ -113,7 +115,7 @@ class ChoosePreferenceStep extends StatelessWidget {
                   )
                 else if (state.availableServers!.isEmpty)
                   Text(
-                    'No servers available.',
+                    context.t.discovery.noServersAvailable,
                     style: TextStyle(color: cs.onSurfaceVariant),
                   )
                 else
@@ -161,7 +163,7 @@ class ChoosePreferenceStep extends StatelessWidget {
                 else if (state.availableStreams == null ||
                     state.availableStreams!.isEmpty)
                   Text(
-                    'No stream links found for this server.',
+                    context.t.discovery.noStreamLinksFoundForThisServer,
                     style: TextStyle(color: cs.onSurfaceVariant),
                   )
                 else
@@ -206,7 +208,7 @@ class ChoosePreferenceStep extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
                     child: Text(
-                      'No subtitles available for this episode.',
+                      context.t.discovery.noSubtitlesAvailableForThisEpisode,
                       style: TextStyle(
                         color: cs.onSurfaceVariant,
                         fontSize: 12.5,
@@ -228,7 +230,7 @@ class ChoosePreferenceStep extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(left: 4, bottom: 10),
                             child: Text(
-                              'SUBTITLE MATCHING TEMPLATE',
+                              context.t.discovery.subtitleMatchingTemplate,
                               style: textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.1,
@@ -303,7 +305,7 @@ class ChoosePreferenceStep extends StatelessWidget {
                     if (!isFallback) ...[
                       Expanded(
                         child: AppButton(
-                          label: 'Back',
+                          label: context.t.common.back,
                           variant: AppButtonVariant.outlined,
                           isExpanded: true,
                           borderRadius: 14,

@@ -19,6 +19,7 @@ Add corresponding keys to other locale files, then regenerate:
 
 ```sh
 dart run slang
+dart scripts/generate_translation_coverage.dart
 ```
 
 Commit the generated files in `lib/i18n/generated/` alongside your translation changes.
@@ -55,10 +56,15 @@ Riverpod and SharedPreferences still own the user's locale preference. Flutter r
 
 Flutter's Material, Cupertino and Widgets localization delegates remain active. The Cantonese bridge still maps framework widgets to zh-HK while application strings use yue. Existing font fallbacks and text direction are unchanged.
 
+## Translation coverage
+
+The language picker displays the number and percentage of registered interface messages available in each locale. Metadata and plural variants are not counted separately. Missing messages fall back to English. Identical translations can be valid (for example brand names), so coverage measures catalog availability, not linguistic quality or all hardcoded UI text. The generated coverage table is computed at build time, not when the language picker opens.
+
 ## Verification
 
 ```sh
 dart run slang
+dart scripts/generate_translation_coverage.dart
 flutter test test/locale_fallback_test.dart
 flutter analyze
 ```

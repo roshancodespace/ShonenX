@@ -3,6 +3,7 @@ import 'package:shonenx/core/shell/app_shell.dart';
 
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,7 +32,9 @@ final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
   ref,
 ) {
   final mode = ref.watch(discoveryPrefsProvider.select((prefs) => prefs.mode));
-  final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+  final enabled = ref.watch(
+    contentPrefsProvider.select((p) => p.enabledMediaTypes),
+  );
   final supported = mode == MetadataMode.source
       ? MediaType.values
       : ref.watch(metadataSourceProvider).supportedMediaTypes;
@@ -367,7 +370,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _openAdvancedSearch() {
     AppSheet.show(
       context: context,
-      title: 'Filters & Search',
+      title: context.t.discovery.filtersSearch,
       titleIcon: Icons.tune_rounded,
       useRootNavigator: true,
       maxWidth: 750,
@@ -462,12 +465,12 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       }
     });
     if (supported.isEmpty) {
-      return const AppScaffold(
-        title: 'Discovery',
+      return AppScaffold(
+        title: context.t.discovery.discovery,
         body: AppEmptyState(
           icon: Icons.search_off_rounded,
-          title: 'No supported media types',
-          subtitle: 'Enable a compatible media type or change your discovery provider.',
+          title: context.t.discovery.noSupportedMediaTypes,
+          subtitle: context.t.discovery.enableCompatibleMedia,
         ),
       );
     }
@@ -512,7 +515,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         );
       },
     );
-
 
     if (searchArgs != null && !isMultiSourceView) {
       ref.listen(searchProvider(searchArgs), (_, next) {

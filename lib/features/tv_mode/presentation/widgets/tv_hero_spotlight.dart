@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
@@ -34,7 +35,7 @@ class TvHeroSpotlight extends StatelessWidget {
     return Container(
       height: 300,
       color: Colors.white10,
-      child: const Center(child: Text('TV Hero Spotlight Placeholder')),
+      child: Center(child: Text(context.t.tv.tvHeroSpotlightPlaceholder)),
     );
   }
 }

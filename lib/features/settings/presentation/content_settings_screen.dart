@@ -22,7 +22,7 @@ class ContentSettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           SettingsSection(
-            title: 'Media types',
+            title: context.t.settings.mediaTypes,
             children: [
               for (final type in MediaType.values)
                 SettingsSwitchTile(
@@ -129,7 +129,7 @@ class ContentSettingsScreen extends ConsumerWidget {
                   activeProvider: activeProvider,
                   icon: Icons.auto_mode_rounded,
                   title: t.content.providerAutoTitle,
-                  subtitle: 'Anizip → Tenrai → Kitsu',
+                  subtitle: context.t.settings.anizipTenraiKitsu,
                   showDivider: true,
                   onTap: () {
                     ref

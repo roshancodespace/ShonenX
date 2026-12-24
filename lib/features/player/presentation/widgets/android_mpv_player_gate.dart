@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/engine/media_kit/mpv_engine_service.dart';
@@ -41,7 +43,7 @@ class AndroidMpvPlayerGate extends ConsumerWidget {
     final isError = mpvState.status == MpvEngineStatus.error;
 
     return AppScaffold(
-      title: 'Video Engine Required',
+      title: context.t.player.videoEngineRequired,
       body: SafeArea(
         child: AppEmptyState(
           icon: isError
@@ -117,7 +119,7 @@ class AndroidMpvPlayerGate extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   AppButton(
-                    label: 'Use BetterPlayer Instead',
+                    label: context.t.player.useBetterPlayerInstead,
                     icon: Icons.swap_horiz_rounded,
                     variant: AppButtonVariant.tonal,
                     isExpanded: true,

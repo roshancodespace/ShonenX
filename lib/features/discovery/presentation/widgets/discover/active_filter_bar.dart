@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -75,7 +76,7 @@ class ActiveFilterBar extends StatelessWidget {
           if (index == chips.length) {
             return Center(
               child: AppButton(
-                label: 'Clear all',
+                label: context.t.common.clearAllLower,
                 variant: AppButtonVariant.text,
                 size: AppButtonSize.small,
                 onPressed: onClearAll,

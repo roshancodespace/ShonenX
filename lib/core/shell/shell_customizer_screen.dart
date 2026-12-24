@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,23 +82,23 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
     final raw = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Import Shell Config'),
+        title: Text(context.t.shell.importShellConfig),
         content: AppTextField(
           controller: controller,
           maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'Paste exported JSON here...',
+          decoration: InputDecoration(
+            hintText: context.t.shell.pasteExportedJsonHere,
             border: OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.t.common.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Import'),
+            child: Text(context.t.common.importAction),
           ),
         ],
       ),
@@ -241,11 +242,23 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                       AppButtonGroup<int>(
                         expandSegments: true,
                         selected: {_section},
-                        segments: const [
-                          ButtonSegment(value: 0, label: Text('Presets')),
-                          ButtonSegment(value: 1, label: Text('Look')),
-                          ButtonSegment(value: 2, label: Text('Bar 1')),
-                          ButtonSegment(value: 3, label: Text('Bar 2')),
+                        segments: [
+                          ButtonSegment(
+                            value: 0,
+                            label: Text(context.t.settings.presets),
+                          ),
+                          ButtonSegment(
+                            value: 1,
+                            label: Text(context.t.shell.look),
+                          ),
+                          ButtonSegment(
+                            value: 2,
+                            label: Text(context.t.shell.bar1),
+                          ),
+                          ButtonSegment(
+                            value: 3,
+                            label: Text(context.t.shell.bar2),
+                          ),
                         ],
                         onSelectionChanged: (sel) {
                           if (sel.isNotEmpty) {
@@ -328,7 +341,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                     items: [
                       AppActionItem(
                         icon: Icons.undo_rounded,
-                        label: 'Revert',
+                        label: context.t.shell.revert,
                         onTap: () {
                           notifier.restore(_initialPrefs);
                           Navigator.of(context, rootNavigator: true).pop();
@@ -336,7 +349,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
                       ),
                       AppActionItem(
                         icon: Icons.check_rounded,
-                        label: 'Done',
+                        label: context.t.common.done,
                         isActive: true,
                         onTap: () => _handleSave(shellPrefs),
                       ),
@@ -413,12 +426,12 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
             items: [
               AppActionItem(
                 icon: Icons.upload_rounded,
-                label: 'Export',
+                label: context.t.common.exportAction,
                 onTap: () => _exportJson(context, notifier),
               ),
               AppActionItem(
                 icon: Icons.download_rounded,
-                label: 'Import',
+                label: context.t.common.importAction,
                 onTap: () => _showImportDialog(context, notifier),
               ),
             ],
@@ -596,10 +609,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
             Expanded(child: thicknessBlock),
           ],
         ),
-        if (hugBlock != null) ...[
-          const SizedBox(height: 22),
-          hugBlock,
-        ],
+        if (hugBlock != null) ...[const SizedBox(height: 22), hugBlock],
         const SizedBox(height: 22),
         styleBlock,
       ],
@@ -643,7 +653,7 @@ class _ShellCustomizerScreenState extends ConsumerState<ShellCustomizerScreen> {
           header,
           const SizedBox(height: 8),
           Text(
-            'This bar is currently off.',
+            context.t.shell.thisBarIsCurrentlyOff,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -953,12 +963,12 @@ class _WideSidebar extends StatelessWidget {
           items: [
             AppActionItem(
               icon: Icons.upload_rounded,
-              label: 'Export',
+              label: context.t.common.exportAction,
               onTap: onExport,
             ),
             AppActionItem(
               icon: Icons.download_rounded,
-              label: 'Import',
+              label: context.t.common.importAction,
               onTap: onImport,
             ),
           ],
@@ -1045,11 +1055,9 @@ class _HeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Shell',
-      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.5,
-      ),
+      context.t.shell.shell,
+      style: Theme.of(context).textTheme.headlineSmall
+          ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
     );
   }
 }
@@ -1070,10 +1078,8 @@ class _WarningStrip extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: cs.onErrorContainer,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: cs.onErrorContainer, fontWeight: FontWeight.w600),
       ),
     );
   }

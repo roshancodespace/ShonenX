@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
@@ -257,7 +259,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
     final theme = Theme.of(context);
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: 'Remove JVM Runtime?',
+      title: context.t.extensions.removeJvmRuntime,
       icon: Icon(Icons.delete_forever_rounded, color: theme.colorScheme.error),
       child: Text(
         'This deletes the provisioned Java runtime and all extensions that '
@@ -272,7 +274,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.t.common.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -280,7 +282,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
             foregroundColor: theme.colorScheme.onError,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Remove'),
+          child: Text(context.t.common.remove),
         ),
       ],
     );
@@ -360,7 +362,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
           );
 
     return AppSheet(
-      title: 'Extension Runtime',
+      title: context.t.extensions.extensionRuntime,
       subtitle: _platformBackendLabel,
       titleIcon: Icons.memory_rounded,
       child: Column(
@@ -439,7 +441,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          'Release',
+                          context.t.extensions.release,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -539,8 +541,8 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
                 ),
                 AppActionItem(
                   icon: Icons.restart_alt_rounded,
-                  label: 'Force Reinitialize',
-                  tooltip: 'Re-download Bridge + JRE',
+                  label: context.t.extensions.forceReinitialize,
+                  tooltip: context.t.extensions.reDownloadBridgeJre,
                   isDestructive: true,
                   enabled: !_busy,
                   onTap: _busy ? null : () => _provisionAndInit(forceJre: true),
@@ -566,7 +568,7 @@ class _RuntimeSetupSheetState extends ConsumerState<RuntimeSetupSheet> {
             const SizedBox(height: 6),
             Center(
               child: AppButton(
-                label: 'Remove runtime & extensions',
+                label: context.t.extensions.removeRuntimeExtensions,
                 variant: AppButtonVariant.text,
                 size: AppButtonSize.small,
                 foregroundColor: cs.error,

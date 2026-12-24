@@ -334,28 +334,28 @@ class PlayerSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
-            title: 'Picture-in-Picture',
+            title: context.t.player.pipTitle,
             children: [
               SettingsDropdownTile<PipBehavior>(
                 icon: Icons.picture_in_picture_alt_rounded,
-                title: 'PiP Behavior',
+                title: context.t.player.pipBehavior,
                 value: playerPrefs.pipBehavior,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: PipBehavior.both,
-                    child: Text('In-App on Exit + System on Leave'),
+                    child: Text(context.t.settings.inAppOnExitSystemOnLeave),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.inAppOnExit,
-                    child: Text('In-App Mini Player on Exit'),
+                    child: Text(context.t.settings.inAppMiniPlayerOnExit),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.systemOnLeave,
-                    child: Text('System PiP on Leave (Android)'),
+                    child: Text(context.t.settings.systemPiPOnLeaveAndroid),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.disabled,
-                    child: Text('Disabled'),
+                    child: Text(context.t.common.disabled),
                   ),
                 ],
                 onChanged: (val) {
@@ -365,7 +365,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               if (playerPrefs.pipBehavior != PipBehavior.disabled)
                 SettingsDropdownTile<double>(
                   icon: Icons.subtitles_outlined,
-                  title: 'PiP Subtitle Scale',
+                  title: context.t.settings.pipSubtitleScale,
                   value:
                       const [
                         0.5,
@@ -631,7 +631,7 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'MPV Native Engine',
+                      context.t.settings.mpvNativeEngine,
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -668,7 +668,7 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Delete'),
+                  label: Text(context.t.common.delete),
                 ),
             ],
           ),

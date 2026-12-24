@@ -94,10 +94,10 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 ),
               ),
             ),
-            const ButtonSegment(
+            ButtonSegment(
               value: 2,
               icon: Icon(Icons.public_rounded, size: 15),
-              label: Text('Repos'),
+              label: Text(context.t.settings.repos),
             ),
           ],
           selected: {_selectedSegment},
@@ -187,13 +187,13 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             }
           },
           items: [
-            const DropdownMenuItem(
+            DropdownMenuItem(
               value: 'import_file',
               child: Row(
                 children: [
                   Icon(Icons.file_open_outlined, size: 18),
                   SizedBox(width: 10),
-                  Text('Import file'),
+                  Text(context.t.common.importFile),
                 ],
               ),
             ),
@@ -229,14 +229,14 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
               ? _formFactorIcon(_formFactorFilter!)
               : Icons.devices_rounded,
           selectedItemBuilder: (_) => [
-            const Text('All'),
+            Text(context.t.common.all),
             for (final ff in PresetFormFactor.values) Text(ff.label),
           ],
           onChanged: (ff) => setState(() => _formFactorFilter = ff),
           items: [
-            const DropdownMenuItem<PresetFormFactor?>(
+            DropdownMenuItem<PresetFormFactor?>(
               value: null,
-              child: Text('All'),
+              child: Text(context.t.common.all),
             ),
             ...PresetFormFactor.values.map(
               (ff) => DropdownMenuItem<PresetFormFactor?>(
@@ -388,19 +388,19 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
         else if (repoState.error != null)
           AppEmptyState(
             icon: Icons.cloud_off_rounded,
-            title: 'Could not load repository',
+            title: context.t.settings.couldNotLoadRepository,
             subtitle: repoState.error!,
             action: AppButton(
-              label: 'Retry',
+              label: context.t.common.retry,
               icon: Icons.refresh_rounded,
               onPressed: () => repoNotifier.refreshSelectedRepo(),
             ),
           )
         else if (filtered.isEmpty)
-          const AppEmptyState(
+          AppEmptyState(
             icon: Icons.palette_outlined,
-            title: 'No presets found',
-            subtitle: 'This repository has no presets matching your filter.',
+            title: context.t.settings.noPresetsFound,
+            subtitle: context.t.settings.repositoryNoPresetsMatchingFilter,
           )
         else
           AppCardGroup(
@@ -494,7 +494,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
 
     AppDialog.show(
       context: context,
-      title: 'Add Preset Repository',
+      title: context.t.settings.addPresetRepository,
       icon: const Icon(Icons.public_rounded),
       maxWidth: 440,
       child: Column(
@@ -502,7 +502,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Enter a GitHub repo (e.g. owner/repo), GitHub URL, or direct raw index.json URL.',
+            context.t.settings.enterAGitHubRepoEGOwnerRepoGitHub,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -510,8 +510,8 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
             controller: urlController,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: 'Repository URL or owner/repo',
-              hintText: 'roshancodespace/shonenx-presets',
+              labelText: context.t.settings.repositoryUrlOrOwnerRepo,
+              hintText: context.t.settings.roshancodespaceShonenxPresets,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -521,7 +521,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           AppTextField(
             controller: nameController,
             decoration: InputDecoration(
-              labelText: 'Display Name (optional)',
+              labelText: context.t.settings.displayNameOptional,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -536,7 +536,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
           onPressed: () => Navigator.pop(context),
         ),
         AppButton(
-          label: 'Add & Load',
+          label: context.t.settings.addLoad,
           icon: Icons.add_rounded,
           onPressed: () {
             final raw = urlController.text.trim();
@@ -589,7 +589,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Target Screen',
+                context.t.settings.targetScreen,
                 style: Theme.of(context).textTheme.labelMedium,
               ),
               const SizedBox(height: 6),
@@ -612,7 +612,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
               const SizedBox(height: 10),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Include Wallpaper (Lossless)'),
+                title: Text(context.t.settings.includeWallpaperLossless),
                 value: includeWallpaper,
                 onChanged: (v) =>
                     setDialogState(() => includeWallpaper = v ?? true),
@@ -796,8 +796,8 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   dense: true,
-                  title: const Text(
-                    'Include Wallpaper',
+                  title: Text(
+                    context.t.settings.includeWallpaper,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
@@ -815,12 +815,15 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 expandSegments: true,
                 height: 38,
                 selected: {exportBinary},
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: true,
-                    label: Text('.sxtheme (Recommended)'),
+                    label: Text(context.t.settings.sxthemeRecommended),
                   ),
-                  ButtonSegment(value: false, label: Text('.json')),
+                  ButtonSegment(
+                    value: false,
+                    label: Text(context.t.settings.json),
+                  ),
                 ],
                 onSelectionChanged: (s) {
                   if (s.isNotEmpty) {
@@ -831,7 +834,7 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
               if (clipboardBlocked) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Clipboard copy is disabled while wallpaper is included to avoid huge payloads. Use Export & Share instead.',
+                  context.t.settings.clipboardCopyDisabledWhileWallpaper,
                   style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
                 ),
               ],
@@ -1257,7 +1260,7 @@ class _PresetCard extends StatelessWidget {
                             AppIconButton(
                               size: 32,
                               radius: 10,
-                              tooltip: 'Preview screenshot',
+                              tooltip: context.t.settings.previewScreenshot,
                               icon: const Icon(
                                 Icons.fullscreen_rounded,
                                 size: 18,

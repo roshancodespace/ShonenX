@@ -589,7 +589,7 @@ class _AccountCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 isDesktop
                     ? AppButton(
-                        label: 'Sign in',
+                        label: context.t.common.signIn,
                         variant: AppButtonVariant.tonal,
                         size: AppButtonSize.small,
                         onPressed: onSignIn,
@@ -602,7 +602,7 @@ class _AccountCard extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                         ),
                         onPressed: onSignIn,
-                        child: const Text('Sign in'),
+                        child: Text(context.t.common.signIn),
                       ),
               ],
             ),

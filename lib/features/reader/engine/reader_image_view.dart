@@ -1,5 +1,7 @@
+
 import 'dart:typed_data';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
@@ -166,7 +168,7 @@ class _ReaderImageViewState extends State<ReaderImageView> {
             ),
             const SizedBox(height: 14),
             AppButton(
-              label: 'Retry',
+              label: context.t.common.retry,
               icon: Icons.refresh_rounded,
               variant: AppButtonVariant.tonal,
               size: AppButtonSize.small,
@@ -238,7 +240,8 @@ class _AspectRatioImageState extends State<_AspectRatioImage> {
       final h = info.image.height;
       if (w > 0 && h > 0) {
         final ratio = w / h;
-        if (_reportedRatio == null || (ratio - _reportedRatio!).abs() / _reportedRatio! >= 0.002) {
+        if (_reportedRatio == null ||
+            (ratio - _reportedRatio!).abs() / _reportedRatio! >= 0.002) {
           _reportedRatio = ratio;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {

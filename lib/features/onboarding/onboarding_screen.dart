@@ -2,6 +2,7 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/utils/device_info.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:flutter/foundation.dart';
@@ -132,7 +133,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await showPrivacyPolicyDialog(context, ref);
       if (!mounted || !ref.read(privacyPolicyAcceptedProvider)) return;
     }
-    await ref.read(contentPrefsProvider.notifier).setEnabledMediaTypes(_contentFocus);
+    await ref
+        .read(contentPrefsProvider.notifier)
+        .setEnabledMediaTypes(_contentFocus);
     if (!mounted) return;
     ref.read(onboardingProvider.notifier).completeOnboarding();
     if (mounted) {
@@ -323,7 +326,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           if (_currentIndex > 0 && _currentIndex < steps.length - 1)
             AppButton(
-              label: 'Skip setup',
+              label: context.t.onboarding.skipSetup,
               variant: AppButtonVariant.text,
               size: AppButtonSize.small,
               onPressed: _finishOnboarding,
@@ -381,7 +384,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ignoring:
                       !(_currentIndex > 0 && _currentIndex < totalPages - 1),
                   child: AppButton(
-                    label: 'Skip',
+                    label: context.t.common.skip,
                     variant: AppButtonVariant.text,
                     size: AppButtonSize.small,
                     onPressed: _finishOnboarding,
@@ -446,7 +449,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         children: [
           if (_currentIndex > 0) ...[
             AppButton(
-              label: 'Back',
+              label: context.t.common.back,
               variant: AppButtonVariant.tonal,
               size: AppButtonSize.medium,
               onPressed: _previousPage,
@@ -490,8 +493,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ];
 
     return _buildPageLayout(
-      title: 'Welcome to ShonenX',
-      description: 'Discover, stream, read, and track anime, manga, novels, movies and TV.',
+      title: context.t.onboarding.welcomeToShonenX,
+      description: context.t.onboarding.discoverStreamReadTrackAnime,
       customIcon: SvgIcon(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 621" width="344" height="621"><g stroke-width="2" fill="none" stroke-linecap="butt"/><path d="M 159.2 515.84Q 166.12 520.83 167.49 521.49C 172.06 523.67 180.09 528.8 184.78 531.41Q 219.92 550.94 256.51 573.47A 1.26 1.25 -65 0 1 257.04 574.94C 255.87 578.46 254.22 582.5 252.75 585.21Q 244.45 600.59 237.19 614.43A 1.33 1.33 31.71 0 1 235.24 614.89C 227.06 608.94 218.45 604.55 210.01 599.29C 193.4 588.93 176.06 579.32 155.06 567.44Q 147.18 562.98 109.83 540.2C 97.04 532.4 86.29 526.57 73.9 519.4C 67.14 515.48 59.22 509.59 54.8 506.16Q 54.63 506.03 53.92 505.17A 0.91 0.91 67.15 0 1 54.52 503.69C 60.1 503.08 64.95 502.84 71.02 501.17Q 72.33 500.81 89.35 496.55Q 101.66 493.46 119.05 486.77Q 137.28 479.76 159.61 468.85Q 169.97 463.78 194.14 448.57Q 198.69 445.7 203.85 441.87C 219.98 429.89 235.19 416.97 246.26 404Q 250.1 399.5 260.39 386.16Q 280.24 360.41 289.24 329.69C 290.71 324.68 291.56 318.79 293.35 313.14A 0.5 0.49 88.01 0 0 292.7 312.53Q 290.93 313.24 289.53 314.32Q 275.18 325.41 259.57 331.8Q 253.98 334.09 246.22 336.73Q 239.58 339 232.5 340.59Q 212.63 345.05 192.01 345.14C 163.09 345.26 137.23 342.19 111.5 345.5Q 101.69 346.76 85.79 351.67C 80.44 353.33 73.16 356.98 69.08 359.11Q 63.45 362.04 54.21 367.96C 38.89 377.77 24.21 389.7 11.41 401.64A 0.81 0.8 -24.97 0 1 10.06 401.15Q 9.21 394.22 7.25 384.01C 5.72 376.06 5.82 365.35 5.83 356.96C 5.86 341.18 8.01 324.22 11.39 308.04Q 14.69 292.21 19.24 279.7C 22.19 271.57 25.72 262.08 29.61 254.31Q 32.87 247.81 35.45 242.42Q 39.76 233.38 50.97 216.26C 53.81 211.94 56.73 208.45 61.34 202.34Q 76.35 182.46 86.83 172.09Q 96.85 162.16 116.13 146.15Q 131.98 132.99 154.15 121.9Q 162.54 117.71 167.51 115.15Q 175.65 110.95 184.9 107.93A 0.32 0.32 54.25 0 0 184.99 107.37Q 182.33 105.39 178.73 103.35C 172.05 99.55 165.01 94.17 157.69 90.11Q 146.18 83.73 135.21 77.62Q 111.34 64.32 87.3 50.43Q 84.4 48.75 81.78 46.31A 0.63 0.62 -53.26 0 1 81.67 45.54Q 85.61 38.72 86.2 37.41Q 87.74 33.95 99.41 6.47A 1.75 1.74 27.99 0 1 101.97 5.69C 114.9 14.13 130.42 22.13 141.64 29.15C 151.11 35.08 168.97 44.59 182.1 52.6Q 190.98 58.01 199.78 62.68C 210.79 68.52 220.93 75.29 231.78 81.46Q 252.65 93.31 277 108.02Q 284.11 112.32 290.07 118.21A 0.91 0.91 47.25 0 1 290.02 119.55C 287.31 121.87 284.93 122.89 280.88 123.51Q 247.19 128.65 215.87 140.86Q 212.75 142.08 201.12 147.24C 181.62 155.89 163.5 166.89 146.05 179.81C 138.72 185.24 130.26 192.64 122.61 200.38C 114.38 208.71 105.26 217.66 97.8 227.79Q 83.36 247.43 73.61 265.09Q 64.38 281.83 59.62 297.32Q 54.45 314.15 54.24 315.49Q 53.81 318.24 53.72 319.52A 0.38 0.38 77.97 0 0 54.27 319.88Q 63.41 315.06 73.47 310.47Q 81.63 306.75 89.01 305.29Q 97.8 303.54 98.69 303.33Q 104.48 301.98 108.42 301.7C 113.46 301.34 123.39 299.54 130.57 299.45Q 149.37 299.21 168.51 300.3Q 184.06 301.19 199.89 300.28Q 217.38 299.27 230.8 295.3Q 255.83 287.87 275.41 273.42Q 297.99 256.74 317.97 233.19C 320.97 229.66 323.49 227 326.37 223.13Q 327.87 221.12 331.33 217.94A 0.78 0.78 40.63 0 1 332.29 217.87Q 333.59 218.76 334.03 220.38Q 337.96 234.72 338.76 240.26C 339.88 248.14 341.36 254.57 341.61 261.32Q 342.17 276.24 341.73 293.34Q 341.55 300.31 340.36 307.22Q 340.27 307.75 338.3 321.06Q 337.3 327.8 333.27 342.67Q 330.48 353.01 326 363.61Q 316.75 385.56 308.39 399.67Q 304.94 405.5 298.25 415.44Q 293.4 422.66 286.92 430.38Q 266.06 455.23 239.53 474.52Q 238.21 475.47 228.14 482.31C 214.59 491.51 200.62 498.95 184.69 505.92Q 176.14 509.67 169.38 511.59C 165.34 512.74 162.76 514.23 159.29 515.31A 0.3 0.3 -35.58 0 0 159.2 515.84Z" fill="#ff0000"/></svg>',
         size: 64,
@@ -537,7 +540,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'WHAT ARE YOU EXPLORING?',
+              context.t.onboarding.whatAreYouExploring,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -572,7 +575,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'COMMUNITY',
+              context.t.onboarding.community,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -636,7 +639,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         <path fill="#fd0" d="M268.4 236.5c-18.4 7.9-39.3 16.8-66.3 16.8c-11.3 0-22.6-1.6-33.5-4.6l18.7 192.1c.7 8 4.3 15.5 10.2 21s13.7 8.5 21.7 8.5c0 0 26.5 1.4 35.4 1.4c9.5 0 38.1-1.4 38.1-1.4c8.1 0 15.8-3 21.7-8.5s9.6-12.9 10.2-21l20-212.2c-9-3.1-18-5.1-28.2-5.1c-17.4-.1-31.6 6-48 13" />
                         <path fill="#0d0c22" d="m431.3 136.8l-2.8-14.2c-2.5-12.7-8.3-24.8-21.4-29.4c-4.2-1.5-9-2.1-12.2-5.2s-4.2-7.8-4.9-12.2c-1.4-8.1-2.7-16.1-4.1-24.2c-1.2-6.9-2.2-14.7-5.4-21c-4.1-8.5-12.7-13.5-21.2-16.8c-4.4-1.6-8.8-3-13.4-4.1C324.6 4.1 302.2 2 280.3.8c-26.3-1.5-52.7-1-78.9 1.3c-19.5 1.8-40.1 3.9-58.7 10.7c-6.8 2.5-13.8 5.4-18.9 10.7c-6.3 6.4-8.4 16.4-3.8 24.4c3.3 5.7 8.9 9.7 14.8 12.4q11.55 5.1 24 7.8c22.9 5.1 46.7 7.1 70.1 7.9c26 1 52 .2 77.8-2.5c6.4-.7 12.8-1.5 19.1-2.5c7.5-1.2 12.3-11 10.1-17.8c-2.6-8.2-9.8-11.3-17.8-10.1c-1.2.2-2.4.4-3.5.5l-.9.1c-2.7.3-5.4.7-8.2 1c-5.6.6-11.3 1.1-16.9 1.5c-12.7.9-25.4 1.3-38 1.3c-12.5 0-24.9-.4-37.4-1.2c-5.7-.4-11.3-.8-17-1.4c-2.6-.3-5.1-.6-7.7-.9l-2.4-.3l-.5-.1l-2.5-.4c-5.2-.8-10.3-1.7-15.4-2.8c-.5-.1-1-.4-1.3-.8s-.5-.9-.5-1.5c0-.5.2-1 .5-1.5c.3-.4.8-.7 1.3-.8h.1c4.4-.9 8.9-1.7 13.4-2.5c1.5-.2 3-.5 4.5-.7c2.8-.2 5.6-.7 8.4-1c24.3-2.5 48.7-3.4 73.1-2.6c11.8.3 23.7 1 35.5 2.2c2.5.3 5.1.5 7.6.8c1 .1 1.9.3 2.9.4l2 .3c5.7.8 11.4 1.9 17 3.1c8.4 1.8 19.1 2.4 22.8 11.6c1.2 2.9 1.7 6.1 2.4 9.2l.8 3.9v.2c2 9.2 3.9 18.4 5.9 27.6q.15 1.05 0 2.1c-.1.7-.4 1.3-.8 1.9s-.9 1-1.5 1.4s-1.3.6-1.9.7h-.1l-1.2.2l-1.2.2c-3.8.5-7.6 1-11.3 1.4c-7.5.8-14.9 1.6-22.4 2.2c-14.9 1.2-29.7 2-44.7 2.4q-11.4.3-22.8.3c-30.2 0-60.4-1.8-90.5-5.3c-3.3-.4-6.5-.8-9.8-1.2c2.5.3-1.8-.2-2.7-.4c-2.1-.3-4.1-.6-6.2-.9c-6.9-1-13.8-2.3-20.8-3.4c-8.4-1.4-16.4-.7-23.9 3.4c-6.2 3.4-11.2 8.6-14.4 14.9c-3.3 6.8-4.2 14.1-5.7 21.4s-3.7 15.1-2.9 22.5c1.9 16.1 13.1 29.1 29.2 32c15.2 2.8 30.5 5 45.8 6.9c60.2 7.4 121 8.3 181.4 2.6l14.7-1.5c1.5-.2 3.1 0 4.5.5q2.25.75 3.9 2.4t2.4 3.9c.5 1.5.7 3 .5 4.5l-1.5 14.9c-3.1 30-6.2 60.1-9.2 90.1c-3.2 31.5-6.4 63.1-9.7 94.6c-.9 8.9-1.8 17.8-2.8 26.6c-.9 8.7-1 17.8-2.7 26.4c-2.6 13.6-11.8 21.9-25.2 25c-12.3 2.8-24.9 4.3-37.5 4.4c-14 .1-27.9-.5-41.9-.5c-14.9.1-33.2-1.3-44.7-12.4c-10.1-9.8-11.5-25-12.9-38.2c-1.8-17.5-3.7-35-5.5-52.4L158 284.7l-6.6-62.9c-.1-1-.2-2.1-.3-3.1c-.8-7.5-6.1-14.8-14.5-14.5c-7.2.3-15.3 6.4-14.5 14.5l4.9 46.6l10 96.4c2.9 27.4 5.7 54.8 8.6 82.2c.6 5.2 1.1 10.5 1.6 15.8c3.1 28.7 25.1 44.1 52.2 48.5c15.8 2.5 32.1 3.1 48.1 3.3c20.6.3 41.4 1.1 61.7-2.6c30-5.5 52.6-25.6 55.8-56.7c.9-9 1.8-18 2.8-27c3.1-29.7 6.1-59.4 9.1-89.2l10-97.1l4.6-44.5c.2-2.2 1.2-4.3 2.7-5.9s3.5-2.7 5.7-3.2c8.6-1.7 16.8-4.5 22.9-11.1c10-10.1 11.9-23.7 8.5-37.4m-323.1 9.6c.1-.1-.1 1.1-.2 1.6c-.1-.8 0-1.5.2-1.6m.8 6.5c.1 0 .3.2.5.6c-.3-.4-.6-.6-.5-.6m.8 1.1c.3.5.5.8 0 0m1.7 1.3l.1.1s-.1 0-.1-.1m288.2-2c-3.1 2.9-7.7 4.3-12.3 5c-51.5 7.6-103.8 11.5-155.9 9.8c-37.3-1.3-74.2-5.4-111.1-10.6c-3.6-.5-7.5-1.2-10-3.8c-4.7-5-2.4-15.2-1.2-21.2c1.1-5.6 3.3-13 9.9-13.8c10.3-1.2 22.3 3.1 32.6 4.7c12.3 1.9 24.7 3.4 37.1 4.5c52.9 4.8 106.7 4.1 159.4-3c9.6-1.3 19.2-2.8 28.7-4.5c8.5-1.5 17.9-4.4 23 4.4c3.5 6 4 14 3.4 20.8c-.1 2.9-1.4 5.7-3.6 7.7" />
                       </svg>''', size: 18),
-                  label: const Text('Support'),
+                  label: Text(context.t.settings.support),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFFFDD00),
                     foregroundColor: Colors.black87,
@@ -669,8 +672,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ];
 
     return _buildPageLayout(
-      title: 'Appearance',
-      description: 'Fine-tune theme mode, accent palette, and curated presets to match your setup.',
+      title: context.t.settings.appearance,
+      description: context.t.onboarding.fineTuneThemeModeAccent,
       icon: Icons.palette_outlined,
       theme: theme,
       cs: cs,
@@ -680,7 +683,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'THEME MODE',
+              context.t.onboarding.themeMode,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -690,21 +693,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 8),
             AppButtonGroup<ThemeMode>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: ThemeMode.system,
                   icon: Icon(Icons.brightness_auto_rounded, size: 17),
-                  label: Text('System'),
+                  label: Text(context.t.settings.themeSystem),
                 ),
                 ButtonSegment(
                   value: ThemeMode.light,
                   icon: Icon(Icons.light_mode_rounded, size: 17),
-                  label: Text('Light'),
+                  label: Text(context.t.settings.themeLight),
                 ),
                 ButtonSegment(
                   value: ThemeMode.dark,
                   icon: Icon(Icons.dark_mode_rounded, size: 17),
-                  label: Text('Dark'),
+                  label: Text(context.t.settings.themeDark),
                 ),
               ],
               selected: {themePrefs.themeMode},
@@ -718,7 +721,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 22),
             Text(
-              'ACCENT PALETTE',
+              context.t.onboarding.accentPalette,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -797,15 +800,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
-                                          'Pure Black (AMOLED)',
+                                        Text(
+                                          context.t.onboarding.pureBlackAmoled,
                                           style: TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 15,
                                           ),
                                         ),
                                         Text(
-                                          'Deep pitch-black backgrounds for OLED displays',
+                                          context
+                                              .t
+                                              .onboarding
+                                              .deepPitchBlackBackgroundsOled,
                                           style: TextStyle(
                                             fontSize: 12,
                                             color: cs.onSurfaceVariant,
@@ -842,7 +848,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 22),
             AppButton(
-              label: 'Browse Theme Presets',
+              label: context.t.onboarding.browseThemePresets,
               icon: Icons.auto_awesome_rounded,
               variant: AppButtonVariant.tonal,
               size: AppButtonSize.medium,
@@ -863,8 +869,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       onDestinationTap: (_) {},
       previewMode: true,
       child: _buildPageLayout(
-        title: 'Navigation & Shell',
-        description: 'Pick a preset or customize how navigation bars and rails appear across the app.',
+        title: context.t.onboarding.navigationShell,
+        description: context.t.onboarding.pickPresetCustomizeHowNavigation,
         icon: Icons.space_dashboard_outlined,
         theme: theme,
         cs: cs,
@@ -874,7 +880,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'PRESETS',
+                context.t.onboarding.presets,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -900,7 +906,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 20),
               Text(
-                'LAYOUT',
+                context.t.onboarding.layout,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -921,7 +927,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 20),
               Text(
-                'STYLE',
+                context.t.onboarding.style,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -948,7 +954,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               if (_shouldShowExperimentalUiStep(context)) ...[
                 const SizedBox(height: 24),
                 Text(
-                  'LARGE SCREEN & TV',
+                  context.t.onboarding.largeScreenTv,
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -991,15 +997,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Experimental TV UI',
+                                Text(
+                                  context.t.onboarding.experimentalTvUi,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14,
                                   ),
                                 ),
                                 Text(
-                                  'Optimized for TV, desktop & large displays',
+                                  context
+                                      .t
+                                      .onboarding
+                                      .optimizedForTvDesktopLargeDisplays,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: cs.onSurfaceVariant,
@@ -1139,7 +1148,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     return _buildPageLayout(
-      title: 'Card Presentation Style',
+      title: context.t.onboarding.cardPresentationStyle,
       description: isWatching
           ? 'Customize how continue watching video cards look on your feed.'
           : (isReading
@@ -1154,22 +1163,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           children: [
             AppButtonGroup<_CardTarget>(
               segments: [
-                const ButtonSegment(
+                ButtonSegment(
                   value: _CardTarget.browse,
                   icon: Icon(Icons.grid_view_rounded, size: 16),
-                  label: Text('Browse'),
+                  label: Text(context.t.onboarding.browse),
                 ),
                 if (_wantsWatching)
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: _CardTarget.watching,
                     icon: Icon(Icons.play_circle_outline_rounded, size: 16),
-                    label: Text('Watching'),
+                    label: Text(context.t.tracking.statusWatching),
                   ),
                 if (_wantsReading)
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: _CardTarget.reading,
                     icon: Icon(Icons.auto_stories_rounded, size: 16),
-                    label: Text('Reading'),
+                    label: Text(context.t.tracking.statusReading),
                   ),
               ],
               selected: {effectiveTarget},
@@ -1194,7 +1203,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Row(
               children: [
                 Text(
-                  'STYLE',
+                  context.t.onboarding.style,
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -1414,7 +1423,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'HOME FEED',
+          context.t.onboarding.homeFeed,
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 10,
             fontWeight: FontWeight.w800,
@@ -1479,7 +1488,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         if (!isTrackerMode) ...[
           const SizedBox(height: 10),
           Text(
-            'Discovery rows load dynamically from your active extensions.',
+            context.t.onboarding.discoveryRowsLoadDynamicallyActive,
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
             ),
@@ -1492,7 +1501,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'LIBRARY ROWS',
+          context.t.onboarding.libraryRows,
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 10,
             fontWeight: FontWeight.w800,
@@ -1506,8 +1515,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
 
     return _buildPageLayout(
-      title: 'Home & Discovery',
-      description: 'Choose your metadata engine and toggle which sections appear on your Home feed.',
+      title: context.t.onboarding.homeDiscovery,
+      description: context.t.onboarding.chooseMetadataEngineToggleWhich,
       icon: Icons.travel_explore_rounded,
       theme: theme,
       cs: cs,
@@ -1517,7 +1526,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'DISCOVERY ENGINE',
+              context.t.onboarding.discoveryEngine,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -1527,15 +1536,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 8),
             AppButtonGroup<MetadataMode>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: MetadataMode.tracker,
-                  label: Text('Tracker Feeds'),
+                  label: Text(context.t.onboarding.trackerFeeds),
                   icon: Icon(Icons.cloud_rounded, size: 17),
                 ),
                 ButtonSegment(
                   value: MetadataMode.source,
-                  label: Text('Source Mode'),
+                  label: Text(context.t.onboarding.sourceMode),
                   icon: Icon(Icons.extension_rounded, size: 17),
                 ),
               ],
@@ -1589,8 +1598,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         false;
 
     return _buildPageLayout(
-      title: 'Sync & Sources',
-      description: 'Connect your tracking accounts and set up extension runtimes for streaming and reading.',
+      title: context.t.onboarding.syncSources,
+      description: context.t.onboarding.connectTrackingAccountsSetUp,
       icon: Icons.sync_rounded,
       theme: theme,
       cs: cs,
@@ -1600,7 +1609,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'TRACKERS',
+              context.t.onboarding.trackers,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -1718,7 +1727,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'EXTENSIONS & RUNTIME',
+              context.t.onboarding.extensionsRuntime,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -1770,7 +1779,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final discordState = ref.watch(discordProvider);
 
     return _buildPageLayout(
-      title: 'Integrations & Alerts',
+      title: context.t.onboarding.integrationsAlerts,
       description: _isMobile
           ? 'Broadcast live activity to Discord and enable release reminders.'
           : 'Connect Discord Rich Presence automatically to your running desktop client.',
@@ -1783,7 +1792,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'DISCORD RICH PRESENCE',
+              context.t.onboarding.discordRichPresence,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -1814,8 +1823,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Enable Discord RPC',
+                            Text(
+                              context.t.discord.enableRpc,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -1879,7 +1888,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                               ),
                               Text(
-                                'Connected for Gateway Sync',
+                                context.t.onboarding.connectedForGatewaySync,
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: cs.primary,
@@ -1890,7 +1899,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                         ),
                         AppButton(
-                          label: 'Disconnect',
+                          label: context.t.discord.disconnectAction,
                           variant: AppButtonVariant.destructive,
                           size: AppButtonSize.small,
                           onPressed: () {
@@ -1919,7 +1928,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Auto-detects running Discord app',
+                                context
+                                    .t
+                                    .onboarding
+                                    .autoDetectsRunningDiscordApp,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -1927,7 +1939,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                               ),
                               Text(
-                                'Token sign-in is optional on desktop.',
+                                context
+                                    .t
+                                    .onboarding
+                                    .tokenSignInIsOptionalOnDesktop,
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   color: cs.onSurfaceVariant,
@@ -1937,7 +1952,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                         ),
                         AppButton(
-                          label: 'Token Sign-in',
+                          label: context.t.onboarding.tokenSignIn,
                           icon: Icons.key_rounded,
                           variant: AppButtonVariant.tonal,
                           size: AppButtonSize.small,
@@ -1966,7 +1981,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             .loginWithToken(token);
                       });
                     },
-                    child: const Row(
+                    child: Row(
                       children: [
                         Icon(
                           Icons.key_rounded,
@@ -1976,7 +1991,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Sign in with Discord Token',
+                            context.t.onboarding.signInWithDiscordToken,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -2003,7 +2018,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             if (rpcState.isEnabled) ...[
               const SizedBox(height: 18),
               Text(
-                'PRESENCE PRIVACY',
+                context.t.onboarding.presencePrivacy,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -2078,7 +2093,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             if (_isMobile) ...[
               const SizedBox(height: 24),
               Text(
-                'RELEASE & DOWNLOAD ALERTS',
+                context.t.onboarding.releaseDownloadAlerts,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -2088,14 +2103,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Get notified the exact minute new episodes air and track background downloads.',
+                context.t.onboarding.getNotifiedExactMinuteNew,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 12),
               AppButton(
-                label: 'Allow Notifications',
+                label: context.t.onboarding.allowNotifications,
                 icon: Icons.notifications_rounded,
                 variant: AppButtonVariant.tonal,
                 size: AppButtonSize.medium,
@@ -2104,8 +2119,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   final notifGranted = await PermissionSheet.show(
                     context,
                     permission: Permission.notification,
-                    title: 'Allow Notifications',
-                    description: 'ShonenX needs notification access to keep you updated.',
+                    title: context.t.onboarding.allowNotifications,
+                    description:
+                        context.t.onboarding.shonenxNeedsNotificationAccessKeep,
                     rationale: 'This allows the app to show background download progress and notify you when new episodes of your tracked anime are released.',
                   );
 
@@ -2114,8 +2130,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     alarmGranted = await PermissionSheet.show(
                       context,
                       permission: Permission.scheduleExactAlarm,
-                      title: 'Exact Alarms',
-                      description: 'Allow ShonenX to schedule precise notifications for release reminders.',
+                      title: context.t.onboarding.exactAlarms,
+                      description: context
+                          .t
+                          .onboarding
+                          .allowShonenxSchedulePreciseNotifications,
                       rationale: 'Android restricts background tasks. Exact alarm permission ensures you receive notifications at the exact minute an episode airs, rather than hours later.',
                     );
                   }
@@ -2184,8 +2203,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ];
 
     return _buildPageLayout(
-      title: 'You\'re All Set',
-      description: 'Everything is configured. You can always fine-tune any of these preferences later in Settings.',
+      title: context.t.onboarding.youReAllSet,
+      description: context.t.onboarding.everythingConfiguredAlwaysFineTune,
       icon: Icons.check_circle_outline_rounded,
       theme: theme,
       cs: cs,

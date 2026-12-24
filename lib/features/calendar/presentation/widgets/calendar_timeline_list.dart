@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,7 +118,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'TODAY',
+                    context.t.calendar.today2,
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -170,11 +172,10 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
         children: [
           header,
           const SizedBox(height: 24),
-          const AppEmptyState(
+          AppEmptyState(
             icon: Icons.event_available_rounded,
-            title: 'No releases scheduled',
-            subtitle:
-                'Nothing matches your current filters for this day. Try another day or adjust filters.',
+            title: context.t.calendar.noReleasesScheduled,
+            subtitle: context.t.calendar.nothingMatchesCurrentFiltersDay,
           ),
         ],
       );
@@ -307,7 +308,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
                       ),
                       if (isLive)
                         Text(
-                          'AIRING',
+                          context.t.calendar.airing,
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
@@ -317,7 +318,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
                         )
                       else if (isNextUp)
                         Text(
-                          'NEXT',
+                          context.t.calendar.next,
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 9,
                             fontWeight: FontWeight.w800,

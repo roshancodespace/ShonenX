@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -185,7 +187,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
           AppCardSurface(
             onTap: () => Navigator.of(context).pop(true),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.download_done_rounded),
                 SizedBox(width: 14),
@@ -193,9 +195,9 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Play Downloaded'),
+                      Text(context.t.discovery.playDownloaded),
                       Text(
-                        'Save bandwidth — you can switch to stream anytime in player',
+                        context.t.discovery.saveBandwidthSwitchStreamAnytime,
                         style: TextStyle(fontSize: 12),
                       ),
                     ],
@@ -208,11 +210,11 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
           AppCardSurface(
             onTap: () => Navigator.of(context).pop(false),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.wifi_rounded),
                 SizedBox(width: 14),
-                Expanded(child: Text('Stream Online')),
+                Expanded(child: Text(context.t.discovery.streamOnline)),
                 Icon(Icons.chevron_right_rounded, size: 20),
               ],
             ),
@@ -255,11 +257,11 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
               sheetContext.pop();
               _openDiscussion(sheetContext, episode);
             },
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.forum_rounded),
                 SizedBox(width: 14),
-                Expanded(child: Text('Discussion')),
+                Expanded(child: Text(context.t.details.discussion)),
                 Icon(Icons.chevron_right_rounded, size: 20),
               ],
             ),
@@ -284,11 +286,11 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   widget.media,
                 );
               },
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.tune_rounded),
                   SizedBox(width: 14),
-                  Expanded(child: Text('Stream / Download')),
+                  Expanded(child: Text(context.t.discovery.streamDownload)),
                   Icon(Icons.chevron_right_rounded, size: 20),
                 ],
               ),
@@ -325,11 +327,11 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   );
                 }
               },
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.download_rounded),
                   SizedBox(width: 14),
-                  Expanded(child: Text('Download Chapter')),
+                  Expanded(child: Text(context.t.downloads.downloadChapter)),
                   Icon(Icons.chevron_right_rounded, size: 20),
                 ],
               ),
@@ -350,7 +352,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      'Delete Download',
+                      context.t.downloads.deleteDownload,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -380,7 +382,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'This will remove the downloaded file from your device.',
+            context.t.discovery.removeDownloadedFileDevice,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -388,7 +390,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
             children: [
               Expanded(
                 child: AppButton(
-                  label: 'Cancel',
+                  label: context.t.common.cancel,
                   variant: AppButtonVariant.tonal,
                   onPressed: () => Navigator.of(context).pop(false),
                 ),
@@ -396,7 +398,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
               const SizedBox(width: 10),
               Expanded(
                 child: AppButton(
-                  label: 'Delete',
+                  label: context.t.common.delete,
                   variant: AppButtonVariant.destructive,
                   onPressed: () => Navigator.of(context).pop(true),
                 ),
@@ -433,7 +435,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     if (widget.media.isUpcoming) {
       return AppEmptyState(
         icon: Icons.schedule_rounded,
-        title: 'Not released yet',
+        title: context.t.details.notReleased,
         subtitle: _isReading
             ? 'Chapters will be available after this title is released.'
             : 'Episodes will be available after this title is released.',
@@ -479,7 +481,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                     AppIconButton(
                       size: 32,
                       radius: 999,
-                      tooltip: 'Discussion',
+                      tooltip: context.t.details.discussion,
                       onPressed: () =>
                           _openDiscussion(episodeActionsContext, episode),
                       icon: const Icon(
@@ -490,7 +492,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
                     AppIconButton(
                       size: 32,
                       radius: 999,
-                      tooltip: 'More',
+                      tooltip: context.t.common.more,
                       onPressed: () => _openEpisodeMenu(
                         episodeActionsContext,
                         episode,
@@ -702,7 +704,7 @@ class _EpisodesHeader extends ConsumerWidget {
 
     AppSheet.show(
       context: context,
-      title: 'Select Source',
+      title: context.t.source.selectSource,
       child: SourceSelectorList(
         availableSources: availableSources,
         currentSource: currentSource,
@@ -812,7 +814,7 @@ class _NoExtensionsPlaceholder extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              'No extensions installed',
+              context.t.extensions.noInstalled,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
@@ -832,7 +834,7 @@ class _NoExtensionsPlaceholder extends StatelessWidget {
             AppButton(
               onPressed: () => context.pushSettingsExtensions(),
               icon: Icons.extension_rounded,
-              label: 'Get extensions',
+              label: context.t.discovery.getExtensions,
               variant: AppButtonVariant.primary,
               size: AppButtonSize.medium,
             ),

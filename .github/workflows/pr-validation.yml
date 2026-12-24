@@ -36,6 +36,7 @@ jobs:
       - name: Check generated translations
         run: |
           dart run slang
+          dart scripts/generate_translation_coverage.dart
           git diff --exit-code -- lib/i18n/generated
           test -z "$(git status --porcelain -- lib/i18n/generated)"
 

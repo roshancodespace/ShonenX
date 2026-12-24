@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:webview_all/webview_all.dart';
@@ -263,7 +265,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
     final theme = Theme.of(context);
 
     return AppScaffold(
-      title: 'Discord Login',
+      title: context.t.discord.discordLogin,
       leadingWidget: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -281,7 +283,10 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
               child: SizedBox(
                 width: 18,
                 height: 18,
-                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                child: AppProgressIndicator(
+                  type: AppProgressType.circular,
+                  strokeWidth: 2,
+                ),
               ),
             ),
           )
@@ -289,7 +294,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _resetSession,
-            tooltip: 'Reset session',
+            tooltip: context.t.discord.resetSession,
           ),
         const SizedBox(width: 10),
       ],
@@ -326,7 +331,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Self-bot token login is against Discord Terms of Service. Use with caution.',
+                          context.t.discord.selfBotTokenLoginAgainst,
                           style: TextStyle(
                             color: theme.colorScheme.onTertiaryContainer,
                             fontSize: 11,
@@ -339,7 +344,9 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                 Expanded(child: WebViewWidget(controller: _controller)),
               ],
             )
-          : const Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+          : const Center(
+              child: AppProgressIndicator(type: AppProgressType.circular),
+            ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,7 @@ class TvSourceDialog {
   }) {
     return AppDialog.show(
       context: context,
-      title: 'Select Source Provider',
+      title: context.t.tv.selectSourceProvider,
       icon: const Icon(Icons.tune_rounded),
       maxWidth: 680,
       wrapScrollable: false,
@@ -51,7 +52,10 @@ class _TvSourceSelector extends ConsumerWidget {
           child: SizedBox(
             width: 32,
             height: 32,
-            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2.5),
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2.5,
+            ),
           ),
         ),
       ),

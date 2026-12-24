@@ -94,7 +94,7 @@ class ReaderSettingsContent extends ConsumerWidget {
             if (readerPrefs.direction != ReaderDirection.webtoon) ...[
               SettingsDropdownTile<ReaderPageLayout>(
                 icon: Icons.view_week_outlined,
-                title: 'Page Layout',
+                title: context.t.settings.pageLayout,
                 value: readerPrefs.pageLayout,
                 items: ReaderPageLayout.values
                     .map(
@@ -113,14 +113,15 @@ class ReaderSettingsContent extends ConsumerWidget {
               if (readerPrefs.pageLayout != ReaderPageLayout.single) ...[
                 SettingsSwitchTile(
                   icon: Icons.first_page_rounded,
-                  title: 'Offset Cover Page',
-                  subtitle: 'Keep page 1 as a single cover before spreads',
+                  title: context.t.settings.offsetCoverPage,
+                  subtitle:
+                      context.t.settings.keepPage1AsASingleCoverBeforeSpreads,
                   value: readerPrefs.doublePageShift,
                   onChanged: prefsNotifier.updateDoublePageShift,
                 ),
                 SettingsSliderTile(
                   icon: Icons.space_bar_rounded,
-                  title: 'Spread Gap',
+                  title: context.t.settings.spreadGap,
                   value: readerPrefs.doublePageGap,
                   min: 0,
                   max: 16,
@@ -150,8 +151,8 @@ class ReaderSettingsContent extends ConsumerWidget {
             ] else ...[
               SettingsSliderTile(
                 icon: Icons.width_normal_outlined,
-                title: 'Webtoon Page Width',
-                subtitle: 'Max width on tablet and desktop (1400 = wide)',
+                title: context.t.settings.webtoonPageWidth,
+                subtitle: context.t.settings.maxWidthOnTabletAndDesktop1400Wide,
                 value: readerPrefs.webtoonMaxWidth.clamp(500.0, 1400.0),
                 min: 500,
                 max: 1400,
@@ -161,7 +162,7 @@ class ReaderSettingsContent extends ConsumerWidget {
               ),
               SettingsSliderTile(
                 icon: Icons.view_day_outlined,
-                title: 'Page Spacing',
+                title: context.t.settings.pageSpacing,
                 value: readerPrefs.webtoonPageGap,
                 min: 0,
                 max: 24,
@@ -173,11 +174,11 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: 'Manga · Image Loading',
+          title: context.t.settings.mangaImageLoading,
           children: [
             SettingsDropdownTile<ReaderImageQuality>(
               icon: Icons.high_quality_outlined,
-              title: 'Image Quality',
+              title: context.t.settings.imageQuality,
               value: readerPrefs.imageQuality,
               items: ReaderImageQuality.values
                   .map(
@@ -193,8 +194,8 @@ class ReaderSettingsContent extends ConsumerWidget {
             ),
             SettingsSliderTile(
               icon: Icons.downloading_rounded,
-              title: 'Preload Pages',
-              subtitle: 'Prefetch upcoming pages in the background',
+              title: context.t.settings.preloadPages,
+              subtitle: context.t.settings.prefetchUpcomingPagesInTheBackground,
               value: readerPrefs.preloadPagesCount.toDouble(),
               min: 1,
               max: 8,
@@ -205,8 +206,8 @@ class ReaderSettingsContent extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.donut_large_rounded,
-              title: 'Show Loading Progress',
-              subtitle: 'Display circular progress while pages download',
+              title: context.t.settings.showLoadingProgress,
+              subtitle: context.t.settings.displayCircularProgressWhilePages,
               value: readerPrefs.showPageLoadingProgress,
               onChanged: prefsNotifier.updateShowPageLoadingProgress,
             ),
@@ -217,9 +218,8 @@ class ReaderSettingsContent extends ConsumerWidget {
           children: [
             SettingsSwitchTile(
               icon: Icons.swipe_vertical_rounded,
-              title: 'Seamless Chapter Transition',
-              subtitle:
-                  'Show transition card at chapter ends and continue scrolling',
+              title: context.t.settings.seamlessChapterTransition,
+              subtitle: context.t.settings.showTransitionCardChapterEnds,
               value: readerPrefs.seamlessChapterTransition,
               onChanged: prefsNotifier.updateSeamlessChapterTransition,
             ),
@@ -259,28 +259,37 @@ class NovelReaderSettings extends ConsumerWidget {
     final prefs = ref.watch(novelReaderPrefsProvider);
     final notifier = ref.read(novelReaderPrefsProvider.notifier);
     return SettingsSection(
-      title: 'Novel · Reading appearance',
+      title: context.t.settings.novelReadingAppearance,
       children: [
         SettingsDropdownTile<NovelTheme>(
           icon: Icons.palette_outlined,
-          title: 'Theme',
+          title: context.t.settings.theme,
           value: prefs.theme,
-          items: const [
-            DropdownMenuItem(value: NovelTheme.system, child: Text('System')),
-            DropdownMenuItem(value: NovelTheme.paper, child: Text('Paper')),
-            DropdownMenuItem(value: NovelTheme.dark, child: Text('Dark')),
+          items: [
+            DropdownMenuItem(
+              value: NovelTheme.system,
+              child: Text(context.t.settings.themeSystem),
+            ),
+            DropdownMenuItem(
+              value: NovelTheme.paper,
+              child: Text(context.t.settings.paper),
+            ),
+            DropdownMenuItem(
+              value: NovelTheme.dark,
+              child: Text(context.t.settings.themeDark),
+            ),
           ],
           onChanged: (theme) => notifier.update(theme: theme),
         ),
         SettingsSwitchTile(
           icon: Icons.font_download_outlined,
-          title: 'Serif font',
+          title: context.t.settings.serifFont,
           value: prefs.serif,
           onChanged: (value) => notifier.update(serif: value),
         ),
         SettingsSliderTile(
           icon: Icons.format_size_rounded,
-          title: 'Font size',
+          title: context.t.settings.fontSize,
           value: prefs.fontSize,
           min: 14,
           max: 32,
@@ -290,7 +299,7 @@ class NovelReaderSettings extends ConsumerWidget {
         ),
         SettingsSliderTile(
           icon: Icons.format_line_spacing_rounded,
-          title: 'Line height',
+          title: context.t.settings.lineHeight,
           value: prefs.lineHeight,
           min: 1.2,
           max: 2.2,
@@ -300,7 +309,7 @@ class NovelReaderSettings extends ConsumerWidget {
         ),
         SettingsSliderTile(
           icon: Icons.format_align_left_rounded,
-          title: 'Paragraph spacing',
+          title: context.t.settings.paragraphSpacing,
           value: prefs.paragraphGap,
           min: 0,
           max: 32,
@@ -310,7 +319,7 @@ class NovelReaderSettings extends ConsumerWidget {
         ),
         SettingsSliderTile(
           icon: Icons.width_normal_outlined,
-          title: 'Reading width',
+          title: context.t.settings.readingWidth,
           value: prefs.maxWidth,
           min: 480,
           max: 960,

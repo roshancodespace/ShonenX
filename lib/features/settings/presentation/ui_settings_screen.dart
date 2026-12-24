@@ -48,7 +48,7 @@ class UiSettingsScreen extends ConsumerWidget {
             children: [
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_rounded,
-                title: 'Expressive UI Style',
+                title: context.t.settings.expressiveUiStyle,
                 subtitle: 'Current: ${prefs.settingsStyle.displayName}',
                 value: prefs.isExpressive,
                 onChanged: notifier.setExpressiveStyle,
@@ -75,8 +75,8 @@ class UiSettingsScreen extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.fullscreen_rounded,
-                title: 'Immersive Mode',
-                subtitle: 'Hide system bars or window frame across the app',
+                title: context.t.settings.immersiveMode,
+                subtitle: context.t.settings.hideSystemBarsWindowFrame,
                 value: prefs.immersiveMode,
                 onChanged: notifier.updateImmersiveMode,
               ),
@@ -133,8 +133,8 @@ class UiSettingsScreen extends ConsumerWidget {
             title: t.ui.settingsNavigationBar,
             child: SettingsActionTile(
               icon: Icons.dashboard_customize_rounded,
-              title: 'Shell Customizer',
-              subtitle: 'Customize layout, style, bars & blocks',
+              title: context.t.settings.shellCustomizer,
+              subtitle: context.t.settings.customizeLayoutStyleBarsBlocks,
               trailing: SettingsValueChip(
                 label:
                     '${ref.watch(shellPrefsProvider.select((p) => p.layoutMode.label))} • ${ref.watch(shellPrefsProvider.select((p) => p.style.label))}',

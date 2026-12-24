@@ -1,6 +1,8 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../batch_download_sheet.dart';
+
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -53,13 +55,13 @@ class QueueingStep extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Resolving links and queuing tasks...',
+            context.t.discovery.resolvingLinksAndQueuingTasks,
             style: textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
           AppButton(
-            label: 'Cancel Queueing',
+            label: context.t.discovery.cancelQueueing,
             icon: Icons.close_rounded,
             variant: AppButtonVariant.destructive,
             size: AppButtonSize.small,

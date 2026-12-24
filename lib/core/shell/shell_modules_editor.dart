@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -145,7 +146,7 @@ class ShellModulesEditor extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'STYLE OVERRIDE',
+                  context.t.shell.styleOverride,
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
@@ -158,7 +159,7 @@ class ShellModulesEditor extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     AppChip(
-                      label: 'Default',
+                      label: context.t.common.defaultValue,
                       showBorder: false,
                       selected: current.styleOverride == null,
                       onSelected: (_) =>
@@ -179,7 +180,7 @@ class ShellModulesEditor extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'CORNER RADIUS',
+                      context.t.shell.cornerRadius,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -208,7 +209,7 @@ class ShellModulesEditor extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerRight,
                     child: AppButton(
-                      label: 'Reset Radius',
+                      label: context.t.shell.resetRadius,
                       variant: AppButtonVariant.text,
                       size: AppButtonSize.small,
                       onPressed: () =>
@@ -220,7 +221,7 @@ class ShellModulesEditor extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'ITEM SPACING',
+                      context.t.shell.itemSpacing,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -265,7 +266,7 @@ class ShellModulesEditor extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'CONTAINERS',
+              context.t.shell.containers,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.0,
@@ -273,7 +274,7 @@ class ShellModulesEditor extends StatelessWidget {
               ),
             ),
             AppButton(
-              label: 'New Container',
+              label: context.t.shell.newContainer,
               icon: Icons.add_box_outlined,
               size: AppButtonSize.small,
               variant: AppButtonVariant.tonal,
@@ -286,7 +287,7 @@ class ShellModulesEditor extends StatelessWidget {
           AppCardSurface(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
             child: Text(
-              'No containers yet — tap "New Container" to add one.',
+              context.t.shell.noContainersYetTapNew,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
@@ -353,15 +354,14 @@ class ShellModulesEditor extends StatelessWidget {
                                       : 'Start on new row/column',
                                   onTap: () => onUpdateContainer(
                                     cIdx,
-                                    (c) => c.copyWith(
-                                      breakBefore: !c.breakBefore,
-                                    ),
+                                    (c) =>
+                                        c.copyWith(breakBefore: !c.breakBefore),
                                   ),
                                 ),
                               if (canAddItems)
                                 AppActionItem(
                                   icon: Icons.add_rounded,
-                                  tooltip: 'Add Item',
+                                  tooltip: context.t.shell.addItem,
                                   onTap: () => _showAddItemSheet(context, cIdx),
                                 ),
                               AppActionItem(
@@ -377,7 +377,7 @@ class ShellModulesEditor extends StatelessWidget {
                               ),
                               AppActionItem(
                                 icon: Icons.delete_outline_rounded,
-                                tooltip: 'Remove Container',
+                                tooltip: context.t.shell.removeContainer,
                                 isDestructive: true,
                                 onTap: () => onRemoveContainer(cIdx),
                               ),
@@ -389,7 +389,7 @@ class ShellModulesEditor extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            'Empty container — tap "+ Item" to add items.',
+                            context.t.shell.emptyContainerTapItemToAddItems,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -411,7 +411,9 @@ class ShellModulesEditor extends StatelessWidget {
                           itemBuilder: (context, iIdx) {
                             final item = container.items[iIdx];
                             return Padding(
-                              key: ValueKey('c_${cIdx}_item_${item.name}_$iIdx'),
+                              key: ValueKey(
+                                'c_${cIdx}_item_${item.name}_$iIdx',
+                              ),
                               padding: const EdgeInsets.only(bottom: 4),
                               child: _ItemRow(
                                 item: item,

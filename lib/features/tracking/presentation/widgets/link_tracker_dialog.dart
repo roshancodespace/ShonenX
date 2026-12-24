@@ -1,4 +1,7 @@
+
 import 'dart:async';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +19,7 @@ import 'package:shonenx/source_engine/models/tracker_search_result.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class LinkTrackerSheet extends ConsumerStatefulWidget {
   final String primaryMediaId;
   final MediaType mediaType;
@@ -139,10 +143,10 @@ class _LinkTrackerSheetState extends ConsumerState<LinkTrackerSheet> {
           const SizedBox(height: 16),
 
           if (_results != null && _results!.isEmpty && !_isLoading)
-            const AppEmptyState(
+            AppEmptyState(
               icon: Icons.search_off_rounded,
-              title: 'No results found',
-              subtitle: 'Try a different title or alternative spelling.',
+              title: context.t.common.noResults,
+              subtitle: context.t.tracking.tryDifferentTitleAlternativeSpelling,
             ),
 
           if (_results != null && _results!.isNotEmpty)
@@ -188,7 +192,7 @@ class _LinkTrackerSheetState extends ConsumerState<LinkTrackerSheet> {
                           ),
                           const SizedBox(width: 10),
                           AppButton(
-                            label: 'Link',
+                            label: context.t.tracking.link,
                             variant: AppButtonVariant.tonal,
                             size: AppButtonSize.small,
                             onPressed: () => _onSelect(result),

@@ -195,7 +195,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                     child: AppSearchBar(
                       controller: _searchController,
-                      hintText: 'Filter library...',
+                      hintText: context.t.library.filterLibrary,
                       height: 46,
                       onChanged: (val) => ref
                           .read(libraryViewStateProvider.notifier)

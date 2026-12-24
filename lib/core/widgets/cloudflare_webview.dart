@@ -1,4 +1,7 @@
+
 import 'dart:convert';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:webview_all/webview_all.dart';
@@ -226,8 +229,8 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
 
     if (!mounted) return;
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Website closed. Source access has not been confirmed.'),
+      SnackBar(
+        content: Text(context.t.source.websiteClosedSourceAccessNot),
         duration: Duration(seconds: 2),
       ),
     );
@@ -284,13 +287,13 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
         actions: [
           AppIconButton(
             icon: const Icon(Icons.cleaning_services_rounded),
-            tooltip: 'Reset session',
+            tooltip: context.t.discord.resetSession,
             onPressed: _resetSession,
           ),
           const SizedBox(width: 8),
           AppIconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Reload',
+            tooltip: context.t.common.reload,
             onPressed: _reload,
           ),
           const SizedBox(width: 8),
@@ -299,7 +302,7 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
             child: FilledButton.tonalIcon(
               onPressed: _onSyncAndClose,
               icon: const Icon(Icons.close_rounded, size: 18),
-              label: const Text('Close'),
+              label: Text(context.t.common.close),
             ),
           ),
           const SizedBox(width: 8),
@@ -333,7 +336,7 @@ class _CloudflareWebViewState extends State<CloudflareWebView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Complete any verification requested by the website. Closing this page does not confirm that the source can access it.',
+                      context.t.source.completeAnyVerificationRequestedWebsite,
                       style: TextStyle(
                         color: theme.colorScheme.onSecondaryContainer,
                         fontSize: 12,

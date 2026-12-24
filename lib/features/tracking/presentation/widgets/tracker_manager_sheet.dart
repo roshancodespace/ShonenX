@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +34,7 @@ class TrackerManagerSheet extends ConsumerWidget {
     final activeTrackers = ref.watch(activeTrackersProvider(media.type));
 
     return AppSheet(
-      title: 'Manage Trackers',
+      title: context.t.details.manageTrackers,
       child: AppCardGroup(
         padding: EdgeInsets.zero,
         children: activeTrackers.map((tracker) {
@@ -160,14 +161,14 @@ class _LoginTrackerRow extends ConsumerWidget {
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Login required',
+            context.t.tracking.loginRequired,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: cs.onSurfaceVariant.withValues(alpha: 0.78),
             ),
           ),
         ),
         trailing: AppButton(
-          label: 'Login',
+          label: context.t.tracking.login,
           variant: AppButtonVariant.tonal,
           size: AppButtonSize.small,
           onPressed: () {
@@ -206,7 +207,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
         return StatefulBuilder(
           builder: (context, setState) {
             return AppSheet(
-              title: 'Remove Connection',
+              title: context.t.tracking.removeConnection,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,9 +221,9 @@ class _LinkedTrackerRow extends ConsumerWidget {
                     value: deleteRemote,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Also remove remote entry'),
-                    subtitle: const Text(
-                      'Deletes tracked progress from remote service.',
+                    title: Text(context.t.tracking.alsoRemoveRemoteEntry),
+                    subtitle: Text(
+                      context.t.tracking.deletesTrackedProgressRemoteService,
                     ),
                     onChanged: isLocal || isDeleting
                         ? null
@@ -234,7 +235,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                   ),
                   const SizedBox(height: 24),
                   AppButton(
-                    label: 'Remove Connection',
+                    label: context.t.tracking.removeConnection,
                     variant: AppButtonVariant.destructive,
                     size: AppButtonSize.large,
                     isExpanded: true,
@@ -325,13 +326,13 @@ class _LinkedTrackerRow extends ConsumerWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            subtitle: const Text('Failed to load'),
+            subtitle: Text(context.t.tracking.failedToLoad),
             trailing: AppActionButtonGroup(
               height: 36,
               items: [
                 AppActionItem(
                   icon: Icons.refresh_rounded,
-                  tooltip: 'Retry',
+                  tooltip: context.t.common.retry,
                   onTap: () {
                     ref.invalidate(
                       mediaTrackingProvider(TrackingQuery(tracker.type, media)),
@@ -373,7 +374,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Not in list',
+                  context.t.tracking.notInList,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant.withValues(alpha: 0.78),
                   ),
@@ -388,7 +389,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                       items: [
                         AppActionItem(
                           icon: Icons.swap_horiz_rounded,
-                          tooltip: 'Relink',
+                          tooltip: context.t.tracking.relink,
                           onTap: () {
                             AppSheet.showContent(
                               context: context,
@@ -408,7 +409,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                     const SizedBox(width: 8),
                   ],
                   AppButton(
-                    label: 'Add',
+                    label: context.t.common.add,
                     variant: AppButtonVariant.tonal,
                     size: AppButtonSize.small,
                     onPressed: () {
@@ -478,13 +479,13 @@ class _LinkedTrackerRow extends ConsumerWidget {
                   items: [
                     AppActionItem(
                       icon: Icons.link_off_rounded,
-                      tooltip: 'Unlink',
+                      tooltip: context.t.tracking.unlink,
                       onTap: () => _removeTracker(context, ref),
                     ),
                     if (isRemote)
                       AppActionItem(
                         icon: Icons.swap_horiz_rounded,
-                        tooltip: 'Relink',
+                        tooltip: context.t.tracking.relink,
                         onTap: () {
                           AppSheet.showContent(
                             context: context,
@@ -502,7 +503,7 @@ class _LinkedTrackerRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 AppButton(
-                  label: 'Edit',
+                  label: context.t.common.edit,
                   variant: AppButtonVariant.tonal,
                   size: AppButtonSize.small,
                   onPressed: () {

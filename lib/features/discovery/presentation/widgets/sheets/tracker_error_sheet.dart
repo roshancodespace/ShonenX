@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -287,7 +288,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                                 borderRadius: pillRadius,
                               ),
                               child: Text(
-                                'Halted',
+                                context.t.discovery.halted,
                                 style: textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 10,
@@ -299,7 +300,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Feeds Paused',
+                          context.t.discovery.feedsPaused,
                           style: textTheme.labelLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: cs.onSurface,
@@ -307,7 +308,10 @@ class TrackerErrorSheet extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Trending and seasonal catalogs cannot load.',
+                          context
+                              .t
+                              .discovery
+                              .trendingSeasonalCatalogsCannotLoad,
                           style: textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
                             fontSize: 11,
@@ -369,7 +373,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Library Sync',
+                          context.t.discovery.librarySync,
                           style: textTheme.labelLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: cs.onSurface,
@@ -416,7 +420,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'SWITCH SOURCE',
+                            context.t.discovery.switchSource,
                             style: textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.6,
@@ -447,7 +451,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'All Options',
+                                  context.t.discovery.allOptions,
                                   style: textTheme.labelSmall?.copyWith(
                                     color: cs.primary,
                                     fontWeight: FontWeight.w700,
@@ -520,7 +524,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                           size: 16,
                           color: cs.secondary,
                         ),
-                        label: 'Extensions',
+                        label: context.t.settings.extensions,
                         onTap: () => _switchSource(
                           context: context,
                           ref: ref,
@@ -532,7 +536,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                             size: 18,
                             color: Colors.white,
                           ),
-                          label: 'Extensions',
+                          label: context.t.settings.extensions,
                           roundness: r,
                         ),
                       ),
@@ -554,7 +558,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'In Auto mode, changing your primary account automatically switches discovery.',
+                      context.t.discovery.autoModeChangingPrimaryAccount,
                       style: textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant,
                         fontSize: 11,
@@ -576,11 +580,11 @@ class TrackerErrorSheet extends ConsumerWidget {
                       ),
                       shape: RoundedRectangleBorder(borderRadius: innerRadius),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Accounts',
+                          context.t.discovery.accounts,
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         SizedBox(width: 3),
@@ -602,7 +606,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                       Navigator.of(context).pop();
                     },
                     icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('Retry Connection'),
+                    label: Text(context.t.discovery.retryConnection),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       foregroundColor: cs.onSurfaceVariant,
@@ -617,7 +621,7 @@ class TrackerErrorSheet extends ConsumerWidget {
                     style: FilledButton.styleFrom(
                       shape: RoundedRectangleBorder(borderRadius: cardRadius),
                     ),
-                    child: const Text('Dismiss'),
+                    child: Text(context.t.common.dismiss),
                   ),
                 ),
               ],

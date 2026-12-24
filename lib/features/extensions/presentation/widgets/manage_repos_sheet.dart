@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +75,8 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   void initState() {
     super.initState();
     final engines = _engines;
-    final requested = widget.autoAddManager?.replaceAll('-desktop', '') ??
+    final requested =
+        widget.autoAddManager?.replaceAll('-desktop', '') ??
         widget.managerId?.replaceAll('-desktop', '');
 
     if (requested != null && engines.any((e) => e.id == requested)) {
@@ -210,12 +212,13 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   }) async {
     final names = err.dependentExtensions.take(8).map((e) => e.name).toList();
     final remaining = err.dependentExtensions.length - names.length;
-    final listText = names.map((n) => '• $n').join('\n') +
+    final listText =
+        names.map((n) => '• $n').join('\n') +
         (remaining > 0 ? '\n• ...and $remaining more' : '');
 
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: 'Repository In Use',
+      title: context.t.extensions.repositoryInUse,
       icon: Icon(
         Icons.warning_amber_rounded,
         color: Theme.of(context).colorScheme.error,
@@ -224,13 +227,12 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         'Removing this repository will delete its shared parser bundle (plugin.jar) and break '
         '${err.dependentExtensions.length} installed extension(s):\n\n$listText\n\n'
         'To continue, those extensions will be uninstalled.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: context.t.common.cancel,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(false),
@@ -295,26 +297,25 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
   Future<void> _confirmClearAllRepos() async {
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: 'Delete All Repositories?',
+      title: context.t.extensions.deleteAllRepositories,
       icon: Icon(
         Icons.delete_sweep_rounded,
         color: Theme.of(context).colorScheme.error,
       ),
       child: Text(
-        'This will remove all added extension repositories across all engines.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        context.t.extensions.removeAllAddedExtensionRepositories,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: context.t.common.cancel,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         AppButton(
-          label: 'Delete All',
+          label: context.t.common.deleteAll,
           variant: AppButtonVariant.destructive,
           size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(true),
@@ -460,8 +461,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     final engines = _engines;
     final selectedEngine = _selectedEngine;
     final supportedTypes =
-        selectedEngine?.sourceCategories.toList() ??
-        const [fw.MediaType.video];
+        selectedEngine?.sourceCategories.toList() ?? const [fw.MediaType.video];
     final effectiveType = supportedTypes.contains(_selectedType)
         ? _selectedType
         : supportedTypes.first;
@@ -469,7 +469,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         selectedEngine?.requiredRuntimeId == 'jvm' && !jvmReady;
 
     return AppSheet(
-      title: 'Manage Repositories',
+      title: context.t.extensions.manageRepositories,
       titleIcon: Icons.folder_copy_rounded,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -485,10 +485,10 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                   icon: const Icon(Icons.list_alt_rounded, size: 18),
                   label: Text('Repositories (${activeRepos.length})'),
                 ),
-                const ButtonSegment(
+                ButtonSegment(
                   value: 1,
                   icon: Icon(Icons.add_link_rounded, size: 18),
-                  label: Text('Add Repo'),
+                  label: Text(context.t.extensions.addRepo),
                 ),
               ],
               selected: {_selectedTab},
@@ -522,7 +522,10 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     onSelected: (_) {
                       setState(() {
                         _selectedEngineId = engine.id;
-                        _selectedType = _resolveInitialType(engine, _selectedType.name);
+                        _selectedType = _resolveInitialType(
+                          engine,
+                          _selectedType.name,
+                        );
                       });
                     },
                   );
@@ -579,7 +582,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                           ),
                           const SizedBox(height: 12),
                           AppButton(
-                            label: 'Setup Runtime',
+                            label: context.t.extensions.setupRuntime,
                             icon: Icons.download_rounded,
                             variant: AppButtonVariant.primary,
                             size: AppButtonSize.small,
@@ -643,7 +646,11 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                   controller: _controller,
                   autofocus: false,
                   hintText: 'https://... (GitHub, JSON, or repo URL)',
-                  leading: Icon(Icons.link_rounded, color: cs.primary, size: 20),
+                  leading: Icon(
+                    Icons.link_rounded,
+                    color: cs.primary,
+                    size: 20,
+                  ),
                   onBackPressed: () => Navigator.of(context).pop(),
                   onClearPressed: () {
                     _controller.clear();
@@ -672,7 +679,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: AppButton(
-                        label: 'Delete All',
+                        label: context.t.common.deleteAll,
                         icon: Icons.delete_sweep_rounded,
                         variant: AppButtonVariant.text,
                         size: AppButtonSize.small,
@@ -684,11 +691,11 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
               if (activeRepos.isEmpty)
                 AppEmptyState(
                   icon: Icons.folder_open_rounded,
-                  title: 'No repositories added',
+                  title: context.t.extensions.noRepositoriesAdded,
                   subtitle:
-                      'Add a repository for an extension engine to browse its sources.',
+                      context.t.extensions.addRepositoryExtensionEngineBrowse,
                   action: AppButton(
-                    label: 'Add Repository',
+                    label: context.t.extensions.addRepository,
                     icon: Icons.add_link_rounded,
                     variant: AppButtonVariant.tonal,
                     onPressed: () => setState(() => _selectedTab = 1),
@@ -707,7 +714,10 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                     );
                     final typesLabel = repo.mediaTypes.isEmpty
                         ? ''
-                        : repo.mediaTypes.map((m) => m.sourceCategory.label).toSet().join(' • ');
+                        : repo.mediaTypes
+                              .map((m) => m.sourceCategory.label)
+                              .toSet()
+                              .join(' • ');
 
                     return AppCardSurface(
                       padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
@@ -753,7 +763,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                           AppIconButton(
                             icon: const Icon(Icons.copy_rounded),
                             foregroundColor: cs.onSurfaceVariant,
-                            tooltip: 'Copy URL',
+                            tooltip: context.t.common.copyUrl,
                             size: 36,
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: repo.url));
@@ -764,7 +774,7 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
                           AppIconButton(
                             icon: const Icon(Icons.delete_outline_rounded),
                             foregroundColor: cs.error,
-                            tooltip: 'Remove Repository',
+                            tooltip: context.t.extensions.removeRepository,
                             size: 36,
                             onPressed: () =>
                                 _removeRepo(repo.url, repo.managerId),
@@ -782,4 +792,3 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
     );
   }
 }
-

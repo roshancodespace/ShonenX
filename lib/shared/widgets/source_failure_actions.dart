@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -22,7 +23,7 @@ class SourceFailureActions extends StatelessWidget {
     alignment: WrapAlignment.center,
     children: [
       AppButton(
-        label: 'Retry',
+        label: context.t.common.retry,
         icon: Icons.refresh_rounded,
         variant: AppButtonVariant.outlined,
         size: AppButtonSize.small,
@@ -32,7 +33,7 @@ class SourceFailureActions extends StatelessWidget {
         OpenSourceWebsiteButton(failure: failure, onRetry: onRetry),
       if (onSearch != null)
         AppButton(
-          label: 'Search source',
+          label: context.t.source.searchSource,
           icon: Icons.search_rounded,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
@@ -73,7 +74,7 @@ class OpenSourceWebsiteButton extends StatelessWidget {
       } catch (_) {}
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open website')),
+        SnackBar(content: Text(context.t.source.unableOpenWebsite)),
       );
     },
   );

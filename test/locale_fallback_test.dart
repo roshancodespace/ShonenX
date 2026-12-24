@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/localization/app_translation_scope.dart';
@@ -62,8 +63,8 @@ void main() {
     expect(yue.episodes.count(count: 0), '冇任何集數');
     for (final locale in AppLocale.values) {
       expect(
-        translationsFor(locale).player.pauseOnInactive,
-        en.player.pauseOnInactive,
+        translationsFor(locale).discovery.filtersSearch,
+        en.discovery.filtersSearch,
       );
     }
   });
@@ -86,8 +87,12 @@ void main() {
           supportedLocales: supported,
           localizationsDelegates: const [
             CantoneseMaterialLocalizationsDelegate(),
+            CantoneseFlutterMaterialLocalizationsDelegate(),
             CantoneseCupertinoLocalizationsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
+            flutter_l10n.GlobalMaterialLocalizations.delegate,
+            flutter_l10n.GlobalWidgetsLocalizations.delegate,
+            flutter_l10n.GlobalCupertinoLocalizations.delegate,
           ],
           builder: (context, child) => AppTranslationScope(child: child!),
           home: Builder(

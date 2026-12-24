@@ -1,4 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart'
+    as flutter_material
+    show MaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n
+    show GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalCupertinoLocalizations;
@@ -41,4 +47,22 @@ class CantoneseCupertinoLocalizationsDelegate
 
   @override
   bool shouldReload(CantoneseCupertinoLocalizationsDelegate old) => false;
+}
+
+class CantoneseFlutterMaterialLocalizationsDelegate
+    extends LocalizationsDelegate<flutter_material.MaterialLocalizations> {
+  const CantoneseFlutterMaterialLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'yue';
+
+  @override
+  Future<flutter_material.MaterialLocalizations> load(Locale locale) {
+    return flutter_l10n.GlobalMaterialLocalizations.delegate.load(
+      const Locale('zh', 'HK'),
+    );
+  }
+
+  @override
+  bool shouldReload(CantoneseFlutterMaterialLocalizationsDelegate old) => false;
 }

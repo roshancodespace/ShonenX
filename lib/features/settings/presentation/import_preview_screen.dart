@@ -96,8 +96,8 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                     Icons.description_outlined,
                     color: colorScheme.primary,
                   ),
-                  title: const Text(
-                    'ShonenX Backup',
+                  title: Text(
+                    context.t.settings.shonenxBackup,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(

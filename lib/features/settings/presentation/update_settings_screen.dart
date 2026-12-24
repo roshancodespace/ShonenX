@@ -140,11 +140,14 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                   title: t.updates.includePrerelease,
                   subtitle: t.updates.includePrereleaseSubtitle,
                   value: prefs.includePrerelease,
-                  segments: const [
-                    ButtonSegment<bool>(value: false, label: Text('Stable')),
+                  segments: [
+                    ButtonSegment<bool>(
+                      value: false,
+                      label: Text(context.t.settings.stable),
+                    ),
                     ButtonSegment<bool>(
                       value: true,
-                      label: Text('Pre-release'),
+                      label: Text(context.t.settings.preRelease),
                     ),
                   ],
                   onChanged: notifier.setIncludePrerelease,
@@ -158,8 +161,9 @@ class _UpdateSettingsScreenState extends ConsumerState<UpdateSettingsScreen> {
                 ),
                 SettingsSwitchTile(
                   icon: Icons.extension_outlined,
-                  title: 'Check for extension updates',
-                  subtitle: 'Check installed extensions on startup',
+                  title: context.t.settings.checkForExtensionUpdates,
+                  subtitle:
+                      context.t.settings.checkInstalledExtensionsOnStartup,
                   value: prefs.autoCheckExtensions,
                   onChanged: notifier.setAutoCheckExtensions,
                 ),

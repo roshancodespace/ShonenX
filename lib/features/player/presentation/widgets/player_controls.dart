@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
@@ -311,7 +312,7 @@ class PlayerNextEpisodeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AppButton(
-      label: 'Next Episode',
+      label: context.t.player.nextEpisode,
       variant: AppButtonVariant.tonal,
       size: AppButtonSize.small,
       leading: Stack(

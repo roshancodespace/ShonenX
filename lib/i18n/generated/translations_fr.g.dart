@@ -74,6 +74,9 @@ class TranslationsFr extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$presets$fr presets = _Translations$presets$fr._(_root);
 	@override late final _Translations$subtitle$fr subtitle = _Translations$subtitle$fr._(_root);
 	@override late final _Translations$theme$fr theme = _Translations$theme$fr._(_root);
+	@override late final _Translations$onboarding$fr onboarding = _Translations$onboarding$fr._(_root);
+	@override late final _Translations$calendar$fr calendar = _Translations$calendar$fr._(_root);
+	@override late final _Translations$comments$fr comments = _Translations$comments$fr._(_root);
 }
 
 // Path: nav
@@ -130,6 +133,53 @@ class _Translations$common$fr extends Translations$common$en {
 	@override String get warning => 'Avertissement';
 	@override String get failed => 'Échec';
 	@override String get remove => 'Retirer';
+	@override String get all => 'Tout';
+	@override String get install => 'Installer';
+	@override String get uninstall => 'Désinstaller';
+	@override String get update => 'Mettre à jour';
+	@override String get installed => 'Installé';
+	@override String get enabled => 'Activé';
+	@override String get disabled => 'Désactivé';
+	@override String get defaultValue => 'Par défaut';
+	@override String get selectAll => 'Tout sélectionner';
+	@override String get clearAll => 'Tout effacer';
+	@override String get resetFilters => 'Réinitialiser les filtres';
+	@override String get viewAll => 'Tout afficher';
+	@override String get moreActions => 'Plus d’actions';
+	@override String get reload => 'Recharger';
+	@override String get openInBrowser => 'Ouvrir dans le navigateur';
+	@override String get forward => 'Avancer';
+	@override String get importFile => 'Importer un fichier';
+	@override String get importAction => 'Importer';
+	@override String get exportAction => 'Exporter';
+	@override String get dismiss => 'Ignorer';
+	@override String get signIn => 'Se connecter';
+	@override String get next => 'Suivant';
+	@override String get previous => 'Précédent';
+	@override String get continueAction => 'Continuer';
+	@override String get skip => 'Passer';
+	@override String get noResults => 'Aucun résultat trouvé';
+	@override String get add => 'Ajouter';
+	@override String get more => 'Plus';
+	@override String get options => 'Options';
+	@override String get moreOptions => 'Plus d’options';
+	@override String get manage => 'Gérer';
+	@override String get switchAction => 'Changer';
+	@override String get loadMore => 'Charger plus';
+	@override String get resume => 'Reprendre';
+	@override String get setup => 'Configuration';
+	@override String get deleteAll => 'Tout supprimer';
+	@override String get copyUrl => 'Copier l’URL';
+	@override String get recheck => 'Vérifier à nouveau';
+	@override String get clearAllLower => 'Tout effacer';
+	@override String get resetAll => 'Tout réinitialiser';
+	@override String get download => 'Télécharger';
+	@override String get audio => 'Audio';
+	@override String get details => 'Détails';
+	@override String get comments => 'Commentaires';
+	@override String get screenshot => 'Capture d’écran';
+	@override String get logOut => 'Se déconnecter';
+	@override String get privacyPolicy => 'Politique de confidentialité';
 }
 
 // Path: home
@@ -194,6 +244,16 @@ class _Translations$discovery$fr extends Translations$discovery$en {
 	@override String get year => 'Année';
 	@override String get format => 'Format';
 	@override String get status => 'Statut';
+	@override String get noSupportedMediaTypes => 'Aucun type de média pris en charge';
+	@override String get enableCompatibleMedia => 'Activez un type de média compatible ou changez de fournisseur de découverte.';
+	@override String get failedLoadSearch => 'Impossible de charger les résultats de recherche';
+	@override String get changeMediaType => 'Changer le type de média';
+	@override String get chooseMediaType => 'Choisir le type de média';
+	@override String get failedLoadResults => 'Impossible de charger les résultats';
+	@override String get tryDifferentSearch => 'Essayez un autre terme de recherche ou effacez les filtres actifs.';
+	@override String get applyFilters => 'Appliquer les filtres';
+	@override String get switchSource => 'CHANGER DE SOURCE';
+	@override String get categories => 'CATÉGORIES';
 }
 
 // Path: details
@@ -246,6 +306,7 @@ class _Translations$details$fr extends Translations$details$en {
 	@override String get romaji => 'Romaji';
 	@override String get native => 'Langue originale';
 	@override String get synonyms => 'Synonymes';
+	@override String get notReleased => 'Pas encore sorti';
 }
 
 // Path: player
@@ -310,6 +371,17 @@ class _Translations$player$fr extends Translations$player$en {
 	@override String get enableGesturesSubtitle => 'Autoriser le balayage pour naviguer, régler le volume et la luminosité';
 	@override String get swapVolumeBrightness => 'Inverser volume et luminosité';
 	@override String get swapVolumeBrightnessSubtitle => 'Placer le volume à gauche et la luminosité à droite';
+	@override String get pipTitle => 'Image dans l’image';
+	@override String get pipBehavior => 'Comportement de l’image dans l’image';
+	@override String get pauseOnInactive => 'Mettre en pause à l’ouverture du panneau de notifications ou de contrôle';
+	@override String get pauseOnInactiveSubtitle => 'Met en pause automatiquement la lecture à l’ouverture du panneau de notifications ou de contrôle';
+	@override String get playback => 'Lecture';
+	@override String get selectQuality => 'Sélectionner la qualité';
+	@override String get playbackSpeed => 'Vitesse de lecture';
+	@override String get videoQuality => 'Qualité vidéo';
+	@override String get playerSettings => 'Paramètres du lecteur';
+	@override String get keyboardShortcuts => 'Raccourcis clavier';
+	@override String get noServers => 'Aucun serveur disponible';
 }
 
 // Path: reader
@@ -349,6 +421,12 @@ class _Translations$reader$fr extends Translations$reader$en {
 	@override String get tapToTurnPagesSubtitle => 'Touchez les bords pour tourner les pages, le centre pour les contrôles';
 	@override String get keepScreenAwake => 'Garder l\'écran allumé';
 	@override String get keepScreenAwakeSubtitle => 'Empêcher l\'écran de se mettre en veille pendant la lecture';
+	@override String get failedLoadChapters => 'Impossible de charger les chapitres';
+	@override String get failedLoadPages => 'Impossible de charger les pages';
+	@override String get emptyChapter => 'Chapitre vide';
+	@override String get noReadableText => 'Aucun texte lisible trouvé.';
+	@override String get autoScroll => 'Défilement automatique';
+	@override String get stopAutoScroll => 'Arrêter le défilement automatique';
 }
 
 // Path: library
@@ -366,6 +444,7 @@ class _Translations$library$fr extends Translations$library$en {
 	@override String get cloud => 'Bibliothèque cloud';
 	@override String get local => 'Bibliothèque locale';
 	@override String get emptyList => 'Liste vide';
+	@override String get failedLoad => 'Impossible de charger la bibliothèque';
 }
 
 // Path: tracking
@@ -422,6 +501,10 @@ class _Translations$tracking$fr extends Translations$tracking$en {
 	@override String get customApiCredsTooltip => 'Identifiants API personnalisés';
 	@override String get addCredentials => 'Ajouter des identifiants';
 	@override String get login => 'Connexion';
+	@override String get manageTrackers => 'Gérer les suivis';
+	@override String get refreshProfile => 'Actualiser le profil';
+	@override String get saveChanges => 'Enregistrer les modifications';
+	@override String get about => 'À PROPOS';
 }
 
 // Path: downloads
@@ -448,6 +531,18 @@ class _Translations$downloads$fr extends Translations$downloads$en {
 	@override String get offlineFiles => 'Fichiers hors ligne';
 	@override String get queueEmpty => 'La file d\'\'attente est vide';
 	@override String get queueEmptySubtitle => 'Les téléchargements actifs apparaîtront ici';
+	@override String get clearCompleted => 'Effacer les téléchargements terminés';
+	@override String get failedLoadQueue => 'Impossible de charger la file de téléchargements';
+	@override String get noFiles => 'Aucun fichier téléchargé';
+	@override String get noMatchingFiles => 'Aucun téléchargement correspondant';
+	@override String get deleteFolder => 'Supprimer le dossier';
+	@override String get emptyFolder => 'Le dossier est vide';
+	@override String get batchDownload => 'Téléchargement par lot';
+	@override String get downloadChapter => 'Télécharger le chapitre';
+	@override String get downloadStarted => 'Téléchargement démarré';
+	@override String get deleteDownload => 'Supprimer le téléchargement';
+	@override String get downloadedFilesSubtitle => 'Les épisodes et chapitres téléchargés apparaîtront ici.';
+	@override String get couldNotLoadFiles => 'Impossible de charger les fichiers téléchargés';
 }
 
 // Path: settings
@@ -566,6 +661,14 @@ class _Translations$settings$fr extends Translations$settings$en {
 	@override String get standardSchemes => 'Schémas de couleurs standard';
 	@override String get exclusiveSchemes => 'Schémas de couleurs exclusifs';
 	@override String get topGeneratedSchemes => 'Meilleurs schémas générés';
+	@override String get followSystemLanguage => 'Suivre la langue du système';
+	@override String translationCoverage({required Object percent, required Object translated, required Object total}) => '${percent}% traduit · ${translated}/${total}';
+	@override String get translationCoverageNote => 'Couverture des textes répertoriés de l’interface. Les traductions manquantes sont affichées en anglais. Certains écrans peuvent encore contenir du texte non traduit.';
+	@override String get immersiveMode => 'Mode immersif';
+	@override String get shellCustomizer => 'Personnaliser l’interface';
+	@override String get style => 'STYLE';
+	@override String get layout => 'MISE EN PAGE';
+	@override String get lineHeight => 'Hauteur de ligne';
 }
 
 // Path: tv
@@ -681,6 +784,8 @@ class _Translations$history$fr extends Translations$history$en {
 	);
 	@override String get removed => 'Retiré de l\'\'historique';
 	@override String get openDetails => 'Ouvrir les détails (sans lecture)';
+	@override String get failedLoad => 'Impossible de charger l’historique';
+	@override String get noMatchingItems => 'Aucun élément d’historique correspondant';
 }
 
 // Path: ui
@@ -837,6 +942,19 @@ class _Translations$source$fr extends Translations$source$en {
 	@override String get settingsDefault => 'Par défaut';
 	@override String get settingsCfDisableHint => 'Désactivez « Contournement Cloudflare intégré » pour utiliser un proxy personnalisé.';
 	@override String get settingsMinOneOption => 'Au moins une option doit être sélectionnée.';
+	@override String get noSources => 'Aucune source disponible';
+	@override String get switchSource => 'Changer de source';
+	@override String get changeSource => 'Changer de source';
+	@override String get fixMatch => 'Corriger la correspondance';
+	@override String get noMatches => 'Aucune correspondance trouvée.';
+	@override String get unableOpenWebsite => 'Impossible d’ouvrir le site web';
+	@override String get retrySource => 'Réessayer la source';
+	@override String get searchSource => 'Rechercher dans la source';
+	@override String get failedLoadSources => 'Impossible de charger les sources';
+	@override String get selectSource => 'Sélectionner une source';
+	@override String get selectSources => 'Sélectionner des sources';
+	@override String get loadingSources => 'Chargement des sources…';
+	@override String get searchSources => 'Rechercher des sources…';
 }
 
 // Path: updates
@@ -1062,6 +1180,21 @@ class _Translations$extensions$fr extends Translations$extensions$en {
 	@override String get engineCloudStreamDesc => 'Moteur externe pour les extensions de streaming vidéo';
 	@override String get engineKotatsuDesc => 'Moteur externe pour les extensions de lecture de manga';
 	@override String get engineSoraDesc => 'Moteur externe pour les extensions de romans et anime';
+	@override String get setupRuntime => 'Configurer l’environnement d’exécution';
+	@override String get filterExtensions => 'Filtrer les extensions';
+	@override String get allRepositories => 'Tous les dépôts';
+	@override String get addRepository => 'Ajouter un dépôt';
+	@override String get removeRepository => 'Supprimer le dépôt';
+	@override String get refreshRepository => 'Actualiser le dépôt';
+	@override String get failedLoad => 'Impossible de charger les extensions';
+	@override String get sourceSettings => 'Paramètres de la source';
+	@override String get updateAll => 'Tout mettre à jour';
+	@override String get installAll => 'Tout installer';
+	@override String get manageExtensions => 'Gérer les extensions';
+	@override String get noInstalled => 'Aucune extension installée';
+	@override String get extensionRuntime => 'Environnement d’exécution des extensions';
+	@override String get language => 'LANGUE';
+	@override String get checkForUpdates => 'Vérifier les mises à jour';
 }
 
 // Path: troubleshoot
@@ -1367,4 +1500,84 @@ class _Translations$theme$fr extends Translations$theme$en {
 	@override String get wallpaperApplyBtn => 'Appliquer le fond';
 	@override String countThemes({required String count}) => '${count} thèmes';
 	@override String countPalettes({required String count}) => '${count} palettes';
+}
+
+// Path: onboarding
+class _Translations$onboarding$fr extends Translations$onboarding$en {
+	_Translations$onboarding$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+	final TranslationsFr _root; // ignore: unused_field
+
+	// Translations
+	@override String get skipSetup => 'Ignorer la configuration';
+	@override String get welcomeToShonenX => 'Bienvenue dans ShonenX';
+	@override String get whatAreYouExploring => 'QUE VOULEZ-VOUS EXPLORER ?';
+	@override String get community => 'COMMUNAUTÉ';
+	@override String get accentPalette => 'PALETTE D’ACCENTUATION';
+	@override String get pureBlackAmoled => 'Noir pur (AMOLED)';
+	@override String get browseThemePresets => 'Parcourir les thèmes prédéfinis';
+	@override String get navigationShell => 'Navigation et interface';
+	@override String get layout => 'MISE EN PAGE';
+	@override String get style => 'STYLE';
+	@override String get largeScreenTv => 'GRANDS ÉCRANS ET TV';
+	@override String get experimentalTvUi => 'Interface TV expérimentale';
+	@override String get optimizedForTvDesktopLargeDisplays => 'Optimisé pour TV, ordinateur et grands écrans';
+	@override String get cardPresentationStyle => 'Style de présentation des cartes';
+	@override String get browse => 'Parcourir';
+	@override String get homeFeed => 'FLUX D’ACCUEIL';
+	@override String get libraryRows => 'RANGÉES DE BIBLIOTHÈQUE';
+	@override String get homeDiscovery => 'Accueil et découverte';
+	@override String get discoveryEngine => 'MOTEUR DE DÉCOUVERTE';
+	@override String get trackerFeeds => 'Flux de suivi';
+	@override String get sourceMode => 'Mode source';
+	@override String get syncSources => 'Synchronisation et sources';
+	@override String get extensionsRuntime => 'EXTENSIONS ET ENVIRONNEMENT';
+	@override String get integrationsAlerts => 'Intégrations et alertes';
+	@override String get connectedForGatewaySync => 'Connecté pour la synchronisation via la passerelle';
+	@override String get autoDetectsRunningDiscordApp => 'Détecte automatiquement Discord en cours d’exécution';
+	@override String get tokenSignInIsOptionalOnDesktop => 'La connexion par jeton est facultative sur ordinateur.';
+	@override String get tokenSignIn => 'Connexion par jeton';
+	@override String get signInWithDiscordToken => 'Se connecter avec un jeton Discord';
+	@override String get presencePrivacy => 'CONFIDENTIALITÉ DE PRÉSENCE';
+	@override String get releaseDownloadAlerts => 'ALERTES DE SORTIE ET DE TÉLÉCHARGEMENT';
+	@override String get allowNotifications => 'Autoriser les notifications';
+	@override String get exactAlarms => 'Alarmes exactes';
+	@override String get youReAllSet => 'Tout est prêt !';
+	@override String get themeMode => 'MODE DE THÈME';
+	@override String get presets => 'PRÉRÉGLAGES';
+	@override String get trackers => 'TRACKERS';
+	@override String get discordRichPresence => 'DISCORD RICH PRESENCE';
+	@override String get discoverStreamReadTrackAnime => 'Découvrez, regardez, lisez et suivez des animés, mangas, romans, films et séries.';
+	@override String get fineTuneThemeModeAccent => 'Ajustez le mode de thème, les couleurs d’accentuation et les préréglages à votre goût.';
+	@override String get deepPitchBlackBackgroundsOled => 'Arrière-plans noirs profonds pour écrans OLED';
+	@override String get pickPresetCustomizeHowNavigation => 'Choisissez un préréglage ou personnalisez les barres de navigation de l’application.';
+	@override String get discoveryRowsLoadDynamicallyActive => 'Les rangées de découverte sont chargées dynamiquement depuis vos extensions actives.';
+	@override String get chooseMetadataEngineToggleWhich => 'Choisissez votre moteur de métadonnées et les sections qui apparaissent sur l’accueil.';
+	@override String get connectTrackingAccountsSetUp => 'Connectez vos comptes de suivi et configurez les environnements d’extensions pour regarder et lire.';
+	@override String get getNotifiedExactMinuteNew => 'Recevez une notification dès la diffusion de nouveaux épisodes et suivez les téléchargements en arrière-plan.';
+	@override String get shonenxNeedsNotificationAccessKeep => 'ShonenX a besoin de l’autorisation de notification pour vous tenir informé.';
+	@override String get allowShonenxSchedulePreciseNotifications => 'Autorisez ShonenX à programmer des notifications précises pour les rappels de sortie.';
+	@override String get everythingConfiguredAlwaysFineTune => 'Tout est configuré. Vous pouvez modifier ces préférences plus tard dans les paramètres.';
+}
+
+// Path: calendar
+class _Translations$calendar$fr extends Translations$calendar$en {
+	_Translations$calendar$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+	final TranslationsFr _root; // ignore: unused_field
+
+	// Translations
+	@override String get filters => 'FILTRES';
+	@override String get next => 'SUIVANT';
+}
+
+// Path: comments
+class _Translations$comments$fr extends Translations$comments$en {
+	_Translations$comments$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+	final TranslationsFr _root; // ignore: unused_field
+
+	// Translations
+	@override String get loadMore => 'Charger plus';
+	@override String get signIn => 'Se connecter';
 }

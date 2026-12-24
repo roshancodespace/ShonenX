@@ -123,14 +123,14 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                         icon: autoScrollActive
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        tooltip: 'Auto Scroll',
+                        tooltip: context.t.reader.autoScroll,
                         isSelected: autoScrollActive,
                         onTap: onAutoScrollToggle!,
                       ),
                     if (onDownloadTap != null)
                       AppActionItem(
                         icon: Icons.download_rounded,
-                        tooltip: 'Download Chapter',
+                        tooltip: context.t.downloads.downloadChapter,
                         onTap: onDownloadTap!,
                       ),
                     AppActionItem(

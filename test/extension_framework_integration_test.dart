@@ -93,6 +93,8 @@ void main() {
         'cloudstream',
         'sora',
         'lnreader',
+        'stremio',
+        'nuvio',
       ]);
 
       const source = ExtensionSource(

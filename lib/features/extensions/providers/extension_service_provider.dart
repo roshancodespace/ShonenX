@@ -77,6 +77,10 @@ class ExtensionAdapter {
 
   static String repoKey(String url) {
     var key = url.trim().toLowerCase();
+    final original = Uri.tryParse(url.trim());
+    if (original != null && original.path.endsWith('/manifest.json')) {
+      return original.removeFragment().toString();
+    }
     final uri = Uri.tryParse(key);
     if (uri != null && uri.hasScheme) {
       key = uri.replace(fragment: '', query: '').toString();
@@ -100,6 +104,15 @@ class ExtensionAdapter {
           .replaceFirst('/tree/', '/');
     }
 
+    final engine = engineId.replaceAll('-desktop', '').toLowerCase();
+    if (engine == 'stremio' || engine == 'nuvio') {
+      try {
+        return fw.normalizeAddonManifestUri(url).toString();
+      } on FormatException {
+        return '';
+      }
+    }
+
     if (!url.startsWith('http://') &&
         !url.startsWith('https://') &&
         !url.startsWith('cloudstreamrepo://')) {
@@ -107,8 +120,6 @@ class ExtensionAdapter {
     }
 
     final lower = url.toLowerCase();
-    final engine = engineId.replaceAll('-desktop', '').toLowerCase();
-
     if (engine == 'aniyomi' || engine == 'mihon' || engine == 'tachiyomi') {
       if (!lower.endsWith('.json') &&
           !lower.endsWith('.pb') &&
@@ -376,13 +387,19 @@ class ExtensionAdapter {
 
   static String engineDisplayName(String id) {
     final clean = id.replaceAll('-desktop', '').toLowerCase();
-    return ShonenXExtensionService.instance?.framework.engines.find(clean)?.displayName ?? switch (clean) {
-      'aniyomi' || 'mihon' || 'tachiyomi' => 'Aniyomi',
-      'cloudstream' => 'CloudStream',
-      'kotatsu' => 'Kotatsu',
-      'sora' => 'Sora',
-      _ => id.toUpperCase(),
-    };
+    return ShonenXExtensionService.instance?.framework.engines
+            .find(clean)
+            ?.displayName ??
+        switch (clean) {
+          'aniyomi' || 'mihon' || 'tachiyomi' => 'Aniyomi',
+          'cloudstream' => 'CloudStream',
+          'kotatsu' => 'Kotatsu',
+          'sora' => 'Sora',
+          'lnreader' => 'LNReader',
+          'stremio' => 'Stremio',
+          'nuvio' => 'Nuvio',
+          _ => id.toUpperCase(),
+        };
   }
 
   static IconData engineIcon(String id) {
@@ -390,7 +407,9 @@ class ExtensionAdapter {
       'aniyomi' || 'mihon' || 'tachiyomi' => Icons.video_library_rounded,
       'kotatsu' => Icons.auto_stories_outlined,
       'cloudstream' => Icons.live_tv_rounded,
-      'sora' => Icons.javascript_rounded,
+      'sora' || 'nuvio' => Icons.javascript_rounded,
+      'stremio' => Icons.live_tv_rounded,
+      'lnreader' => Icons.auto_stories_outlined,
       _ => Icons.extension_rounded,
     };
   }
@@ -404,4 +423,3 @@ class ExtensionAdapter {
     };
   }
 }
-

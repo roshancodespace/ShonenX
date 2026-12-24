@@ -19,7 +19,8 @@ class AddonService {
   fw.AddonManager? get _manager =>
       ShonenXExtensionService.instance?.framework.addons;
 
-  bool isTorrentUrl(String url) => DownloadUrlHelper.isTorrent(DownloadUrlHelper.extractUrl(url));
+  bool isTorrentUrl(String url) =>
+      DownloadUrlHelper.isTorrent(DownloadUrlHelper.extractUrl(url));
 
   Future<bool> isAddonInstalled(String addonId) async {
     final addon = _manager?.byId(addonId);
@@ -48,8 +49,16 @@ class AddonService {
       );
     }
 
+    final target = DownloadUrlHelper.extractUrl(url);
+    final uri = Uri.tryParse(target);
+    final selectedFile = uri?.scheme == 'magnet'
+        ? int.tryParse(uri?.queryParameters['so'] ?? '')
+        : null;
     return addon.startStream(
-      url: DownloadUrlHelper.extractUrl(url),
+      url: target,
+      preferredFileIndex: selectedFile == null || selectedFile < 0
+          ? null
+          : selectedFile + 1,
       title: title,
       episode: episode,
       onStage: onStage,

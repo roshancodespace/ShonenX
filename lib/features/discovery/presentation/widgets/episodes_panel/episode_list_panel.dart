@@ -31,6 +31,8 @@ import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/episode_metadata/providers/episode_metadata_providers.dart';
@@ -422,42 +424,17 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     final trackedProgress = trackingState.value?.progress.toDouble() ?? 0;
 
     final historyEntries =
-        ref.watch(historyForMediaProvider(media.storageKey)).value ?? [];
+        ref.watch(currentSessionHistoryProvider((key: trackingMediaKey(media), mediaId: media.storageKey))).value ?? [];
 
     final syncThreshold = ref.watch(trackingPrefsProvider).syncThreshold;
 
-    final seasonScopedHistory = _selectedSeason != null
-        ? historyEntries.where(
-            (e) => e.season == null || e.season == _selectedSeason,
-          )
-        : historyEntries;
-
-    final historyWatchedSet = media.type.usesAnimeSources
-        ? seasonScopedHistory
-              .where(
-                (e) => e.total > 0 && e.progress >= e.total * syncThreshold,
-              )
-              .map((e) => e.itemNumber)
-              .toSet()
-        : seasonScopedHistory
-              .where(
-                (e) =>
-                    e.total > 0 &&
-                    e.progress >= (e.total * syncThreshold).ceil(),
-              )
-              .map((e) => e.itemNumber)
-              .toSet();
-
-    final maxHistoryEp = historyWatchedSet.fold<double>(
-      0.0,
-      (max, epNum) => epNum > max ? epNum : max,
+    final completion = ref.watch(
+      episodeTrackingForMediaProvider(trackingMediaKey(media)),
     );
-
-    final effectiveWatchedProgress = [
-      widget.watchedProgress,
-      trackedProgress,
-      maxHistoryEp,
-    ].reduce((a, b) => a > b ? a : b);
+    final effectiveWatchedProgress =
+        completion != null || media.type == MediaType.TV
+        ? 0.0
+        : [widget.watchedProgress, trackedProgress].reduce((a, b) => a > b ? a : b);
 
     final effectiveCurrentEpisodeNumber =
         widget.currentEpisodeNumber ?? historyEntries.firstOrNull?.itemNumber;
@@ -612,6 +589,16 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             .where((e) => e.season == activeSeason)
             .toList();
 
+        final historyWatchedSet = completion != null
+            ? seasonEpisodes.where(completion.contains).map((e) => e.number).toSet()
+            : historyEntries
+                  .where((entry) =>
+                      entry.season == activeSeason &&
+                      entry.total > 0 &&
+                      entry.progress >= entry.total * syncThreshold)
+                  .map((entry) => entry.itemNumber)
+                  .toSet();
+
         final uniqueNums = seasonEpisodes.map((e) => e.number).toSet().toList()
           ..sort();
 
@@ -758,7 +745,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                '${finalEpisodes.length} ${!media.type.usesAnimeSources ? 'ch' : 'ep'}',
+                                '${finalEpisodes.where((ep) => historyWatchedSet.contains(ep.number) || effectiveWatchedProgress >= ep.number).length}/${finalEpisodes.length}',
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: cs.onSurfaceVariant,
@@ -787,6 +774,17 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                           height: 34,
                           outlined: false,
                           items: [
+                            if (!widget.isTv && finalEpisodes.isNotEmpty)
+                              AppActionItem(
+                                icon: Icons.checklist_rounded,
+                                tooltip: 'Mark completed',
+                                onTap: () => _showCompletionSheet(
+                                  media,
+                                  finalEpisodes,
+                                  historyWatchedSet,
+                                  effectiveWatchedProgress,
+                                ),
+                              ),
                             if (!widget.isTv &&
                                 media.type != MediaType.NOVEL &&
                                 finalEpisodes.isNotEmpty)
@@ -864,6 +862,92 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           ],
         );
       },
+    );
+  }
+
+  void _showCompletionSheet(
+    UnifiedMedia media,
+    List<UnifiedEpisode> episodes,
+    Set<double> completed,
+    double trackedProgress,
+  ) {
+    final selected = <UnifiedEpisode>{};
+    AppSheet.showContent(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => AppSheet(
+          title: media.type.usesAnimeSources ? 'Mark episodes' : 'Mark chapters',
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.5,
+            child: Column(
+              children: [
+                AppButton(
+                  label: selected.length == episodes.length ? 'Clear selection' : 'Select all',
+                  variant: AppButtonVariant.tonal,
+                  onPressed: () => setSheetState(() {
+                    if (selected.length == episodes.length) {
+                      selected.clear();
+                    } else {
+                      selected.addAll(episodes);
+                    }
+                  }),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: episodes.length,
+                    itemBuilder: (_, index) {
+                      final episode = episodes[index];
+                      return CheckboxListTile(
+                        value: selected.contains(episode),
+                        title: Text(episode.title ?? episode.number.toString()),
+                        secondary: completed.contains(episode.number) ||
+                                trackedProgress >= episode.number
+                            ? const Icon(Icons.check_circle_outline)
+                            : null,
+                        onChanged: (checked) => setSheetState(() {
+                          if (checked == true) {
+                            selected.add(episode);
+                          } else {
+                            selected.remove(episode);
+                          }
+                        }),
+                      );
+                    },
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Mark incomplete',
+                        variant: AppButtonVariant.tonal,
+                        onPressed: selected.isEmpty ? null : () {
+                          ref.read(syncEngineProvider).markEpisodes(
+                            media,
+                            selected,
+                            completed: false,
+                          );
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: AppButton(
+                        label: 'Mark complete',
+                        onPressed: selected.isEmpty ? null : () {
+                          ref.read(syncEngineProvider).markEpisodes(media, selected);
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

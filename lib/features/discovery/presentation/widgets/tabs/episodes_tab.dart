@@ -19,6 +19,7 @@ import 'package:shonenx/features/downloads/providers/download_prefs_provider.dar
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -87,7 +88,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
   ) async {
     if (widget.media.isUpcoming) return;
     final entries =
-        ref.read(historyForMediaProvider(widget.media.storageKey)).value ?? [];
+        ref.read(currentSessionHistoryProvider((key: trackingMediaKey(widget.media), mediaId: widget.media.storageKey))).value ?? [];
     final entry = entries
         .where(
           (e) =>

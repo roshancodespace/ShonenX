@@ -2,6 +2,7 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/utils/device_info.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
@@ -1863,7 +1864,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           radius: 16,
                           backgroundColor: const Color(0xFF5865F2),
                           backgroundImage: discordState.user?.avatarUrl != null
-                              ? NetworkImage(discordState.user!.avatarUrl!)
+                              ? CachedNetworkImageProvider(discordState.user!.avatarUrl!)
                               : null,
                           child: discordState.user?.avatarUrl == null
                               ? const Icon(

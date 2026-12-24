@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -236,7 +237,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                         leading: CircleAvatar(
                           radius: 16,
                           backgroundImage: profile?.avatarUrl != null
-                              ? NetworkImage(profile!.avatarUrl!)
+                              ? CachedNetworkImageProvider(profile!.avatarUrl!)
                               : null,
                           backgroundColor: cs.surfaceContainerHighest,
                           child: profile?.avatarUrl == null
@@ -683,7 +684,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
           CircleAvatar(
             radius: 16,
             backgroundImage: profile?.avatarUrl != null
-                ? NetworkImage(profile!.avatarUrl!)
+                ? CachedNetworkImageProvider(profile!.avatarUrl!)
                 : null,
             backgroundColor: cs.primaryContainer,
             child: profile?.avatarUrl == null

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -17,7 +17,7 @@ class ContentSettingsScreen extends ConsumerWidget {
     final prefs = ref.watch(contentPrefsProvider);
 
     return AppScaffold(
-      title: context.l10n.settingsContent,
+      title: context.t.settings.content,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
@@ -28,32 +28,34 @@ class ContentSettingsScreen extends ConsumerWidget {
                 SettingsSwitchTile(
                   title: type.displayName,
                   value: prefs.enabledMediaTypes.contains(type),
-                  onChanged: prefs.enabledMediaTypes.length == 1 &&
+                  onChanged:
+                      prefs.enabledMediaTypes.length == 1 &&
                           prefs.enabledMediaTypes.contains(type)
                       ? null
-                      : (enabled) => ref.read(contentPrefsProvider.notifier)
-                          .setMediaTypeEnabled(type, enabled),
+                      : (enabled) => ref
+                            .read(contentPrefsProvider.notifier)
+                            .setMediaTypeEnabled(type, enabled),
                 ),
             ],
           ),
           SettingsSection(
-            title: context.l10n.settingsFilters,
+            title: context.t.settings.filters,
             children: [
               SettingsChoiceTile<AdultContentMode>(
-                title: context.l10n.settingsAdultContent,
+                title: context.t.settings.adultContent,
                 value: prefs.adultContentMode,
                 segments: [
                   ButtonSegment(
                     value: AdultContentMode.safe,
-                    label: Text(context.l10n.settingsSafe),
+                    label: Text(context.t.settings.safe),
                   ),
                   ButtonSegment(
                     value: AdultContentMode.mixed,
-                    label: Text(context.l10n.settingsMixed),
+                    label: Text(context.t.settings.mixed),
                   ),
                   ButtonSegment(
                     value: AdultContentMode.adultOnly,
-                    label: Text(context.l10n.settingsAdultOnly),
+                    label: Text(context.t.settings.adultOnly),
                   ),
                 ],
                 onChanged: (mode) => ref
@@ -62,7 +64,7 @@ class ContentSettingsScreen extends ConsumerWidget {
               ),
               SettingsDropdownTile<TitlePreference>(
                 icon: Icons.title_rounded,
-                title: context.l10n.settingsTitleLanguage,
+                title: context.t.settings.titleLanguage,
                 value: prefs.titlePreference,
                 items: TitlePreference.values
                     .map(
@@ -84,10 +86,10 @@ class ContentSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
-            title: context.l10n.contentEpisodeMetadata,
+            title: context.t.content.episodeMetadata,
             child: SettingsNavTile(
               icon: Icons.auto_awesome_rounded,
-              title: context.l10n.contentEpisodeMetadataProvider,
+              title: context.t.content.episodeMetadataProvider,
               subtitle: prefs.episodeMetadataProvider.displayName,
               onTap: () => _showMetadataProviderSheet(
                 context,
@@ -106,10 +108,10 @@ class ContentSettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     EpisodeMetadataProviderType activeProvider,
   ) {
-    final l10n = context.l10n;
+    final t = context.t;
     AppSheet.show(
       context: context,
-      title: l10n.contentEpisodeMetadataProvider,
+      title: t.content.episodeMetadataProvider,
       titleIcon: Icons.auto_awesome_rounded,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -118,15 +120,15 @@ class ContentSettingsScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SelectionCardGroup(
-              title: l10n.contentAvailableProviders,
-              subtitle: l10n.contentAvailableProvidersSubtitle,
+              title: t.content.availableProviders,
+              subtitle: t.content.availableProvidersSubtitle,
               children: [
                 _buildProviderTile(
                   context,
                   type: EpisodeMetadataProviderType.auto,
                   activeProvider: activeProvider,
                   icon: Icons.auto_mode_rounded,
-                  title: l10n.contentProviderAutoTitle,
+                  title: t.content.providerAutoTitle,
                   subtitle: 'Anizip → Tenrai → Kitsu',
                   showDivider: true,
                   onTap: () {
@@ -144,7 +146,7 @@ class ContentSettingsScreen extends ConsumerWidget {
                   activeProvider: activeProvider,
                   icon: Icons.image_rounded,
                   title: 'Tenrai',
-                  subtitle: l10n.contentProviderTenraiSubtitle,
+                  subtitle: t.content.providerTenraiSubtitle,
                   showDivider: true,
                   onTap: () {
                     ref
@@ -161,7 +163,7 @@ class ContentSettingsScreen extends ConsumerWidget {
                   activeProvider: activeProvider,
                   icon: Icons.collections_rounded,
                   title: 'Kitsu',
-                  subtitle: l10n.contentProviderKitsuSubtitle,
+                  subtitle: t.content.providerKitsuSubtitle,
                   showDivider: true,
                   onTap: () {
                     ref
@@ -178,7 +180,7 @@ class ContentSettingsScreen extends ConsumerWidget {
                   activeProvider: activeProvider,
                   icon: Icons.speed_rounded,
                   title: 'AniZip',
-                  subtitle: l10n.contentProviderAnizipSubtitle,
+                  subtitle: t.content.providerAnizipSubtitle,
                   showDivider: true,
                   onTap: () {
                     ref
@@ -194,8 +196,8 @@ class ContentSettingsScreen extends ConsumerWidget {
                   type: EpisodeMetadataProviderType.disabled,
                   activeProvider: activeProvider,
                   icon: Icons.do_not_disturb_on_rounded,
-                  title: l10n.contentProviderDisabled,
-                  subtitle: l10n.contentProviderDisabledSubtitle,
+                  title: t.content.providerDisabled,
+                  subtitle: t.content.providerDisabledSubtitle,
                   showDivider: false,
                   onTap: () {
                     ref

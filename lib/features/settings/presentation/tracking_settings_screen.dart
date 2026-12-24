@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_auth_mode.dart';
@@ -22,6 +22,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class TrackingSettingsScreen extends ConsumerStatefulWidget {
   const TrackingSettingsScreen({super.key});
 
@@ -67,16 +68,16 @@ class _TrackingSettingsScreenState
       text: custom?.clientSecret ?? '',
     );
 
-    final l10n = context.l10n;
+    final t = context.t;
     AppDialog.show(
       context: context,
-      title: l10n.trackingCredentialsTitle(type.displayName),
+      title: t.tracking.credentialsTitle(tracker: type.displayName),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l10n.trackingCredentialsBody,
+            t.tracking.credentialsBody,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -90,10 +91,11 @@ class _TrackingSettingsScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.trackingActiveRedirectUri(prefs.authMode.displayName),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+                  t.tracking.activeRedirectUri(
+                    mode: prefs.authMode.displayName,
+                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 2),
                 SelectableText(
@@ -117,8 +119,8 @@ class _TrackingSettingsScreenState
           AppTextField(
             controller: idController,
             decoration: InputDecoration(
-              labelText: l10n.trackingClientId,
-              hintText: l10n.trackingLeaveEmptyDefault,
+              labelText: t.tracking.clientId,
+              hintText: t.tracking.leaveEmptyDefault,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -126,8 +128,8 @@ class _TrackingSettingsScreenState
           AppTextField(
             controller: secretController,
             decoration: InputDecoration(
-              labelText: l10n.trackingClientSecret,
-              hintText: l10n.trackingLeaveEmptyDefault,
+              labelText: t.tracking.clientSecret,
+              hintText: t.tracking.leaveEmptyDefault,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -144,20 +146,20 @@ class _TrackingSettingsScreenState
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    l10n.trackingCredentialsResetSnack(type.displayName),
+                    t.tracking.credentialsResetSnack(tracker: type.displayName),
                   ),
                 ),
               );
             },
             icon: const Icon(Icons.restore, size: 18),
-            label: Text(l10n.commonReset),
+            label: Text(t.common.reset),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
@@ -174,7 +176,7 @@ class _TrackingSettingsScreenState
             }
             Navigator.pop(context);
           },
-          child: Text(l10n.commonSave),
+          child: Text(t.common.save),
         ),
       ],
     );
@@ -183,37 +185,37 @@ class _TrackingSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l10n = context.l10n;
+    final t = context.t;
 
     final prefs = ref.watch(trackingPrefsProvider);
     final authTokens = ref.watch(authTokensProvider).value ?? {};
     final allTrackers = ref.watch(availableTrackersProvider);
 
     return AppScaffold(
-      title: l10n.trackingSyncTitle,
+      title: t.tracking.syncTitle,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           SettingsSection(
-            title: l10n.settingsGeneral,
+            title: t.settings.general,
             children: [
               SettingsChoiceTile<TrackerAuthMode>(
-                title: l10n.trackingOAuthMethod,
+                title: t.tracking.oAuthMethod,
                 value: prefs.authMode,
                 segments: [
                   ButtonSegment(
                     value: TrackerAuthMode.auto,
-                    label: Text(l10n.trackingAuthAuto),
+                    label: Text(t.tracking.authAuto),
                     icon: const Icon(Icons.auto_mode_outlined),
                   ),
                   ButtonSegment(
                     value: TrackerAuthMode.browser,
-                    label: Text(l10n.trackingAuthBrowser),
+                    label: Text(t.tracking.authBrowser),
                     icon: const Icon(Icons.open_in_browser_outlined),
                   ),
                   ButtonSegment(
                     value: TrackerAuthMode.webview,
-                    label: Text(l10n.trackingAuthWebview),
+                    label: Text(t.tracking.authWebview),
                     icon: const Icon(Icons.web_outlined),
                   ),
                 ],
@@ -235,9 +237,9 @@ class _TrackingSettingsScreenState
               const SizedBox(height: 8),
               SettingsSliderTile(
                 icon: Icons.percent,
-                title: l10n.trackingSyncThreshold,
-                subtitle: l10n.trackingSyncThresholdSubtitle(
-                  (prefs.syncThreshold * 100).toInt().toString(),
+                title: t.tracking.syncThreshold,
+                subtitle: t.tracking.syncThresholdSubtitle(
+                  percent: (prefs.syncThreshold * 100).toInt().toString(),
                 ),
                 value: prefs.syncThreshold,
                 min: 0.1,
@@ -253,12 +255,12 @@ class _TrackingSettingsScreenState
             ],
           ),
           SettingsSection(
-            title: l10n.trackingAutomationSection,
+            title: t.tracking.automationSection,
             children: [
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_outlined,
-                title: l10n.trackingAutoLink,
-                subtitle: l10n.trackingAutoLinkSubtitle,
+                title: t.tracking.autoLink,
+                subtitle: t.tracking.autoLinkSubtitle,
                 value: prefs.autoTrackPrimary,
                 onInfoCallback: () {
                   final theme = Theme.of(context);
@@ -267,7 +269,7 @@ class _TrackingSettingsScreenState
 
                   AppSheet.show(
                     context: context,
-                    title: l10n.trackingAutoLink,
+                    title: t.tracking.autoLink,
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -287,7 +289,7 @@ class _TrackingSettingsScreenState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  l10n.trackingAutoLinkSheetHeading,
+                                  t.tracking.autoLinkSheetHeading,
                                   style: textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -299,7 +301,7 @@ class _TrackingSettingsScreenState
                           const SizedBox(height: 16),
 
                           Text(
-                            l10n.trackingAutoLinkSheetBody,
+                            t.tracking.autoLinkSheetBody,
                             style: textTheme.bodyMedium,
                           ),
 
@@ -321,7 +323,7 @@ class _TrackingSettingsScreenState
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    l10n.trackingAutoLinkSheetHighlight,
+                                    t.tracking.autoLinkSheetHighlight,
                                     style: textTheme.bodyMedium?.copyWith(
                                       color: cs.onPrimaryContainer,
                                     ),
@@ -340,13 +342,13 @@ class _TrackingSettingsScreenState
                               ),
                               children: [
                                 TextSpan(
-                                  text: l10n.trackingBestResultsPrefix,
+                                  text: t.tracking.bestResultsPrefix,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 TextSpan(
-                                  text: l10n.trackingBestResultsBody,
+                                  text: t.tracking.bestResultsBody,
                                   style: TextStyle(color: cs.onSurfaceVariant),
                                 ),
                               ],
@@ -356,7 +358,7 @@ class _TrackingSettingsScreenState
                           const SizedBox(height: 12),
 
                           Text(
-                            l10n.trackingAutoLinkFooter,
+                            t.tracking.autoLinkFooter,
                             style: textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -375,7 +377,7 @@ class _TrackingSettingsScreenState
             ],
           ),
           SettingsSection(
-            title: l10n.trackingTrackersSection,
+            title: t.tracking.trackersSection,
             children: allTrackers.map((tracker) {
               final cs = theme.colorScheme;
               final isRemote = tracker is RemoteTracker;
@@ -395,7 +397,7 @@ class _TrackingSettingsScreenState
                   : (localProfile?.username != null &&
                             localProfile!.username != 'Guest'
                         ? localProfile.username
-                        : l10n.trackingGuest);
+                        : t.tracking.guest);
 
               final badgeRadius = (GlobalUI.uiRoundness * 0.75).clamp(
                 8.0,
@@ -509,7 +511,7 @@ class _TrackingSettingsScreenState
                       color: cs.onSurfaceVariant,
                     ),
                   ),
-                  label: Text(l10n.trackingLoggingIn),
+                  label: Text(t.tracking.loggingIn),
                 );
               } else if (!isRemote || isLoggedIn) {
                 trailingWidget = Row(
@@ -518,7 +520,7 @@ class _TrackingSettingsScreenState
                     IconButton(
                       icon: const Icon(Icons.key_rounded, size: 20),
                       onPressed: () => _showCredentialsDialog(tracker.type),
-                      tooltip: l10n.trackingCustomApiCredsTooltip,
+                      tooltip: t.tracking.customApiCredsTooltip,
                     ),
                     const SizedBox(width: 4),
                     IconButton.filledTonal(
@@ -532,7 +534,7 @@ class _TrackingSettingsScreenState
                         trackerType: tracker.type,
                       ),
                       icon: const Icon(Icons.edit_outlined, size: 19),
-                      tooltip: l10n.settingsCustomize,
+                      tooltip: t.settings.customize,
                     ),
                   ],
                 );
@@ -547,7 +549,7 @@ class _TrackingSettingsScreenState
                   ),
                   onPressed: () => _showCredentialsDialog(tracker.type),
                   icon: const Icon(Icons.key_off_rounded, size: 18),
-                  label: Text(l10n.trackingAddCredentials),
+                  label: Text(t.tracking.addCredentials),
                 );
               } else {
                 trailingWidget = Row(
@@ -556,7 +558,7 @@ class _TrackingSettingsScreenState
                     IconButton(
                       icon: const Icon(Icons.key_rounded, size: 20),
                       onPressed: () => _showCredentialsDialog(tracker.type),
-                      tooltip: l10n.trackingCustomApiCredsTooltip,
+                      tooltip: t.tracking.customApiCredsTooltip,
                     ),
                     const SizedBox(width: 4),
                     FilledButton(
@@ -584,7 +586,7 @@ class _TrackingSettingsScreenState
                           }
                         }
                       },
-                      child: Text(l10n.trackingLogin),
+                      child: Text(t.tracking.login),
                     ),
                   ],
                 );
@@ -649,7 +651,7 @@ class _TrackingSettingsScreenState
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        l10n.trackingPrimaryBadge
+                                        t.tracking.primaryBadge
                                             .replaceAll('(', '')
                                             .replaceAll(')', '')
                                             .trim(),
@@ -681,7 +683,7 @@ class _TrackingSettingsScreenState
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      l10n.trackingLoggingIn,
+                                      t.tracking.loggingIn,
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             fontWeight: FontWeight.w600,
@@ -707,14 +709,19 @@ class _TrackingSettingsScreenState
                                       child: Text(
                                         isRemote
                                             ? (isLoggedIn
-                                                  ? l10n.trackingLoggedInAs(
-                                                      profileName ?? '',
+                                                  ? t.tracking.loggedInAs(
+                                                      username:
+                                                          profileName ?? '',
                                                     )
                                                   : (!hasCreds
-                                                        ? l10n.trackingMissingApiCreds
-                                                        : l10n.trackingNotLoggedIn))
-                                            : l10n.trackingLoggedInAs(
-                                                profileName ?? '',
+                                                        ? t
+                                                              .tracking
+                                                              .missingApiCreds
+                                                        : t
+                                                              .tracking
+                                                              .notLoggedIn))
+                                            : t.tracking.loggedInAs(
+                                                username: profileName ?? '',
                                               ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,

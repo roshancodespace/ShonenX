@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/appearance_sheet.dart';
@@ -17,7 +17,7 @@ class UiSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
+    final t = context.t;
     final theme = Theme.of(context);
 
     final prefs = ref.watch(uiPrefsProvider);
@@ -27,24 +27,24 @@ class UiSettingsScreen extends ConsumerWidget {
     final themeNotifier = ref.read(themePrefsProvider.notifier);
 
     return AppScaffold(
-      title: context.l10n.settingsUi,
+      title: context.t.settings.ui,
       body: ListView(
         padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
           SettingsSection(
-            title: l10n.uiSettingsExperimental,
+            title: t.ui.settingsExperimental,
             child: SettingsSwitchTile(
               icon: Icons.tv_rounded,
-              title: l10n.uiSettingsExperimentalTvTitle,
-              subtitle: l10n.uiSettingsExperimentalTvSubtitle,
+              title: t.ui.settingsExperimentalTvTitle,
+              subtitle: t.ui.settingsExperimentalTvSubtitle,
               value: prefs.useNewUi,
               onChanged: notifier.setUseNewUi,
             ),
           ),
 
           SettingsSection(
-            title: l10n.uiSettingsLayoutMotion,
-            subtitle: l10n.uiSettingsLayoutMotionSubtitle,
+            title: t.ui.settingsLayoutMotion,
+            subtitle: t.ui.settingsLayoutMotionSubtitle,
             children: [
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_rounded,
@@ -55,8 +55,8 @@ class UiSettingsScreen extends ConsumerWidget {
               ),
               SettingsActionTile(
                 icon: Icons.tune_rounded,
-                title: l10n.uiSettingsSizingTitle,
-                subtitle: l10n.uiSettingsSizingSubtitle,
+                title: t.ui.settingsSizingTitle,
+                subtitle: t.ui.settingsSizingSubtitle,
                 onTap: () => showAppearanceSheet(
                   context,
                   ref,
@@ -67,9 +67,9 @@ class UiSettingsScreen extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.animation_rounded,
-                title: l10n.uiSettingsSheetPhysicsTitle,
+                title: t.ui.settingsSheetPhysicsTitle,
                 subtitle:
-                    '${l10n.uiSettingsSheetPhysicsSubtitle} (${prefs.sheetPhysics ? l10n.uiSettingsSheetPhysicsHammer : l10n.uiSettingsSheetPhysicsSlideUp})',
+                    '${t.ui.settingsSheetPhysicsSubtitle} (${prefs.sheetPhysics ? t.ui.settingsSheetPhysicsHammer : t.ui.settingsSheetPhysicsSlideUp})',
                 value: prefs.sheetPhysics,
                 onChanged: notifier.setSheetPhysics,
               ),
@@ -84,19 +84,19 @@ class UiSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: l10n.uiSettingsMediaCards,
+            title: t.ui.settingsMediaCards,
             children: [
               SettingsActionTile(
                 icon: Icons.style_outlined,
-                title: l10n.uiSettingsCardStyleTitle,
-                subtitle: l10n.uiSettingsCardStyleSubtitle,
+                title: t.ui.settingsCardStyleTitle,
+                subtitle: t.ui.settingsCardStyleSubtitle,
                 trailing: SettingsValueChip(label: prefs.cardStyle.displayName),
                 onTap: () => showCardStyleSheet(context, ref, notifier, theme),
               ),
               SettingsActionTile(
                 icon: Icons.play_circle_outline_rounded,
-                title: l10n.uiSettingsContinueWatchingTitle,
-                subtitle: l10n.uiSettingsContinueWatchingSubtitle,
+                title: t.ui.settingsContinueWatchingTitle,
+                subtitle: t.ui.settingsContinueWatchingSubtitle,
                 trailing: SettingsValueChip(
                   label: prefs.continueWatchingStyle.displayName,
                 ),
@@ -105,8 +105,8 @@ class UiSettingsScreen extends ConsumerWidget {
               ),
               SettingsActionTile(
                 icon: Icons.menu_book_rounded,
-                title: l10n.uiSettingsContinueReadingTitle,
-                subtitle: l10n.uiSettingsContinueReadingSubtitle,
+                title: t.ui.settingsContinueReadingTitle,
+                subtitle: t.ui.settingsContinueReadingSubtitle,
                 trailing: SettingsValueChip(
                   label: prefs.continueReadingStyle.displayName,
                 ),
@@ -117,11 +117,11 @@ class UiSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: l10n.uiSettingsEpisodes,
+            title: t.ui.settingsEpisodes,
             child: SettingsActionTile(
               icon: Icons.view_list_rounded,
-              title: l10n.uiSettingsEpisodeViewTitle,
-              subtitle: l10n.uiSettingsEpisodeViewSubtitle,
+              title: t.ui.settingsEpisodeViewTitle,
+              subtitle: t.ui.settingsEpisodeViewSubtitle,
               trailing: SettingsValueChip(
                 label: prefs.episodeViewMode.displayName,
               ),
@@ -130,7 +130,7 @@ class UiSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: l10n.uiSettingsNavigationBar,
+            title: t.ui.settingsNavigationBar,
             child: SettingsActionTile(
               icon: Icons.dashboard_customize_rounded,
               title: 'Shell Customizer',

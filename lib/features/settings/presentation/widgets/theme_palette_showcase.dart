@@ -1,8 +1,9 @@
 import 'dart:ui' as ui;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/theme/exclusive_schemes.dart';
 import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -156,10 +157,7 @@ class _DiagonalStripesPainter extends CustomPainter {
       final paint = Paint()..color = colors[i];
       final left = i == 0 ? -outer : startX + i * stripeW;
       final right = i == colors.length - 1 ? outer : startX + (i + 1) * stripeW;
-      canvas.drawRect(
-        Rect.fromLTRB(left, -outer, right + 0.5, outer),
-        paint,
-      );
+      canvas.drawRect(Rect.fromLTRB(left, -outer, right + 0.5, outer), paint);
     }
     canvas.restore();
   }
@@ -295,7 +293,9 @@ class _ThemePaletteCardState extends ConsumerState<ThemePaletteCard> {
                           style: TextStyle(
                             fontSize: 11.0,
                             color: subtitleColor,
-                            fontFeatures: const [ui.FontFeature.tabularFigures()],
+                            fontFeatures: const [
+                              ui.FontFeature.tabularFigures(),
+                            ],
                           ),
                         ),
                       ],
@@ -502,7 +502,7 @@ class ThemePaletteShelf extends ConsumerWidget {
                 ),
                 if (onViewAll != null)
                   AppButton(
-                    label: context.l10n.homeViewAll,
+                    label: context.t.home.viewAll,
                     variant: AppButtonVariant.text,
                     size: AppButtonSize.small,
                     trailing: const Icon(CupertinoIcons.chevron_forward),
@@ -518,8 +518,7 @@ class ThemePaletteShelf extends ConsumerWidget {
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               itemCount: items.length,
-              separatorBuilder: (_, __) =>
-                  SizedBox(width: isClassic ? 8 : 6),
+              separatorBuilder: (_, __) => SizedBox(width: isClassic ? 8 : 6),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return ThemePaletteCard(

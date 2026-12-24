@@ -11,7 +11,10 @@ import 'package:shonenx/features/library/providers/library_view_provider.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/l10n/generated/app_localizations.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n;
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 
@@ -50,8 +53,10 @@ void main() {
               primaryTrackerProvider.overrideWith((ref) => _Tracker()),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates:
+                  flutter_l10n.GlobalMaterialLocalizations.delegates,
+              supportedLocales: AppLocaleUtils.supportedLocales,
+              builder: (context, child) => AppTranslationScope(child: child!),
               home: ShellFloatingInsets(
                 insets: EdgeInsets.only(bottom: navigationHeight),
                 child: Scaffold(body: body),

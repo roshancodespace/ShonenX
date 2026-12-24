@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 
@@ -312,7 +312,7 @@ class _InlineHsvAlphaPickerState extends State<_InlineHsvAlphaPicker> {
             counterText: '',
             prefixText: '#',
             isDense: true,
-            labelText: context.l10n.subtitleHexCodeLabel,
+            labelText: context.t.subtitle.hexCodeLabel,
             filled: true,
             fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.6),
             contentPadding: const EdgeInsets.symmetric(
@@ -374,9 +374,8 @@ class _GradientBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                     gradient: LinearGradient(colors: colors),
                     border: Border.all(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.outlineVariant
+                          .withValues(alpha: 0.3),
                       width: 0.5,
                     ),
                   ),
@@ -413,9 +412,8 @@ class _SvBoxPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = LinearGradient(
-          colors: [Colors.white, hueColor],
-        ).createShader(rect),
+        ..shader = LinearGradient(colors: [Colors.white, hueColor])
+            .createShader(rect),
     );
     canvas.drawRect(
       rect,

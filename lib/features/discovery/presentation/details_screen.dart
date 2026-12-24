@@ -9,7 +9,7 @@ import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/continue_history_resolver.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/comments/presentation/widgets/comments_tab.dart';
@@ -795,11 +795,11 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
               indicatorSize: TabBarIndicatorSize.tab,
               textScaler: const TextScaler.linear(1.12),
               tabs: [
-                Tab(text: context.l10n.detailsAbout),
+                Tab(text: context.t.details.about),
                 Tab(
                   text: widget.mediaType == MediaType.MANGA
-                      ? context.l10n.detailsChapters
-                      : context.l10n.detailsEpisodes,
+                      ? context.t.details.chapters
+                      : context.t.details.episodes,
                 ),
               ],
             ),
@@ -859,14 +859,14 @@ class _TrackerAppBarButton extends ConsumerWidget {
     return trackingState.when(
       loading: () => _buildButton(
         theme,
-        label: context.l10n.commonLoading,
+        label: context.t.common.loading,
         icon: Icons.hourglass_empty,
         isEnabled: false,
         uiRoundness: uiRoundness,
       ),
       error: (err, stack) => _buildButton(
         theme,
-        label: context.l10n.detailsSyncError,
+        label: context.t.details.syncError,
         icon: Icons.sync_problem,
         onPressed: () => _openManager(context),
         uiRoundness: uiRoundness,
@@ -878,7 +878,7 @@ class _TrackerAppBarButton extends ConsumerWidget {
             : links.containsKey(tracker.type);
         final isAuthenticated = tracker.type.isAuthenticated(ref);
 
-        String label = context.l10n.detailsAddTracker;
+        String label = context.t.details.addTracker;
         IconData icon = Icons.add;
 
         if (!isAuthenticated) {
@@ -894,7 +894,7 @@ class _TrackerAppBarButton extends ConsumerWidget {
             icon = Icons.add_to_photos;
           }
         } else if (links.isNotEmpty) {
-          label = context.l10n.detailsManageTrackers;
+          label = context.t.details.manageTrackers;
           icon = Icons.bookmarks;
         }
 
@@ -1053,7 +1053,7 @@ class _DownloadAppBarButton extends ConsumerWidget {
 void _showCommentsSheet(BuildContext context, UnifiedMedia media) {
   AppSheet.show(
     context: context,
-    title: context.l10n.detailsDiscussion,
+    title: context.t.details.discussion,
     contentPadding: EdgeInsets.zero,
     child: SizedBox(
       height: MediaQuery.of(context).size.height * 0.78,

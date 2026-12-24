@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -16,7 +16,7 @@ class GestureSettingsSheet extends ConsumerWidget {
     final notifier = ref.read(playerPrefsProvider.notifier);
 
     return AppSheet(
-      title: context.l10n.playerGestureArea,
+      title: context.t.player.gestureArea,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
         child: _LivePreview(

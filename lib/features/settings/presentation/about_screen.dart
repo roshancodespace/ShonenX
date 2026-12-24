@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -69,7 +69,7 @@ class AboutScreen extends ConsumerWidget {
     final contributors = ref.watch(githubContributorsProvider);
 
     return AppScaffold(
-      title: context.l10n.settingsAbout,
+      title: context.t.settings.about,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
@@ -90,21 +90,21 @@ class AboutScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               packageInfo.when(
                 data: (info) => Text(
-                  context.l10n.settingsVersion(
-                    '${info.version}+${info.buildNumber}',
+                  context.t.settings.version(
+                    version: '${info.version}+${info.buildNumber}',
                   ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
                 ),
                 loading: () => Text(
-                  context.l10n.commonLoading,
+                  context.t.common.loading,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
                 ),
                 error: (_, __) => Text(
-                  context.l10n.commonUnknown,
+                  context.t.common.unknown,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
@@ -115,18 +115,18 @@ class AboutScreen extends ConsumerWidget {
           const SizedBox(height: 32),
 
           SettingsSection(
-            title: context.l10n.settingsLinks,
+            title: context.t.settings.links,
             children: [
               SettingsActionTile(
                 icon: Icons.system_update_outlined,
-                title: context.l10n.settingsCheckUpdates,
-                subtitle: context.l10n.aboutCheckUpdatesSubtitle,
+                title: context.t.settings.checkUpdates,
+                subtitle: context.t.about.checkUpdatesSubtitle,
                 onTap: () => context.pushSettingsUpdates(),
               ),
               SettingsActionTile(
                 icon: Icons.code_rounded,
                 title: 'GitHub',
-                subtitle: context.l10n.aboutGithubSubtitle,
+                subtitle: context.t.about.githubSubtitle,
                 onTap: () => launchUrl(
                   Uri.parse('https://github.com/roshancodespace/shonenx'),
                   mode: LaunchMode.externalApplication,
@@ -135,7 +135,7 @@ class AboutScreen extends ConsumerWidget {
               SettingsActionTile(
                 icon: Icons.forum_rounded,
                 title: 'Discord',
-                subtitle: context.l10n.aboutDiscordSubtitle,
+                subtitle: context.t.about.discordSubtitle,
                 onTap: () => launchUrl(
                   Uri.parse('https://discord.gg/Fp6HRPCsqe'),
                   mode: LaunchMode.externalApplication,
@@ -143,8 +143,8 @@ class AboutScreen extends ConsumerWidget {
               ),
               SettingsActionTile(
                 icon: Icons.bug_report_rounded,
-                title: context.l10n.settingsReportIssue,
-                subtitle: context.l10n.aboutReportIssueSubtitle,
+                title: context.t.settings.reportIssue,
+                subtitle: context.t.about.reportIssueSubtitle,
                 onTap: () => launchUrl(
                   Uri.parse(
                     'https://github.com/roshancodespace/shonenx/issues',
@@ -171,8 +171,7 @@ class AboutScreen extends ConsumerWidget {
             child: SettingsActionTile(
               icon: Icons.movie_filter_outlined,
               title: 'Trakt API',
-              subtitle:
-                  'This product uses the Trakt API but is not endorsed or certified by Trakt.',
+              subtitle: 'This product uses the Trakt API but is not endorsed or certified by Trakt.',
               onTap: () => launchUrl(
                 Uri.parse('https://trakt.tv'),
                 mode: LaunchMode.externalApplication,
@@ -181,17 +180,17 @@ class AboutScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: context.l10n.detailsInformation,
+            title: context.t.details.information,
             child: SettingsActionTile(
               icon: Icons.person_rounded,
-              title: context.l10n.settingsDeveloper,
+              title: context.t.settings.developer,
               subtitle: 'roshancodespace',
               onTap: () {},
             ),
           ),
           contributors.when(
             loading: () => SettingsSection(
-              title: context.l10n.settingsContributors,
+              title: context.t.settings.contributors,
               child: SettingsActionTile(
                 leading: const SizedBox(
                   width: 24,
@@ -201,15 +200,15 @@ class AboutScreen extends ConsumerWidget {
                     strokeWidth: 2,
                   ),
                 ),
-                title: context.l10n.aboutLoadingContributors,
+                title: context.t.about.loadingContributors,
                 onTap: () {},
               ),
             ),
             error: (_, __) => SettingsSection(
-              title: context.l10n.settingsContributors,
+              title: context.t.settings.contributors,
               child: SettingsActionTile(
                 icon: Icons.error_outline,
-                title: context.l10n.aboutFailedContributors,
+                title: context.t.about.failedContributors,
                 onTap: () {},
               ),
             ),
@@ -238,14 +237,14 @@ class AboutScreen extends ConsumerWidget {
                   case 'darkx-dev':
                     return 'Co-Founder • Certified Chaos Engineer';
                   default:
-                    return context.l10n.aboutContributionsCount(
-                      c.contributions.toString(),
+                    return context.t.about.contributionsCount(
+                      count: c.contributions.toString(),
                     );
                 }
               }
 
               return SettingsSection(
-                title: context.l10n.settingsContributors,
+                title: context.t.settings.contributors,
                 children: [
                   SettingsActionTile(
                     leading: SizedBox(

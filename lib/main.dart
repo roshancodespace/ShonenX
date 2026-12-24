@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shonenx/features/player/presentation/widgets/in_app_pip_host.dart';
@@ -11,8 +12,9 @@ import 'package:flutter_localizations/flutter_localizations.dart'
         GlobalCupertinoLocalizations,
         GlobalMaterialLocalizations,
         GlobalWidgetsLocalizations;
-import 'package:shonenx/l10n/generated/app_localizations.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/localization/cantonese_localizations_delegate.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:flutter_single_instance/flutter_single_instance.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,10 +94,12 @@ void main(List<String> args) async {
 
     final prefsFuture = SharedPreferences.getInstance();
     final init = AppInit();
-    final sharedPreference = (await Future.wait<Object>([
-      prefsFuture,
-      init.init(prefsFuture: prefsFuture),
-    ]))[0] as SharedPreferences;
+    final sharedPreference =
+        (await Future.wait<Object>([
+              prefsFuture,
+              init.init(prefsFuture: prefsFuture),
+            ]))[0]
+            as SharedPreferences;
     log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
     SessionManager().initWithPrefs(sharedPreference);
@@ -178,7 +182,6 @@ class ShonenXApp extends ConsumerWidget {
           title: 'ShonenX',
           locale: appLocale,
           localizationsDelegates: const [
-            AppLocalizations.delegate,
             CantoneseMaterialLocalizationsDelegate(),
             CantoneseCupertinoLocalizationsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
@@ -186,7 +189,7 @@ class ShonenXApp extends ConsumerWidget {
             flutter_l10n.GlobalWidgetsLocalizations.delegate,
             flutter_l10n.GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: AppLocalizations.supportedLocales,
+          supportedLocales: AppLocaleUtils.supportedLocales,
           themeMode: themePrefs.themeMode,
           theme: lightTheme,
           darkTheme: darkTheme,
@@ -216,11 +219,13 @@ class ShonenXApp extends ConsumerWidget {
               ),
             );
 
-            return RemoteConfigListener(
-              child: GlobalBackground(
-                child: AppWindowFrame(
-                  child: SecurityGateWrapper(
-                    child: InAppPipHost(child: textScaledChild),
+            return AppTranslationScope(
+              child: RemoteConfigListener(
+                child: GlobalBackground(
+                  child: AppWindowFrame(
+                    child: SecurityGateWrapper(
+                      child: InAppPipHost(child: textScaledChild),
+                    ),
                   ),
                 ),
               ),

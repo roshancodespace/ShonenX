@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 
@@ -11,19 +11,19 @@ class ThemeEffectsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themePrefs = ref.watch(themePrefsProvider);
     final notifier = ref.read(themePrefsProvider.notifier);
-    final l10n = context.l10n;
+    final t = context.t;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 50),
       children: [
         // Blend & Gradients
         SettingsSection(
-          title: l10n.themeEffectsSurfaceStyling,
+          title: t.theme.effectsSurfaceStyling,
           children: [
             SettingsSliderTile(
               icon: Icons.opacity_outlined,
-              title: l10n.themeEffectsBlendLevel,
-              subtitle: l10n.themeEffectsBlendLevelSubtitle,
+              title: t.theme.effectsBlendLevel,
+              subtitle: t.theme.effectsBlendLevelSubtitle,
               value: themePrefs.blendLevel.toDouble(),
               min: 0,
               max: 40,
@@ -36,10 +36,10 @@ class ThemeEffectsTab extends ConsumerWidget {
             if (themePrefs.customBackgroundImagePath == null) ...[
               SettingsSwitchTile(
                 icon: Icons.gradient_outlined,
-                title: l10n.themeEffectsGradientSurfaces,
+                title: t.theme.effectsGradientSurfaces,
                 subtitle: themePrefs.useAmoled
-                    ? l10n.themeEffectsDisabledWithPureBlack
-                    : l10n.themeEffectsGradientSurfacesSubtitle,
+                    ? t.theme.effectsDisabledWithPureBlack
+                    : t.theme.effectsGradientSurfacesSubtitle,
                 value: themePrefs.useGradients,
                 onChanged: themePrefs.useAmoled
                     ? null
@@ -50,7 +50,7 @@ class ThemeEffectsTab extends ConsumerWidget {
               if (themePrefs.useGradients && !themePrefs.useAmoled) ...[
                 SettingsDropdownTile<BackgroundGradientStyle>(
                   icon: Icons.auto_awesome_outlined,
-                  title: l10n.themeEffectsGradientShape,
+                  title: t.theme.effectsGradientShape,
                   value: themePrefs.gradientStyle,
                   items: BackgroundGradientStyle.values
                       .map(
@@ -62,17 +62,14 @@ class ThemeEffectsTab extends ConsumerWidget {
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
-                      notifier.updateTheme(
-                        (p) => p.copyWith(gradientStyle: v),
-                      );
+                      notifier.updateTheme((p) => p.copyWith(gradientStyle: v));
                     }
                   },
                 ),
-                if (themePrefs.gradientStyle ==
-                    BackgroundGradientStyle.linear)
+                if (themePrefs.gradientStyle == BackgroundGradientStyle.linear)
                   SettingsDropdownTile<BackgroundGradientDirection>(
                     icon: Icons.explore_outlined,
-                    title: l10n.themeEffectsGradientAngle,
+                    title: t.theme.effectsGradientAngle,
                     value: themePrefs.gradientDirection,
                     items: BackgroundGradientDirection.values
                         .map(
@@ -92,7 +89,7 @@ class ThemeEffectsTab extends ConsumerWidget {
                   ),
                 SettingsDropdownTile<BackgroundGradientColorPair>(
                   icon: Icons.color_lens_outlined,
-                  title: l10n.themeEffectsGradientPalette,
+                  title: t.theme.effectsGradientPalette,
                   value: themePrefs.gradientColorPair,
                   items: BackgroundGradientColorPair.values
                       .map(
@@ -112,14 +109,13 @@ class ThemeEffectsTab extends ConsumerWidget {
                 ),
                 SettingsSliderTile(
                   icon: Icons.tune_rounded,
-                  title: l10n.themeEffectsGradientIntensity,
-                  subtitle: l10n.themeEffectsGradientIntensitySubtitle,
+                  title: t.theme.effectsGradientIntensity,
+                  subtitle: t.theme.effectsGradientIntensitySubtitle,
                   value: themePrefs.gradientIntensity,
                   min: 0.05,
                   max: 1.0,
                   divisions: 19,
-                  label:
-                      '${(themePrefs.gradientIntensity * 100).toInt()}%',
+                  label: '${(themePrefs.gradientIntensity * 100).toInt()}%',
                   onChanged: (v) => notifier.updateTheme(
                     (p) => p.copyWith(gradientIntensity: v),
                   ),
@@ -131,14 +127,14 @@ class ThemeEffectsTab extends ConsumerWidget {
 
         // Noise
         SettingsSection(
-          title: l10n.themeEffectsTextureSection,
+          title: t.theme.effectsTextureSection,
           children: [
             SettingsSwitchTile(
               icon: Icons.grain_rounded,
-              title: l10n.themeEffectsNoiseOverlay,
+              title: t.theme.effectsNoiseOverlay,
               subtitle: themePrefs.useAmoled
-                  ? l10n.themeEffectsDisabledWithPureBlack
-                  : l10n.themeEffectsNoiseOverlaySubtitle,
+                  ? t.theme.effectsDisabledWithPureBlack
+                  : t.theme.effectsNoiseOverlaySubtitle,
               value: themePrefs.useNoiseOverlay,
               onChanged: themePrefs.useAmoled
                   ? null
@@ -149,8 +145,8 @@ class ThemeEffectsTab extends ConsumerWidget {
             if (themePrefs.useNoiseOverlay && !themePrefs.useAmoled)
               SettingsSliderTile(
                 icon: Icons.opacity_rounded,
-                title: l10n.themeEffectsNoiseIntensity,
-                subtitle: l10n.themeEffectsNoiseIntensitySubtitle,
+                title: t.theme.effectsNoiseIntensity,
+                subtitle: t.theme.effectsNoiseIntensitySubtitle,
                 value: themePrefs.noiseOpacity > 0.15
                     ? 0.15
                     : themePrefs.noiseOpacity,
@@ -158,9 +154,8 @@ class ThemeEffectsTab extends ConsumerWidget {
                 max: 0.15,
                 divisions: 15,
                 label: '${(themePrefs.noiseOpacity * 100).toInt()}%',
-                onChanged: (v) => notifier.updateTheme(
-                  (p) => p.copyWith(noiseOpacity: v),
-                ),
+                onChanged: (v) =>
+                    notifier.updateTheme((p) => p.copyWith(noiseOpacity: v)),
               ),
           ],
         ),

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -81,20 +81,23 @@ String _formatAirTimestamp(DateTime dt) {
 }
 
 List<_DetailPair> _detailPairs(BuildContext context, UnifiedMedia media) {
-  final l10n = context.l10n;
+  final t = context.t;
   return [
     if (media.studios != null && media.studios!.isNotEmpty)
-      _DetailPair(l10n.detailsStudio, media.studios!.join(', ')),
+      _DetailPair(t.details.studio, media.studios!.join(', ')),
     if (_hasText(media.source))
       _DetailPair('Source', _sentenceCase(media.source!)),
     if ((media.duration ?? 0) > 0)
-      _DetailPair(l10n.detailsDuration, l10n.detailsMinutes(media.duration!)),
+      _DetailPair(
+        t.details.duration,
+        t.details.minutes(count: media.duration!),
+      ),
     if ((media.volumes ?? 0) > 0)
-      _DetailPair(l10n.detailsVolumes, '${media.volumes}'),
+      _DetailPair(t.details.volumes, '${media.volumes}'),
     if ((media.favourites ?? 0) > 0)
-      _DetailPair(l10n.detailsFavorites, _compactNumber(media.favourites!)),
+      _DetailPair(t.details.favorites, _compactNumber(media.favourites!)),
     if ((media.popularity ?? 0) > 0)
-      _DetailPair(l10n.detailsPopularity, '#${media.popularity}'),
+      _DetailPair(t.details.popularity, '#${media.popularity}'),
   ];
 }
 
@@ -479,7 +482,7 @@ class _MediaDetailsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: context.l10n.detailsInformation),
+        _SectionHeader(title: context.t.details.information),
         const SizedBox(height: _Space.md),
         _EditorialSpecGrid(rows: details),
       ],
@@ -503,26 +506,24 @@ class _AlternativeTitlesTileState extends State<_AlternativeTitlesTile> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
     final title = widget.title;
     final hasSynonyms = widget.synonyms.isNotEmpty;
 
     final rows = <_DetailPair>[
       if (_hasText(title.english))
-        _DetailPair(l10n.detailsEnglish, title.english!),
-      if (_hasText(title.romaji))
-        _DetailPair(l10n.detailsRomaji, title.romaji!),
-      if (_hasText(title.native))
-        _DetailPair(l10n.detailsNative, title.native!),
+        _DetailPair(t.details.english, title.english!),
+      if (_hasText(title.romaji)) _DetailPair(t.details.romaji, title.romaji!),
+      if (_hasText(title.native)) _DetailPair(t.details.native, title.native!),
       if (_expanded && hasSynonyms)
-        _DetailPair(l10n.detailsSynonyms, widget.synonyms.join(', ')),
+        _DetailPair(t.details.synonyms, widget.synonyms.join(', ')),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(
-          title: l10n.detailsAlternativeTitles,
+          title: t.details.alternativeTitles,
           onTap: hasSynonyms
               ? () => setState(() => _expanded = !_expanded)
               : null,
@@ -808,7 +809,7 @@ class _ExternalLinksList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: context.l10n.detailsExternalLinks),
+        _SectionHeader(title: context.t.details.externalLinks),
         const SizedBox(height: _Space.md),
         Wrap(
           spacing: _Space.sm,
@@ -994,7 +995,7 @@ class _RelationsList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: context.l10n.detailsRelations),
+        _SectionHeader(title: context.t.details.relations),
         const SizedBox(height: _Space.sm),
         for (final entry in grouped.entries) ...[
           _SubLabel(entry.key),
@@ -1041,7 +1042,7 @@ class _RecommendationsList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: context.l10n.detailsRecommendations),
+        _SectionHeader(title: context.t.details.recommendations),
         const SizedBox(height: _Space.md),
         HorizontalSection<UnifiedMedia>(
           data: AsyncValue.data(recommendations),
@@ -1138,7 +1139,7 @@ class _SynopsisState extends State<Synopsis> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: context.l10n.detailsSynopsis),
+        _SectionHeader(title: context.t.details.synopsis),
         const SizedBox(height: _Space.sm),
         if (widget.isLoading)
           const _SynopsisSkeleton()

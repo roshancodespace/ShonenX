@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/episodes_panel/episode_tiles.dart';
 import 'package:shonenx/features/settings/presentation/widgets/picker_sheet_shell.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -13,12 +13,12 @@ void showEpisodeModeSheet(
   UiPrefsNotifier notifier,
   ThemeData theme,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
 
   showUiStylePickerSheet<EpisodeViewMode>(
     context: context,
-    title: l10n.episodeModeTitle,
-    optionsTitle: l10n.episodeModePreset,
+    title: t.episode.modeTitle,
+    optionsTitle: t.episode.modePreset,
     values: EpisodeViewMode.values,
     selector: (s) => s.episodeViewMode,
     iconOf: _episodeModeIcon,
@@ -139,13 +139,13 @@ class EpisodeModePreview extends StatelessWidget {
 }
 
 String _episodeModeDesc(BuildContext context, EpisodeViewMode m) {
-  final l10n = context.l10n;
+  final t = context.t;
   return switch (m) {
-    EpisodeViewMode.classic => l10n.episodeModeClassicDesc,
-    EpisodeViewMode.grid => l10n.episodeModeGridDesc,
-    EpisodeViewMode.box => l10n.episodeModeBoxDesc,
-    EpisodeViewMode.compact => l10n.episodeModeCompactDesc,
-    EpisodeViewMode.cover => l10n.episodeModeCoverDesc,
+    EpisodeViewMode.classic => t.episode.modeClassicDesc,
+    EpisodeViewMode.grid => t.episode.modeGridDesc,
+    EpisodeViewMode.box => t.episode.modeBoxDesc,
+    EpisodeViewMode.compact => t.episode.modeCompactDesc,
+    EpisodeViewMode.cover => t.episode.modeCoverDesc,
   };
 }
 

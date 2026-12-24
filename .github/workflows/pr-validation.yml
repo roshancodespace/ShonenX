@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Check generated translations
+        run: |
+          dart run slang
+          git diff --exit-code -- lib/i18n/generated
+          test -z "$(git status --porcelain -- lib/i18n/generated)"
+
       - name: Static analysis
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
 

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_group.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
@@ -714,7 +714,7 @@ class SettingsSwitchTile extends StatelessWidget {
               if (onInfoCallback != null)
                 _InfoButton(
                   onPressed: onInfoCallback!,
-                  tooltip: context.l10n.settingsInfo,
+                  tooltip: context.t.settings.info,
                 ),
               Switch.adaptive(
                 value: value,
@@ -1139,7 +1139,7 @@ class SettingsDropdownTile<T> extends ConsumerWidget {
                 Flexible(child: dropdown),
                 _InfoButton(
                   onPressed: onInfoCallback!,
-                  tooltip: context.l10n.settingsInfo,
+                  tooltip: context.t.settings.info,
                 ),
               ],
             ),
@@ -1172,7 +1172,7 @@ class SettingsSelectionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final label = customizeLabel ?? context.l10n.settingsCustomize;
+    final label = customizeLabel ?? context.t.settings.customize;
 
     return _Tile(
       color: isSelected ? colors.primaryContainer : null,

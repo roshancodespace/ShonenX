@@ -1,10 +1,11 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shonenx/core/caching/cache_manager.dart';
 import 'package:shonenx/core/caching/domain/cache_entry.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/comments/api/commentum_auth_service.dart';
 import 'package:shonenx/core/network/secure_storage.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
@@ -203,7 +204,7 @@ class _TroubleshootSettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(context.l10n.troubleshootNoUnfinishedDownloads),
+          content: Text(context.t.troubleshoot.noUnfinishedDownloads),
         ),
       );
       return;
@@ -217,19 +218,18 @@ class _TroubleshootSettingsScreenState
           builder: (context, setSheetState) {
             final selectedCount = items.where((i) => i.selected).length;
             final colors = Theme.of(context).colorScheme;
-            final l10n = context.l10n;
+            final tr = context.t;
 
             return AppSheet(
-              title: l10n.troubleshootReviewUnfinishedTitle,
+              title: tr.troubleshoot.reviewUnfinishedTitle,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.troubleshootReviewUnfinishedDesc,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    tr.troubleshoot.reviewUnfinishedDesc,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 16),
                   ConstrainedBox(
@@ -270,7 +270,7 @@ class _TroubleshootSettingsScreenState
                       Expanded(
                         child: FilledButton.tonal(
                           onPressed: () => Navigator.pop(context),
-                          child: Text(l10n.commonCancel),
+                          child: Text(tr.common.cancel),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -307,8 +307,8 @@ class _TroubleshootSettingsScreenState
                                       SnackBar(
                                         behavior: SnackBarBehavior.floating,
                                         content: Text(
-                                          l10n.troubleshootCleanedUpSnack(
-                                            selectedCount.toString(),
+                                          tr.troubleshoot.cleanedUpSnack(
+                                            count: selectedCount.toString(),
                                           ),
                                         ),
                                       ),
@@ -316,8 +316,8 @@ class _TroubleshootSettingsScreenState
                                   }
                                 },
                           child: Text(
-                            l10n.troubleshootCleanUpBtn(
-                              selectedCount.toString(),
+                            tr.troubleshoot.cleanUpBtn(
+                              count: selectedCount.toString(),
                             ),
                           ),
                         ),
@@ -334,24 +334,23 @@ class _TroubleshootSettingsScreenState
   }
 
   Future<void> _clearAllExtensionRepos() async {
-    final l10n = context.l10n;
+    final tr = context.t;
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: l10n.troubleshootClearAllReposDialogTitle,
+      title: tr.troubleshoot.clearAllReposDialogTitle,
       icon: Icon(
         Icons.folder_delete_rounded,
         color: Theme.of(context).colorScheme.error,
       ),
       child: Text(
-        l10n.troubleshootClearAllReposDialogBody,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        tr.troubleshoot.clearAllReposDialogBody,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.commonCancel),
+          child: Text(tr.common.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -359,7 +358,7 @@ class _TroubleshootSettingsScreenState
             foregroundColor: Theme.of(context).colorScheme.onError,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.troubleshootClearAllBtn),
+          child: Text(tr.troubleshoot.clearAllBtn),
         ),
       ],
     );
@@ -373,7 +372,7 @@ class _TroubleshootSettingsScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(l10n.troubleshootAllReposCleared),
+            content: Text(tr.troubleshoot.allReposCleared),
           ),
         );
       }
@@ -381,24 +380,23 @@ class _TroubleshootSettingsScreenState
   }
 
   Future<void> _uninstallAllExtensions() async {
-    final l10n = context.l10n;
+    final tr = context.t;
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: l10n.troubleshootUninstallAllExtDialogTitle,
+      title: tr.troubleshoot.uninstallAllExtDialogTitle,
       icon: Icon(
         Icons.extension_off_rounded,
         color: Theme.of(context).colorScheme.error,
       ),
       child: Text(
-        l10n.troubleshootUninstallAllExtDialogBody,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        tr.troubleshoot.uninstallAllExtDialogBody,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.commonCancel),
+          child: Text(tr.common.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -406,7 +404,7 @@ class _TroubleshootSettingsScreenState
             foregroundColor: Theme.of(context).colorScheme.onError,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.troubleshootUninstallAllBtn),
+          child: Text(tr.troubleshoot.uninstallAllBtn),
         ),
       ],
     );
@@ -419,7 +417,7 @@ class _TroubleshootSettingsScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(l10n.troubleshootAllExtUninstalled),
+            content: Text(tr.troubleshoot.allExtUninstalled),
           ),
         );
       }
@@ -427,28 +425,27 @@ class _TroubleshootSettingsScreenState
   }
 
   Future<void> _resetExtensionCacheAndPreferences() async {
-    final l10n = context.l10n;
+    final tr = context.t;
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: l10n.troubleshootResetExtCacheDialogTitle,
+      title: tr.troubleshoot.resetExtCacheDialogTitle,
       icon: Icon(
         Icons.restart_alt_rounded,
         color: Theme.of(context).colorScheme.primary,
       ),
       child: Text(
-        l10n.troubleshootResetExtCacheDialogBody,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        tr.troubleshoot.resetExtCacheDialogBody,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.commonCancel),
+          child: Text(tr.common.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.commonReset),
+          child: Text(tr.common.reset),
         ),
       ],
     );
@@ -462,7 +459,7 @@ class _TroubleshootSettingsScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(l10n.troubleshootExtCacheResetSnack),
+            content: Text(tr.troubleshoot.extCacheResetSnack),
           ),
         );
       }
@@ -472,7 +469,7 @@ class _TroubleshootSettingsScreenState
   Future<void> _clearMediaMappings() async {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final tr = context.t;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -480,7 +477,7 @@ class _TroubleshootSettingsScreenState
         backgroundColor: cs.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          l10n.troubleshootClearMediaMappingsDialogTitle,
+          tr.troubleshoot.clearMediaMappingsDialogTitle,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         content: Column(
@@ -488,14 +485,14 @@ class _TroubleshootSettingsScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.troubleshootClearMediaMappingsDialogBody(
-                _mappingsCount.toString(),
+              tr.troubleshoot.clearMediaMappingsDialogBody(
+                count: _mappingsCount.toString(),
               ),
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Text(
-              l10n.troubleshootLibraryNotAffected,
+              tr.troubleshoot.libraryNotAffected,
               style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
             ),
           ],
@@ -504,7 +501,7 @@ class _TroubleshootSettingsScreenState
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              l10n.commonCancel,
+              tr.common.cancel,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
@@ -515,7 +512,7 @@ class _TroubleshootSettingsScreenState
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.commonClear),
+            child: Text(tr.common.clear),
           ),
         ],
       ),
@@ -534,7 +531,7 @@ class _TroubleshootSettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(l10n.troubleshootMappingsCleared),
+          content: Text(tr.troubleshoot.mappingsCleared),
         ),
       );
     } catch (e) {
@@ -551,7 +548,7 @@ class _TroubleshootSettingsScreenState
     required String confirmLabel,
   }) async {
     final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    final tr = context.t;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -563,7 +560,7 @@ class _TroubleshootSettingsScreenState
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              l10n.commonCancel,
+              tr.common.cancel,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
@@ -583,13 +580,13 @@ class _TroubleshootSettingsScreenState
   }
 
   Future<void> _clearTrackerLinks() async {
-    final l10n = context.l10n;
+    final tr = context.t;
     if (!await _confirmDestructiveAction(
-      title: l10n.troubleshootClearTrackerBridgesDialogTitle,
-      message: l10n.troubleshootResetTrackerBridgesSubtitle(
-        _trackerLinksCount.toString(),
+      title: tr.troubleshoot.clearTrackerBridgesDialogTitle,
+      message: tr.troubleshoot.resetTrackerBridgesSubtitle(
+        count: _trackerLinksCount.toString(),
       ),
-      confirmLabel: l10n.commonClear,
+      confirmLabel: tr.common.clear,
     )) {
       return;
     }
@@ -605,7 +602,7 @@ class _TroubleshootSettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(l10n.troubleshootTrackerBridgesCleared),
+          content: Text(tr.troubleshoot.trackerBridgesCleared),
         ),
       );
     } catch (e, stack) {
@@ -639,7 +636,7 @@ class _TroubleshootSettingsScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        content: Text(context.l10n.troubleshootImageCachePurged),
+        content: Text(context.t.troubleshoot.imageCachePurged),
       ),
     );
   }
@@ -647,7 +644,7 @@ class _TroubleshootSettingsScreenState
   Future<void> _resetAuthenticationData() async {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final tr = context.t;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -655,7 +652,7 @@ class _TroubleshootSettingsScreenState
         backgroundColor: cs.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          l10n.troubleshootResetAuthDialogTitle,
+          tr.troubleshoot.resetAuthDialogTitle,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         content: Column(
@@ -663,12 +660,12 @@ class _TroubleshootSettingsScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.troubleshootResetAuthDialogLead,
+              tr.troubleshoot.resetAuthDialogLead,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Text(
-              l10n.troubleshootResetAuthDialogList,
+              tr.troubleshoot.resetAuthDialogList,
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
@@ -677,7 +674,7 @@ class _TroubleshootSettingsScreenState
             ),
             const SizedBox(height: 12),
             Text(
-              l10n.troubleshootLocalDataSafeNote,
+              tr.troubleshoot.localDataSafeNote,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -690,7 +687,7 @@ class _TroubleshootSettingsScreenState
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              l10n.commonCancel,
+              tr.common.cancel,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
@@ -701,7 +698,7 @@ class _TroubleshootSettingsScreenState
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.troubleshootResetAuthBtn),
+            child: Text(tr.troubleshoot.resetAuthBtn),
           ),
         ],
       ),
@@ -733,7 +730,7 @@ class _TroubleshootSettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(l10n.troubleshootAuthClearedSnack),
+          content: Text(tr.troubleshoot.authClearedSnack),
         ),
       );
     } catch (e) {
@@ -747,7 +744,7 @@ class _TroubleshootSettingsScreenState
   Future<void> _resetAppSettings() async {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final tr = context.t;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -755,18 +752,18 @@ class _TroubleshootSettingsScreenState
         backgroundColor: cs.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          l10n.troubleshootResetAppSettingsDialogTitle,
+          tr.troubleshoot.resetAppSettingsDialogTitle,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         content: Text(
-          l10n.troubleshootResetAppSettingsDialogBody,
+          tr.troubleshoot.resetAppSettingsDialogBody,
           style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              l10n.commonCancel,
+              tr.common.cancel,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
@@ -777,7 +774,7 @@ class _TroubleshootSettingsScreenState
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.troubleshootResetSettingsBtn),
+            child: Text(tr.troubleshoot.resetSettingsBtn),
           ),
         ],
       ),
@@ -793,7 +790,7 @@ class _TroubleshootSettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(l10n.troubleshootSettingsRestoredSnack),
+          content: Text(tr.troubleshoot.settingsRestoredSnack),
         ),
       );
     } catch (e) {
@@ -805,53 +802,61 @@ class _TroubleshootSettingsScreenState
   }
 
   Future<void> _showSelectiveClearDataSheet() async {
-    final l10n = context.l10n;
+    final tr = context.t;
     final categories = [
       _SelectiveDataCategory(
         key: 'history',
-        title: l10n.troubleshootCatHistory,
-        subtitle: l10n.troubleshootCatHistorySub(_historyCount.toString()),
+        title: tr.troubleshoot.catHistory,
+        subtitle: tr.troubleshoot.catHistorySub(
+          count: _historyCount.toString(),
+        ),
         icon: Icons.history_rounded,
         count: _historyCount,
         isSelected: true,
       ),
       _SelectiveDataCategory(
         key: 'library',
-        title: l10n.troubleshootCatLibrary,
-        subtitle: l10n.troubleshootCatLibrarySub(_libraryCount.toString()),
+        title: tr.troubleshoot.catLibrary,
+        subtitle: tr.troubleshoot.catLibrarySub(
+          count: _libraryCount.toString(),
+        ),
         icon: Icons.collections_bookmark_rounded,
         count: _libraryCount,
         isSelected: false,
       ),
       _SelectiveDataCategory(
         key: 'cache',
-        title: l10n.troubleshootCatCache,
-        subtitle: l10n.troubleshootCatCacheSub(_cacheCount.toString()),
+        title: tr.troubleshoot.catCache,
+        subtitle: tr.troubleshoot.catCacheSub(count: _cacheCount.toString()),
         icon: Icons.cached_rounded,
         count: _cacheCount,
         isSelected: true,
       ),
       _SelectiveDataCategory(
         key: 'mappings',
-        title: l10n.troubleshootCatMappings,
-        subtitle: l10n.troubleshootCatMappingsSub(_mappingsCount.toString()),
+        title: tr.troubleshoot.catMappings,
+        subtitle: tr.troubleshoot.catMappingsSub(
+          count: _mappingsCount.toString(),
+        ),
         icon: Icons.link_off_rounded,
         count: _mappingsCount,
         isSelected: true,
       ),
       _SelectiveDataCategory(
         key: 'bridges',
-        title: l10n.troubleshootCatBridges,
-        subtitle: l10n.troubleshootCatBridgesSub(_trackerLinksCount.toString()),
+        title: tr.troubleshoot.catBridges,
+        subtitle: tr.troubleshoot.catBridgesSub(
+          count: _trackerLinksCount.toString(),
+        ),
         icon: Icons.sync_problem_rounded,
         count: _trackerLinksCount,
         isSelected: true,
       ),
       _SelectiveDataCategory(
         key: 'downloads',
-        title: l10n.troubleshootCatDownloads,
-        subtitle: l10n.troubleshootCatDownloadsSub(
-          _unfinishedDownloadsCount.toString(),
+        title: tr.troubleshoot.catDownloads,
+        subtitle: tr.troubleshoot.catDownloadsSub(
+          count: _unfinishedDownloadsCount.toString(),
         ),
         icon: Icons.download_for_offline_rounded,
         count: _unfinishedDownloadsCount,
@@ -859,8 +864,10 @@ class _TroubleshootSettingsScreenState
       ),
       _SelectiveDataCategory(
         key: 'auth',
-        title: l10n.troubleshootAuthAccountsSection,
-        subtitle: l10n.troubleshootCatAuthSub(_authTokensCount.toString()),
+        title: tr.troubleshoot.authAccountsSection,
+        subtitle: tr.troubleshoot.catAuthSub(
+          count: _authTokensCount.toString(),
+        ),
         icon: Icons.lock_reset_rounded,
         count: _authTokensCount,
         isDestructive: true,
@@ -868,8 +875,8 @@ class _TroubleshootSettingsScreenState
       ),
       _SelectiveDataCategory(
         key: 'settings',
-        title: l10n.troubleshootCatSettings,
-        subtitle: l10n.troubleshootCatSettingsSub,
+        title: tr.troubleshoot.catSettings,
+        subtitle: tr.troubleshoot.catSettingsSub,
         icon: Icons.tune_rounded,
         isDestructive: true,
         isSelected: false,
@@ -886,7 +893,7 @@ class _TroubleshootSettingsScreenState
             final selectedCount = categories.where((c) => c.isSelected).length;
 
             return AppSheet(
-              title: l10n.troubleshootClearDataSelectiveTitle,
+              title: tr.troubleshoot.clearDataSelectiveTitle,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -895,7 +902,7 @@ class _TroubleshootSettingsScreenState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        l10n.troubleshootSelectCategoriesToPurge,
+                        tr.troubleshoot.selectCategoriesToPurge,
                         style: TextStyle(
                           fontSize: 13,
                           color: cs.onSurfaceVariant,
@@ -914,8 +921,8 @@ class _TroubleshootSettingsScreenState
                         },
                         child: Text(
                           categories.every((c) => c.isSelected)
-                              ? l10n.historyDeselectAll
-                              : l10n.historySelectAll,
+                              ? tr.history.deselectAll
+                              : tr.history.selectAll,
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -972,7 +979,7 @@ class _TroubleshootSettingsScreenState
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(context),
-                          child: Text(l10n.commonCancel),
+                          child: Text(tr.common.cancel),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -993,14 +1000,14 @@ class _TroubleshootSettingsScreenState
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                       title: Text(
-                                        l10n.troubleshootConfirmDataWipeTitle,
+                                        tr.troubleshoot.confirmDataWipeTitle,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                       content: Text(
-                                        l10n.troubleshootConfirmDataWipeBody(
-                                          selectedCount.toString(),
+                                        tr.troubleshoot.confirmDataWipeBody(
+                                          count: selectedCount.toString(),
                                         ),
                                         style: TextStyle(
                                           color: cs.onSurfaceVariant,
@@ -1011,7 +1018,7 @@ class _TroubleshootSettingsScreenState
                                           onPressed: () =>
                                               Navigator.pop(context, false),
                                           child: Text(
-                                            l10n.commonCancel,
+                                            tr.common.cancel,
                                             style: TextStyle(
                                               color: cs.onSurfaceVariant,
                                             ),
@@ -1025,7 +1032,7 @@ class _TroubleshootSettingsScreenState
                                           onPressed: () =>
                                               Navigator.pop(context, true),
                                           child: Text(
-                                            l10n.troubleshootWipeSelectedBtn,
+                                            tr.troubleshoot.wipeSelectedBtn,
                                           ),
                                         ),
                                       ],
@@ -1128,16 +1135,16 @@ class _TroubleshootSettingsScreenState
                                     SnackBar(
                                       behavior: SnackBarBehavior.floating,
                                       content: Text(
-                                        l10n.troubleshootPurgedCategoriesSnack(
-                                          selectedCount.toString(),
+                                        tr.troubleshoot.purgedCategoriesSnack(
+                                          count: selectedCount.toString(),
                                         ),
                                       ),
                                     ),
                                   );
                                 },
                           child: Text(
-                            l10n.troubleshootWipeSelectedCountBtn(
-                              selectedCount.toString(),
+                            tr.troubleshoot.wipeSelectedCountBtn(
+                              count: selectedCount.toString(),
                             ),
                           ),
                         ),
@@ -1157,10 +1164,10 @@ class _TroubleshootSettingsScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final tr = context.t;
 
     return AppScaffold(
-      title: l10n.settingsTroubleshoot,
+      title: tr.settings.troubleshoot,
       body: _isLoading
           ? const Center(
               child: AppProgressIndicator(type: AppProgressType.circular),
@@ -1171,7 +1178,7 @@ class _TroubleshootSettingsScreenState
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Text(
-                    l10n.troubleshootIntro,
+                    tr.troubleshoot.intro,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: cs.onSurfaceVariant,
                     ),
@@ -1181,28 +1188,28 @@ class _TroubleshootSettingsScreenState
 
                 // Storage & Cache
                 SettingsSection(
-                  title: l10n.troubleshootStorageCacheSection,
+                  title: tr.troubleshoot.storageCacheSection,
                   children: [
                     SettingsActionTile(
                       icon: Icons.cleaning_services_rounded,
-                      title: l10n.troubleshootCleanIncompleteDownloads,
-                      subtitle: l10n
-                          .troubleshootCleanIncompleteDownloadsSubtitle(
-                            _unfinishedDownloadsCount.toString(),
+                      title: tr.troubleshoot.cleanIncompleteDownloads,
+                      subtitle: tr.troubleshoot
+                          .cleanIncompleteDownloadsSubtitle(
+                            count: _unfinishedDownloadsCount.toString(),
                           ),
                       onTap: _reviewAndClearDownloads,
                     ),
                     SettingsActionTile(
                       icon: Icons.photo_library_outlined,
-                      title: l10n.troubleshootClearImageCache,
-                      subtitle: l10n.troubleshootClearImageCacheSubtitle,
+                      title: tr.troubleshoot.clearImageCache,
+                      subtitle: tr.troubleshoot.clearImageCacheSubtitle,
                       onTap: _clearImageCache,
                     ),
                     SettingsActionTile(
                       icon: Icons.cached_rounded,
-                      title: l10n.troubleshootFlushScraperCache,
-                      subtitle: l10n.troubleshootFlushScraperCacheSubtitle(
-                        _cacheCount.toString(),
+                      title: tr.troubleshoot.flushScraperCache,
+                      subtitle: tr.troubleshoot.flushScraperCacheSubtitle(
+                        count: _cacheCount.toString(),
                       ),
                       onTap: () async {
                         await ref.read(cacheManagerProvider).clearCache();
@@ -1215,7 +1222,7 @@ class _TroubleshootSettingsScreenState
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             behavior: SnackBarBehavior.floating,
-                            content: Text(l10n.troubleshootScraperCacheFlushed),
+                            content: Text(tr.troubleshoot.scraperCacheFlushed),
                           ),
                         );
                       },
@@ -1226,20 +1233,20 @@ class _TroubleshootSettingsScreenState
 
                 // Matching & Scrapers
                 SettingsSection(
-                  title: l10n.troubleshootMatchingScrapersSection,
+                  title: tr.troubleshoot.matchingScrapersSection,
                   children: [
                     SettingsActionTile(
                       icon: Icons.link_off_rounded,
-                      title: l10n.troubleshootClearMediaMappings,
-                      subtitle: l10n.troubleshootClearMediaMappingsSubtitle(
-                        _mappingsCount.toString(),
+                      title: tr.troubleshoot.clearMediaMappings,
+                      subtitle: tr.troubleshoot.clearMediaMappingsSubtitle(
+                        count: _mappingsCount.toString(),
                       ),
                       onTap: _mappingsCount > 0 ? _clearMediaMappings : null,
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(52, 0, 16, 12),
                       child: Text(
-                        l10n.troubleshootClearMediaMappingsNote,
+                        tr.troubleshoot.clearMediaMappingsNote,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -1251,26 +1258,26 @@ class _TroubleshootSettingsScreenState
 
                 // Extensions & Repositories
                 SettingsSection(
-                  title: l10n.troubleshootExtensionsReposSection,
+                  title: tr.troubleshoot.extensionsReposSection,
                   children: [
                     SettingsActionTile(
                       icon: Icons.folder_delete_rounded,
                       isDestructive: true,
-                      title: l10n.troubleshootClearAllReposTitle,
-                      subtitle: l10n.troubleshootClearAllReposSubtitle,
+                      title: tr.troubleshoot.clearAllReposTitle,
+                      subtitle: tr.troubleshoot.clearAllReposSubtitle,
                       onTap: _clearAllExtensionRepos,
                     ),
                     SettingsActionTile(
                       icon: Icons.extension_off_rounded,
                       isDestructive: true,
-                      title: l10n.troubleshootUninstallAllExtTitle,
-                      subtitle: l10n.troubleshootUninstallAllExtSubtitle,
+                      title: tr.troubleshoot.uninstallAllExtTitle,
+                      subtitle: tr.troubleshoot.uninstallAllExtSubtitle,
                       onTap: _uninstallAllExtensions,
                     ),
                     SettingsActionTile(
                       icon: Icons.restart_alt_rounded,
-                      title: l10n.troubleshootResetExtCacheTitle,
-                      subtitle: l10n.troubleshootResetExtCacheSubtitle,
+                      title: tr.troubleshoot.resetExtCacheTitle,
+                      subtitle: tr.troubleshoot.resetExtCacheSubtitle,
                       onTap: _resetExtensionCacheAndPreferences,
                     ),
                   ],
@@ -1279,12 +1286,12 @@ class _TroubleshootSettingsScreenState
 
                 // Sync & Tracking
                 SettingsSection(
-                  title: l10n.troubleshootSyncTrackingSection,
+                  title: tr.troubleshoot.syncTrackingSection,
                   child: SettingsActionTile(
                     icon: Icons.sync_problem_rounded,
-                    title: l10n.troubleshootResetTrackerBridges,
-                    subtitle: l10n.troubleshootResetTrackerBridgesSubtitle(
-                      _trackerLinksCount.toString(),
+                    title: tr.troubleshoot.resetTrackerBridges,
+                    subtitle: tr.troubleshoot.resetTrackerBridgesSubtitle(
+                      count: _trackerLinksCount.toString(),
                     ),
                     onTap: _trackerLinksCount > 0 ? _clearTrackerLinks : null,
                   ),
@@ -1293,12 +1300,12 @@ class _TroubleshootSettingsScreenState
 
                 // Authentication & Accounts
                 SettingsSection(
-                  title: l10n.troubleshootAuthAccountsSection,
+                  title: tr.troubleshoot.authAccountsSection,
                   child: SettingsActionTile(
                     icon: Icons.lock_reset_rounded,
                     isDestructive: true,
-                    title: l10n.troubleshootResetAuthTitle,
-                    subtitle: l10n.troubleshootResetAuthSubtitle,
+                    title: tr.troubleshoot.resetAuthTitle,
+                    subtitle: tr.troubleshoot.resetAuthSubtitle,
                     onTap: _resetAuthenticationData,
                   ),
                 ),
@@ -1306,19 +1313,19 @@ class _TroubleshootSettingsScreenState
 
                 // Reset & Data Management (Danger Zone)
                 SettingsSection(
-                  title: l10n.troubleshootDataMgmtSection,
+                  title: tr.troubleshoot.dataMgmtSection,
                   children: [
                     SettingsActionTile(
                       icon: Icons.delete_sweep_rounded,
                       isDestructive: true,
-                      title: l10n.troubleshootClearDataSelectiveTitle,
-                      subtitle: l10n.troubleshootClearDataSelectiveSubtitle,
+                      title: tr.troubleshoot.clearDataSelectiveTitle,
+                      subtitle: tr.troubleshoot.clearDataSelectiveSubtitle,
                       onTap: _showSelectiveClearDataSheet,
                     ),
                     SettingsActionTile(
                       icon: Icons.settings_backup_restore_rounded,
-                      title: l10n.troubleshootResetAppSettingsTitle,
-                      subtitle: l10n.troubleshootResetAppSettingsSubtitle,
+                      title: tr.troubleshoot.resetAppSettingsTitle,
+                      subtitle: tr.troubleshoot.resetAppSettingsSubtitle,
                       onTap: _resetAppSettings,
                     ),
                   ],

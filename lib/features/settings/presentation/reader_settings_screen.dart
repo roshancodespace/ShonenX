@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/features/reader/novel/novel_reader_prefs.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -12,7 +12,7 @@ class ReaderSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: context.l10n.settingsReader,
+      title: context.t.settings.reader,
       body: const ReaderSettingsContent(),
     );
   }
@@ -25,7 +25,7 @@ class ReaderSettingsContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final readerPrefs = ref.watch(readerPrefsProvider);
     final prefsNotifier = ref.read(readerPrefsProvider.notifier);
-    final l10n = context.l10n;
+    final t = context.t;
 
     return ListView(
       shrinkWrap: true,
@@ -33,30 +33,30 @@ class ReaderSettingsContent extends ConsumerWidget {
       children: [
         const NovelReaderSettings(),
         SettingsSection(
-          title: 'Manga · ${l10n.settingsDisplay}',
+          title: 'Manga · ${t.settings.display}',
           children: [
             SettingsChoiceTile<ReaderBackgroundColor>(
-              title: l10n.readerBackgroundColor,
+              title: t.reader.backgroundColor,
               value: readerPrefs.backgroundColor,
               segments: [
                 ButtonSegment(
                   value: ReaderBackgroundColor.black,
-                  label: Text(l10n.readerBgBlack),
+                  label: Text(t.reader.bgBlack),
                 ),
                 ButtonSegment(
                   value: ReaderBackgroundColor.darkGrey,
-                  label: Text(l10n.readerBgDarkGrey),
+                  label: Text(t.reader.bgDarkGrey),
                 ),
                 ButtonSegment(
                   value: ReaderBackgroundColor.white,
-                  label: Text(l10n.readerBgWhite),
+                  label: Text(t.reader.bgWhite),
                 ),
               ],
               onChanged: prefsNotifier.updateBackgroundColor,
             ),
             SettingsDropdownTile<ReaderScaleType>(
               icon: Icons.aspect_ratio_outlined,
-              title: l10n.readerZoom,
+              title: t.reader.zoom,
               value: readerPrefs.scaleType,
               items: ReaderScaleType.values
                   .map(
@@ -73,11 +73,11 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: 'Manga · ${l10n.readerMode}',
+          title: 'Manga · ${t.reader.mode}',
           children: [
             SettingsDropdownTile<ReaderDirection>(
               icon: Icons.chrome_reader_mode_outlined,
-              title: l10n.readerReadingDirection,
+              title: t.reader.readingDirection,
               value: readerPrefs.direction,
               items: ReaderDirection.values
                   .map(
@@ -131,7 +131,7 @@ class ReaderSettingsContent extends ConsumerWidget {
               ],
               SettingsDropdownTile<ReaderTransition>(
                 icon: Icons.animation_outlined,
-                title: l10n.readerPageTransition,
+                title: t.reader.pageTransition,
                 value: readerPrefs.transition,
                 items: ReaderTransition.values
                     .map(
@@ -200,7 +200,8 @@ class ReaderSettingsContent extends ConsumerWidget {
               max: 8,
               divisions: 7,
               label: '${readerPrefs.preloadPagesCount} pages',
-              onChanged: (v) => prefsNotifier.updatePreloadPagesCount(v.toInt()),
+              onChanged: (v) =>
+                  prefsNotifier.updatePreloadPagesCount(v.toInt()),
             ),
             SettingsSwitchTile(
               icon: Icons.donut_large_rounded,
@@ -212,7 +213,7 @@ class ReaderSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: 'Manga · ${l10n.readerControlsBehavior}',
+          title: 'Manga · ${t.reader.controlsBehavior}',
           children: [
             SettingsSwitchTile(
               icon: Icons.swipe_vertical_rounded,
@@ -224,22 +225,22 @@ class ReaderSettingsContent extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.info_outline_rounded,
-              title: l10n.readerMiniStatusPill,
-              subtitle: l10n.readerMiniStatusPillSubtitle,
+              title: t.reader.miniStatusPill,
+              subtitle: t.reader.miniStatusPillSubtitle,
               value: readerPrefs.showMiniStatus,
               onChanged: (val) => prefsNotifier.updateShowMiniStatus(val),
             ),
             SettingsSwitchTile(
               icon: Icons.touch_app_outlined,
-              title: l10n.readerTapToTurnPages,
-              subtitle: l10n.readerTapToTurnPagesSubtitle,
+              title: t.reader.tapToTurnPages,
+              subtitle: t.reader.tapToTurnPagesSubtitle,
               value: readerPrefs.tapToTurnPage,
               onChanged: (val) => prefsNotifier.updateTapToTurnPage(val),
             ),
             SettingsSwitchTile(
               icon: Icons.screen_lock_portrait_outlined,
-              title: l10n.readerKeepScreenAwake,
-              subtitle: l10n.readerKeepScreenAwakeSubtitle,
+              title: t.reader.keepScreenAwake,
+              subtitle: t.reader.keepScreenAwakeSubtitle,
               value: readerPrefs.keepScreenOn,
               onChanged: (val) => prefsNotifier.updateKeepScreenOn(val),
             ),

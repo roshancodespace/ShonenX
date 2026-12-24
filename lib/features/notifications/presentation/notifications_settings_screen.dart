@@ -2,7 +2,7 @@ import 'package:shonenx/core/router/nav_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/notifications/domain/models/app_notification_item.dart';
 import 'package:shonenx/features/notifications/domain/models/notification_subscription.dart';
 import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
@@ -38,7 +38,7 @@ class _NotificationsSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
     final items = ref.watch(notificationCenterProvider);
     final subscriptions = ref
         .watch(notificationSubscriptionsProvider)
@@ -51,7 +51,7 @@ class _NotificationsSettingsScreenState
       ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
 
     return AppScaffold(
-      title: l10n.settingsNotifications,
+      title: t.settings.notifications,
       actions: [
         if (_tab == 0 && unreadCount > 0) ...[
           AppButton(
@@ -202,12 +202,12 @@ class _SubscriptionsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
+    final t = context.t;
     if (subscriptions.isEmpty) {
       return AppEmptyState(
         icon: Icons.notifications_off_outlined,
-        title: l10n.notificationsEmptyTitle,
-        subtitle: l10n.notificationsEmptySubtitle,
+        title: t.notifications.emptyTitle,
+        subtitle: t.notifications.emptySubtitle,
       );
     }
 
@@ -260,11 +260,11 @@ class _SubscriptionsTab extends ConsumerWidget {
                           AppChip(
                             label: switch (sub.mode) {
                               SubscriptionMode.entireSeason =>
-                                l10n.notificationsFollowingSeason,
+                                t.notifications.followingSeason,
                               SubscriptionMode.targetEpisode =>
                                 'Specific release',
                               SubscriptionMode.nextOnly =>
-                                l10n.notificationsFollowingNextEp,
+                                t.notifications.followingNextEp,
                             },
                             showBorder: false,
                           ),

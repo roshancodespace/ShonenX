@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -67,7 +67,7 @@ class _DownloadQueueActionsState extends ConsumerState<DownloadQueueActions>
       if (hasActive)
         AppActionItem(
           icon: Icons.pause_rounded,
-          tooltip: context.l10n.downloadsPauseAll,
+          tooltip: context.t.downloads.pauseAll,
           onTap: () => _runAction(notifier.pauseAllDownloads),
         ),
       if (hasUnfinished)
@@ -135,8 +135,8 @@ class DownloadQueue extends ConsumerWidget {
             if (tasks.isEmpty) {
               return AppEmptyState(
                 icon: Icons.download_for_offline_outlined,
-                title: context.l10n.downloadsQueueEmpty,
-                subtitle: context.l10n.downloadsQueueEmptySubtitle,
+                title: context.t.downloads.queueEmpty,
+                subtitle: context.t.downloads.queueEmptySubtitle,
               );
             }
 

@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 void showSheetPhysicsSheet(BuildContext context, WidgetRef ref) {
-  final l10n = context.l10n;
+  final t = context.t;
   AppSheet.show(
     context: context,
-    title: l10n.uiSettingsSheetPhysicsTitle,
+    title: t.ui.settingsSheetPhysicsTitle,
     titleIcon: Icons.animation_rounded,
     child: Consumer(
       builder: (sheetContext, r, _) {
@@ -26,12 +26,12 @@ void showSheetPhysicsSheet(BuildContext context, WidgetRef ref) {
                 segments: [
                   ButtonSegment<bool>(
                     value: true,
-                    label: Text(l10n.uiSettingsSheetPhysicsHammer),
+                    label: Text(t.ui.settingsSheetPhysicsHammer),
                     icon: const Icon(Icons.gavel_rounded),
                   ),
                   ButtonSegment<bool>(
                     value: false,
-                    label: Text(l10n.uiSettingsSheetPhysicsSlideUp),
+                    label: Text(t.ui.settingsSheetPhysicsSlideUp),
                     icon: const Icon(Icons.swipe_up_rounded),
                   ),
                 ],

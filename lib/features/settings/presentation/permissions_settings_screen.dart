@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
@@ -86,10 +86,10 @@ class _PermissionsSettingsScreenState
     PermissionStatus? status,
     ColorScheme cs,
   ) {
-    final l10n = context.l10n;
+    final t = context.t;
     if (status == null) {
       return Text(
-        l10n.permissionsChecking,
+        t.permissions.checking,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withValues(alpha: 0.7),
@@ -98,7 +98,7 @@ class _PermissionsSettingsScreenState
     }
     if (status.isGranted) {
       return Text(
-        l10n.permissionsGranted,
+        t.permissions.granted,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
@@ -108,7 +108,7 @@ class _PermissionsSettingsScreenState
     }
     if (status.isDenied) {
       return Text(
-        l10n.permissionsDenied,
+        t.permissions.denied,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
@@ -118,7 +118,7 @@ class _PermissionsSettingsScreenState
     }
     if (status.isPermanentlyDenied) {
       return Text(
-        l10n.permissionsDeniedLocked,
+        t.permissions.deniedLocked,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
@@ -128,7 +128,7 @@ class _PermissionsSettingsScreenState
     }
     if (status.isRestricted) {
       return Text(
-        l10n.permissionsRestricted,
+        t.permissions.restricted,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
@@ -137,7 +137,7 @@ class _PermissionsSettingsScreenState
       );
     }
     return Text(
-      l10n.commonUnknown,
+      t.common.unknown,
       style: TextStyle(
         fontSize: 12,
         color: cs.onSurfaceVariant.withValues(alpha: 0.7),
@@ -148,28 +148,28 @@ class _PermissionsSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
 
     return AppScaffold(
-      title: l10n.settingsPermissions,
+      title: t.settings.permissions,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           SettingsSection(
-            title: l10n.permissionsSystemSection,
+            title: t.permissions.systemSection,
             children: [
               SettingsActionTile(
                 icon: Icons.notifications_active_outlined,
-                title: l10n.settingsNotifications,
-                subtitle: l10n.permissionsNotifSubtitle,
+                title: t.settings.notifications,
+                subtitle: t.permissions.notifSubtitle,
                 trailing: _buildStatusBadge(context, _notificationStatus, cs),
                 onTap: () => _requestPermission(Permission.notification),
               ),
               if (Platform.isAndroid) ...[
                 SettingsActionTile(
                   icon: Icons.battery_charging_full_rounded,
-                  title: l10n.permissionsBatteryTitle,
-                  subtitle: l10n.permissionsBatterySubtitle,
+                  title: t.permissions.batteryTitle,
+                  subtitle: t.permissions.batterySubtitle,
                   trailing: _buildStatusBadge(
                     context,
                     _batteryOptimizationStatus,
@@ -180,23 +180,23 @@ class _PermissionsSettingsScreenState
                 ),
                 SettingsActionTile(
                   icon: Icons.alarm_rounded,
-                  title: l10n.permissionsExactAlarmsTitle,
-                  subtitle: l10n.permissionsExactAlarmsSubtitle,
+                  title: t.permissions.exactAlarmsTitle,
+                  subtitle: t.permissions.exactAlarmsSubtitle,
                   trailing: _buildStatusBadge(context, _exactAlarmStatus, cs),
                   onTap: () =>
                       _requestPermission(Permission.scheduleExactAlarm),
                 ),
                 SettingsActionTile(
                   icon: Icons.folder_outlined,
-                  title: l10n.permissionsStorageLegacyTitle,
-                  subtitle: l10n.permissionsStorageLegacySubtitle,
+                  title: t.permissions.storageLegacyTitle,
+                  subtitle: t.permissions.storageLegacySubtitle,
                   trailing: _buildStatusBadge(context, _storageStatus, cs),
                   onTap: () => _requestPermission(Permission.storage),
                 ),
                 SettingsActionTile(
                   icon: Icons.manage_search_outlined,
-                  title: l10n.permissionsManageStorageTitle,
-                  subtitle: l10n.permissionsManageStorageSubtitle,
+                  title: t.permissions.manageStorageTitle,
+                  subtitle: t.permissions.manageStorageSubtitle,
                   trailing: _buildStatusBadge(
                     context,
                     _manageStorageStatus,
@@ -214,7 +214,7 @@ class _PermissionsSettingsScreenState
               vertical: 24.0,
             ),
             child: Text(
-              l10n.permissionsPermanentlyDeniedNote,
+              t.permissions.permanentlyDeniedNote,
               style: TextStyle(
                 fontSize: 12,
                 color: cs.onSurfaceVariant.withValues(alpha: 0.7),

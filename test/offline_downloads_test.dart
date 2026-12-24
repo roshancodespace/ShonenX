@@ -14,7 +14,10 @@ import 'package:shonenx/features/downloads/presentation/offline_library.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
-import 'package:shonenx/l10n/generated/app_localizations.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n;
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
@@ -123,7 +126,9 @@ void main() {
   );
 
   test('novel downloads are a separate offline media type', () async {
-    final file = File(p.join(root.path, 'Novel', 'Series', 'Chapter 1.sxnovel'));
+    final file = File(
+      p.join(root.path, 'Novel', 'Series', 'Chapter 1.sxnovel'),
+    );
     await file.create(recursive: true);
     await file.writeAsString('["Paragraph"]');
     final items = (await container.read(offlineDownloadsProvider.future)).items;
@@ -147,8 +152,10 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp.router(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates:
+              flutter_l10n.GlobalMaterialLocalizations.delegates,
+          supportedLocales: AppLocaleUtils.supportedLocales,
+          builder: (context, child) => AppTranslationScope(child: child!),
           routerConfig: router,
         ),
       ),
@@ -252,9 +259,8 @@ void main() {
       }
       final episodeCount = type == 'Anime' ? 24 : 1;
       for (var number = 2; number <= episodeCount; number++) {
-        File(
-          p.join(file.parent.path, 'Episode $number.$extension'),
-        ).writeAsStringSync('offline');
+        File(p.join(file.parent.path, 'Episode $number.$extension'))
+            .writeAsStringSync('offline');
       }
       await openDownloads(tester);
       final downloads = find.byType(DownloadsScreen);

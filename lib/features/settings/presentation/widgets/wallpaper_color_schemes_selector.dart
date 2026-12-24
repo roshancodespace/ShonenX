@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/utils/wallpaper_processor.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_palette_showcase.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
@@ -113,8 +113,8 @@ class _WallpaperColorSchemesSelectorState
         .toList();
 
     return ThemePaletteShelf(
-      title: context.l10n.settingsTopGeneratedSchemes,
-      countBadge: context.l10n.themeCountPalettes(items.length.toString()),
+      title: context.t.settings.topGeneratedSchemes,
+      countBadge: context.t.theme.countPalettes(count: items.length.toString()),
       items: items,
       selectedId: widget.currentSeed?.toString(),
       onSelect: (item) => widget.onSelect(int.parse(item.id)),

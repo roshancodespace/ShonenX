@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/theme/exclusive_schemes.dart';
 import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/core/theme/theme_color_resolver.dart';
@@ -31,11 +31,10 @@ class ThemeModeColorsTab extends ConsumerWidget {
           : null,
     );
     final sourceName = switch (resolved.source) {
-      ThemeColorSource.dynamic => context.l10n.settingsDynamicColor,
+      ThemeColorSource.dynamic => context.t.settings.dynamicColor,
       ThemeColorSource.exclusive =>
         exclusiveSchemes[themePrefs.exclusiveScheme]!.name,
-      ThemeColorSource.appScheme =>
-        themePrefs.flexScheme.displayName,
+      ThemeColorSource.appScheme => themePrefs.flexScheme.displayName,
       ThemeColorSource.wallpaperImageSeed ||
       ThemeColorSource.customSeed ||
       ThemeColorSource.customPrimary =>
@@ -46,23 +45,23 @@ class ThemeModeColorsTab extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 50),
       children: [
         SettingsSection(
-          title: context.l10n.settingsMode,
+          title: context.t.settings.mode,
           children: [
             SettingsChoiceTile<ThemeMode>(
-              title: context.l10n.settingsThemeMode,
+              title: context.t.settings.themeMode,
               value: themePrefs.themeMode,
               segments: [
                 ButtonSegment(
                   value: ThemeMode.system,
-                  label: Text(context.l10n.settingsThemeSystem),
+                  label: Text(context.t.settings.themeSystem),
                 ),
                 ButtonSegment(
                   value: ThemeMode.light,
-                  label: Text(context.l10n.settingsThemeLight),
+                  label: Text(context.t.settings.themeLight),
                 ),
                 ButtonSegment(
                   value: ThemeMode.dark,
-                  label: Text(context.l10n.settingsThemeDark),
+                  label: Text(context.t.settings.themeDark),
                 ),
               ],
               onChanged: (mode) =>
@@ -70,10 +69,10 @@ class ThemeModeColorsTab extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.dark_mode_outlined,
-              title: context.l10n.settingsAmoled,
+              title: context.t.settings.amoled,
               subtitle: themePrefs.customBackgroundImagePath != null
-                  ? context.l10n.settingsAmoledDisabledWithWallpaper
-                  : context.l10n.settingsAmoledSubtitle,
+                  ? context.t.settings.amoledDisabledWithWallpaper
+                  : context.t.settings.amoledSubtitle,
               value: themePrefs.useAmoled,
               onChanged:
                   themePrefs.themeMode == ThemeMode.light ||
@@ -94,15 +93,15 @@ class ThemeModeColorsTab extends ConsumerWidget {
         _buildPresetGalleryBanner(context, ref),
 
         SettingsSection(
-          title: context.l10n.settingsColorSource,
+          title: context.t.settings.colorSource,
           subtitle: themePrefs.useDynamic
-              ? '$sourceName — ${context.l10n.settingsColorSourceDynamicNote}'
+              ? '$sourceName — ${context.t.settings.colorSourceDynamicNote}'
               : sourceName,
           children: [
             SettingsSwitchTile(
               icon: Icons.palette_outlined,
-              title: context.l10n.settingsDynamicColor,
-              subtitle: context.l10n.settingsDynamicColorSubtitle,
+              title: context.t.settings.dynamicColor,
+              subtitle: context.t.settings.dynamicColorSubtitle,
               value: themePrefs.useDynamic,
               onChanged: (v) => notifier.updateTheme(
                 (p) => p.copyWith(useDynamic: v, clearExclusiveScheme: v),
@@ -120,8 +119,8 @@ class ThemeModeColorsTab extends ConsumerWidget {
             ),
             SettingsActionTile(
               icon: CupertinoIcons.sparkles,
-              title: context.l10n.settingsThemeVariantTitle,
-              subtitle: context.l10n.settingsThemeVariantSubtitle,
+              title: context.t.settings.themeVariantTitle,
+              subtitle: context.t.settings.themeVariantSubtitle,
               onTap: () => showThemeVariantPicker(
                 context,
                 themePrefs.themeVariant,
@@ -151,9 +150,9 @@ class ThemeModeColorsTab extends ConsumerWidget {
 
         if (!themePrefs.useDynamic) ...[
           ThemePaletteShelf(
-            title: context.l10n.settingsExclusiveThemes,
-            countBadge: context.l10n.themeCountThemes(
-              exclusiveSchemes.length.toString(),
+            title: context.t.settings.exclusiveThemes,
+            countBadge: context.t.theme.countThemes(
+              count: exclusiveSchemes.length.toString(),
             ),
             items: exclusiveSchemes.entries
                 .map(
@@ -174,9 +173,9 @@ class ThemeModeColorsTab extends ConsumerWidget {
             ),
           ),
           ThemePaletteShelf(
-            title: context.l10n.settingsStandardSchemes,
-            countBadge: context.l10n.themeCountThemes(
-              standardSchemes.length.toString(),
+            title: context.t.settings.standardSchemes,
+            countBadge: context.t.theme.countThemes(
+              count: standardSchemes.length.toString(),
             ),
             items: standardSchemes.entries
                 .where((e) => e.key != AppScheme.custom)
@@ -206,11 +205,11 @@ class ThemeModeColorsTab extends ConsumerWidget {
         ],
 
         SettingsSection(
-          title: context.l10n.settingsColorTweaks,
+          title: context.t.settings.colorTweaks,
           child: SettingsSwitchTile(
             icon: Icons.swap_horiz_rounded,
-            title: context.l10n.settingsSwapColors,
-            subtitle: context.l10n.settingsSwapColorsSubtitle,
+            title: context.t.settings.swapColors,
+            subtitle: context.t.settings.swapColorsSubtitle,
             value: themePrefs.swapColors,
             onChanged: (v) =>
                 notifier.updateTheme((p) => p.copyWith(swapColors: v)),
@@ -223,11 +222,11 @@ class ThemeModeColorsTab extends ConsumerWidget {
 
 Widget _buildPresetGalleryBanner(BuildContext context, WidgetRef ref) {
   return SettingsSection(
-    title: context.l10n.settingsPresets,
+    title: context.t.settings.presets,
     child: SettingsNavTile(
       icon: CupertinoIcons.square_grid_2x2,
-      title: context.l10n.settingsThemePresetsTitle,
-      subtitle: context.l10n.settingsThemePresetsSubtitle,
+      title: context.t.settings.themePresetsTitle,
+      subtitle: context.t.settings.themePresetsSubtitle,
       onTap: () => PresetGallerySheet.show(context),
     ),
   );

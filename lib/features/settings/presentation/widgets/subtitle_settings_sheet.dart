@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/utils/responsive.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
@@ -40,7 +40,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     final isLandscapePhone = r.isLandscape && r.height < 520;
 
     return AppSheet(
-      title: context.l10n.playerSubtitlePreferences,
+      title: context.t.player.subtitlePreferences,
       contentPadding: EdgeInsets.zero,
       actionItems: [
         AppActionItem(
@@ -279,7 +279,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     SubtitlePrefs prefs,
     SubtitlePrefsNotifier notifier,
   ) {
-    final l10n = context.l10n;
+    final t = context.t;
     return [
       const _SectionEyebrow(label: 'TYPOGRAPHY'),
       const SizedBox(height: 8),
@@ -316,10 +316,9 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                 Row(
                   children: [
                     Text(
-                      l10n.subtitleSizeScale,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      t.subtitle.sizeScale,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(width: 8),
                     _ValuePill(text: '${prefs.fontSize.toStringAsFixed(1)}x'),
@@ -330,7 +329,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                       items: [
                         AppActionItem(
                           icon: Icons.format_bold_rounded,
-                          tooltip: l10n.subtitleBoldText,
+                          tooltip: t.subtitle.boldText,
                           isSelected: prefs.bold,
                           onTap: () => notifier.updatePrefs(
                             prefs.copyWith(bold: !prefs.bold),
@@ -383,7 +382,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: EdgeInsets.zero,
             child: SubtitleColorTile(
-              title: l10n.subtitleFontColor,
+              title: t.subtitle.fontColor,
               currentValue: prefs.fontColor,
               options: const [
                 0xFFFFFFFF,
@@ -399,7 +398,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: EdgeInsets.zero,
             child: SubtitleColorTile(
-              title: l10n.readerBackgroundColor,
+              title: t.reader.backgroundColor,
               currentValue: prefs.backgroundColor,
               options: const [0x00000000, 0x80000000, 0xCC000000, 0x80FFFFFF],
               onChanged: (v) =>
@@ -411,7 +410,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
             child: Column(
               children: [
                 SubtitleColorTile(
-                  title: l10n.subtitleOutlineColor,
+                  title: t.subtitle.outlineColor,
                   currentValue: prefs.outlineColor,
                   options: const [
                     0x00000000,
@@ -425,7 +424,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
                   child: _CompactSliderRow(
-                    label: l10n.subtitleOutlineSize,
+                    label: t.subtitle.outlineSize,
                     valueLabel: prefs.outlineSize.toStringAsFixed(1),
                     value: prefs.outlineSize,
                     min: 0.0,
@@ -443,7 +442,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
             child: Column(
               children: [
                 SubtitleColorTile(
-                  title: l10n.subtitleShadowColor,
+                  title: t.subtitle.shadowColor,
                   currentValue: prefs.shadowColor,
                   options: const [
                     0x00000000,
@@ -457,7 +456,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
                   child: _CompactSliderRow(
-                    label: l10n.subtitleShadowBlur,
+                    label: t.subtitle.shadowBlur,
                     valueLabel: prefs.shadowBlur.toStringAsFixed(1),
                     value: prefs.shadowBlur,
                     min: 0.0,
@@ -479,7 +478,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     SubtitlePrefs prefs,
     SubtitlePrefsNotifier notifier,
   ) {
-    final l10n = context.l10n;
+    final t = context.t;
     return [
       const _SectionEyebrow(label: 'POSITION & SPACING'),
       const SizedBox(height: 8),
@@ -490,7 +489,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: _CompactSliderRow(
-              label: l10n.subtitleBottomPadding,
+              label: t.subtitle.bottomPadding,
               valueLabel: '${prefs.bottomPadding.round()}px',
               value: prefs.bottomPadding,
               min: 0,
@@ -503,7 +502,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: _CompactSliderRow(
-              label: l10n.subtitleBgPadding,
+              label: t.subtitle.bgPadding,
               valueLabel: '${prefs.padding.round()}px',
               value: prefs.padding,
               min: 0,
@@ -516,7 +515,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: _CompactSliderRow(
-              label: l10n.subtitleLineHeight,
+              label: t.subtitle.lineHeight,
               valueLabel: '${prefs.lineHeight.toStringAsFixed(2)}x',
               value: prefs.lineHeight,
               min: 0.8,
@@ -529,7 +528,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           AppCardSurface(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: _CompactSliderRow(
-              label: l10n.subtitleLetterSpacing,
+              label: t.subtitle.letterSpacing,
               valueLabel: '${prefs.letterSpacing.toStringAsFixed(1)}px',
               value: prefs.letterSpacing,
               min: -2.0,
@@ -666,9 +665,8 @@ class _CompactSliderRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             _ValuePill(text: valueLabel),

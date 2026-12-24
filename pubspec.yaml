@@ -67,6 +67,8 @@ dependencies:
     path: packages/flutter_web_auth/flutter_web_auth_2
   rhttp: ^0.18.0
   intl: ^0.20.2
+  slang: ^4.19.4
+  slang_flutter: ^4.19.0
   local_auth: ^3.0.1
   crypto: ^3.0.3
   flutter_device_apps: ^2.1.0
@@ -111,7 +113,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  generate: true
 
 hooks:
   user_defines:

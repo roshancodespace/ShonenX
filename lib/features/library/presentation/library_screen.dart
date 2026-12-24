@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/library/presentation/widgets/library_filters.dart';
 import 'package:shonenx/features/library/presentation/widgets/library_grid.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
@@ -111,7 +111,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         context,
         viewState.mediaType,
       ),
-      subtitle: context.l10n.libraryFromLibrary,
+      subtitle: context.t.library.fromLibrary,
       actions: [
         AppActionButtonGroup(
           height: 36,
@@ -160,7 +160,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       : Icons.cloud_outlined,
                   size: 16,
                 ),
-                tooltip: context.l10n.libraryCloud,
+                tooltip: context.t.library.cloud,
               ),
               ButtonSegment(
                 value: LibraryMode.local,
@@ -170,7 +170,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       : Icons.folder_outlined,
                   size: 16,
                 ),
-                tooltip: context.l10n.libraryLocal,
+                tooltip: context.t.library.local,
               ),
             ],
             onSelectionChanged: (sel) {

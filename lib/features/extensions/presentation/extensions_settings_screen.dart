@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
@@ -75,7 +75,8 @@ class _ExtensionsSettingsScreenState
     _searchController.addListener(_onSearchTextChanged);
     if (widget.autoAddUrl == null) {
       final update = ShonenXExtensionService.instance?.installedSources
-          .where((source) => source.hasUpdate).firstOrNull;
+          .where((source) => source.hasUpdate)
+          .firstOrNull;
       if (update != null) {
         _selectedMediaType = ExtensionsController.isWatchType(update.mediaType)
             ? fw.MediaType.video
@@ -170,13 +171,13 @@ class _ExtensionsSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
 
     return DefaultTabController(
       length: 2,
       child: AppScaffold(
-        title: l10n.extensionsSourcesTitle,
-        subtitle: l10n.extensionsCatalogsSubtitle,
+        title: t.extensions.sourcesTitle,
+        subtitle: t.extensions.catalogsSubtitle,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         barBottom: _buildBarBottom(),
         actions: _buildActions(context),
@@ -390,7 +391,7 @@ class _ExtensionsSettingsScreenState
                           title: 'ENGINE',
                           children: [
                             AppChip(
-                              label: context.l10n.extensionsAllEngines,
+                              label: context.t.extensions.allEngines,
                               icon: Icons.extension_rounded,
                               selected: _selectedEngineFilter == 'All',
                               showCheckmark: false,
@@ -468,7 +469,7 @@ class _ExtensionsSettingsScreenState
                           children: langs.map((lang) {
                             return AppChip(
                               label: lang == 'All'
-                                  ? context.l10n.extensionsAllLanguages
+                                  ? context.t.extensions.allLanguages
                                   : lang.toUpperCase(),
                               selected: _selectedLangFilter == lang,
                               showCheckmark: false,
@@ -484,7 +485,7 @@ class _ExtensionsSettingsScreenState
                           children: [
                             Expanded(
                               child: AppButton(
-                                label: context.l10n.commonReset,
+                                label: context.t.common.reset,
                                 icon: Icons.close_rounded,
                                 variant: AppButtonVariant.tonal,
                                 isExpanded: true,
@@ -600,7 +601,7 @@ class _ExtensionsSettingsScreenState
   }
 
   List<Widget> _buildActions(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
     final processing = ref.watch(extensionsControllerProvider);
     final controller = ref.read(extensionsControllerProvider.notifier);
     return [
@@ -608,12 +609,17 @@ class _ExtensionsSettingsScreenState
         icon: processing.contains(ExtensionsController.checkOperation)
             ? const SizedBox.square(
                 dimension: 18,
-                child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                child: AppProgressIndicator(
+                  type: AppProgressType.circular,
+                  strokeWidth: 2,
+                ),
               )
             : const Icon(Icons.refresh_rounded),
         tooltip: 'Check for updates',
         size: 44,
-        onPressed: processing.isEmpty ? () => controller.refreshAll(context) : null,
+        onPressed: processing.isEmpty
+            ? () => controller.refreshAll(context)
+            : null,
       ),
       Padding(
         padding: const EdgeInsetsDirectional.only(end: 8),
@@ -629,15 +635,15 @@ class _ExtensionsSettingsScreenState
           items: [
             DropdownMenuItem(
               value: () => context.pushSettingsAddons(),
-              child: Text(l10n.extensionsAddonsTooltip),
+              child: Text(t.extensions.addonsTooltip),
             ),
             DropdownMenuItem(
               value: () => context.pushSettingsExtensionsTest(),
-              child: Text(l10n.extensionsTestTooltip),
+              child: Text(t.extensions.testTooltip),
             ),
             DropdownMenuItem(
               value: () => ExtensionGuideSheet.show(context),
-              child: Text(l10n.extensionsGuideTooltip),
+              child: Text(t.extensions.guideTooltip),
             ),
           ],
           onChanged: (action) => action?.call(),
@@ -647,7 +653,7 @@ class _ExtensionsSettingsScreenState
   }
 
   Widget _buildFab(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -657,7 +663,7 @@ class _ExtensionsSettingsScreenState
           expandedWidth: MediaQuery.of(context).size.width * 0.75,
           height: 52,
           controller: _searchController,
-          hintText: l10n.extensionsSearchHint,
+          hintText: t.extensions.searchHint,
           onExpand: () => setState(() => _isSearching = true),
           onBackPressed: () => setState(() {
             _isSearching = false;
@@ -678,13 +684,13 @@ class _ExtensionsSettingsScreenState
           verticalDirection: VerticalDirection.up,
           children: [
             AppButton(
-              label: l10n.extensionsManageEngines,
+              label: t.extensions.manageEngines,
               icon: Icons.extension_rounded,
               variant: AppButtonVariant.tonal,
               onPressed: () => _showManageEnginesSheet(context),
             ),
             AppButton(
-              label: l10n.extensionsManageRepos,
+              label: t.extensions.manageRepos,
               icon: Icons.storage_rounded,
               variant: AppButtonVariant.primary,
               onPressed: () => _showManageReposSheet(context),
@@ -709,10 +715,10 @@ class _ExtensionsSettingsScreenState
             final jvmReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
             final engines = ref.read(extensionAdapterProvider).supportedEngines;
             final cs = Theme.of(context).colorScheme;
-            final l10n = context.l10n;
+            final t = context.t;
 
             return AppSheet(
-              title: l10n.extensionsManageEnginesTitle,
+              title: t.extensions.manageEnginesTitle,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -830,4 +836,3 @@ class _ExtensionsSettingsScreenState
     );
   }
 }
-

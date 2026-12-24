@@ -9,7 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 /// the 'yue' subtag in [kMaterialSupportedLanguages], this delegate bridges framework-level
 /// widget localizations (such as DatePicker, TimePicker, Material Text Selection)
 /// to Traditional Chinese (Hong Kong - `zh_HK`), while all application-level strings
-/// are resolved from `app_yue.arb`.
+/// are resolved from `lib/i18n/yue.i18n.json`.
 class CantoneseMaterialLocalizationsDelegate
     extends LocalizationsDelegate<MaterialLocalizations> {
   const CantoneseMaterialLocalizationsDelegate();

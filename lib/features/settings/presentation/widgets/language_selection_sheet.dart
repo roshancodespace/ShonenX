@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -11,7 +11,7 @@ class LanguageSelectionSheet extends ConsumerWidget {
   static Future<void> show(BuildContext context) {
     return AppSheet.show(
       context: context,
-      title: context.l10n.settingsLanguage,
+      title: context.t.settings.language,
       titleIcon: Icons.translate_rounded,
       child: const LanguageSelectionSheet(),
     );
@@ -20,7 +20,7 @@ class LanguageSelectionSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeLocale = ref.watch(appLocaleProvider);
-    final l10n = context.l10n;
+    final t = context.t;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -30,7 +30,7 @@ class LanguageSelectionSheet extends ConsumerWidget {
           padding: EdgeInsets.zero,
           children: [
             SettingsSelectionTile(
-              title: l10n.settingsSystemDefault,
+              title: t.settings.systemDefault,
               subtitle: 'Follow device system language',
               isSelected: activeLocale == null,
               onSelect: () {

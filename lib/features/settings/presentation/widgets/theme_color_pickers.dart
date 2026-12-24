@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/theme/exclusive_schemes.dart';
 import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_palette_showcase.dart';
@@ -17,7 +17,7 @@ void showStandardSchemePicker(
 ) {
   AppSheet.show(
     context: context,
-    title: context.l10n.settingsStandardSchemes,
+    title: context.t.settings.standardSchemes,
     child: _SchemePicker(
       currentScheme: currentScheme,
       isDark: isDark,
@@ -37,7 +37,7 @@ void showExclusiveSchemePicker(
 ) {
   AppSheet.show(
     context: context,
-    title: context.l10n.settingsExclusiveSchemes,
+    title: context.t.settings.exclusiveSchemes,
     child: _ExclusiveSchemePicker(
       currentKey: currentKey,
       isDark: isDark,
@@ -57,7 +57,7 @@ void showThemeVariantPicker(
 ) {
   AppSheet.show(
     context: context,
-    title: context.l10n.settingsThemeStyle,
+    title: context.t.settings.themeStyle,
     child: _ThemeVariantPicker(
       currentVariant: currentVariant,
       isDark: isDark,

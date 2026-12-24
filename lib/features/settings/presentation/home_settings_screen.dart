@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/home_layout_provider.dart';
@@ -45,7 +45,7 @@ class HomeSettingsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.l10n.homeSourceModeActive,
+                  context.t.home.sourceModeActive,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.onTertiaryContainer,
@@ -53,7 +53,7 @@ class HomeSettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  context.l10n.homeSourceModeBannerDesc,
+                  context.t.home.sourceModeBannerDesc,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onTertiaryContainer.withValues(
                       alpha: 0.9,
@@ -75,10 +75,10 @@ class HomeSettingsScreen extends ConsumerWidget {
       discoveryPrefsProvider.select((p) => p.mode == MetadataMode.source),
     );
     final theme = Theme.of(context);
-    final l10n = context.l10n;
+    final tr = context.t;
 
     return AppScaffold(
-      title: l10n.homeSettingsTitle,
+      title: tr.home.settingsTitle,
       body: Column(
         children: [
           if (isSourceMode) _buildSourceModeBanner(context),
@@ -127,16 +127,16 @@ class HomeSettingsScreen extends ConsumerWidget {
                 String getSubtitle() {
                   switch (section.type) {
                     case HomeSectionType.continueMedia:
-                      return l10n.homeContinueProgressSubtitle(
-                        mediaType.displayName,
+                      return tr.home.continueProgressSubtitle(
+                        mediaType: mediaType.displayName,
                       );
                     case HomeSectionType.libraryStatus:
                       final statusLabel =
                           section.libraryStatus?.getLabelForMedia(mediaType) ??
-                          l10n.navLibrary;
+                          tr.nav.library;
                       final trackerName =
                           section.targetTracker?.displayName ??
-                          l10n.homeAutoSource;
+                          tr.home.autoSource;
                       return '${mediaType.displayName} • $statusLabel ($trackerName)';
                     case HomeSectionType.discovery:
                       final catLabel =
@@ -203,7 +203,7 @@ class HomeSettingsScreen extends ConsumerWidget {
             ref.read(userHomeLayoutProvider.notifier).reset();
           },
           icon: const Icon(Icons.restore_rounded),
-          tooltip: l10n.commonReset,
+          tooltip: tr.common.reset,
         ),
         IconButton(
           onPressed: () {
@@ -214,7 +214,7 @@ class HomeSettingsScreen extends ConsumerWidget {
             );
           },
           icon: const Icon(Icons.add_rounded),
-          tooltip: l10n.homeAddSection,
+          tooltip: tr.home.addSection,
         ),
         const SizedBox(width: 8),
       ],
@@ -233,15 +233,15 @@ class _SectionOptionsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
+    final tr = context.t;
     return AppSheet(
-      title: l10n.homeSectionOptions,
+      title: tr.home.sectionOptions,
       child: SettingsGroup(
         padding: EdgeInsets.zero,
         children: [
           SettingsActionTile(
             icon: Icons.edit_rounded,
-            title: l10n.commonEdit,
+            title: tr.common.edit,
             onTap: () {
               context.pop();
               AppSheet.showContent(
@@ -256,7 +256,7 @@ class _SectionOptionsSheet extends ConsumerWidget {
           ),
           SettingsActionTile(
             icon: Icons.delete_outline_rounded,
-            title: l10n.commonDelete,
+            title: tr.common.delete,
             isDestructive: true,
             onTap: () {
               context.pop();
@@ -501,9 +501,9 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
             (isLibrary && availableStats.isNotEmpty) ||
             (isContinue && isContinueValid));
 
-    final l10n = context.l10n;
+    final tr = context.t;
     return AppSheet(
-      title: _isEditing ? l10n.homeEditSection : l10n.homeAddSection,
+      title: _isEditing ? tr.home.editSection : tr.home.addSection,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -514,7 +514,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
               if (!_isEditing)
                 SettingsDropdownTile<HomeSectionType>(
                   icon: Icons.view_agenda_outlined,
-                  title: l10n.homeSectionType,
+                  title: tr.home.sectionType,
                   value: _selectedType,
                   items: [
                     DropdownMenuItem(
@@ -525,7 +525,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              l10n.homeDiscoveryFeed,
+                              tr.home.discoveryFeed,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -540,7 +540,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              l10n.homeContinueProgress,
+                              tr.home.continueProgress,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -558,7 +558,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              l10n.homeLibraryList,
+                              tr.home.libraryList,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -577,7 +577,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                 ),
               SettingsDropdownTile<MediaType>(
                 icon: Icons.perm_media_outlined,
-                title: l10n.homeMediaType,
+                title: tr.home.mediaType,
                 value: _selectedMediaType,
                 items: availableMediaTypes
                     .map(
@@ -600,9 +600,9 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                   _selectedCategory != null)
                 SettingsDropdownTile<TrackerCategory>(
                   icon: Icons.category_outlined,
-                  title: l10n.homeCategory,
+                  title: tr.home.category,
                   subtitle: isSourceMode
-                      ? l10n.homeCategoriesLockedHelper
+                      ? tr.home.categoriesLockedHelper
                       : null,
                   value: _selectedCategory!,
                   items: availableCats
@@ -628,7 +628,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                 if (_selectedStatus != null)
                   SettingsDropdownTile<TrackedStatus>(
                     icon: Icons.bookmark_border_rounded,
-                    title: l10n.homeListToDisplay,
+                    title: tr.home.listToDisplay,
                     value: _selectedStatus!,
                     items: availableStats
                         .map(
@@ -647,12 +647,12 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                   ),
                 SettingsDropdownTile<TrackerType?>(
                   icon: Icons.sync_rounded,
-                  title: l10n.homeDataSource,
+                  title: tr.home.dataSource,
                   value: _targetTracker,
                   items: [
                     DropdownMenuItem(
                       value: null,
-                      child: Text(l10n.homeAutoDefault),
+                      child: Text(tr.home.autoDefault),
                     ),
                     ...TrackerType.values.map(
                       (t) => DropdownMenuItem(
@@ -669,7 +669,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                 child: AppTextField(
                   controller: _titleController,
                   decoration: InputDecoration(
-                    labelText: l10n.homeSectionTitle,
+                    labelText: tr.home.sectionTitle,
                     border: InputBorder.none,
                     isDense: true,
                     suffixIcon: _titleController.text.isNotEmpty
@@ -700,7 +700,7 @@ class _SectionFormSheetState extends ConsumerState<_SectionFormSheet> {
                 ),
               ),
               child: Text(
-                _isEditing ? l10n.discordSaveChanges : l10n.homeAddSection,
+                _isEditing ? tr.discord.saveChanges : tr.home.addSection,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,

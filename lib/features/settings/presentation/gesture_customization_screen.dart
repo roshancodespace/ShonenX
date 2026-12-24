@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -48,9 +48,9 @@ class _GestureCustomizationScreenState
                             : 'Gestures are off',
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                       ),
                     ),
@@ -639,7 +639,7 @@ class _GestureSettingsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
     final p = prefs;
 
     return ListView(
@@ -650,8 +650,8 @@ class _GestureSettingsList extends StatelessWidget {
           children: [
             SettingsSwitchTile(
               icon: Icons.touch_app_rounded,
-              title: l10n.playerEnableGestures,
-              subtitle: l10n.playerEnableGesturesSubtitle,
+              title: t.player.enableGestures,
+              subtitle: t.player.enableGesturesSubtitle,
               value: p.enableGestures,
               onChanged: (v) => onChanged(p.copyWith(enableGestures: v)),
             ),
@@ -778,8 +778,8 @@ class _GestureSettingsList extends StatelessWidget {
               if (p.enableBrightnessSwipe || p.enableVolumeSwipe)
                 SettingsSwitchTile(
                   icon: Icons.swap_horiz_rounded,
-                  title: l10n.playerSwapVolumeBrightness,
-                  subtitle: l10n.playerSwapVolumeBrightnessSubtitle,
+                  title: t.player.swapVolumeBrightness,
+                  subtitle: t.player.swapVolumeBrightnessSubtitle,
                   value: p.swapVolumeAndBrightness,
                   onChanged: (v) =>
                       onChanged(p.copyWith(swapVolumeAndBrightness: v)),
@@ -941,7 +941,7 @@ class _GestureSettingsList extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.commonCancel),
+          child: Text(context.t.common.cancel),
         ),
         FilledButton(
           onPressed: () {

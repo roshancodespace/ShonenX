@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/core/router/nav_bar_destinations.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
@@ -177,18 +177,15 @@ class ShellGreetingModule extends ConsumerWidget {
   ({String label, IconData icon}) _greeting(BuildContext context) {
     final hour = DateTime.now().hour;
     if (hour < 12) {
-      return (label: context.l10n.homeGoodMorning, icon: Icons.wb_twilight);
+      return (label: context.t.home.goodMorning, icon: Icons.wb_twilight);
     }
     if (hour < 17) {
       return (
-        label: context.l10n.homeGoodAfternoon,
+        label: context.t.home.goodAfternoon,
         icon: Icons.wb_sunny_outlined,
       );
     }
-    return (
-      label: context.l10n.homeGoodEvening,
-      icon: Icons.dark_mode_outlined,
-    );
+    return (label: context.t.home.goodEvening, icon: Icons.dark_mode_outlined);
   }
 
   @override
@@ -414,8 +411,8 @@ class _MaterialNavItemState extends State<_MaterialNavItem> {
     final fg = widget.active
         ? widget.shellTheme.activeFg
         : widget.shellTheme.inactiveFg;
-    final baseIndicator = widget.active &&
-            widget.shellTheme.activeBg != Colors.transparent
+    final baseIndicator =
+        widget.active && widget.shellTheme.activeBg != Colors.transparent
         ? widget.shellTheme.activeBg
         : Colors.transparent;
     final indicatorColor = _pressed
@@ -492,8 +489,9 @@ class _MaterialNavItemState extends State<_MaterialNavItem> {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: fg,
-                    fontWeight:
-                        widget.active ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: widget.active
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
               ],
@@ -661,8 +659,8 @@ List<ShellActionSpec> _buildShellActions(
     ),
     ShellActionSpec(
       id: 2,
-      tooltip: context.l10n.settingsNotifications,
-      menuLabel: context.l10n.settingsNotifications,
+      tooltip: context.t.settings.notifications,
+      menuLabel: context.t.settings.notifications,
       icon: Badge(
         isLabelVisible: unreadNotifs > 0,
         label: Text('$unreadNotifs'),
@@ -695,8 +693,8 @@ List<ShellActionSpec> _buildShellActions(
     ),
     ShellActionSpec(
       id: 3,
-      tooltip: context.l10n.settingsTitle,
-      menuLabel: context.l10n.settingsTitle,
+      tooltip: context.t.settings.title,
+      menuLabel: context.t.settings.title,
       icon: Icon(
         Icons.settings_outlined,
         size: 20,
@@ -890,9 +888,7 @@ class _ShellIconActionState extends State<_ShellIconAction> {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(_pressed ? 10 : 999),
-              border: _focused
-                  ? Border.all(color: cs.primary, width: 2)
-                  : null,
+              border: _focused ? Border.all(color: cs.primary, width: 2) : null,
             ),
             child: SizedBox.square(
               dimension: widget.size,
@@ -1013,7 +1009,7 @@ class _HomeNavPillState extends State<_HomeNavPill> {
             children: [
               const Icon(Icons.home_outlined, size: 18),
               const SizedBox(width: 10),
-              Flexible(child: Text(context.l10n.settingsHome)),
+              Flexible(child: Text(context.t.settings.home)),
             ],
           ),
         ),
@@ -1024,7 +1020,7 @@ class _HomeNavPillState extends State<_HomeNavPill> {
             children: [
               const Icon(Icons.view_comfortable_outlined, size: 18),
               const SizedBox(width: 10),
-              Flexible(child: Text(context.l10n.settingsUi)),
+              Flexible(child: Text(context.t.settings.ui)),
             ],
           ),
         ),
@@ -1091,7 +1087,9 @@ class ShonenxShellModules {
         final dest = allDestinations[branch];
         final isActive = activeIndex == dest.branchIndex;
         final outerR = effectiveTheme.innerRadius;
-        final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
+        final pressedR = BorderRadius.circular(
+          (outerR * 0.55).clamp(8.0, 14.0),
+        );
         final inactiveBg = _connectedInactiveBg(effectiveTheme, cs);
         final badgeCount = dest.branchIndex == 3
             ? activeDownloadsCount(ref)
@@ -1147,7 +1145,7 @@ class ShonenxShellModules {
         );
       case ShellItem.settings:
         return _ShellIconAction(
-          tooltip: context.l10n.navSettings,
+          tooltip: context.t.nav.settings,
           size: effectiveTheme.iconSize,
           icon: Icon(
             Icons.settings_outlined,

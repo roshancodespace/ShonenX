@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -34,8 +34,8 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         SnackBar(
           content: Text(
             hasAnyUpdate
-                ? context.l10n.addonsUpdatesAvailable
-                : context.l10n.addonsUpToDate,
+                ? context.t.addons.updatesAvailable
+                : context.t.addons.upToDate,
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -44,7 +44,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.addonsCheckFailed(e.toString())),
+          content: Text(context.t.addons.checkFailed(error: e.toString())),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -60,7 +60,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
     if (addon.isDownloading) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.addonsDownloadInProgress),
+          content: Text(context.t.addons.downloadInProgress),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -75,7 +75,10 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.addonsInstallFailed(addon.name, e.toString()),
+              context.t.addons.installFailed(
+                name: addon.name,
+                error: e.toString(),
+              ),
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -85,25 +88,25 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
     }
 
     final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
     final action = await AppDialog.show<String>(
       context: context,
       title: addon.name,
       child: Text(
         addon.hasUpdate
-            ? l10n.addonsUpdateAvailableDialog(addon.name)
-            : l10n.addonsInstalledActiveDialog(addon.name),
+            ? t.addons.updateAvailableDialog(name: addon.name)
+            : t.addons.installedActiveDialog(name: addon.name),
         style: Theme.of(context).textTheme.bodyMedium,
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         if (addon.hasUpdate)
           FilledButton(
             onPressed: () => Navigator.of(context).pop('update'),
-            child: Text(l10n.addonsActionUpdate),
+            child: Text(t.addons.actionUpdate),
           ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -111,7 +114,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
             foregroundColor: cs.onError,
           ),
           onPressed: () => Navigator.of(context).pop('uninstall'),
-          child: Text(l10n.addonsActionUninstall),
+          child: Text(t.addons.actionUninstall),
         ),
       ],
     );
@@ -126,7 +129,10 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.addonsUpdateFailed(addon.name, e.toString()),
+              context.t.addons.updateFailed(
+                name: addon.name,
+                error: e.toString(),
+              ),
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -138,7 +144,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.addonsUninstalled(addon.name)),
+            content: Text(context.t.addons.uninstalled(name: addon.name)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -147,7 +153,10 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.addonsUninstallFailed(addon.name, e.toString()),
+              context.t.addons.uninstallFailed(
+                name: addon.name,
+                error: e.toString(),
+              ),
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -170,7 +179,11 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
           SizedBox(
             width: 14,
             height: 14,
-            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, value: addon.downloadProgress > 0 ? addon.downloadProgress : null),
+            child: AppProgressIndicator(
+              type: AppProgressType.circular,
+              strokeWidth: 2,
+              value: addon.downloadProgress > 0 ? addon.downloadProgress : null,
+            ),
           ),
           const SizedBox(width: 8),
           Text(
@@ -190,7 +203,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
     if (addon.isInstalled) {
       if (addon.hasUpdate) {
         return Text(
-          context.l10n.addonsActionUpdate,
+          context.t.addons.actionUpdate,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
@@ -199,7 +212,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
         );
       }
       return Text(
-        context.l10n.addonsActionInstalled,
+        context.t.addons.actionInstalled,
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
@@ -209,7 +222,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
     }
 
     return Text(
-      context.l10n.addonsActionInstall,
+      context.t.addons.actionInstall,
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.bold,
@@ -222,15 +235,15 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
   Widget build(BuildContext context) {
     final addons = ref.watch(addonListProvider);
     final cs = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
 
     return AppScaffold(
-      title: l10n.settingsAddons,
+      title: t.settings.addons,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           SettingsSection(
-            title: l10n.addonsAvailableSection,
+            title: t.addons.availableSection,
             children: [
               if (addons.isEmpty)
                 Padding(
@@ -239,7 +252,7 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
                     vertical: 12,
                   ),
                   child: Text(
-                    l10n.addonsNoneRegistered,
+                    t.addons.noneRegistered,
                     style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
                   ),
                 )
@@ -251,12 +264,16 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
                     subtitle: [
                       if (addon.id == 'torrserver')
                         'Plays torrent streams on this device'
-                      else addon.description,
+                      else
+                        addon.description,
                       if (addon.version != null) addon.version!,
                       if (addon.error != null) 'Last operation failed',
                     ].join(' · '),
                     trailing: _buildTrailing(addon, cs),
-                    onTap: !addon.isSupported || addon.isRunning || addon.isDownloading
+                    onTap:
+                        !addon.isSupported ||
+                            addon.isRunning ||
+                            addon.isDownloading
                         ? null
                         : () => _handleTap(addon),
                   ),
@@ -264,16 +281,19 @@ class _AddonsSettingsScreenState extends ConsumerState<AddonsSettingsScreen> {
             ],
           ),
           SettingsSection(
-            title: l10n.addonsMaintenanceSection,
+            title: t.addons.maintenanceSection,
             child: SettingsActionTile(
               icon: Icons.sync_rounded,
-              title: l10n.settingsCheckUpdates,
-              subtitle: l10n.addonsCheckUpdatesSubtitle,
+              title: t.settings.checkUpdates,
+              subtitle: t.addons.checkUpdatesSubtitle,
               trailing: _isCheckingUpdates
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     )
                   : null,
               onTap: _isCheckingUpdates ? null : _checkForUpdates,

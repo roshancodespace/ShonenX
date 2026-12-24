@@ -2,7 +2,7 @@ import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/core/shell/app_shell.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
@@ -126,7 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: Text(context.l10n.homeNoActiveSections)),
+                  child: Center(child: Text(context.t.home.noActiveSections)),
                 ),
               )
             else ...[
@@ -252,7 +252,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final source = section.sourceInfo;
         void retrySource() {
           if (source != null) {
-            ref.invalidate(singleSourceFeedProvider((source, section.mediaType)));
+            ref.invalidate(
+              singleSourceFeedProvider((source, section.mediaType)),
+            );
           }
           ref.invalidate(homeSectionFeedProvider(section));
         }

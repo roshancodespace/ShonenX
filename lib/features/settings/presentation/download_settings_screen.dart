@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -13,6 +13,7 @@ import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class DownloadSettingsScreen extends ConsumerWidget {
   const DownloadSettingsScreen({super.key});
 
@@ -23,19 +24,19 @@ class DownloadSettingsScreen extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
 
     return AppScaffold(
-      title: context.l10n.settingsDownloads,
+      title: context.t.settings.downloads,
       body: prefsAsync.when(
         data: (prefs) => ListView(
           padding: const EdgeInsets.only(bottom: 50),
           children: [
             SettingsSection(
-              title: context.l10n.settingsStorage,
+              title: context.t.settings.storage,
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
                   child: SettingsActionTile(
                     icon: Icons.folder_outlined,
-                    title: context.l10n.settingsLocation,
+                    title: context.t.settings.location,
                     subtitle: prefs.downloadPath,
                     onTap: () async {
                       final String? directoryPath = await FilePicker.platform
@@ -54,7 +55,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     },
                     trailing: FilledButton.icon(
                       icon: const Icon(Icons.restore_outlined, size: 18),
-                      label: Text(context.l10n.commonReset),
+                      label: Text(context.t.common.reset),
                       onPressed: () async {
                         final targetPath = await prefsNotifier
                             .getDefaultDownloadPath();
@@ -73,15 +74,16 @@ class DownloadSettingsScreen extends ConsumerWidget {
               ],
             ),
             SettingsSection(
-              title: context.l10n.downloadOrganizationSection,
+              title: context.t.download.organizationSection,
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
                   child: SettingsActionTile(
                     icon: Icons.title_outlined,
-                    title: context.l10n.downloadFileNameFormat,
-                    subtitle: context.l10n.downloadPreviewFormat(
-                      '${prefs.formatFileName(title: 'Attack on Titan', number: 'Episode 1')}.mp4',
+                    title: context.t.download.fileNameFormat,
+                    subtitle: context.t.download.previewFormat(
+                      preview:
+                          '${prefs.formatFileName(title: 'Attack on Titan', number: 'Episode 1')}.mp4',
                     ),
                     onTap: () => _showFileNameTemplateDialog(
                       context,
@@ -93,14 +95,14 @@ class DownloadSettingsScreen extends ConsumerWidget {
               ],
             ),
             SettingsSection(
-              title: context.l10n.downloadNetworkSection,
+              title: context.t.download.networkSection,
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
                   child: SettingsSwitchTile(
                     icon: Icons.wifi_outlined,
-                    title: context.l10n.downloadWifiOnly,
-                    subtitle: context.l10n.downloadWifiOnlySubtitle,
+                    title: context.t.download.wifiOnly,
+                    subtitle: context.t.download.wifiOnlySubtitle,
                     value: prefs.wifiOnly,
                     onChanged: (val) {
                       prefsNotifier.setWifiOnly(val);
@@ -114,20 +116,16 @@ class DownloadSettingsScreen extends ConsumerWidget {
                         isOneDMInstalledProvider,
                       );
                       final isInstalled = isInstalledAsync.value ?? false;
-                      final svgIcon = SvgIcon(
-                        color: colors.primary,
-                        size: 30,
-                        '''<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+                      final svgIcon = SvgIcon(color: colors.primary, size: 30, '''<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
                           <path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" d="M10.78 37.272h23.98c13.018 0 10.842-19.588-2.216-15.235c0-10.882-19.588-10.882-19.588 2.176C2.074 22.037 2.074 37.272 10.78 37.272" stroke-width="2.2" />
                           <path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" d="M27.273 27.477L24 30.75l-3.273-3.273M24 30.75v-9.998m-5.758 12h11.516" stroke-width="2.2" />
-                        </svg>''',
-                      );
+                        </svg>''');
 
                       if (isInstalled) {
                         return SettingsSwitchTile(
                           leading: svgIcon,
-                          title: context.l10n.downloadUseOneDm,
-                          subtitle: context.l10n.downloadUseOneDmSubtitle,
+                          title: context.t.download.useOneDm,
+                          subtitle: context.t.download.useOneDmSubtitle,
                           value: prefs.useOneDM,
                           onChanged: (val) {
                             prefsNotifier.setUseOneDM(val);
@@ -136,8 +134,8 @@ class DownloadSettingsScreen extends ConsumerWidget {
                       } else {
                         return SettingsActionTile(
                           leading: Opacity(opacity: 0.5, child: svgIcon),
-                          title: context.l10n.downloadUseOneDm,
-                          subtitle: context.l10n.downloadOneDmNotInstalled,
+                          title: context.t.download.useOneDm,
+                          subtitle: context.t.download.oneDmNotInstalled,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -146,18 +144,18 @@ class DownloadSettingsScreen extends ConsumerWidget {
                                   Icons.info_outline_rounded,
                                   size: 20,
                                 ),
-                                tooltip: context.l10n.downloadWhatIsOneDm,
+                                tooltip: context.t.download.whatIsOneDm,
                                 onPressed: () {
                                   AppDialog.show(
                                     context: context,
-                                    title: context.l10n.downloadAboutOneDmTitle,
+                                    title: context.t.download.aboutOneDmTitle,
                                     child: Text(
-                                      context.l10n.downloadAboutOneDmBody,
+                                      context.t.download.aboutOneDmBody,
                                     ),
                                     actions: [
                                       TextButton(
                                         onPressed: () => Navigator.pop(context),
-                                        child: Text(context.l10n.commonClose),
+                                        child: Text(context.t.common.close),
                                       ),
                                       FilledButton.icon(
                                         icon: const Icon(
@@ -165,7 +163,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                                           size: 18,
                                         ),
                                         label: Text(
-                                          context.l10n.downloadGetOnPlayStore,
+                                          context.t.download.getOnPlayStore,
                                         ),
                                         onPressed: () {
                                           Navigator.pop(context);
@@ -183,7 +181,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                                   Icons.download_rounded,
                                   size: 16,
                                 ),
-                                label: Text(context.l10n.addonsActionInstall),
+                                label: Text(context.t.addons.actionInstall),
                                 onPressed: () =>
                                     OneDMService.instance.launchPlayStore(),
                               ),
@@ -198,14 +196,14 @@ class DownloadSettingsScreen extends ConsumerWidget {
               ],
             ),
             SettingsSection(
-              title: context.l10n.downloadPerformanceSection,
+              title: context.t.download.performanceSection,
               children: [
                 _DisableWhen(
                   disabled: prefs.useOneDM,
                   child: SettingsSliderTile(
                     icon: Icons.layers_outlined,
-                    title: context.l10n.downloadMaxQueue,
-                    subtitle: context.l10n.downloadMaxQueueSubtitle,
+                    title: context.t.download.maxQueue,
+                    subtitle: context.t.download.maxQueueSubtitle,
                     value: prefs.concurrentDownloads.toDouble(),
                     min: 1,
                     max: 5,
@@ -220,8 +218,8 @@ class DownloadSettingsScreen extends ConsumerWidget {
                   disabled: prefs.useOneDM,
                   child: SettingsSliderTile(
                     icon: Icons.speed_outlined,
-                    title: context.l10n.downloadMaxSegments,
-                    subtitle: context.l10n.downloadMaxSegmentsSubtitle,
+                    title: context.t.download.maxSegments,
+                    subtitle: context.t.download.maxSegmentsSubtitle,
                     value: prefs.concurrentSegments.toDouble(),
                     min: 1,
                     max: 16,
@@ -237,7 +235,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     Platform.isMacOS) ...[
                   SettingsDropdownTile<RemuxerPreference>(
                     icon: Icons.auto_fix_high_outlined,
-                    title: context.l10n.downloadRemuxerPref,
+                    title: context.t.download.remuxerPref,
                     value: prefs.remuxerPreference,
                     items: RemuxerPreference.values
                         .map(
@@ -320,11 +318,11 @@ class DownloadSettingsScreen extends ConsumerWidget {
               .replaceAll('{number}', 'Episode 12')
               .trim();
           return AppDialog(
-            title: context.l10n.downloadFileNameFormat,
+            title: context.t.download.fileNameFormat,
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(context.l10n.commonCancel),
+                child: Text(context.t.common.cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, controller.text),
@@ -396,7 +394,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
       await notifier.migrateStorageToPath(targetPath, moveFiles: false);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.downloadLocationChanged)),
+          SnackBar(content: Text(context.t.download.locationChanged)),
         );
       }
       return;
@@ -495,7 +493,7 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            context.l10n.downloadReviewFilesTitle,
+                            context.t.download.reviewFilesTitle,
                             style: textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -505,7 +503,7 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      context.l10n.downloadMovingTo(widget.targetPath),
+                      context.t.download.movingTo(path: widget.targetPath),
                       style: textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -515,9 +513,9 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          context.l10n.downloadSelectedOfTotal(
-                            selectedCount.toString(),
-                            widget.files.length.toString(),
+                          context.t.download.selectedOfTotal(
+                            selected: selectedCount.toString(),
+                            total: widget.files.length.toString(),
                           ),
                           style: textTheme.labelLarge,
                         ),
@@ -527,13 +525,13 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                               onPressed: () => setState(
                                 () => _selected.updateAll((_, __) => true),
                               ),
-                              child: Text(context.l10n.historySelectAll),
+                              child: Text(context.t.history.selectAll),
                             ),
                             TextButton(
                               onPressed: () => setState(
                                 () => _selected.updateAll((_, __) => false),
                               ),
-                              child: Text(context.l10n.commonNone),
+                              child: Text(context.t.common.none),
                             ),
                           ],
                         ),
@@ -605,8 +603,8 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      context.l10n.downloadMovedFiles(
-                                        count.toString(),
+                                      context.t.download.movedFiles(
+                                        count: count.toString(),
                                       ),
                                     ),
                                   ),
@@ -615,8 +613,8 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                             },
                       icon: const Icon(Icons.drive_file_move_outlined),
                       label: Text(
-                        context.l10n.downloadMoveSelectedBtn(
-                          selectedCount.toString(),
+                        context.t.download.moveSelectedBtn(
+                          count: selectedCount.toString(),
                         ),
                       ),
                       style: FilledButton.styleFrom(
@@ -635,7 +633,7 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                context.l10n.downloadChangedLocationOnly,
+                                context.t.download.changedLocationOnly,
                               ),
                             ),
                           );
@@ -644,7 +642,7 @@ class _FileReviewSheetState extends State<_FileReviewSheet> {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text(context.l10n.downloadChangeLocationOnlyBtn),
+                      child: Text(context.t.download.changeLocationOnlyBtn),
                     ),
                   ],
                 ),

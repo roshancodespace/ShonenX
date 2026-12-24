@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
@@ -61,13 +61,15 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
   final FocusNode _searchFocusNode = FocusNode();
 
   List<MediaType> get _availableTypes => MediaType.values
-      .where(ref.read(contentPrefsProvider).enabledMediaTypes.contains).toList();
+      .where(ref.read(contentPrefsProvider).enabledMediaTypes.contains)
+      .toList();
 
   @override
   void initState() {
     super.initState();
     _activeType = _availableTypes.contains(widget.initialType)
-        ? widget.initialType : _availableTypes.first;
+        ? widget.initialType
+        : _availableTypes.first;
   }
 
   @override
@@ -76,7 +78,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     if (widget.initialType != oldWidget.initialType) {
       setState(() {
         _activeType = _availableTypes.contains(widget.initialType)
-        ? widget.initialType : _availableTypes.first;
+            ? widget.initialType
+            : _availableTypes.first;
         _selectedIds.clear();
         _isSelectionMode = false;
       });
@@ -116,10 +119,12 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     final toDelete = _selectedIds.toList();
     ConfirmationBottomSheet.show(
       context,
-      title: context.l10n.historyDeleteSelected,
-      message: context.l10n.historyDeletedCount(toDelete.length).replaceFirst('Deleted ', 'Delete '),
-      confirmText: context.l10n.commonDelete,
-      cancelText: context.l10n.commonCancel,
+      title: context.t.history.deleteSelected,
+      message: context.t.history
+          .deletedCount(count: toDelete.length)
+          .replaceFirst('Deleted ', 'Delete '),
+      confirmText: context.t.common.delete,
+      cancelText: context.t.common.cancel,
       isDestructive: true,
       onConfirm: () async {
         setState(() {
@@ -132,7 +137,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
         if (mounted) {
           AppSnackbar.success(
             context,
-            context.l10n.historyDeletedCount(toDelete.length),
+            context.t.history.deletedCount(count: toDelete.length),
           );
         }
       },
@@ -204,8 +209,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
               ),
               title: Text(
                 isWatching
-                    ? context.l10n.homeContinueWatching
-                    : context.l10n.homeContinueReading,
+                    ? context.t.home.continueWatching
+                    : context.t.home.continueReading,
               ),
               subtitle: Text(formatContinueItemCode(entry, isWatching)),
             ),
@@ -232,7 +237,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             },
             child: ListTile(
               leading: const Icon(Icons.info_outline_rounded),
-              title: Text(context.l10n.historyOpenDetails),
+              title: Text(context.t.history.openDetails),
             ),
           ),
           AppCardSurface(
@@ -246,21 +251,21 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             },
             child: ListTile(
               leading: const Icon(Icons.checklist_rounded),
-              title: Text(context.l10n.historySelectItems),
+              title: Text(context.t.history.selectItems),
             ),
           ),
           AppCardSurface(
             padding: EdgeInsets.zero,
             onTap: () {
               final hostContext = this.context;
-              final removedMsg = hostContext.l10n.historyRemoved;
+              final removedMsg = hostContext.t.history.removed;
               Navigator.pop(context);
               ConfirmationBottomSheet.show(
                 hostContext,
-                title: hostContext.l10n.commonRemove,
+                title: hostContext.t.common.remove,
                 message: 'Remove "$title" from history?',
-                confirmText: hostContext.l10n.commonRemove,
-                cancelText: hostContext.l10n.commonCancel,
+                confirmText: hostContext.t.common.remove,
+                cancelText: hostContext.t.common.cancel,
                 isDestructive: true,
                 onConfirm: () async {
                   await ref.read(historyRepositoryProvider).deleteByMediaId(id);
@@ -276,7 +281,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                 color: Theme.of(context).colorScheme.error,
               ),
               title: Text(
-                context.l10n.commonRemove,
+                context.t.common.remove,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -325,9 +330,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
         list.sort((a, b) => b.lastUpdated.compareTo(a.lastUpdated));
       case _ContinueSort.title:
         list.sort(
-          (a, b) => a.mediaTitle.toLowerCase().compareTo(
-            b.mediaTitle.toLowerCase(),
-          ),
+          (a, b) =>
+              a.mediaTitle.toLowerCase().compareTo(b.mediaTitle.toLowerCase()),
         );
       case _ContinueSort.progress:
         list.sort((a, b) => _progressRatio(b).compareTo(_progressRatio(a)));
@@ -454,7 +458,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                 children: [
                   Expanded(
                     child: Text(
-                      context.l10n.itemsSelected(_selectedIds.length),
+                      context.t.items.selected(count: _selectedIds.length),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: cs.onSurface,
@@ -472,8 +476,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                             ? Icons.deselect_rounded
                             : Icons.select_all_rounded,
                         tooltip: _selectedIds.length == filteredList.length
-                            ? context.l10n.historyDeselectAll
-                            : context.l10n.historySelectAll,
+                            ? context.t.history.deselectAll
+                            : context.t.history.selectAll,
                         onTap: () {
                           if (filteredList.isEmpty) return;
                           setState(() {
@@ -489,7 +493,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                       ),
                       AppActionItem(
                         icon: Icons.delete_outline_rounded,
-                        tooltip: context.l10n.historyDeleteSelected,
+                        tooltip: context.t.history.deleteSelected,
                         isDestructive: true,
                         onTap: () {
                           if (_selectedIds.isNotEmpty) _deleteSelected();
@@ -497,7 +501,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                       ),
                       AppActionItem(
                         icon: Icons.close_rounded,
-                        tooltip: context.l10n.historyCancelSelection,
+                        tooltip: context.t.history.cancelSelection,
                         onTap: () => setState(() {
                           _isSelectionMode = false;
                           _selectedIds.clear();
@@ -513,7 +517,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
               controller: _searchController,
               focusNode: _searchFocusNode,
               height: 46,
-              hintText: context.l10n.historySearchHint,
+              hintText: context.t.history.searchHint,
               autofocus: false,
               leading: Padding(
                 padding: const EdgeInsets.only(left: 14, right: 4),
@@ -539,7 +543,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                 if (filteredList.isNotEmpty)
                   AppActionItem(
                     icon: Icons.checklist_rounded,
-                    tooltip: context.l10n.historySelectItems,
+                    tooltip: context.t.history.selectItems,
                     onTap: () => setState(() => _isSelectionMode = true),
                   ),
               ],
@@ -555,7 +559,9 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
     final threshold = ref.watch(
       trackingPrefsProvider.select((p) => p.syncThreshold),
     );
-    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+    final enabled = ref.watch(
+      contentPrefsProvider.select((p) => p.enabledMediaTypes),
+    );
     final types = MediaType.values.where(enabled.contains).toList();
     if (!types.contains(_activeType)) {
       _activeType = types.first;
@@ -583,8 +589,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
 
     return AppScaffold(
       title: isWatching
-          ? context.l10n.homeContinueWatching
-          : context.l10n.homeContinueReading,
+          ? context.t.home.continueWatching
+          : context.t.home.continueReading,
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 8),
@@ -720,7 +726,10 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                     activeHistoryAsync: activeHistoryAsync,
                     filteredList: filteredList,
                     threshold: threshold,
-                    padding: EdgeInsets.only(top: 4, bottom: AppPageInsets.bottomOf(context)),
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: AppPageInsets.bottomOf(context),
+                    ),
                   ),
                 ),
               ],
@@ -793,8 +802,8 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
                 icon: isWatching
                     ? Icons.play_circle_outline_rounded
                     : Icons.auto_stories_rounded,
-                title: context.l10n.historyEmpty,
-                subtitle: context.l10n.historyPickUpWhereYouLeftOff,
+                title: context.t.history.empty,
+                subtitle: context.t.history.pickUpWhereYouLeftOff,
               );
             }
 
@@ -832,7 +841,7 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             final listEntries = showSpotlight
                 ? filteredList.skip(1).toList()
                 : filteredList;
-                      final screenWidth = MediaQuery.sizeOf(context).width;
+            final screenWidth = MediaQuery.sizeOf(context).width;
             final crossAxisCount = screenWidth >= 840
                 ? (screenWidth >= 1180 ? 2 : 1)
                 : (screenWidth >= 720 ? 2 : 1);
@@ -840,101 +849,105 @@ class _ContinueHistoryScreenState extends ConsumerState<ContinueHistoryScreen>
             return AbsorbPointer(
               absorbing: _resolvingMediaId != null,
               child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: padding,
-                  sliver: SliverList.list(
-                    children: [
-                      if (spotlightEntry != null) ...[
-                        _SectionEyebrow(label: 'UP NEXT', color: cs.primary),
-                        const SizedBox(height: 8),
-                        _ContinueSpotlightCard(
-                          entry: spotlightEntry,
-                          mediaType: _activeType,
-                          isResolving:
-                              _resolvingMediaId == spotlightEntry.mediaId,
-                          progressRatio: _progressRatio(spotlightEntry),
-                          isCompleted: _isCompleted(spotlightEntry, threshold),
-                          onResume: () => _resumeEntry(spotlightEntry),
-                          onOpenHistory: () => context.pushContinueHistoryItem(
-                            _activeType,
-                            spotlightEntry.mediaId,
-                          ),
-                          onOpenDetails: () => context.pushDetails(
+                slivers: [
+                  SliverPadding(
+                    padding: padding,
+                    sliver: SliverList.list(
+                      children: [
+                        if (spotlightEntry != null) ...[
+                          _SectionEyebrow(label: 'UP NEXT', color: cs.primary),
+                          const SizedBox(height: 8),
+                          _ContinueSpotlightCard(
+                            entry: spotlightEntry,
                             mediaType: _activeType,
-                            media: spotlightEntry.toUnifiedMedia(),
-                          ),
-                          onMore: () => _showMediaOptionsBottomSheet(
-                            context,
-                            spotlightEntry,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                      ],
-                      if (listEntries.isNotEmpty) ...[
-                        _SectionEyebrow(
-                          label: spotlightEntry != null
-                              ? 'EARLIER · ${listEntries.length} ${listEntries.length == 1 ? 'TITLE' : 'TITLES'}'
-                              : '${filteredList.length} ${filteredList.length == 1 ? 'TITLE' : 'TITLES'}',
-                          color: cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 8),
-                        AppCardGrid.count(
-                          crossAxisCount: crossAxisCount,
-                          padding: EdgeInsets.zero,
-                          gap: 3,
-                          items: [
-                            for (final entry in listEntries)
-                              _buildContinueGridItem(
-                                context: context,
-                                entry: entry,
-                                mediaType: _activeType,
-                                progressRatio: _progressRatio(entry),
-                                isCompleted: _isCompleted(entry, threshold),
-                                isSelectionMode: _isSelectionMode,
-                                isSelected: _selectedIds.contains(
-                                  entry.mediaId,
+                            isResolving:
+                                _resolvingMediaId == spotlightEntry.mediaId,
+                            progressRatio: _progressRatio(spotlightEntry),
+                            isCompleted: _isCompleted(
+                              spotlightEntry,
+                              threshold,
+                            ),
+                            onResume: () => _resumeEntry(spotlightEntry),
+                            onOpenHistory: () =>
+                                context.pushContinueHistoryItem(
+                                  _activeType,
+                                  spotlightEntry.mediaId,
                                 ),
-                                isResolving:
-                                    _resolvingMediaId == entry.mediaId,
-                                onTap: () {
-                                  if (_isSelectionMode) {
-                                    _toggleSelection(entry.mediaId);
-                                  } else {
-                                    context.pushContinueHistoryItem(
-                                      _activeType,
-                                      entry.mediaId,
-                                    );
-                                  }
-                                },
-                                onLongPress: () {
-                                  if (_isSelectionMode) {
-                                    _toggleSelection(entry.mediaId);
-                                  } else {
-                                    _showMediaOptionsBottomSheet(
-                                      context,
-                                      entry,
-                                    );
-                                  }
-                                },
-                                onSecondaryTap: () {
-                                  if (!_isSelectionMode) {
-                                    _showMediaOptionsBottomSheet(
-                                      context,
-                                      entry,
-                                    );
-                                  }
-                                },
-                                onResume: () => _resumeEntry(entry),
-                              ),
-                          ],
-                        ),
+                            onOpenDetails: () => context.pushDetails(
+                              mediaType: _activeType,
+                              media: spotlightEntry.toUnifiedMedia(),
+                            ),
+                            onMore: () => _showMediaOptionsBottomSheet(
+                              context,
+                              spotlightEntry,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                        ],
+                        if (listEntries.isNotEmpty) ...[
+                          _SectionEyebrow(
+                            label: spotlightEntry != null
+                                ? 'EARLIER · ${listEntries.length} ${listEntries.length == 1 ? 'TITLE' : 'TITLES'}'
+                                : '${filteredList.length} ${filteredList.length == 1 ? 'TITLE' : 'TITLES'}',
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 8),
+                          AppCardGrid.count(
+                            crossAxisCount: crossAxisCount,
+                            padding: EdgeInsets.zero,
+                            gap: 3,
+                            items: [
+                              for (final entry in listEntries)
+                                _buildContinueGridItem(
+                                  context: context,
+                                  entry: entry,
+                                  mediaType: _activeType,
+                                  progressRatio: _progressRatio(entry),
+                                  isCompleted: _isCompleted(entry, threshold),
+                                  isSelectionMode: _isSelectionMode,
+                                  isSelected: _selectedIds.contains(
+                                    entry.mediaId,
+                                  ),
+                                  isResolving:
+                                      _resolvingMediaId == entry.mediaId,
+                                  onTap: () {
+                                    if (_isSelectionMode) {
+                                      _toggleSelection(entry.mediaId);
+                                    } else {
+                                      context.pushContinueHistoryItem(
+                                        _activeType,
+                                        entry.mediaId,
+                                      );
+                                    }
+                                  },
+                                  onLongPress: () {
+                                    if (_isSelectionMode) {
+                                      _toggleSelection(entry.mediaId);
+                                    } else {
+                                      _showMediaOptionsBottomSheet(
+                                        context,
+                                        entry,
+                                      );
+                                    }
+                                  },
+                                  onSecondaryTap: () {
+                                    if (!_isSelectionMode) {
+                                      _showMediaOptionsBottomSheet(
+                                        context,
+                                        entry,
+                                      );
+                                    }
+                                  },
+                                  onResume: () => _resumeEntry(entry),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             );
           },
         ),
@@ -1409,8 +1422,7 @@ AppCardGridItem _buildContinueGridItem({
                               color: cs.primary,
                             ),
                           ),
-                          if (entry.totalItems != null &&
-                              entry.totalItems! > 0)
+                          if (entry.totalItems != null && entry.totalItems! > 0)
                             Text(
                               '/${entry.totalItems}',
                               style: theme.textTheme.labelSmall?.copyWith(

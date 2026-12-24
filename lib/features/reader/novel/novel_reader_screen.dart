@@ -7,6 +7,7 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/features/downloads/services/download_metadata_store.dart';
@@ -106,6 +107,12 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
           : null
       ..lastUpdated = DateTime.now();
     ref.read(historyRepositoryProvider).saveProgress(entry);
+    ref.read(syncEngineProvider).processReading(
+      media: currentMedia,
+      chapterNumber: currentEpisode.number,
+      positionPage: position,
+      totalPages: total,
+    );
   }
 
   void _openChapter(UnifiedEpisode episode) {

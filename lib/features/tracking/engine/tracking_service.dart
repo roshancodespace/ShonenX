@@ -45,3 +45,11 @@ extension TrackingServiceX on TrackingService {
   void toggleTracker(Ref ref, bool isEnabled) =>
       ref.read(trackingPrefsProvider.notifier).toggleTracker(type, isEnabled);
 }
+
+abstract interface class EpisodeTrackingService {
+  Future<void> markEpisode({
+    required String trackingId,
+    required int season,
+    required int episode,
+  });
+}

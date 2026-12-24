@@ -320,6 +320,7 @@ class BackupService {
     'discovery_active_sources',
     'home_layout_data',
     'app_tracking_prefs',
+    'episode_tracking',
     'media_kit_prefs',
     'tracker_profiles_data',
     'currentManager',

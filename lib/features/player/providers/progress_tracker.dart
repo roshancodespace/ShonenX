@@ -160,6 +160,7 @@ class ProgressTracker {
         .processPlayback(
           media: media,
           episodeNumber: activeEpisode.number,
+          season: activeEpisode.season,
           position: position,
           duration: duration,
         );

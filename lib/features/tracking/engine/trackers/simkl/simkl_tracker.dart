@@ -9,6 +9,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/base_tracker.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
+import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/tracker_search_result.dart';
@@ -20,7 +21,7 @@ import 'simkl_profile_adapter.dart';
 
 class SimklTracker extends BaseTracker
     with SimklMetadata
-    implements RemoteTracker {
+    implements RemoteTracker, EpisodeTrackingService {
   final Ref ref;
   final HTTP _http;
 
@@ -132,6 +133,48 @@ class SimklTracker extends BaseTracker
   }
 
   @override
+  Future<void> markEpisode({
+    required String trackingId,
+    required int season,
+    required int episode,
+  }) async {
+    final token = await _getToken();
+    if (token == null) throw StateError('Simkl is not authenticated');
+    final response = await _http.post(
+      'https://api.simkl.com/sync/history',
+      headers: {
+        'Authorization': 'Bearer $token',
+        'simkl-api-key': clientId,
+        'Content-Type': 'application/json',
+      },
+      queryParameters: const {'skip_auto_watching': 'yes'},
+      body: {
+        'shows': [
+          {
+            'ids': {'simkl': int.parse(trackingId)},
+            'seasons': [
+              {
+                'number': season,
+                'episodes': [
+                  {'number': episode},
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+    final data = response.json as Map;
+    if (data['error'] != null ||
+        (data['not_found'] as Map? ?? {}).values.any(
+          (value) => value is List && value.isNotEmpty,
+        )) {
+      throw StateError('Simkl did not accept the episode');
+    }
+    _invalidateCache();
+  }
+
+  @override
   Future<void> updateListItem({
     required UnifiedMedia media,
     required String trackingId,
@@ -156,7 +199,7 @@ class SimklTracker extends BaseTracker
       };
 
       if (status != null) {
-        await _http.post(
+        final response = await _http.post(
           'https://api.simkl.com/sync/add-to-list',
           body: {
             simklType: [
@@ -168,10 +211,13 @@ class SimklTracker extends BaseTracker
           },
           headers: headers,
         );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Tracker update failed: ${response.statusCode}');
+        }
       }
 
       if (score != null) {
-        await _http.post(
+        final response = await _http.post(
           'https://api.simkl.com/sync/ratings',
           body: {
             simklType: [
@@ -183,6 +229,9 @@ class SimklTracker extends BaseTracker
           },
           headers: headers,
         );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Tracker update failed: ${response.statusCode}');
+        }
       }
 
       if (progress != null && progress > 0) {
@@ -190,7 +239,7 @@ class SimklTracker extends BaseTracker
           progress.toInt(),
           (i) => {'number': i + 1},
         );
-        await _http.post(
+        final response = await _http.post(
           'https://api.simkl.com/sync/history',
           body: {
             simklType: [
@@ -202,6 +251,9 @@ class SimklTracker extends BaseTracker
           },
           headers: headers,
         );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Tracker update failed: ${response.statusCode}');
+        }
       }
 
       _invalidateCache();

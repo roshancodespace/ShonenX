@@ -59,6 +59,7 @@ class _Sync extends Fake implements SyncEngine {
   Future<void> processPlayback({
     required UnifiedMedia media,
     required double episodeNumber,
+    int? season,
     required Duration position,
     required Duration duration,
   }) async {}

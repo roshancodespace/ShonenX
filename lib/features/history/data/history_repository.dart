@@ -82,6 +82,9 @@ class HistoryRepository {
         .watch(fireImmediately: true);
   }
 
+  Future<List<HistoryEntry>> allForMedia(String mediaId) =>
+      _isar.historyEntrys.filter().mediaIdEqualTo(mediaId).findAll();
+
   Stream<List<HistoryEntry>> historyForMedia(String mediaId, {int limit = 50}) {
     return _isar.historyEntrys
         .filter()

@@ -27,8 +27,19 @@ import 'package:shonenx/core/theme/app_theme.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/security/presentation/security_gate_wrapper.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/shared/widgets/app_title_bar.dart';
 import 'package:shonenx/shared/widgets/global_background.dart';
+
+final _trackingSyncLifecycleProvider = Provider<void>((ref) {
+  void retry() {
+    if (ref.mounted) unawaited(ref.read(syncEngineProvider).retryPending());
+  }
+
+  final listener = AppLifecycleListener(onResume: retry);
+  ref.onDispose(listener.dispose);
+  Future.microtask(retry);
+});
 
 final _log = AppLogger.scope('Main');
 final _riverpodLog = AppLogger.scope('RiverpodObserver');
@@ -148,6 +159,7 @@ class ShonenXApp extends ConsumerWidget {
 
     // Eagerly initialize Discord RPC at app startup / hot restart
     ref.listen(discordRpcProvider, (_, __) {});
+    ref.watch(_trackingSyncLifecycleProvider);
 
     final themePrefs = ref.watch(themePrefsProvider);
     final isExpressive = ref.watch(

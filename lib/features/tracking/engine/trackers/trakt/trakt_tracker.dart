@@ -9,6 +9,7 @@ import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/base_tracker.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
+import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -20,7 +21,7 @@ import 'trakt_profile_adapter.dart';
 
 class TraktTracker extends BaseTracker
     with TraktMetadata
-    implements RemoteTracker {
+    implements RemoteTracker, EpisodeTrackingService {
   final Ref ref;
   final HTTP _http;
 
@@ -166,6 +167,59 @@ class TraktTracker extends BaseTracker
   }
 
   @override
+  Future<void> markEpisode({
+    required String trackingId,
+    required int season,
+    required int episode,
+  }) async {
+    final token = await _getToken();
+    if (token == null) throw StateError('Trakt is not authenticated');
+    final id = int.parse(trackingId);
+    final headers = _authHeaders(token);
+    final watched = await _http.get(
+      'https://api.trakt.tv/sync/watched/shows',
+      headers: headers,
+      forceRefresh: true,
+    );
+    for (final show in (watched.json as List).whereType<Map>()) {
+      if (show['show']?['ids']?['trakt'] != id) continue;
+      for (final entry in (show['seasons'] as List? ?? []).whereType<Map>()) {
+        if (entry['number'] == season &&
+            (entry['episodes'] as List? ?? []).whereType<Map>().any(
+              (item) => item['number'] == episode,
+            )) {
+          return;
+        }
+      }
+    }
+
+    final result = await _http.post(
+      'https://api.trakt.tv/sync/history',
+      body: {
+        'shows': [
+          {
+            'ids': {'trakt': id},
+            'seasons': [
+              {
+                'number': season,
+                'episodes': [
+                  {'number': episode},
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      headers: headers,
+    );
+    final data = result.json as Map;
+    if ((data['added']?['episodes'] as num? ?? 0) == 0) {
+      throw StateError('Trakt did not accept the episode');
+    }
+    _invalidateCache();
+  }
+
+  @override
   Future<void> updateListItem({
     required UnifiedMedia media,
     required String trackingId,
@@ -185,7 +239,7 @@ class TraktTracker extends BaseTracker
 
       if (status != null) {
         if (status == TrackedStatus.planning) {
-          await _http.post(
+          final response = await _http.post(
             'https://api.trakt.tv/sync/watchlist',
             body: {
               bucket: [
@@ -196,8 +250,11 @@ class TraktTracker extends BaseTracker
             },
             headers: headers,
           );
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw StateError('Tracker update failed: ${response.statusCode}');
+          }
         } else {
-          await _http.post(
+          final response = await _http.post(
             'https://api.trakt.tv/sync/watchlist/remove',
             body: {
               bucket: [
@@ -208,11 +265,14 @@ class TraktTracker extends BaseTracker
             },
             headers: headers,
           );
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw StateError('Tracker update failed: ${response.statusCode}');
+          }
         }
       }
 
       if (score != null && score > 0) {
-        await _http.post(
+        final response = await _http.post(
           'https://api.trakt.tv/sync/ratings',
           body: {
             bucket: [
@@ -224,11 +284,14 @@ class TraktTracker extends BaseTracker
           },
           headers: headers,
         );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Tracker update failed: ${response.statusCode}');
+        }
       }
 
       if (progress != null && progress > 0) {
         if (media.type == MediaType.MOVIE) {
-          await _http.post(
+          final response = await _http.post(
             'https://api.trakt.tv/sync/history',
             body: {
               'movies': [
@@ -239,6 +302,9 @@ class TraktTracker extends BaseTracker
             },
             headers: headers,
           );
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw StateError('Tracker update failed: ${response.statusCode}');
+          }
         } else {
           final epCount = progress.toInt();
           final res = await _http.get(
@@ -266,11 +332,14 @@ class TraktTracker extends BaseTracker
           }
 
           if (episodesToMark.isNotEmpty) {
-            await _http.post(
+            final response = await _http.post(
               'https://api.trakt.tv/sync/history',
               body: {'episodes': episodesToMark},
               headers: headers,
             );
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+              throw StateError('Tracker update failed: ${response.statusCode}');
+            }
           }
         }
       }

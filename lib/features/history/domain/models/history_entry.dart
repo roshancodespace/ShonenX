@@ -10,7 +10,12 @@ class HistoryEntry {
   Id id = Isar.autoIncrement;
 
   /// Identifier of the overarching media (e.g., Anime ID or Manga ID)
-  @Index(unique: true, replace: true, composite: [CompositeIndex('itemNumber')])
+  @Index(
+    name: 'mediaId_itemNumber',
+    unique: true,
+    replace: true,
+    composite: [CompositeIndex('itemNumber'), CompositeIndex('season')],
+  )
   late String mediaId;
 
   /// 'anime' or 'manga'

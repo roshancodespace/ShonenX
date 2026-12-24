@@ -10,6 +10,10 @@ import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracking_queue_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/edit_tracker_sheet.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/link_tracker_dialog.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
@@ -32,12 +36,106 @@ class TrackerManagerSheet extends ConsumerWidget {
     final trackerLinks =
         ref.watch(trackerLinkProvider(media.storageKey)).value ?? {};
     final activeTrackers = ref.watch(activeTrackersProvider(media.type));
+    final key = trackingMediaKey(media);
+    final completion = ref.watch(episodeTrackingForMediaProvider(key));
+    final pending = ref.watch(trackingQueueProvider).values
+        .where((update) => trackingMediaKey(update.media) == key)
+        .toList();
+    final prefs = ref.watch(trackingPrefsProvider);
+    final linearProgress = <double>[];
+    for (final tracker in activeTrackers) {
+      if (!linearTrackingTypes.contains(tracker.type) ||
+          !prefs.isTrackerEnabled(tracker.type) ||
+          !trackerLinks.containsKey(tracker.type)) {
+        continue;
+      }
+      final progress = ref.watch(
+        mediaTrackingProvider(TrackingQuery(tracker.type, media)),
+      ).value?.progress;
+      if (progress != null) linearProgress.add(progress);
+    }
+    final target = linearProgress.fold<double>(0, (a, b) => a > b ? a : b);
 
     return AppSheet(
       title: context.t.details.manageTrackers,
       child: AppCardGroup(
         padding: EdgeInsets.zero,
-        children: activeTrackers.map((tracker) {
+        children: [
+          if (completion != null)
+            AppCardSurface(
+              child: ListTile(
+                title: Text('Session ${completion.session} · ${completion.completed.length} completed'),
+                subtitle: Text('${completion.totalCompleted} completed across all sessions'),
+                trailing: AppButton(
+                  label: media.type == MediaType.MANGA || media.type == MediaType.NOVEL
+                      ? 'Reread'
+                      : 'Rewatch',
+                  size: AppButtonSize.small,
+                  variant: AppButtonVariant.tonal,
+                  onPressed: completion.completed.isEmpty ? null : () async {
+                    final confirmed = await AppSheet.showContent<bool>(
+                      context: context,
+                      builder: (sheetContext) => AppSheet(
+                        title: 'Start a new session?',
+                        subtitle: 'Previous completion is kept on this device.',
+                        child: AppButton(
+                          label: 'Start',
+                          onPressed: () => Navigator.of(sheetContext).pop(true),
+                        ),
+                      ),
+                    );
+                    if (confirmed == true && context.mounted) {
+                      await ref.read(syncEngineProvider).startRewatch(media);
+                    }
+                  },
+                ),
+              ),
+            ),
+          if (pending.isNotEmpty)
+            AppCardSurface(
+              child: ListTile(
+                title: Text('${pending.length} pending updates'),
+                subtitle: Text(
+                  pending.map((update) => update.tracker.displayName).toSet().join(', '),
+                ),
+                trailing: AppButton(
+                  label: context.t.common.retry,
+                  size: AppButtonSize.small,
+                  variant: AppButtonVariant.tonal,
+                  onPressed: () => ref.read(syncEngineProvider).retryPending(),
+                ),
+              ),
+            ),
+          if (media.type != MediaType.TV &&
+              linearProgress.length > 1 &&
+              linearProgress.any((progress) => progress < target))
+            AppCardSurface(
+              child: ListTile(
+                title: const Text('Synchronize progress'),
+                subtitle: Text('Bring linked trackers up to ${target.toStringAsFixed(target % 1 == 0 ? 0 : 1)}'),
+                trailing: AppButton(
+                  label: 'Sync',
+                  size: AppButtonSize.small,
+                  onPressed: () async {
+                    final confirmed = await AppSheet.showContent<bool>(
+                      context: context,
+                      builder: (sheetContext) => AppSheet(
+                        title: 'Sync linked trackers?',
+                        subtitle: 'Only trackers behind will be advanced. Scores are unchanged.',
+                        child: AppButton(
+                          label: 'Synchronize',
+                          onPressed: () => Navigator.of(sheetContext).pop(true),
+                        ),
+                      ),
+                    );
+                    if (confirmed == true && context.mounted) {
+                      await ref.read(syncEngineProvider).synchronizeProgress(media, target);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ...activeTrackers.map((tracker) {
           final type = tracker.type;
           final isRemote = tracker is RemoteTracker;
           final isLinked = isRemote ? trackerLinks.containsKey(type) : true;
@@ -56,7 +154,8 @@ class TrackerManagerSheet extends ConsumerWidget {
           }
 
           return _LoginTrackerRow(tracker: tracker);
-        }).toList(),
+          }),
+        ],
       ),
     );
   }

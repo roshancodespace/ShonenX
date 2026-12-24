@@ -14,6 +14,7 @@ import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/reader/providers/preferred_scanlator_provider.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
@@ -67,13 +68,18 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
     final episodesState = ref.watch(episodesListProvider(mediaArgs));
 
     final history =
-        ref.watch(historyForMediaProvider(widget.media.storageKey)).value ?? [];
+        ref.watch(currentSessionHistoryProvider((key: trackingMediaKey(widget.media), mediaId: widget.media.storageKey))).value ?? [];
 
     final primaryTracker = ref.watch(primaryTrackerProvider);
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(primaryTracker.type, widget.media)),
     );
-    final trackedProgress = trackingState.value?.progress.toDouble() ?? 0.0;
+    final completion = ref.watch(
+      episodeTrackingForMediaProvider(trackingMediaKey(widget.media)),
+    );
+    final trackedProgress = completion != null || widget.media.type == MediaType.TV
+        ? 0.0
+        : trackingState.value?.progress.toDouble() ?? 0.0;
 
     final prefSource = ref
         .watch(mediaPreferenceProvider(mediaArgs))
@@ -172,7 +178,8 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
             final latestHistory = history.firstOrNull;
             if (latestHistory != null) {
               activeIndex = finalEpisodes.indexWhere(
-                (e) => (e.number - latestHistory.itemNumber).abs() < 0.01,
+                (e) => e.season == latestHistory.season &&
+                    (e.number - latestHistory.itemNumber).abs() < 0.01,
               );
             }
             if (activeIndex == -1 && trackedProgress > 0) {
@@ -554,6 +561,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                         final historyEntry = history
                             .where(
                               (e) =>
+                                  e.season == episode.season &&
                                   (e.itemNumber - episode.number).abs() < 0.01,
                             )
                             .firstOrNull;
@@ -577,6 +585,14 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                         } else if (trackedProgress >= episode.number) {
                           progressPercent = 1.0;
                           isCompleted = true;
+                        }
+
+                        if (completion != null) {
+                          isCompleted = completion.contains(episode);
+                          if (isCompleted) progressPercent = 1.0;
+                          if (!isCompleted && progressPercent >= 1.0) {
+                            progressPercent = 0.0;
+                          }
                         }
 
                         return _TvEpisodeCard(

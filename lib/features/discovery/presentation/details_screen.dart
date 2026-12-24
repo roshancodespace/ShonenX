@@ -8,6 +8,7 @@ import 'package:shonenx/core/utils/media_share_helper.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/continue_history_resolver.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -193,7 +194,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
     );
 
     final historyList = ref
-        .watch(historyForMediaProvider(displayMedia.storageKey))
+        .watch(currentSessionHistoryProvider((key: trackingMediaKey(displayMedia), mediaId: displayMedia.storageKey)))
         .asData
         ?.value;
     final HistoryEntry? continueEntry = displayMedia.isUpcoming

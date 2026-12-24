@@ -23,6 +23,7 @@ import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/reader/domain/reader_mode.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
@@ -162,7 +163,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
         ? null
         : ref.watch(episodesListProvider(mediaArgs)).value;
     final history =
-        ref.watch(historyForMediaProvider(displayMedia.storageKey)).value ?? [];
+        ref.watch(currentSessionHistoryProvider((key: trackingMediaKey(displayMedia), mediaId: displayMedia.storageKey))).value ?? [];
 
     final tracker = ref.watch(primaryTrackerProvider);
     final trackingState = ref.watch(

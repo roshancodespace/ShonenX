@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -80,8 +81,8 @@ class GroupedChapterTile extends StatelessWidget {
             ),
             if (isCurrentChapterNum) ...[
               const SizedBox(height: 6),
-              const AppChip(
-                label: 'CURRENT',
+              AppChip(
+                label: context.t.reader.current,
                 selected: true,
                 showCheckmark: false,
                 showBorder: false,
@@ -125,7 +126,8 @@ class GroupedChapterTile extends StatelessWidget {
                         ),
                       ),
                       if (formatDateString(ep.uploadDate ?? ep.airDate)
-                          case final formattedDate? when formattedDate.isNotEmpty)
+                          case final formattedDate?
+                          when formattedDate.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(

@@ -1,7 +1,8 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/presentation/widgets/better_player/better_player_settings.dart';
@@ -40,10 +41,10 @@ class PlayerSettingsScreen extends ConsumerWidget {
       });
     }
 
-    final l10n = context.l10n;
+    final strings = context.t;
 
     return AppScaffold(
-      title: l10n.settingsPlayer,
+      title: strings.settings.player,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
@@ -73,19 +74,19 @@ class PlayerSettingsScreen extends ConsumerWidget {
                 .toList(),
           ),
           SettingsSection(
-            title: l10n.playerVideoEngineSection,
+            title: strings.player.videoEngineSection,
             children: [
               SettingsSelectionTile(
-                title: l10n.playerMediaKitTitle,
-                subtitle: l10n.playerMediaKitSubtitle,
+                title: strings.player.mediaKitTitle,
+                subtitle: strings.player.mediaKitSubtitle,
                 isSelected: playerPrefs.playerType == PlayerType.mediakit,
                 onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
-                customizeLabel: l10n.settingsAdvancedSettings,
+                customizeLabel: strings.settings.advancedSettings,
                 customizeIcon: Icons.settings_outlined,
                 onCustomize: () {
                   AppSheet.show(
                     context: context,
-                    title: l10n.playerMediaKitTitle,
+                    title: strings.player.mediaKitTitle,
                     titleIcon: Icons.tune_rounded,
                     child: const MediaKitAdvancedSettings(),
                   );
@@ -93,16 +94,16 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               if (Platform.isAndroid)
                 SettingsSelectionTile(
-                  title: l10n.playerBetterPlayerTitle,
-                  subtitle: l10n.playerBetterPlayerSubtitle,
+                  title: strings.player.betterPlayerTitle,
+                  subtitle: strings.player.betterPlayerSubtitle,
                   isSelected: playerPrefs.playerType == PlayerType.betterPlayer,
                   onSelect: () =>
                       prefsNotifier.changePlayer(PlayerType.betterPlayer),
-                  customizeLabel: l10n.settingsAdvancedSettings,
+                  customizeLabel: strings.settings.advancedSettings,
                   customizeIcon: Icons.settings_outlined,
                   onCustomize: () => AppSheet.show(
                     context: context,
-                    title: l10n.playerBetterPlayerTitle,
+                    title: strings.player.betterPlayerTitle,
                     titleIcon: Icons.tune_rounded,
                     child: const SingleChildScrollView(
                       child: BetterPlayerSettingsContent(),
@@ -113,11 +114,11 @@ class PlayerSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
-            title: l10n.playerPlaybackDefaultsSection,
+            title: strings.player.playbackDefaultsSection,
             children: [
               SettingsDropdownTile<ServerType>(
                 icon: Icons.translate_rounded,
-                title: l10n.playerDefaultServerType,
+                title: strings.player.defaultServerType,
                 value: playerPrefs.defaultServerType,
                 items:
                     [
@@ -131,7 +132,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
                             value: t,
                             child: Text(
                               t == ServerType.unknown
-                                  ? l10n.playerServerAny
+                                  ? strings.player.serverAny
                                   : t.displayName,
                             ),
                           ),
@@ -143,7 +144,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.high_quality_rounded,
-                title: l10n.playerDefaultVideoQuality,
+                title: strings.player.defaultVideoQuality,
                 value: cleanQuality,
                 items: [
                   ..._kQualityOptions.entries.map(
@@ -156,15 +157,15 @@ class PlayerSettingsScreen extends ConsumerWidget {
                     ),
                   DropdownMenuItem(
                     value: '__custom__',
-                    child: Text(l10n.playerCustomOption),
+                    child: Text(strings.player.customOption),
                   ),
                 ],
                 onChanged: (val) {
                   if (val == '__custom__') {
                     _showCustomInputDialog(
                       context,
-                      title: l10n.playerCustomVideoQualityTitle,
-                      hint: l10n.playerCustomVideoQualityHint,
+                      title: strings.player.customVideoQualityTitle,
+                      hint: strings.player.customVideoQualityHint,
                       initialValue: cleanQuality,
                       onSubmitted: (q) => prefsNotifier.setDefaultQuality(
                         StreamCleaner.sanitizeDefaultQuality(q),
@@ -179,7 +180,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.audiotrack_rounded,
-                title: l10n.playerDefaultAudioLang,
+                title: strings.player.defaultAudioLang,
                 value: playerPrefs.defaultAudioLang,
                 items: [
                   ..._kAudioLangOptions.entries.map(
@@ -194,15 +195,15 @@ class PlayerSettingsScreen extends ConsumerWidget {
                     ),
                   DropdownMenuItem(
                     value: '__custom__',
-                    child: Text(l10n.playerCustomOption),
+                    child: Text(strings.player.customOption),
                   ),
                 ],
                 onChanged: (val) {
                   if (val == '__custom__') {
                     _showCustomInputDialog(
                       context,
-                      title: l10n.playerCustomAudioLangTitle,
-                      hint: l10n.playerCustomAudioLangHint,
+                      title: strings.player.customAudioLangTitle,
+                      hint: strings.player.customAudioLangHint,
                       initialValue: playerPrefs.defaultAudioLang,
                       onSubmitted: (l) => prefsNotifier.setDefaultAudioLang(l),
                     );
@@ -213,7 +214,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.subtitles_rounded,
-                title: l10n.playerDefaultSubtitleLang,
+                title: strings.player.defaultSubtitleLang,
                 value: playerPrefs.defaultSubtitleLang,
                 items: [
                   ..._kSubtitleLangOptions.entries.map(
@@ -230,15 +231,15 @@ class PlayerSettingsScreen extends ConsumerWidget {
                     ),
                   DropdownMenuItem(
                     value: '__custom__',
-                    child: Text(l10n.playerCustomOption),
+                    child: Text(strings.player.customOption),
                   ),
                 ],
                 onChanged: (val) {
                   if (val == '__custom__') {
                     _showCustomInputDialog(
                       context,
-                      title: l10n.playerCustomSubtitleLangTitle,
-                      hint: l10n.playerCustomSubtitleLangHint,
+                      title: strings.player.customSubtitleLangTitle,
+                      hint: strings.player.customSubtitleLangHint,
                       initialValue: playerPrefs.defaultSubtitleLang,
                       onSubmitted: (l) =>
                           prefsNotifier.setDefaultSubtitleLang(l),
@@ -250,26 +251,26 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.notifications_paused_rounded,
-                title: l10n.playerPauseOnInactive,
-                subtitle: l10n.playerPauseOnInactiveSubtitle,
+                title: strings.player.pauseOnInactive,
+                subtitle: strings.player.pauseOnInactiveSubtitle,
                 value: playerPrefs.pauseOnInactive,
                 onChanged: (val) => prefsNotifier.setPauseOnInactive(val),
               ),
             ],
           ),
           SettingsSection(
-            title: l10n.playerAutoNextQuickSkipSection,
+            title: strings.player.autoNextQuickSkipSection,
             children: [
               SettingsSwitchTile(
                 icon: Icons.skip_next_rounded,
-                title: l10n.playerAutoSwitchNextEpisode,
-                subtitle: l10n.playerAutoSwitchNextEpisodeSubtitle,
+                title: strings.player.autoSwitchNextEpisode,
+                subtitle: strings.player.autoSwitchNextEpisodeSubtitle,
                 value: playerPrefs.autoNext,
                 onChanged: (val) => prefsNotifier.setAutoNext(val),
               ),
               SettingsDropdownTile<int>(
                 icon: Icons.timer_outlined,
-                title: l10n.playerNextEpisodePromptThreshold,
+                title: strings.player.nextEpisodePromptThreshold,
                 value:
                     [
                       30,
@@ -285,7 +286,11 @@ class PlayerSettingsScreen extends ConsumerWidget {
                     .map(
                       (s) => DropdownMenuItem(
                         value: s,
-                        child: Text(l10n.playerSecondsBeforeEnd(s.toString())),
+                        child: Text(
+                          strings.player.secondsBeforeEnd(
+                            seconds: s.toString(),
+                          ),
+                        ),
                       ),
                     )
                     .toList(),
@@ -295,15 +300,15 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.fast_forward_rounded,
-                title: l10n.playerShowQuickSkip,
-                subtitle: l10n.playerShowQuickSkipSubtitle,
+                title: strings.player.showQuickSkip,
+                subtitle: strings.player.showQuickSkipSubtitle,
                 value: playerPrefs.showSkipButton,
                 onChanged: (val) => prefsNotifier.setShowSkipButton(val),
               ),
               if (playerPrefs.showSkipButton)
                 SettingsDropdownTile<int>(
                   icon: Icons.forward_10_rounded,
-                  title: l10n.playerQuickSkipDuration,
+                  title: strings.player.quickSkipDuration,
                   value:
                       [
                         15,
@@ -329,28 +334,28 @@ class PlayerSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
-            title: 'Picture-in-Picture',
+            title: context.t.player.pipTitle,
             children: [
               SettingsDropdownTile<PipBehavior>(
                 icon: Icons.picture_in_picture_alt_rounded,
-                title: 'PiP Behavior',
+                title: context.t.player.pipBehavior,
                 value: playerPrefs.pipBehavior,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: PipBehavior.both,
-                    child: Text('In-App on Exit + System on Leave'),
+                    child: Text(context.t.settings.inAppOnExitSystemOnLeave),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.inAppOnExit,
-                    child: Text('In-App Mini Player on Exit'),
+                    child: Text(context.t.settings.inAppMiniPlayerOnExit),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.systemOnLeave,
-                    child: Text('System PiP on Leave (Android)'),
+                    child: Text(context.t.settings.systemPiPOnLeaveAndroid),
                   ),
                   DropdownMenuItem(
                     value: PipBehavior.disabled,
-                    child: Text('Disabled'),
+                    child: Text(context.t.common.disabled),
                   ),
                 ],
                 onChanged: (val) {
@@ -360,7 +365,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               if (playerPrefs.pipBehavior != PipBehavior.disabled)
                 SettingsDropdownTile<double>(
                   icon: Icons.subtitles_outlined,
-                  title: 'PiP Subtitle Scale',
+                  title: context.t.settings.pipSubtitleScale,
                   value:
                       const [
                         0.5,
@@ -386,12 +391,12 @@ class PlayerSettingsScreen extends ConsumerWidget {
             ],
           ),
           SettingsSection(
-            title: l10n.playerSubtitlesGesturesSection,
+            title: strings.player.subtitlesGesturesSection,
             children: [
               SettingsActionTile(
                 icon: Icons.subtitles_rounded,
-                title: l10n.playerSubtitlePreferences,
-                subtitle: l10n.playerSubtitlePreferencesSubtitle,
+                title: strings.player.subtitlePreferences,
+                subtitle: strings.player.subtitlePreferencesSubtitle,
                 onTap: () {
                   AppSheet.showContent(
                     context: context,
@@ -403,16 +408,16 @@ class PlayerSettingsScreen extends ConsumerWidget {
               ),
               SettingsActionTile(
                 icon: Icons.translate_rounded,
-                title: l10n.playerSubtitleTranslation,
-                subtitle: l10n.playerSubtitleTranslationSubtitle,
+                title: strings.player.subtitleTranslation,
+                subtitle: strings.player.subtitleTranslationSubtitle,
                 onTap: () {
                   SubtitleTranslationSettingsSheet.show(context);
                 },
               ),
               SettingsActionTile(
                 icon: Icons.gesture_rounded,
-                title: l10n.playerGestureArea,
-                subtitle: l10n.playerGestureAreaSubtitle,
+                title: strings.player.gestureArea,
+                subtitle: strings.player.gestureAreaSubtitle,
                 onTap: () => context.pushSettingsPlayerGestures(),
               ),
             ],
@@ -452,7 +457,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.commonCancel),
+          child: Text(context.t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
@@ -462,7 +467,7 @@ class PlayerSettingsScreen extends ConsumerWidget {
               Navigator.of(context).pop();
             }
           },
-          child: Text(context.l10n.commonSave),
+          child: Text(context.t.common.save),
         ),
       ],
     );
@@ -626,10 +631,9 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'MPV Native Engine',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      context.t.settings.mpvNativeEngine,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -664,7 +668,7 @@ class _AndroidMpvEngineStatusTile extends ConsumerWidget {
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Delete'),
+                  label: Text(context.t.common.delete),
                 ),
             ],
           ),

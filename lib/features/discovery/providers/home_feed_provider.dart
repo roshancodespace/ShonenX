@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/home_layout_provider.dart';
@@ -39,15 +39,15 @@ class HomeFeedSection {
   bool get isLibraryStatus => type == HomeSectionType.libraryStatus;
 
   String getLocalizedTitle(BuildContext context) {
-    final l10n = context.l10n;
+    final tr = context.t;
     if (isContinueMedia) {
       if (mediaType == MediaType.NOVEL) return 'Continue Reading Novels';
       if (mediaType == MediaType.TV || mediaType == MediaType.MOVIE) {
-        return '${l10n.homeContinueWatching} · ${mediaType.pluralDisplayName}';
+        return '${tr.home.continueWatching} · ${mediaType.pluralDisplayName}';
       }
       return mediaType.contentCategory == ContentCategory.reading
-          ? l10n.homeContinueReading
-          : l10n.homeContinueWatching;
+          ? tr.home.continueReading
+          : tr.home.continueWatching;
     }
     if (isLibraryStatus && homeSection?.libraryStatus != null) {
       return homeSection!.libraryStatus!.getLocalizedLabelForMedia(
@@ -62,13 +62,13 @@ class HomeFeedSection {
       if (mediaType == MediaType.ANIME) {
         switch (category) {
           case TrackerCategory.trending:
-            return l10n.homeTrendingAnime;
+            return tr.home.trendingAnime;
           case TrackerCategory.popular:
-            return l10n.homePopularAnime;
+            return tr.home.popularAnime;
           case TrackerCategory.topRated:
-            return l10n.homeTopRatedAnime;
+            return tr.home.topRatedAnime;
           case TrackerCategory.recentlyUpdated:
-            return l10n.homeRecentlyUpdated;
+            return tr.home.recentlyUpdated;
           case TrackerCategory.popularThisSeason:
           case TrackerCategory.upcoming:
             return '${category.id} ${mediaType.pluralDisplayName}';
@@ -77,30 +77,30 @@ class HomeFeedSection {
       if (mediaType == MediaType.MANGA) {
         switch (category) {
           case TrackerCategory.trending:
-            return l10n.homeTrendingManga;
+            return tr.home.trendingManga;
           case TrackerCategory.popular:
-            return l10n.homePopularManga;
+            return tr.home.popularManga;
           case TrackerCategory.topRated:
-            return l10n.homeTopRatedManga;
+            return tr.home.topRatedManga;
           case TrackerCategory.recentlyUpdated:
-            return l10n.homeRecentlyUpdated;
+            return tr.home.recentlyUpdated;
           case TrackerCategory.popularThisSeason:
           case TrackerCategory.upcoming:
             return '${category.id} ${mediaType.pluralDisplayName}';
         }
       }
       return category == TrackerCategory.recentlyUpdated
-          ? l10n.homeRecentlyUpdated
+          ? tr.home.recentlyUpdated
           : '${category.id} ${mediaType.pluralDisplayName}';
     }
 
     final lower = title.toLowerCase();
     if (lower.contains('airing')) {
-      return l10n.homeAiringToday;
+      return tr.home.airingToday;
     } else if (lower.contains('recent episodes')) {
-      return l10n.homeRecentEpisodes;
+      return tr.home.recentEpisodes;
     } else if (lower.contains('recent chapters')) {
-      return l10n.homeRecentChapters;
+      return tr.home.recentChapters;
     }
     return title;
   }
@@ -141,7 +141,11 @@ final singleSourceFeedProvider = FutureProvider.autoDispose
             items = const [];
           }
           if (items.isEmpty && ref.mounted) {
-            return await source.search('', mediaType, forceRefresh: forceRefresh);
+            return await source.search(
+              '',
+              mediaType,
+              forceRefresh: forceRefresh,
+            );
           }
           return items;
         } catch (error, stackTrace) {
@@ -162,7 +166,9 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
 ) {
   final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
 
-  final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
+  final enabled = ref.watch(
+    contentPrefsProvider.select((p) => p.enabledMediaTypes),
+  );
   if (mode == MetadataMode.source) {
     final activeIds = ref
         .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
@@ -203,7 +209,11 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   } else {
     final userSections = ref
         .watch(userHomeLayoutProvider)
-        .where((s) => !s.disabled && enabled.contains(s.targetMediaType ?? MediaType.ANIME))
+        .where(
+          (s) =>
+              !s.disabled &&
+              enabled.contains(s.targetMediaType ?? MediaType.ANIME),
+        )
         .toList();
 
     return userSections.map((s) {

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
@@ -25,7 +25,7 @@ class TvNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
+    final t = context.t;
 
     return SafeArea(
       bottom: false,
@@ -34,30 +34,30 @@ class TvNavBar extends StatelessWidget {
         child: Row(
           children: [
             Text(
-              l10n.tvTitle,
+              t.tv.title,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             ),
             const SizedBox(width: 32),
             _TvTabItem(
-              label: l10n.tvHome,
+              label: t.tv.home,
               isSelected: selectedIndex == 0,
               onTap: () => onTabSelected(0),
             ),
             const SizedBox(width: 12),
             _TvTabItem(
-              label: l10n.tvDiscover,
+              label: t.tv.discover,
               isSelected: selectedIndex == 1,
               onTap: () => onTabSelected(1),
             ),
             const SizedBox(width: 12),
             _TvTabItem(
-              label: l10n.tvLibrary,
+              label: t.tv.library,
               isSelected: selectedIndex == 2,
               onTap: () => onTabSelected(2),
             ),
             const SizedBox(width: 12),
             _TvTabItem(
-              label: l10n.tvSettings,
+              label: t.tv.settings,
               isSelected: false,
               onTap: () => context.pushSettings(),
             ),

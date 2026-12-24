@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/caching/cache_config.dart';
 import 'package:shonenx/core/caching/cache_manager.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -73,7 +73,7 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
         : 0.0;
 
     return AppScaffold(
-      title: context.l10n.settingsCache,
+      title: context.t.settings.cache,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
@@ -98,7 +98,13 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
                           return SizedBox(
                             height: 70,
                             width: 70,
-                            child: AppProgressIndicator(type: AppProgressType.circular, value: value, strokeWidth: 6, trackColor: cs.surfaceContainerHighest, color: value > 0.85 ? cs.error : cs.primary,),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              value: value,
+                              strokeWidth: 6,
+                              trackColor: cs.surfaceContainerHighest,
+                              color: value > 0.85 ? cs.error : cs.primary,
+                            ),
                           );
                         },
                       ),
@@ -118,16 +124,18 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        context.l10n.cacheStorageUsage,
+                        context.t.cache.storageUsage,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        context.l10n.cacheUsedOutOf(
-                          (_totalCacheSize / 1024 / 1024).toStringAsFixed(2),
-                          _formatBytes(maxCacheSize),
+                        context.t.cache.usedOutOf(
+                          used: (_totalCacheSize / 1024 / 1024).toStringAsFixed(
+                            2,
+                          ),
+                          total: _formatBytes(maxCacheSize),
                         ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: cs.onSurfaceVariant,
@@ -135,7 +143,7 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        context.l10n.cacheIsarActive,
+                        context.t.cache.isarActive,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: cs.primary,
                           fontWeight: FontWeight.w600,
@@ -149,12 +157,12 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
           ),
           const Divider(height: 32),
           SettingsSection(
-            title: context.l10n.cacheSectionTitle,
+            title: context.t.cache.sectionTitle,
             children: [
               SettingsSwitchTile(
                 icon: Icons.cached_outlined,
-                title: context.l10n.cacheEnableHttp,
-                subtitle: context.l10n.cacheEnableHttpSubtitle,
+                title: context.t.cache.enableHttp,
+                subtitle: context.t.cache.enableHttpSubtitle,
                 value: cacheConfig.enableCaching,
                 onChanged: (val) {
                   notifier.setEnableCaching(val);
@@ -162,8 +170,8 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
               ),
               SettingsSwitchTile(
                 icon: Icons.refresh_rounded,
-                title: context.l10n.cacheBypassTitle,
-                subtitle: context.l10n.cacheBypassSubtitle,
+                title: context.t.cache.bypassTitle,
+                subtitle: context.t.cache.bypassSubtitle,
                 value: cacheConfig.bypassCache,
                 onChanged: (val) {
                   notifier.setBypassCache(val);
@@ -171,7 +179,7 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
               ),
               SettingsDropdownTile<int>(
                 icon: Icons.storage_outlined,
-                title: context.l10n.settingsMaxCacheSize,
+                title: context.t.settings.maxCacheSize,
                 value: cacheConfig.maxCacheSize,
                 items: const [
                   DropdownMenuItem(
@@ -203,11 +211,11 @@ class _CacheSettingsScreenState extends ConsumerState<CacheSettingsScreen> {
           ),
           const SizedBox(height: 20),
           SettingsSection(
-            title: context.l10n.cacheGlobalActions,
+            title: context.t.cache.globalActions,
             child: SettingsActionTile(
               icon: Icons.delete_forever_outlined,
-              title: context.l10n.settingsClearEntireCache,
-              subtitle: context.l10n.cacheClearEntireSubtitle,
+              title: context.t.settings.clearEntireCache,
+              subtitle: context.t.cache.clearEntireSubtitle,
               isDestructive: true,
               onTap: () async {
                 await ref.read(cacheManagerProvider).clearCache();

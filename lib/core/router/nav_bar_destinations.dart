@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 
 class NavBarDestination {
   final int branchIndex;
@@ -16,28 +16,24 @@ class NavBarDestination {
 }
 
 List<NavBarDestination> navBarDestinations(BuildContext context) {
-  final l10n = context.l10n;
+  final t = context.t;
   return [
     NavBarDestination(
       Icons.home_outlined,
-      l10n.navHome,
+      t.nav.home,
       branchIndex: 0,
       activeIcon: Icons.home_rounded,
     ),
-    NavBarDestination(
-      Icons.search_rounded,
-      l10n.navSearch,
-      branchIndex: 1,
-    ),
+    NavBarDestination(Icons.search_rounded, t.nav.search, branchIndex: 1),
     NavBarDestination(
       Icons.library_books_outlined,
-      l10n.navLibrary,
+      t.nav.library,
       branchIndex: 2,
       activeIcon: Icons.library_books_rounded,
     ),
     NavBarDestination(
       Icons.download_outlined,
-      l10n.navDownloads,
+      t.nav.downloads,
       branchIndex: 3,
       activeIcon: Icons.download_rounded,
     ),

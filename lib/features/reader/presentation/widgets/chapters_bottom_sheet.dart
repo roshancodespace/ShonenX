@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
 import 'grouped_chapter_tile.dart';
+
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
@@ -114,10 +116,10 @@ class _ChaptersBottomSheetState extends ConsumerState<ChaptersBottomSheet> {
                     final position = sortedNumbers.length == 1
                         ? AppCardPosition.single
                         : (index == 0
-                            ? AppCardPosition.first
-                            : (index == sortedNumbers.length - 1
-                                ? AppCardPosition.last
-                                : AppCardPosition.middle));
+                              ? AppCardPosition.first
+                              : (index == sortedNumbers.length - 1
+                                    ? AppCardPosition.last
+                                    : AppCardPosition.middle));
                     final style = ref.watch(
                       uiPrefsProvider.select((s) => s.settingsStyle),
                     );
@@ -164,11 +166,11 @@ class _ChaptersBottomSheetState extends ConsumerState<ChaptersBottomSheet> {
                                                 fontSize: 14.5,
                                                 color: isCurrent
                                                     ? theme
-                                                        .colorScheme
-                                                        .onSecondaryContainer
+                                                          .colorScheme
+                                                          .onSecondaryContainer
                                                     : theme
-                                                        .colorScheme
-                                                        .onSurface,
+                                                          .colorScheme
+                                                          .onSurface,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -181,17 +183,17 @@ class _ChaptersBottomSheetState extends ConsumerState<ChaptersBottomSheet> {
                                               showBorder: false,
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 3,
-                                              ),
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
                                             ),
                                           ],
                                         ],
                                       ),
                                       if (isCurrent) ...[
                                         const SizedBox(height: 6),
-                                        const AppChip(
-                                          label: 'CURRENT',
+                                        AppChip(
+                                          label: context.t.reader.current,
                                           selected: true,
                                           showCheckmark: false,
                                           showBorder: false,
@@ -210,7 +212,8 @@ class _ChaptersBottomSheetState extends ConsumerState<ChaptersBottomSheet> {
                                     radius: 17,
                                     foregroundColor:
                                         theme.colorScheme.onSurfaceVariant,
-                                    tooltip: 'Download Chapter',
+                                    tooltip:
+                                        context.t.downloads.downloadChapter,
                                     icon: const Icon(
                                       Icons.download_outlined,
                                       size: 19,
@@ -263,7 +266,7 @@ class _ChaptersBottomSheetState extends ConsumerState<ChaptersBottomSheet> {
         ),
         error: (err, _) => AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Failed to load chapters',
+          title: context.t.reader.failedLoadChapters,
           subtitle: '$err',
         ),
       ),

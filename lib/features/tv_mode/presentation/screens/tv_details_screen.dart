@@ -1,5 +1,7 @@
+
 import 'dart:ui';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_md/flutter_md.dart';
@@ -276,7 +278,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                     child: displayMedia.isUpcoming
                         ? AppEmptyState(
                             icon: Icons.schedule_rounded,
-                            title: 'Not released yet',
+                            title: context.t.details.notReleased,
                             subtitle: isManga
                                 ? 'Chapters will be available after release.'
                                 : 'Episodes will be available after release.',
@@ -339,7 +341,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Back',
+                    context.t.common.back,
                     style: TextStyle(
                       color: active ? Colors.black : Colors.white,
                       fontSize: 13,
@@ -740,7 +742,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Fix Match',
+                                context.t.source.fixMatch,
                                 style: TextStyle(
                                   color: active ? Colors.black : Colors.white,
                                   fontSize: 13,
@@ -860,7 +862,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Trailer',
+                                context.t.tv.trailer,
                                 style: TextStyle(
                                   color: active ? Colors.black : Colors.white,
                                   fontSize: 13,
@@ -920,8 +922,8 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     final characters = media.characters ?? [];
 
     return HorizontalSection<MediaCharacter>(
-      titleWidget: const Text(
-        'Characters & Cast',
+      titleWidget: Text(
+        context.t.tv.charactersCast,
         style: TextStyle(
           color: Colors.white,
           fontSize: 19,
@@ -952,7 +954,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'View All',
+                  context.t.common.viewAll,
                   style: TextStyle(
                     color: active ? Colors.black : Colors.white70,
                     fontSize: 12,
@@ -1099,8 +1101,8 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Information & Details',
+        Text(
+          context.t.tv.informationDetails,
           style: TextStyle(
             color: Colors.white,
             fontSize: 19,
@@ -1263,8 +1265,8 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     if (recommendations.isEmpty) return const SizedBox.shrink();
 
     return HorizontalSection<UnifiedMedia>(
-      titleWidget: const Text(
-        'More Like This',
+      titleWidget: Text(
+        context.t.tv.moreLikeThis,
         style: TextStyle(
           color: Colors.white,
           fontSize: 19,

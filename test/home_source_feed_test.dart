@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed_status.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
@@ -125,6 +126,7 @@ void main() {
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: SourceFeedStatus(
                 failure: failure,

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:material_ui/material_ui.dart';
@@ -186,7 +187,9 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         ref.invalidate(matchedMediaProvider(matchArgs));
         await ref.read(matchedMediaProvider(matchArgs).future);
       } else {
-        await ref.read(episodesListProvider(matchArgs).notifier).refreshEpisodes();
+        await ref
+            .read(episodesListProvider(matchArgs).notifier)
+            .refreshEpisodes();
       }
       if (!mounted) return;
       await ref.read(episodesListProvider(matchArgs).future);
@@ -356,7 +359,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
 
   Widget _buildManualMatchButton(BuildContext context, MediaArgs matchArgs) {
     return AppButton(
-      label: 'Manual Match',
+      label: context.t.details.manualMatch,
       icon: Icons.tune_rounded,
       onPressed: () => _openManualMatch(context, matchArgs),
     );
@@ -455,7 +458,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         context,
         icon: Icons.error_outline_rounded,
         isError: true,
-        title: 'Match Failed',
+        title: context.t.discovery.matchFailed,
         subtitle: failure.message,
         actions: [
           ..._buildRecoveryActions(
@@ -551,7 +554,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
             title: !media.type.usesAnimeSources
                 ? 'No chapters found'
                 : 'No episodes found',
-            subtitle: 'The provider may still be indexing, or the match might need to be retried.',
+            subtitle: context.t.discovery.providerMayStillIndexingMatch,
             actions: _buildRecoveryActions(
               context,
               matchArgs,
@@ -774,7 +777,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                                 finalEpisodes.isNotEmpty)
                               AppActionItem(
                                 icon: Icons.download_for_offline_outlined,
-                                tooltip: 'Batch Download',
+                                tooltip: context.t.downloads.batchDownload,
                                 onTap: () => BatchDownloadSheet.show(
                                   context,
                                   finalEpisodes,
@@ -787,7 +790,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
                             if (!widget.isTv)
                               AppActionItem(
                                 icon: Icons.refresh_rounded,
-                                tooltip: 'Refresh Episodes',
+                                tooltip: context.t.discovery.refreshEpisodes,
                                 onTap: () => _triggerRetry(matchArgs),
                               ),
                             AppActionItem(

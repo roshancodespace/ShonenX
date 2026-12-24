@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -35,7 +36,7 @@ class FailedRecoveryStep extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Some episodes failed to queue',
+                      context.t.discovery.someEpisodesFailedToQueue,
                       style: textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: cs.error,
@@ -127,7 +128,7 @@ class FailedRecoveryStep extends StatelessWidget {
           children: [
             Expanded(
               child: AppButton(
-                label: 'Dismiss',
+                label: context.t.common.dismiss,
                 variant: AppButtonVariant.outlined,
                 isExpanded: true,
                 borderRadius: 14,
@@ -137,7 +138,7 @@ class FailedRecoveryStep extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: AppButton(
-                label: 'Retry Failed',
+                label: context.t.discovery.retryFailed,
                 icon: Icons.refresh_rounded,
                 isExpanded: true,
                 borderRadius: 14,

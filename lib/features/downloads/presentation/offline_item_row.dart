@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -204,9 +205,9 @@ class _OfflineItemRowState extends ConsumerState<OfflineItemRow> {
                   child: Text(openLabel),
                 ),
                 if (canOpenExternally)
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: _OfflineAction.external,
-                    child: Text('Open Externally'),
+                    child: Text(context.t.downloads.openExternally),
                   ),
                 DropdownMenuItem(
                   value: _OfflineAction.delete,

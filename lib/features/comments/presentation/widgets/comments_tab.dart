@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:commentum_client/commentum_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class CommentsTabWidget extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final int? initialEpisodeNumber;
@@ -123,9 +125,8 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Login failed: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Login failed: $e')));
       }
     }
   }
@@ -157,9 +158,8 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
       setState(() => _replyingTo = null);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to post: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -173,19 +173,19 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
   ) {
     AppDialog.show(
       context: context,
-      title: 'Log Out',
+      title: context.t.common.logOut,
       child: Text(
         'Are you sure you want to log out of ${provider.displayName}?',
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: context.t.common.cancel,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () => context.pop(),
         ),
         AppButton(
-          label: 'Log Out',
+          label: context.t.common.logOut,
           variant: AppButtonVariant.destructive,
           size: AppButtonSize.small,
           onPressed: () async {
@@ -211,7 +211,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
 
     AppSheet.show(
       context: context,
-      title: 'Comment Accounts',
+      title: context.t.comments.commentAccounts,
       titleIcon: Icons.account_circle_outlined,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -258,7 +258,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                             alpha: 0.7,
                           ),
                           size: 32,
-                          tooltip: 'Log Out',
+                          tooltip: context.t.common.logOut,
                           onPressed: () =>
                               _confirmLogout(context, authService, p),
                         ),
@@ -310,7 +310,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
 
     AppSheet.show(
       context: context,
-      title: 'Select Episode Discussion',
+      title: context.t.comments.selectEpisodeDiscussion,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -381,9 +381,9 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? Theme.of(context).colorScheme.primary
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -443,7 +443,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                 Icon(Icons.filter_list_rounded, size: 16, color: cs.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Filter:',
+                  context.t.comments.filter,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -457,7 +457,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                     child: Row(
                       children: [
                         AppChip(
-                          label: 'All Series',
+                          label: context.t.comments.allSeries,
                           selected: _selectedEpisodeNumber == null,
                           onSelected: (_) {
                             setState(() => _selectedEpisodeNumber = null);
@@ -517,7 +517,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Could not load discussion',
+                      context.t.comments.couldNotLoadDiscussion,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -532,7 +532,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                     ),
                     const SizedBox(height: 16),
                     AppButton(
-                      label: 'Retry',
+                      label: context.t.common.retry,
                       variant: AppButtonVariant.tonal,
                       size: AppButtonSize.small,
                       onPressed: () => ref.invalidate(commentsProvider(_args)),
@@ -543,10 +543,10 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
             ),
             data: (state) {
               if (state.comments.isEmpty) {
-                return const AppEmptyState(
+                return AppEmptyState(
                   icon: Icons.chat_bubble_outline_rounded,
-                  title: 'No comments yet',
-                  subtitle: 'Be the first to share your thoughts.',
+                  title: context.t.comments.noCommentsYet,
+                  subtitle: context.t.comments.beTheFirstToShareYourThoughts,
                 );
               }
               return ListView.separated(
@@ -573,7 +573,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                                 ),
                               )
                             : AppButton(
-                                label: 'Load More',
+                                label: context.t.comments.loadMore,
                                 variant: AppButtonVariant.text,
                                 size: AppButtonSize.small,
                                 onPressed: () => ref
@@ -634,7 +634,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Sign in to join the discussion',
+              context.t.comments.signInToJoinTheDiscussion,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: cs.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
@@ -645,11 +645,11 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
             onPressed: () => ref.invalidate(commentsProvider(_args)),
             icon: const Icon(Icons.refresh_rounded),
             foregroundColor: cs.onSurfaceVariant,
-            tooltip: 'Refresh Comments',
+            tooltip: context.t.comments.refreshComments,
           ),
           const SizedBox(width: 4),
           AppButton(
-            label: 'Sign In',
+            label: context.t.comments.signIn,
             variant: AppButtonVariant.text,
             size: AppButtonSize.small,
             onPressed: () => _showAccountSelectorSheet(
@@ -725,11 +725,11 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
             onPressed: () => ref.invalidate(commentsProvider(_args)),
             icon: const Icon(Icons.refresh_rounded),
             foregroundColor: cs.onSurfaceVariant,
-            tooltip: 'Refresh Comments',
+            tooltip: context.t.comments.refreshComments,
           ),
           const SizedBox(width: 4),
           AppButton(
-            label: 'Switch',
+            label: context.t.common.switchAction,
             icon: Icons.swap_horiz_rounded,
             variant: AppButtonVariant.tonal,
             size: AppButtonSize.small,
@@ -772,7 +772,7 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Placeholder User',
+                            context.t.comments.placeholderUser,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
@@ -793,10 +793,8 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                         index.isEven
                             ? 'This is a sample comment text that spans two lines to represent real discussion content.'
                             : 'Short comment discussion text here.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 13.5,
-                          height: 1.35,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(fontSize: 13.5, height: 1.35),
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -822,12 +820,15 @@ class _CommentsTabWidgetState extends ConsumerState<CommentsTabWidget> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          const Row(
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.chat_bubble_outline_rounded, size: 13),
                               SizedBox(width: 4),
-                              Text('Reply', style: TextStyle(fontSize: 11)),
+                              Text(
+                                context.t.comments.reply,
+                                style: TextStyle(fontSize: 11),
+                              ),
                             ],
                           ),
                         ],

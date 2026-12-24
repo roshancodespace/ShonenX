@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -76,7 +77,7 @@ class CalendarDayRow extends ConsumerWidget {
             if (isToday) ...[
               const SizedBox(width: 8),
               Text(
-                '·  TODAY',
+                context.t.calendar.today,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -140,7 +141,7 @@ class CalendarDayRow extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'No releases scheduled',
+                  context.t.calendar.noReleasesScheduled,
                   style: TextStyle(
                     fontSize: 12,
                     color: cs.onSurfaceVariant.withValues(alpha: 0.45),

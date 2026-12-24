@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
@@ -119,7 +120,7 @@ class TopControls extends ConsumerWidget {
           onTap: () {
             AppSheet.showSelector<VideoStream>(
               context: context,
-              title: 'Select Quality',
+              title: context.t.player.selectQuality,
               items: playerState.qualities,
               selectedValue: playerState.activeQuality,
               itemLabel: (s) => s.displayQuality,
@@ -140,7 +141,7 @@ class TopControls extends ConsumerWidget {
           if (showComments && !isCompact)
             AppActionItem(
               icon: Icons.comment_outlined,
-              tooltip: 'Comments',
+              tooltip: context.t.common.comments,
               onTap: onComments!,
             ),
           if (!isCompact) ...[
@@ -152,7 +153,7 @@ class TopControls extends ConsumerWidget {
                 BoxFit.cover => Icons.aspect_ratio_rounded,
                 _ => Icons.fullscreen_exit_rounded,
               },
-              tooltip: 'Aspect Ratio',
+              tooltip: context.t.player.aspectRatio,
               onTap: () {
                 ref.read(playerPrefsProvider.notifier).cycleFit();
                 final newFit = ref.read(playerPrefsProvider).fit;
@@ -173,7 +174,7 @@ class TopControls extends ConsumerWidget {
             ),
             AppActionItem(
               icon: Icons.camera_alt_outlined,
-              tooltip: 'Screenshot',
+              tooltip: context.t.common.screenshot,
               onTap: () async {
                 final result = await ref
                     .read(playerControllerProvider.notifier)
@@ -194,12 +195,12 @@ class TopControls extends ConsumerWidget {
           if (onEnterPip != null)
             AppActionItem(
               icon: Icons.picture_in_picture_alt_rounded,
-              tooltip: 'Picture-in-Picture',
+              tooltip: context.t.player.pipTitle,
               onTap: onEnterPip!,
             ),
           AppActionItem(
             icon: Icons.settings_outlined,
-            tooltip: 'Player Settings',
+            tooltip: context.t.player.playerSettings,
             onTap: () => _showUnifiedSettingsSheet(context, ref, isCompact),
           ),
         ],
@@ -291,7 +292,7 @@ class TopControls extends ConsumerWidget {
 
     AppSheet.show(
       context: context,
-      title: 'Player Settings',
+      title: context.t.player.playerSettings,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
@@ -300,11 +301,11 @@ class TopControls extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsSection(
-              title: 'Playback',
+              title: context.t.player.playback,
               children: [
                 SettingsActionTile(
                   icon: Icons.speed_rounded,
-                  title: 'Playback Speed',
+                  title: context.t.player.playbackSpeed,
                   subtitle: speedLabel,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -329,7 +330,7 @@ class TopControls extends ConsumerWidget {
                     Navigator.of(context).pop();
                     AppSheet.showSelector<double>(
                       context: context,
-                      title: 'Playback Speed',
+                      title: context.t.player.playbackSpeed,
                       items: const [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
                       selectedValue: currentSpeed,
                       itemLabel: (speed) =>
@@ -343,7 +344,7 @@ class TopControls extends ConsumerWidget {
                 if (hasMultipleQualities)
                   SettingsActionTile(
                     icon: Icons.high_quality_rounded,
-                    title: 'Video Quality',
+                    title: context.t.player.videoQuality,
                     subtitle: activeQualityText,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -368,7 +369,7 @@ class TopControls extends ConsumerWidget {
                       Navigator.of(context).pop();
                       AppSheet.showSelector<VideoStream>(
                         context: context,
-                        title: 'Select Quality',
+                        title: context.t.player.selectQuality,
                         items: playerState.qualities,
                         selectedValue: playerState.activeQuality,
                         itemLabel: (s) => s.displayQuality,
@@ -380,7 +381,7 @@ class TopControls extends ConsumerWidget {
                   ),
                 SettingsActionTile(
                   icon: Icons.aspect_ratio_rounded,
-                  title: 'Video Aspect Ratio',
+                  title: context.t.player.videoAspectRatio,
                   subtitle: fitLabel,
                   trailing: Icon(
                     Icons.chevron_right,
@@ -409,13 +410,13 @@ class TopControls extends ConsumerWidget {
               ],
             ),
             SettingsSection(
-              title: 'Customization',
+              title: context.t.player.customization,
               children: [
                 if (hasEngineSettings)
                   SettingsNavTile(
                     icon: Icons.tune_rounded,
-                    title: 'Color Adjustments',
-                    subtitle: 'Brightness, contrast, saturation, hue',
+                    title: context.t.player.colorAdjustments,
+                    subtitle: context.t.player.brightnessContrastSaturationHue,
                     onTap: () {
                       Navigator.of(context).pop();
                       VideoAdjustmentsOverlay.show(context);
@@ -423,8 +424,8 @@ class TopControls extends ConsumerWidget {
                   ),
                 SettingsNavTile(
                   icon: Icons.subtitles_outlined,
-                  title: 'Subtitle Customization',
-                  subtitle: 'Font, colors, size, and background',
+                  title: context.t.player.subtitleCustomization,
+                  subtitle: context.t.player.fontColorsSizeAndBackground,
                   onTap: () {
                     Navigator.of(context).pop();
                     AppSheet.showContent(
@@ -437,8 +438,9 @@ class TopControls extends ConsumerWidget {
                 ),
                 SettingsNavTile(
                   icon: Icons.translate_rounded,
-                  title: 'Subtitle Translation',
-                  subtitle: 'Configure translation providers and API keys',
+                  title: context.t.player.subtitleTranslation,
+                  subtitle:
+                      context.t.player.configureTranslationProvidersApiKeys,
                   onTap: () {
                     Navigator.of(context).pop();
                     SubtitleTranslationSettingsSheet.show(context);
@@ -446,8 +448,8 @@ class TopControls extends ConsumerWidget {
                 ),
                 SettingsNavTile(
                   icon: Icons.keyboard_alt_outlined,
-                  title: 'Keyboard Shortcuts',
-                  subtitle: 'View shortcuts and hotkey bindings',
+                  title: context.t.player.keyboardShortcuts,
+                  subtitle: context.t.player.viewShortcutsAndHotkeyBindings,
                   onTap: () {
                     Navigator.of(context).pop();
                     KeyboardShortcutsSheet.show(context);
@@ -465,7 +467,7 @@ class TopControls extends ConsumerWidget {
                     vertical: 10,
                   ),
                   titleWidget: Text(
-                    'ADVANCED ENGINE',
+                    context.t.player.advancedEngine,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -479,13 +481,13 @@ class TopControls extends ConsumerWidget {
             if (isCompact &&
                 ((mode is PlayerModeOnline && onComments != null) || true))
               SettingsSection(
-                title: 'Quick Actions',
+                title: context.t.player.quickActions,
                 children: [
                   if (mode is PlayerModeOnline && onComments != null)
                     SettingsNavTile(
                       icon: Icons.comment_outlined,
-                      title: 'Discussion & Comments',
-                      subtitle: 'Open episode discussion panel',
+                      title: context.t.player.discussionComments,
+                      subtitle: context.t.player.openEpisodeDiscussionPanel,
                       onTap: () {
                         Navigator.of(context).pop();
                         onComments!();
@@ -493,8 +495,8 @@ class TopControls extends ConsumerWidget {
                     ),
                   SettingsActionTile(
                     icon: Icons.camera_alt_outlined,
-                    title: 'Take Screenshot',
-                    subtitle: 'Capture and share current frame',
+                    title: context.t.player.takeScreenshot,
+                    subtitle: context.t.player.captureAndShareCurrentFrame,
                     onTap: () async {
                       Navigator.of(context).pop();
                       final result = await ref

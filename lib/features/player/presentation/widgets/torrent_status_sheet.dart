@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
@@ -38,7 +39,10 @@ class TorrentStatusSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (labels.isNotEmpty)
-          Text(labels.join('  ·  '), style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            labels.join('  ·  '),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         if (progress != null && progress < 1) ...[
           const SizedBox(height: 8),
           AppProgressIndicator(type: AppProgressType.linear, value: progress),
@@ -79,15 +83,19 @@ class _UnavailableStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppCardSurface(
+    return AppCardSurface(
       padding: EdgeInsets.all(16),
-      child: Text('Waiting for live torrent statistics…'),
+      child: Text(context.t.player.waitingForLiveTorrentStatistics),
     );
   }
 }
 
 class TorrentStatusDetails extends StatelessWidget {
-  const TorrentStatusDetails({super.key, required this.stats, this.isLive = true});
+  const TorrentStatusDetails({
+    super.key,
+    required this.stats,
+    this.isLive = true,
+  });
   final TorrentStats stats;
   final bool isLive;
 
@@ -107,7 +115,8 @@ class TorrentStatusDetails extends StatelessWidget {
       if (stats.seeders case final count?)
         _metric('Seeders', '$count', Icons.cloud_done_outlined),
       if (stats.totalPeers case final count?) _metric('Total peers', '$count'),
-      if (stats.pendingPeers case final count?) _metric('Pending peers', '$count'),
+      if (stats.pendingPeers case final count?)
+        _metric('Pending peers', '$count'),
       if (stats.halfOpenPeers case final count?) _metric('Half-open', '$count'),
     ];
     final transfer = [
@@ -125,7 +134,12 @@ class TorrentStatusDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!isLive) ...[
-          Text('Last known statistics', style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+          Text(
+            context.t.player.lastKnownStatistics,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 8),
         ],
         if (stats.status case final status?) ...[
@@ -148,17 +162,30 @@ class TorrentStatusDetails extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('Preload', style: theme.textTheme.titleSmall)),
-                    Text('${(progress * 100).round()}%', style: theme.textTheme.titleSmall),
+                    Expanded(
+                      child: Text(
+                        context.t.player.preload,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      '${(progress * 100).round()}%',
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                AppProgressIndicator(type: AppProgressType.linear, value: progress),
+                AppProgressIndicator(
+                  type: AppProgressType.linear,
+                  value: progress,
+                ),
                 if (loaded != null && target != null) ...[
                   const SizedBox(height: 8),
                   Text(
                     '${formatTorrentBytes(loaded)} / ${formatTorrentBytes(target)}',
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -173,13 +200,21 @@ class TorrentStatusDetails extends StatelessWidget {
           const SizedBox(height: 16),
           _section(context, 'Torrent data', transfer),
         ],
-        if (speeds.isEmpty && peers.isEmpty && transfer.isEmpty && progress == null && stats.status == null)
+        if (speeds.isEmpty &&
+            peers.isEmpty &&
+            transfer.isEmpty &&
+            progress == null &&
+            stats.status == null)
           const _UnavailableStats(),
       ],
     );
   }
 
-  Widget _section(BuildContext context, String title, List<AppCardGridItem> items) {
+  Widget _section(
+    BuildContext context,
+    String title,
+    List<AppCardGridItem> items,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -208,11 +243,23 @@ class TorrentStatusDetails extends StatelessWidget {
                     Icon(icon, size: 16, color: cs.primary),
                     const SizedBox(width: 6),
                   ],
-                  Expanded(child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant))),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           );
         },

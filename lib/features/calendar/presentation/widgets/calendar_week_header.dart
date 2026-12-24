@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -70,7 +71,7 @@ class CalendarWeekHeader extends ConsumerWidget {
               ),
               if (isCurrentWeek)
                 Text(
-                  'THIS WEEK',
+                  context.t.calendar.thisWeek,
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -87,13 +88,13 @@ class CalendarWeekHeader extends ConsumerWidget {
           items: [
             AppActionItem(
               icon: Icons.chevron_left_rounded,
-              tooltip: 'Previous Week',
+              tooltip: context.t.calendar.previousWeek,
               onTap: () =>
                   ref.read(selectedWeekStartProvider.notifier).previousWeek(),
             ),
             AppActionItem(
               icon: Icons.chevron_right_rounded,
-              tooltip: 'Next Week',
+              tooltip: context.t.calendar.nextWeek,
               onTap: () =>
                   ref.read(selectedWeekStartProvider.notifier).nextWeek(),
             ),
@@ -114,7 +115,7 @@ class CalendarWeekHeader extends ConsumerWidget {
           ),
       ],
       AppChip(
-        label: 'In Library',
+        label: context.t.details.inLibrary,
         icon: prefs.onlyInLibrary
             ? Icons.bookmark_rounded
             : Icons.bookmark_border_rounded,
@@ -124,7 +125,7 @@ class CalendarWeekHeader extends ConsumerWidget {
         onTap: () => prefsNotifier.setOnlyInLibrary(!prefs.onlyInLibrary),
       ),
       AppChip(
-        label: 'Hide Aired',
+        label: context.t.calendar.hideAired,
         icon: prefs.hideAired
             ? Icons.visibility_off_rounded
             : Icons.visibility_outlined,
@@ -162,7 +163,7 @@ class CalendarWeekHeader extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             AppSidebarSection(
-              title: 'FILTERS',
+              title: context.t.calendar.filters,
               child: AppGroup.chips(
                 spacing: 6,
                 runSpacing: 6,

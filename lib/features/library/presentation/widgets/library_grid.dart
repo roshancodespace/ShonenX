@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -52,9 +52,12 @@ class LibraryGridWidget extends ConsumerWidget {
       ),
       error: (err, stack) => AppEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Failed to load library',
+        title: context.t.library.failedLoad,
         subtitle: '$err',
-        action: FilledButton(onPressed: onRefresh, child: const Text('Retry')),
+        action: FilledButton(
+          onPressed: onRefresh,
+          child: Text(context.t.common.retry),
+        ),
       ),
       data: (entries) {
         if (entries.isEmpty) {
@@ -65,13 +68,16 @@ class LibraryGridWidget extends ConsumerWidget {
                 : Icons.collections_bookmark_outlined,
             title: hasSearch
                 ? 'No matching titles'
-                : context.l10n.libraryEmptyList,
+                : context.t.library.emptyList,
             subtitle: hasSearch
                 ? 'Try a different title or clear your search filter.'
                 : 'Items you track or save will appear here.',
             action: hasSearch
                 ? null
-                : TextButton(onPressed: onRefresh, child: const Text('Refresh')),
+                : TextButton(
+                    onPressed: onRefresh,
+                    child: Text(context.t.common.refresh),
+                  ),
           );
         }
 
@@ -109,7 +115,8 @@ class LibraryGridWidget extends ConsumerWidget {
                       final mediaType = entry.type != null
                           ? MediaType.fromId(entry.type!)
                           : viewState.mediaType;
-                      final isAnime = mediaType != MediaType.MANGA &&
+                      final isAnime =
+                          mediaType != MediaType.MANGA &&
                           mediaType != MediaType.NOVEL;
                       final unit = isAnime ? 'EP' : 'CH';
                       final watched = entry.episodesWatched;

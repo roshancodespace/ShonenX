@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
@@ -5,6 +6,7 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
+
 import 'extension_beginner_sheet.dart';
 import 'runtime_setup_sheet.dart';
 
@@ -26,7 +28,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
     final isRuntimeReady = ref.watch(jvmRuntimeReadyProvider).value ?? false;
 
     return AppSheet(
-      title: 'Extensions Guide',
+      title: context.t.extensions.extensionsGuide,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
@@ -105,8 +107,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
                   child: const _GuideRow(
                     icon: Icons.extension_rounded,
                     title: 'Engines & Media Types',
-                    description:
-                        'Aniyomi (Anime, Manga, Mihon/Tachiyomi) • Kotatsu (Manga) • CloudStream (Anime, Video) • Sora (Anime, Manga, Novel, Video)',
+                    description: 'Aniyomi (Anime, Manga, Mihon/Tachiyomi) • Kotatsu (Manga) • CloudStream (Anime, Video) • Sora (Anime, Manga, Novel, Video)',
                   ),
                 ),
                 AppCardSurface(
@@ -114,8 +115,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
                   child: const _GuideRow(
                     icon: Icons.push_pin_outlined,
                     title: 'Pin Default & Configure',
-                    description:
-                        'Tap the pin icon on any installed source to make it your default, or use the settings icon for source preferences.',
+                    description: 'Tap the pin icon on any installed source to make it your default, or use the settings icon for source preferences.',
                   ),
                 ),
               ],
@@ -127,7 +127,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
               items: [
                 AppActionItem(
                   icon: Icons.help_outline_rounded,
-                  label: 'Setup Walkthrough',
+                  label: context.t.extensions.setupWalkthrough,
                   onTap: () {
                     Navigator.pop(context);
                     ExtensionBeginnerSheet.show(context);
@@ -135,7 +135,7 @@ class ExtensionGuideSheet extends ConsumerWidget {
                 ),
                 AppActionItem(
                   icon: Icons.check_rounded,
-                  label: 'Done',
+                  label: context.t.common.done,
                   backgroundColor: cs.primary,
                   foregroundColor: cs.onPrimary,
                   onTap: () => Navigator.pop(context),

@@ -1,5 +1,8 @@
+
 import 'dart:async';
 import 'dart:io';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -153,8 +156,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
             _progress = 1.0;
             _isDownloading = false;
             _installerLaunched = true;
-            _statusMessage =
-                'Installer launched! Please exit ShonenX to finish installation.';
+            _statusMessage = 'Installer launched! Please exit ShonenX to finish installation.';
             timer.cancel();
           } else {
             final mbReceived = (mbTotal * _progress).toStringAsFixed(1);
@@ -270,7 +272,9 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
     if (_isLoadingAsset) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       );
     }
 
@@ -310,7 +314,10 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
                       _bestAsset != null
                           ? '${(_bestAsset!.size / (1024 * 1024)).toStringAsFixed(1)} MB • Windows 64-bit'
                           : 'No compatible installer',
-                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -322,7 +329,10 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
 
         // Progress bar
         if (_isDownloading) ...[
-          AppProgressIndicator(type: AppProgressType.linear, value: _progress > 0 ? _progress : null),
+          AppProgressIndicator(
+            type: AppProgressType.linear,
+            value: _progress > 0 ? _progress : null,
+          ),
           const SizedBox(height: 8),
         ],
 
@@ -340,15 +350,15 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
         // Action buttons
         if (_installerLaunched) ...[
           AppButton(
-            label: 'Exit ShonenX & Install',
+            label: context.t.updates.exitShonenXInstall,
             icon: Icons.exit_to_app_rounded,
             isExpanded: true,
             onPressed: () {
               if (widget.isPreview) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                  SnackBar(
                     content: Text(
-                      '[Preview Mode] On Windows, this exits ShonenX so setup can update files.',
+                      context.t.updates.previewModeWindowsExitsShonenx,
                     ),
                   ),
                 );
@@ -359,7 +369,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
           ),
           const SizedBox(height: 8),
           AppButton(
-            label: 'Relaunch Installer',
+            label: context.t.updates.relaunchInstaller,
             variant: AppButtonVariant.outlined,
             isExpanded: true,
             onPressed: () {
@@ -367,8 +377,8 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
                 _launchInstaller(_downloadedFile!);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('[Preview] Installer relaunched!'),
+                  SnackBar(
+                    content: Text(context.t.updates.previewInstallerRelaunched),
                   ),
                 );
               }
@@ -376,7 +386,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
           ),
         ] else if (_errorMessage != null) ...[
           AppButton(
-            label: 'Retry Download',
+            label: context.t.updates.retryDownload,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.tonal,
             isExpanded: true,
@@ -384,14 +394,14 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
           ),
         ] else if (!_isDownloading && _bestAsset != null) ...[
           AppButton(
-            label: 'Download & Install',
+            label: context.t.updates.downloadInstall,
             icon: Icons.download_rounded,
             isExpanded: true,
             onPressed: _startDownloadAndInstall,
           ),
         ] else if (_isDownloading) ...[
           AppButton(
-            label: 'Cancel',
+            label: context.t.common.cancel,
             variant: AppButtonVariant.outlined,
             isExpanded: true,
             onPressed: _cancelDownload,

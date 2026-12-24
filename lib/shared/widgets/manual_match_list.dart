@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -17,9 +18,9 @@ class ManualMatchList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (results != null && results!.isEmpty && !isLoading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(16.0),
-        child: Center(child: Text('No matches found')),
+        child: Center(child: Text(context.t.source.noMatchesFound)),
       );
     }
 
@@ -56,7 +57,7 @@ class ManualMatchList extends StatelessWidget {
             ),
             trailing: FilledButton.tonal(
               onPressed: () => onMatchSelected(result),
-              child: const Text('Match'),
+              child: Text(context.t.source.match),
             ),
           );
         },

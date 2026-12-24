@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/widgets/source_failure_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,10 +64,10 @@ class DiscoverGroupedResults extends ConsumerWidget {
     }
 
     if (state.totalSources == 0) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.extension_off_rounded,
-        title: 'No sources available',
-        subtitle: 'Install or enable sources to search.',
+        title: context.t.source.noSources,
+        subtitle: context.t.discovery.installOrEnableSourcesToSearch,
       );
     }
 
@@ -74,10 +75,10 @@ class DiscoverGroupedResults extends ConsumerWidget {
       if (state.failedCount == state.totalSources && state.firstError != null) {
         return AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Failed to load results',
+          title: context.t.discovery.failedLoadResults,
           subtitle: state.firstError.toString(),
           action: AppButton(
-            label: 'Retry',
+            label: context.t.common.retry,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.outlined,
             size: AppButtonSize.small,
@@ -91,10 +92,10 @@ class DiscoverGroupedResults extends ConsumerWidget {
         title: query.isNotEmpty
             ? 'No results for "$query"'
             : 'No media matches the current filters',
-        subtitle: 'Try a different search term or clear active filters.',
+        subtitle: context.t.discovery.tryDifferentSearch,
         action: (query.isNotEmpty || hasActiveFilters)
             ? AppButton(
-                label: 'Reset All',
+                label: context.t.common.resetAll,
                 variant: AppButtonVariant.tonal,
                 size: AppButtonSize.small,
                 onPressed: onResetAll,

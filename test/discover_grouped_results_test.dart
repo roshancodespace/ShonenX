@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_grouped_results.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
@@ -167,6 +168,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: Consumer(
                 builder: (context, ref, _) {
@@ -278,6 +280,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: Column(
                 children: [

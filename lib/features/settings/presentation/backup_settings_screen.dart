@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/providers/backup_provider.dart';
 import 'package:shonenx/core/services/backup_service.dart';
@@ -62,9 +62,9 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
   }
 
   Future<void> _export({bool share = false}) async {
-    final l10n = context.l10n;
+    final t = context.t;
     if (_exportCategories.isEmpty) {
-      _snack(l10n.backupSelectAtLeastOne);
+      _snack(t.backup.selectAtLeastOne);
       return;
     }
 
@@ -101,13 +101,13 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
 
       if (Platform.isAndroid || Platform.isIOS) {
         savePath = await FilePicker.platform.saveFile(
-          dialogTitle: l10n.backupSaveDialogTitle,
+          dialogTitle: t.backup.saveDialogTitle,
           fileName: fileName,
           bytes: bytes,
         );
       } else {
         savePath = await FilePicker.platform.saveFile(
-          dialogTitle: l10n.backupSaveDialogTitle,
+          dialogTitle: t.backup.saveDialogTitle,
           fileName: fileName,
         );
       }
@@ -121,11 +121,11 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
         } catch (_) {}
 
         if (mounted) {
-          _snack(l10n.backupSaved);
+          _snack(t.backup.saved);
         }
       }
     } catch (e) {
-      if (mounted) _snack(l10n.backupExportFailed(e.toString()));
+      if (mounted) _snack(t.backup.exportFailed(error: e.toString()));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -164,14 +164,14 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
       }
 
       if (jsonContent == null || jsonContent.trim().isEmpty) {
-        if (mounted) _snack(context.l10n.backupFileEmpty);
+        if (mounted) _snack(context.t.backup.fileEmpty);
         return;
       }
 
       final manifest = await BackupManifest.fromJsonAsync(jsonContent);
 
       if (manifest.categories.isEmpty) {
-        if (mounted) _snack(context.l10n.backupNoValidData);
+        if (mounted) _snack(context.t.backup.noValidData);
         return;
       }
 
@@ -185,7 +185,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
             .replaceFirst('Exception: ', '')
             .split('\n')
             .first;
-        _snack(context.l10n.backupInvalidFile(msg));
+        _snack(context.t.backup.invalidFile(error: msg));
       }
     } finally {
       if (mounted) setState(() => _importing = false);
@@ -202,26 +202,29 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
 
     return AppScaffold(
-      title: l10n.settingsBackup,
+      title: t.settings.backup,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
           // ── Restore ──
           SettingsSection(
-            title: l10n.backupRestoreSection,
-            subtitle: l10n.backupRestoreSectionSubtitle,
+            title: t.backup.restoreSection,
+            subtitle: t.backup.restoreSectionSubtitle,
             child: SettingsActionTile(
               icon: Icons.settings_backup_restore_rounded,
-              title: l10n.backupRestoreFromFile,
-              subtitle: l10n.backupRestoreFromFileSubtitle,
+              title: t.backup.restoreFromFile,
+              subtitle: t.backup.restoreFromFileSubtitle,
               trailing: _importing
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                        strokeWidth: 2,
+                      ),
                     )
                   : Icon(
                       Icons.chevron_right,
@@ -234,8 +237,8 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
 
           // ── Export ──
           SettingsSection(
-            title: l10n.backupExportSection,
-            subtitle: l10n.backupExportSectionSubtitle,
+            title: t.backup.exportSection,
+            subtitle: t.backup.exportSectionSubtitle,
             children: [
               for (final cat in BackupCategory.values)
                 SettingsSwitchTile(
@@ -257,7 +260,9 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
               children: [
                 if (_existingCounts != null)
                   Text(
-                    l10n.backupLocalRecordsCount(_totalRecordsCount.toString()),
+                    t.backup.localRecordsCount(
+                      count: _totalRecordsCount.toString(),
+                    ),
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                   ),
                 const Spacer(),
@@ -272,7 +277,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                     });
                   },
                   child: Text(
-                    l10n.historySelectAll,
+                    t.history.selectAll,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -287,7 +292,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                     });
                   },
                   child: Text(
-                    l10n.commonClear,
+                    t.common.clear,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -305,11 +310,15 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, color: Colors.white),
+                            child: AppProgressIndicator(
+                              type: AppProgressType.circular,
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.save_outlined),
                     label: Text(
-                      _exporting ? l10n.backupExporting : l10n.backupSaveBackup,
+                      _exporting ? t.backup.exporting : t.backup.saveBackup,
                     ),
                   ),
                 ),
@@ -317,7 +326,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                 IconButton.filledTonal(
                   onPressed: _exporting ? null : () => _export(share: true),
                   icon: const Icon(Icons.share_outlined),
-                  tooltip: l10n.backupShareBackup,
+                  tooltip: t.backup.shareBackup,
                 ),
               ],
             ),

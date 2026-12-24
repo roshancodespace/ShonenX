@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/services/one_dm_service.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
@@ -67,18 +67,18 @@ class _DownloadQueueActionsState extends ConsumerState<DownloadQueueActions>
       if (hasActive)
         AppActionItem(
           icon: Icons.pause_rounded,
-          tooltip: context.l10n.downloadsPauseAll,
+          tooltip: context.t.downloads.pauseAll,
           onTap: () => _runAction(notifier.pauseAllDownloads),
         ),
       if (hasUnfinished)
         AppActionItem(
           icon: Icons.delete_sweep_outlined,
-          tooltip: 'Clear unfinished downloads',
+          tooltip: context.t.downloads.clearUnfinishedDownloads,
           isDestructive: true,
           onTap: () => ConfirmationBottomSheet.show(
             context,
-            title: 'Clear unfinished downloads?',
-            message: 'This will cancel and remove all active, queued, paused, and failed tasks from the queue.',
+            title: context.t.downloads.clearUnfinishedDownloads2,
+            message: context.t.downloads.cancelRemoveAllActiveQueued,
             confirmText: 'Clear Unfinished',
             isDestructive: true,
             onConfirm: () => _runAction(notifier.clearUnfinishedDownloads),
@@ -87,11 +87,11 @@ class _DownloadQueueActionsState extends ConsumerState<DownloadQueueActions>
       if (hasCompleted)
         AppActionItem(
           icon: Icons.done_all_rounded,
-          tooltip: 'Clear Completed',
+          tooltip: context.t.downloads.clearCompleted,
           onTap: () => ConfirmationBottomSheet.show(
             context,
-            title: 'Clear completed tasks?',
-            message: 'This removes completed entries from the queue list. Your downloaded files stay safe.',
+            title: context.t.downloads.clearCompletedTasks,
+            message: context.t.downloads.removesCompletedEntriesQueueList,
             confirmText: 'Clear',
             onConfirm: () => _runAction(notifier.clearCompletedDownloads),
           ),
@@ -122,10 +122,10 @@ class DownloadQueue extends ConsumerWidget {
           ),
           error: (error, _) => AppEmptyState(
             icon: Icons.error_outline_rounded,
-            title: 'Could not load download queue',
+            title: context.t.downloads.failedLoadQueue,
             subtitle: error.toString(),
             action: AppButton(
-              label: 'Retry',
+              label: context.t.common.retry,
               icon: Icons.refresh_rounded,
               variant: AppButtonVariant.tonal,
               onPressed: () => ref.invalidate(downloadTasksProvider),
@@ -135,8 +135,8 @@ class DownloadQueue extends ConsumerWidget {
             if (tasks.isEmpty) {
               return AppEmptyState(
                 icon: Icons.download_for_offline_outlined,
-                title: context.l10n.downloadsQueueEmpty,
-                subtitle: context.l10n.downloadsQueueEmptySubtitle,
+                title: context.t.downloads.queueEmpty,
+                subtitle: context.t.downloads.queueEmptySubtitle,
               );
             }
 
@@ -372,7 +372,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile>
 
     AppSheet.show(
       context: context,
-      title: 'Download Interrupted',
+      title: context.t.downloads.downloadInterrupted,
       titleIcon: Icons.warning_amber_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -424,7 +424,7 @@ class _DownloadTileState extends ConsumerState<_DownloadTile>
               items: [
                 AppActionItem(
                   icon: Icons.refresh_rounded,
-                  label: 'Resume',
+                  label: context.t.common.resume,
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: theme.colorScheme.onPrimary,
                   onTap: () {
@@ -451,8 +451,8 @@ class _DownloadTileState extends ConsumerState<_DownloadTile>
                   ),
                 AppActionItem(
                   icon: Icons.delete_outline_rounded,
-                  label: 'Delete',
-                  tooltip: 'Delete',
+                  label: context.t.common.delete,
+                  tooltip: context.t.common.delete,
                   isDestructive: true,
                   onTap: () {
                     Navigator.of(sheetContext).pop();

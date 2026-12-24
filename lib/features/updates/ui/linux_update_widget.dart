@@ -1,6 +1,9 @@
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/updates/models/github_release.dart';
 import 'package:shonenx/features/updates/services/update_service.dart';
@@ -359,10 +362,8 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
   Future<void> _restartApp() async {
     if (widget.isPreview) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            '[Preview Mode] On Linux, this launches the updated ShonenX binary and exits the current process.',
-          ),
+        SnackBar(
+          content: Text(context.t.updates.previewModeLinuxLaunchesUpdated),
         ),
       );
       return;
@@ -427,7 +428,7 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Linux 64-bit • Quick Update',
+                      context.t.updates.linux64BitQuickUpdate,
                       style: TextStyle(
                         fontSize: 12,
                         color: cs.onSurfaceVariant,
@@ -528,14 +529,14 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
         // Primary action buttons
         if (_updateSuccess) ...[
           AppButton(
-            label: 'Restart ShonenX',
+            label: context.t.updates.restartShonenX,
             icon: Icons.restart_alt_rounded,
             isExpanded: true,
             onPressed: _restartApp,
           ),
         ] else if (_hasError) ...[
           AppButton(
-            label: 'Retry Update',
+            label: context.t.updates.retryUpdate,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.tonal,
             isExpanded: true,
@@ -543,14 +544,14 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
           ),
         ] else if (!_isUpdating) ...[
           AppButton(
-            label: 'Update Now',
+            label: context.t.updates.updateNow,
             icon: Icons.system_update_alt_rounded,
             isExpanded: true,
             onPressed: _startUpdate,
           ),
         ] else ...[
           AppButton(
-            label: 'Cancel',
+            label: context.t.common.cancel,
             variant: AppButtonVariant.outlined,
             isExpanded: true,
             onPressed: _cancelUpdate,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' show TorrentStats;
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 
@@ -16,7 +17,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [settingsStyleProvider.overrideWithValue(SettingsStyle.classic)],
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
           home: Scaffold(
             body: SingleChildScrollView(
               child: TorrentStatusDetails(

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
@@ -68,7 +69,7 @@ class KeyboardShortcutsSheet extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Keyboard Shortcuts & Controls',
+                        context.t.player.keyboardShortcutsControls,
                         style: TextStyle(
                           fontSize: size.width < 500 ? 18 : 20,
                           fontWeight: FontWeight.bold,
@@ -191,7 +192,7 @@ class KeyboardShortcutsSheet extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
-              'Always show this shortcuts guide on player startup',
+              context.t.player.alwaysShowShortcutsGuidePlayer,
               style: TextStyle(
                 fontSize: size.width < 500 ? 13 : 14,
                 fontWeight: FontWeight.w600,
@@ -199,8 +200,8 @@ class KeyboardShortcutsSheet extends ConsumerWidget {
             ),
             subtitle: size.width < 400
                 ? null
-                : const Text(
-                    'Uncheck once you are familiar with the desktop controls',
+                : Text(
+                    context.t.player.uncheckOnceFamiliarDesktopControls,
                     style: TextStyle(fontSize: 12),
                   ),
             value: showOnStart,

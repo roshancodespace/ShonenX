@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
@@ -82,8 +83,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
     if (widget.isInstalled) {
       final sourcesAsync = switch (widget.type) {
-        fw.MediaType.anime || fw.MediaType.video =>
-          ref.watch(installedVideoSourcesProvider),
+        fw.MediaType.anime ||
+        fw.MediaType.video => ref.watch(installedVideoSourcesProvider),
         fw.MediaType.manga => ref.watch(installedMangaSourcesProvider),
         fw.MediaType.novel => ref.watch(installedNovelSourcesProvider),
       };
@@ -109,7 +110,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         ),
         error: (error, _) => AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Failed to load extensions',
+          title: context.t.extensions.failedLoad,
           subtitle: error.toString(),
         ),
       );
@@ -158,13 +159,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           alignment: WrapAlignment.center,
           children: [
             AppButton(
-              label: 'Setup Runtime',
+              label: context.t.extensions.setupRuntime,
               icon: Icons.download_rounded,
               variant: AppButtonVariant.primary,
               onPressed: () => showRuntimeSetupSheet(context, ref),
             ),
             AppButton(
-              label: 'Recheck',
+              label: context.t.common.recheck,
               icon: Icons.refresh_rounded,
               variant: AppButtonVariant.outlined,
               onPressed: () async {
@@ -186,10 +187,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       return AppEmptyState(
         icon: Icons.search_off_rounded,
         title: 'No ${widget.type.label.toLowerCase()} extensions found',
-        subtitle: 'Try a different search query or reset your active filters.',
+        subtitle: context.t.extensions.tryDifferentSearchQueryReset,
         action: widget.onResetFilters != null
             ? AppButton(
-                label: 'Reset Filters',
+                label: context.t.common.resetFilters,
                 icon: Icons.close_rounded,
                 variant: AppButtonVariant.tonal,
                 onPressed: widget.onResetFilters,
@@ -219,7 +220,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               ),
             if (!jvmReady)
               AppButton(
-                label: 'Setup Runtime',
+                label: context.t.extensions.setupRuntime,
                 icon: Icons.memory_rounded,
                 variant: AppButtonVariant.tonal,
                 onPressed: () => showRuntimeSetupSheet(context, ref),
@@ -250,13 +251,13 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         children: [
           if (widget.onOpenRepos != null)
             AppButton(
-              label: 'Manage Repos',
+              label: context.t.extensions.manageRepos,
               icon: Icons.add_link_rounded,
               variant: AppButtonVariant.primary,
               onPressed: widget.onOpenRepos,
             ),
           AppButton(
-            label: 'Setup Walkthrough',
+            label: context.t.extensions.setupWalkthrough,
             icon: Icons.help_outline_rounded,
             variant: AppButtonVariant.tonal,
             onPressed: () => ExtensionBeginnerSheet.show(context),
@@ -339,7 +340,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       expanded: _isUpdatesExpanded,
       onExpansionChanged: (val) => setState(() => _isUpdatesExpanded = val),
       trailing: AppButton(
-        label: 'Update All',
+        label: context.t.extensions.updateAll,
         icon: Icons.update_rounded,
         variant: AppButtonVariant.text,
         size: AppButtonSize.small,
@@ -347,8 +348,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         onPressed: processing.isNotEmpty
             ? null
             : () => ref
-                .read(extensionsControllerProvider.notifier)
-                .updateAllSources(context),
+                  .read(extensionsControllerProvider.notifier)
+                  .updateAllSources(context),
       ),
       children: [
         for (final entry in outdatedGroups.entries)
@@ -422,4 +423,3 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 }
-

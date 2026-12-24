@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -126,8 +127,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
       children: [
         Icon(Icons.video_library_rounded, size: 26, color: cs.primary),
         const SizedBox(width: 10),
-        const Text(
-          'Library',
+        Text(
+          context.t.tv.library,
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w900,
@@ -283,7 +284,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     LibraryViewState viewState,
   ) {
     final radius = GlobalUI.uiRoundness;
-    final isManga = viewState.mediaType == MediaType.MANGA ||
+    final isManga =
+        viewState.mediaType == MediaType.MANGA ||
         viewState.mediaType == MediaType.NOVEL;
     final statuses = TrackedStatus.values
         .where((s) => s != TrackedStatus.unknown)
@@ -434,7 +436,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
                       borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
                     ),
                     child: Text(
-                      'Retry',
+                      context.t.common.retry,
                       style: TextStyle(
                         color: active ? Colors.black : Colors.white,
                         fontWeight: FontWeight.bold,
@@ -450,7 +452,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
       ),
       data: (entries) {
         if (entries.isEmpty) {
-          final isManga = viewState.mediaType == MediaType.MANGA ||
+          final isManga =
+              viewState.mediaType == MediaType.MANGA ||
               viewState.mediaType == MediaType.NOVEL;
           final label = viewState.status.getLabel(isManga);
           return SliverFillRemaining(
@@ -473,8 +476,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Track titles or bookmark them to see them here.',
+                  Text(
+                    context.t.tv.trackTitlesBookmarkThemSee,
                     style: TextStyle(fontSize: 13, color: Colors.white38),
                   ),
                 ],
@@ -497,8 +500,8 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
               final mediaType = entry.type != null
                   ? MediaType.fromId(entry.type!)
                   : viewState.mediaType;
-              final isAnime = mediaType != MediaType.MANGA &&
-                  mediaType != MediaType.NOVEL;
+              final isAnime =
+                  mediaType != MediaType.MANGA && mediaType != MediaType.NOVEL;
               final unit = isAnime ? 'EP' : 'CH';
               final watched = entry.episodesWatched;
               final total = entry.episodes;

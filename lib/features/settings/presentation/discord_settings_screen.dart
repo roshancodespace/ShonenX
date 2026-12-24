@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
 import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
 import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_preview_card.dart';
@@ -36,11 +36,11 @@ class DiscordSettingsScreen extends ConsumerWidget {
       text: settings.idleActivity,
     );
     final detailsController = TextEditingController(text: settings.idleDetails);
-    final l10n = context.l10n;
+    final t = context.t;
 
     AppSheet.show(
       context: context,
-      title: l10n.discordEditIdleTitle,
+      title: t.discord.editIdleTitle,
       titleIcon: Icons.edit_note_rounded,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -49,7 +49,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
           AppTextField(
             controller: activityController,
             decoration: InputDecoration(
-              labelText: l10n.discordActivityName,
+              labelText: t.discord.activityName,
               hintText: 'e.g. Glazing ShonenX',
             ),
           ),
@@ -57,13 +57,13 @@ class DiscordSettingsScreen extends ConsumerWidget {
           AppTextField(
             controller: detailsController,
             decoration: InputDecoration(
-              labelText: l10n.discordDetailsSubtitle,
+              labelText: t.discord.detailsSubtitle,
               hintText: 'e.g. Browsing Catalog',
             ),
           ),
           const SizedBox(height: 20),
           AppButton(
-            label: l10n.discordSaveChanges,
+            label: t.discord.saveChanges,
             onPressed: () {
               final newActivity = activityController.text.trim();
               final newDetails = detailsController.text.trim();
@@ -88,19 +88,19 @@ class DiscordSettingsScreen extends ConsumerWidget {
   }
 
   void _confirmDisconnect(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
+    final t = context.t;
     AppDialog.show(
       context: context,
-      title: l10n.discordDisconnectTitle,
+      title: t.discord.disconnectTitle,
       icon: Icon(
         Icons.logout_rounded,
         color: Theme.of(context).colorScheme.error,
       ),
-      child: Text(l10n.discordDisconnectMessage),
+      child: Text(t.discord.disconnectMessage),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -110,7 +110,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ref.read(discordProvider.notifier).logout();
             Navigator.of(context).pop();
           },
-          child: Text(l10n.discordDisconnectAction),
+          child: Text(t.discord.disconnectAction),
         ),
       ],
     );
@@ -124,13 +124,13 @@ class DiscordSettingsScreen extends ConsumerWidget {
     final notifier = ref.read(discordRpcProvider.notifier);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
     final isWide = MediaQuery.sizeOf(context).width >= 840;
 
     if (discordState.isLoading) {
       return AppScaffold(
-        title: l10n.settingsDiscordRpc,
-        subtitle: l10n.settingsDiscordRpcSubtitle,
+        title: t.settings.discordRpc,
+        subtitle: t.settings.discordRpcSubtitle,
         body: const Center(
           child: AppProgressIndicator(type: AppProgressType.circular),
         ),
@@ -181,8 +181,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
 
     final enableTile = SettingsSwitchTile(
       icon: Icons.discord,
-      title: l10n.discordEnableRpc,
-      subtitle: l10n.discordEnableRpcSubtitle,
+      title: t.discord.enableRpc,
+      subtitle: t.discord.enableRpcSubtitle,
       value: rpcState.isEnabled,
       onChanged: notifier.toggleEnabled,
     );
@@ -271,8 +271,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
           children: [
             SettingsSwitchTile(
               icon: Icons.art_track_rounded,
-              title: l10n.discordShowDetailsActivity,
-              subtitle: l10n.discordShowDetailsActivitySubtitle('{Title}'),
+              title: t.discord.showDetailsActivity,
+              subtitle: t.discord.showDetailsActivitySubtitle(title: '{Title}'),
               value: settings.enableDetailsPresence,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(enableDetailsPresence: val),
@@ -280,8 +280,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.play_circle_outline_rounded,
-              title: l10n.discordShowPlayerActivity,
-              subtitle: l10n.discordShowPlayerActivitySubtitle,
+              title: t.discord.showPlayerActivity,
+              subtitle: t.discord.showPlayerActivitySubtitle,
               value: settings.enablePlayerPresence,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(enablePlayerPresence: val),
@@ -289,8 +289,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.menu_book_rounded,
-              title: l10n.discordShowReaderActivity,
-              subtitle: l10n.discordShowReaderActivitySubtitle,
+              title: t.discord.showReaderActivity,
+              subtitle: t.discord.showReaderActivitySubtitle,
               value: settings.enableReaderPresence,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(enableReaderPresence: val),
@@ -306,14 +306,14 @@ class DiscordSettingsScreen extends ConsumerWidget {
           children: [
             SettingsActionTile(
               icon: Icons.edit_note_rounded,
-              title: l10n.discordIdleActivityStatus,
+              title: t.discord.idleActivityStatus,
               subtitle: '${settings.idleActivity} · ${settings.idleDetails}',
               onTap: () => _showEditIdleSheet(context, ref, settings),
             ),
             SettingsSwitchTile(
               icon: Icons.numbers_rounded,
-              title: l10n.discordShowEpisodeNumbers,
-              subtitle: l10n.discordShowEpisodeNumbersSubtitle,
+              title: t.discord.showEpisodeNumbers,
+              subtitle: t.discord.showEpisodeNumbersSubtitle,
               value: settings.showEpisodeNumber,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(showEpisodeNumber: val),
@@ -321,8 +321,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.timer_outlined,
-              title: l10n.discordShowProgress,
-              subtitle: l10n.discordShowProgressSubtitle,
+              title: t.discord.showProgress,
+              subtitle: t.discord.showProgressSubtitle,
               value: settings.showProgress,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(showProgress: val),
@@ -330,8 +330,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.image_outlined,
-              title: l10n.discordShowMediaImages,
-              subtitle: l10n.discordShowMediaImagesSubtitle,
+              title: t.discord.showMediaImages,
+              subtitle: t.discord.showMediaImagesSubtitle,
               value: settings.showMediaImage,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(showMediaImage: val),
@@ -339,8 +339,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.smart_button_rounded,
-              title: l10n.discordShowViewButtons,
-              subtitle: l10n.discordShowViewButtonsSubtitle,
+              title: t.discord.showViewButtons,
+              subtitle: t.discord.showViewButtonsSubtitle,
               value: settings.showButtons,
               onChanged: (val) => notifier.updateCustomSettings(
                 settings.copyWith(showButtons: val),
@@ -352,8 +352,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
     );
 
     return AppScaffold(
-      title: l10n.settingsDiscordRpc,
-      subtitle: l10n.settingsDiscordRpcSubtitle,
+      title: t.settings.discordRpc,
+      subtitle: t.settings.discordRpcSubtitle,
       body: isWide
           ? Padding(
               padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
@@ -371,7 +371,10 @@ class DiscordSettingsScreen extends ConsumerWidget {
                             errorBanner,
                             const SizedBox(height: 12),
                           ],
-                          AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
+                          AppCardGroup(
+                            padding: EdgeInsets.zero,
+                            children: [accountCard, enableTile],
+                          ),
                           if (rpcState.isEnabled) ...[
                             const SizedBox(height: 16),
                             const _MicroLabel('LIVE PREVIEW'),
@@ -402,7 +405,10 @@ class DiscordSettingsScreen extends ConsumerWidget {
                   errorBanner,
                   const SizedBox(height: 12),
                 ],
-                AppCardGroup(padding: EdgeInsets.zero, children: [accountCard, enableTile]),
+                AppCardGroup(
+                  padding: EdgeInsets.zero,
+                  children: [accountCard, enableTile],
+                ),
                 if (rpcState.isEnabled) ...[
                   const SizedBox(height: 16),
                   const _MicroLabel('LIVE PREVIEW'),
@@ -436,10 +442,9 @@ class _AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final l10n = context.l10n;
+    final t = context.t;
     final isDesktop =
-        !kIsWeb &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
     return AppCardSurface(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -479,7 +484,7 @@ class _AccountCard extends StatelessWidget {
                     children: [
                       Text(
                         discordState.user?.displayName ??
-                            l10n.discordUserFallback,
+                            t.discord.userFallback,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -502,8 +507,8 @@ class _AccountCard extends StatelessWidget {
                           Flexible(
                             child: Text(
                               isConnected
-                                  ? l10n.discordActiveSynced
-                                  : l10n.discordConnected,
+                                  ? t.discord.activeSynced
+                                  : t.discord.connected,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -525,12 +530,12 @@ class _AccountCard extends StatelessWidget {
                   items: [
                     AppActionItem(
                       icon: Icons.refresh_rounded,
-                      tooltip: l10n.discordRefreshProfile,
+                      tooltip: t.discord.refreshProfile,
                       onTap: onRefresh,
                     ),
                     AppActionItem(
                       icon: Icons.logout_rounded,
-                      tooltip: l10n.discordDisconnectAction,
+                      tooltip: t.discord.disconnectAction,
                       isDestructive: true,
                       onTap: onDisconnect,
                     ),
@@ -584,7 +589,7 @@ class _AccountCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 isDesktop
                     ? AppButton(
-                        label: 'Sign in',
+                        label: context.t.common.signIn,
                         variant: AppButtonVariant.tonal,
                         size: AppButtonSize.small,
                         onPressed: onSignIn,
@@ -597,7 +602,7 @@ class _AccountCard extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                         ),
                         onPressed: onSignIn,
-                        child: const Text('Sign in'),
+                        child: Text(context.t.common.signIn),
                       ),
               ],
             ),

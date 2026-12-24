@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
@@ -19,11 +20,11 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SettingsSection(
-            title: 'Decoder',
+            title: context.t.player.decoder,
             children: [
               SettingsSwitchTile(
                 icon: Icons.video_settings_outlined,
-                title: 'Hardware acceleration',
+                title: context.t.player.hardwareAcceleration,
                 value: prefs.enableHardwareAcceleration,
                 onChanged: (v) => notifier.updatePrefs(
                   prefs.copyWith(enableHardwareAcceleration: v),
@@ -31,24 +32,24 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.memory_outlined,
-                title: 'Decoder Mode',
+                title: context.t.player.decoderMode,
                 value: prefs.hwdec,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'auto',
-                    child: Text('HW+ Decoder (Performance)'),
+                    child: Text(context.t.player.hwDecoderPerformance),
                   ),
                   DropdownMenuItem(
                     value: 'auto-copy',
-                    child: Text('HW Decoder (Standard)'),
+                    child: Text(context.t.player.hwDecoderStandard),
                   ),
                   DropdownMenuItem(
                     value: 'auto-safe',
-                    child: Text('HW Decoder (Safe Mode)'),
+                    child: Text(context.t.player.hwDecoderSafeMode),
                   ),
                   DropdownMenuItem(
                     value: 'no',
-                    child: Text('SW Decoder (Software)'),
+                    child: Text(context.t.player.swDecoderSoftware),
                   ),
                 ],
                 onChanged: (v) {
@@ -57,18 +58,21 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.tv_rounded,
-                title: 'Video output',
+                title: context.t.player.videoOutput,
                 value: prefs.vo,
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'auto',
-                    child: Text('Auto (Platform default)'),
+                    child: Text(context.t.player.autoPlatformDefault),
                   ),
                   DropdownMenuItem(
                     value: 'libmpv',
-                    child: Text('libmpv (Desktop)'),
+                    child: Text(context.t.player.libmpvDesktop),
                   ),
-                  DropdownMenuItem(value: 'gpu', child: Text('GPU (Android)')),
+                  DropdownMenuItem(
+                    value: 'gpu',
+                    child: Text(context.t.player.gpuAndroid),
+                  ),
                 ],
                 onChanged: (v) {
                   if (v != null) notifier.updatePrefs(prefs.copyWith(vo: v));
@@ -78,11 +82,11 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           SettingsSection(
-            title: 'Buffering',
+            title: context.t.player.buffering2,
             children: [
               SettingsDropdownTile<Duration>(
                 icon: Icons.speed_rounded,
-                title: 'Min pre-buffer',
+                title: context.t.player.minPreBuffer,
                 value: prefs.minBuffer,
                 items: const [
                   DropdownMenuItem(
@@ -110,7 +114,7 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
               ),
               SettingsDropdownTile<Duration>(
                 icon: Icons.all_inclusive_rounded,
-                title: 'Max buffer',
+                title: context.t.player.maxBuffer,
                 value: prefs.maxBuffer,
                 items: const [
                   DropdownMenuItem(
@@ -138,7 +142,7 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.timeline,
-                title: 'Low latency mode',
+                title: context.t.player.lowLatencyMode,
                 value: prefs.enableLowLatency,
                 onChanged: (v) =>
                     notifier.updatePrefs(prefs.copyWith(enableLowLatency: v)),
@@ -147,11 +151,11 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           SettingsSection(
-            title: 'Audio',
+            title: context.t.common.audio,
             children: [
               SettingsDropdownTile<MediaKitAudioChannel>(
                 icon: Icons.audiotrack,
-                title: 'Audio channel',
+                title: context.t.player.audioChannel,
                 value: prefs.audioChannel,
                 items: MediaKitAudioChannel.values
                     .map(
@@ -166,14 +170,14 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.volume_up_outlined,
-                title: 'Boost volume',
+                title: context.t.player.boostVolume,
                 value: prefs.boostVolume,
                 onChanged: (v) =>
                     notifier.updatePrefs(prefs.copyWith(boostVolume: v)),
               ),
               SettingsDropdownTile<MediaKitAudioNormalizePreset>(
                 icon: Icons.graphic_eq_rounded,
-                title: 'Volume Stabilization',
+                title: context.t.player.volumeStabilization,
                 value: prefs.audioNormalizePreset,
                 items: MediaKitAudioNormalizePreset.values
                     .map(
@@ -192,10 +196,10 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           SettingsSection(
-            title: 'Subtitle Engine',
+            title: context.t.player.subtitleEngine,
             child: SettingsSwitchTile(
               icon: Icons.closed_caption_outlined,
-              title: 'Native libass rendering',
+              title: context.t.player.nativeLibassRendering,
               value: prefs.libassEnabled,
               onChanged: (v) =>
                   notifier.updatePrefs(prefs.copyWith(libassEnabled: v)),
@@ -206,14 +210,14 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
             title: 'Raw',
             child: SettingsActionTile(
               icon: Icons.code_rounded,
-              title: 'MPV Configuration Overrides',
+              title: context.t.player.mpvConfigurationOverrides,
               subtitle: prefs.rawConfiguration.isEmpty
                   ? 'Inject raw MPV options'
                   : '${prefs.rawConfiguration.split("\n").length} overrides active',
               onTap: () {
                 RawConfigOverrideSheet.show(
                   context: context,
-                  title: 'MPV Raw Configuration',
+                  title: context.t.player.mpvRawConfiguration,
                   initialValue: prefs.rawConfiguration,
                   hintText: 'e.g.\ndemuxer-max-bytes=100M\ncache=yes',
                   onSave: (val) => notifier.updatePrefs(

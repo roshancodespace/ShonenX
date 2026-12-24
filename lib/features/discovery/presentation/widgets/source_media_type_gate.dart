@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,7 +71,7 @@ class _SourceMediaTypeGateState extends ConsumerState<SourceMediaTypeGate> {
     if (_pendingType != null) return;
     final type = await AppSheet.show<MediaType>(
       context: context,
-      title: 'Change media type',
+      title: context.t.discovery.changeMediaType,
       subtitle: widget.media.title.getPreferedTitle,
       child: SingleChildScrollView(
         child: Builder(
@@ -96,7 +97,7 @@ class _SourceMediaTypeGateState extends ConsumerState<SourceMediaTypeGate> {
     final theme = Theme.of(context);
 
     return AppScaffold(
-      title: 'Choose media type',
+      title: context.t.discovery.chooseMediaType,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),

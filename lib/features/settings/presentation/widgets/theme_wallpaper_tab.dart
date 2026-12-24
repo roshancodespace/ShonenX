@@ -1,9 +1,10 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/utils/wallpaper_processor.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/wallpaper_color_schemes_selector.dart';
@@ -19,28 +20,29 @@ class ThemeWallpaperTab extends ConsumerWidget {
     final themePrefs = ref.watch(themePrefsProvider);
     final notifier = ref.read(themePrefsProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final l10n = context.l10n;
+    final t = context.t;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 50),
       children: [
         // Wallpaper
         SettingsSection(
-          title: l10n.settingsWallpaper,
+          title: t.settings.wallpaper,
           children: [
             SettingsActionTile(
               icon: Icons.image_outlined,
-              title: l10n.themeWallpaperCustomTitle,
+              title: t.theme.wallpaperCustomTitle,
               subtitle: themePrefs.useAmoled
-                  ? l10n.themeEffectsDisabledWithPureBlack
+                  ? t.theme.effectsDisabledWithPureBlack
                   : themePrefs.customBackgroundImagePath != null
-                  ? l10n.themeWallpaperChangeSubtitle
-                  : l10n.themeWallpaperSelectSubtitle,
+                  ? t.theme.wallpaperChangeSubtitle
+                  : t.theme.wallpaperSelectSubtitle,
               onTap: themePrefs.useAmoled
                   ? null
                   : () async {
-                      final result = await FilePicker.platform
-                          .pickFiles(type: FileType.image);
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.image,
+                      );
                       if (result != null && result.files.single.path != null) {
                         final selectedPath = result.files.single.path!;
 
@@ -65,13 +67,11 @@ class ThemeWallpaperTab extends ConsumerWidget {
             ),
             if (themePrefs.customBackgroundImagePath != null &&
                 !themePrefs.useAmoled &&
-                !themePrefs.customBackgroundImagePath!.startsWith(
-                  'http',
-                )) ...[
+                !themePrefs.customBackgroundImagePath!.startsWith('http')) ...[
               SettingsActionTile(
                 icon: Icons.tune_rounded,
-                title: l10n.themeWallpaperCustomizeTitle,
-                subtitle: l10n.themeWallpaperCustomizeSubtitle,
+                title: t.theme.wallpaperCustomizeTitle,
+                subtitle: t.theme.wallpaperCustomizeSubtitle,
                 onTap: () {
                   final ws = themePrefs.wallpaperSettings;
                   if (context.mounted &&
@@ -90,17 +90,16 @@ class ThemeWallpaperTab extends ConsumerWidget {
               ),
               SettingsSwitchTile(
                 icon: Icons.color_lens_outlined,
-                title: l10n.themeWallpaperUseColors,
-                subtitle: l10n.themeWallpaperUseColorsSubtitle,
+                title: t.theme.wallpaperUseColors,
+                subtitle: t.theme.wallpaperUseColorsSubtitle,
                 value: themePrefs.useImageColors,
-                onChanged: (v) => notifier.updateTheme(
-                  (p) => p.copyWith(useImageColors: v),
-                ),
+                onChanged: (v) =>
+                    notifier.updateTheme((p) => p.copyWith(useImageColors: v)),
               ),
               SettingsActionTile(
                 icon: Icons.delete_outline_rounded,
-                title: l10n.themeWallpaperRemoveTitle,
-                subtitle: l10n.themeWallpaperRemoveSubtitle,
+                title: t.theme.wallpaperRemoveTitle,
+                subtitle: t.theme.wallpaperRemoveSubtitle,
                 isDestructive: true,
                 onTap: () async {
                   WallpaperProcessor.clearCache();
@@ -110,17 +109,14 @@ class ThemeWallpaperTab extends ConsumerWidget {
                       useImageColors: false,
                     ),
                   );
-                  final docDir =
-                      await getApplicationDocumentsDirectory();
+                  final docDir = await getApplicationDocumentsDirectory();
                   final dir = Directory(docDir.path);
                   try {
                     final files = dir.listSync();
                     for (final file in files) {
                       if (file is File &&
                           (file.path.contains('blurred_wallpaper_') ||
-                              file.path.contains(
-                                'original_wallpaper.png',
-                              ))) {
+                              file.path.contains('original_wallpaper.png'))) {
                         await file.delete();
                       }
                     }
@@ -265,7 +261,7 @@ class _WallpaperAdjustmentsSectionState
   @override
   Widget build(BuildContext context) {
     return SettingsSection(
-      title: 'Adjustments',
+      title: context.t.settings.adjustments,
       children: [
         if (_processing)
           const Padding(
@@ -274,7 +270,7 @@ class _WallpaperAdjustmentsSectionState
           ),
         SettingsSliderTile(
           icon: Icons.opacity_rounded,
-          title: 'Opacity',
+          title: context.t.settings.opacity,
           value: _opacity,
           min: 0.05,
           max: 1.0,
@@ -285,7 +281,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.blur_on_rounded,
-          title: 'Blur',
+          title: context.t.settings.blur,
           value: _blur,
           min: 0.0,
           max: 25.0,
@@ -296,7 +292,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.color_lens_rounded,
-          title: 'Saturation',
+          title: context.t.settings.saturation,
           value: _saturation,
           min: 0.0,
           max: 2.0,
@@ -307,7 +303,7 @@ class _WallpaperAdjustmentsSectionState
         ),
         SettingsSliderTile(
           icon: Icons.light_mode_rounded,
-          title: 'Brightness',
+          title: context.t.settings.brightness,
           value: _brightness,
           min: 0.5,
           max: 1.5,

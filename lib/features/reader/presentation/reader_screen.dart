@@ -1,5 +1,7 @@
+
 import 'dart:async';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shonenx/core/utils/immersive_mode.dart';
@@ -24,10 +26,12 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 
 import 'package:shonenx/features/reader/engine/paged_reader_view.dart';
 import 'package:shonenx/features/reader/engine/webtoon_reader_view.dart';
+
 import 'widgets/chapters_bottom_sheet.dart';
 import 'widgets/reader_app_bar.dart';
 import 'widgets/reader_bottom_overlay.dart';
 import 'widgets/reader_theme_info.dart';
+
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -377,7 +381,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     AppSheet.show(
       context: context,
-      title: 'Chapters',
+      title: context.t.details.chapters,
       adaptiveFloating: true,
       child: ChaptersBottomSheet(
         matchArgs: matchArgs,
@@ -718,12 +722,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           children: [
             AppEmptyState(
               icon: Icons.error_outline_rounded,
-              title: 'Failed to load pages',
+              title: context.t.reader.failedLoadPages,
               subtitle: error,
             ),
             const SizedBox(height: 16),
             AppButton(
-              label: 'Retry',
+              label: context.t.common.retry,
               icon: Icons.refresh_rounded,
               variant: AppButtonVariant.tonal,
               onPressed: () =>
@@ -828,7 +832,7 @@ class _AutoScrollPill extends StatelessWidget {
             size: 28,
             radius: 14,
             foregroundColor: textColor,
-            tooltip: 'Slower',
+            tooltip: context.t.reader.slower,
             icon: const Icon(Icons.remove_rounded, size: 15),
             onPressed: speed > 0.25 ? onDecrease : null,
           ),
@@ -847,7 +851,7 @@ class _AutoScrollPill extends StatelessWidget {
             size: 28,
             radius: 14,
             foregroundColor: textColor,
-            tooltip: 'Faster',
+            tooltip: context.t.reader.faster,
             icon: const Icon(Icons.add_rounded, size: 15),
             onPressed: speed < 4.0 ? onIncrease : null,
           ),
@@ -855,7 +859,7 @@ class _AutoScrollPill extends StatelessWidget {
             size: 28,
             radius: 14,
             foregroundColor: textColor.withValues(alpha: 0.7),
-            tooltip: 'Stop Auto Scroll',
+            tooltip: context.t.reader.stopAutoScroll,
             icon: const Icon(Icons.close_rounded, size: 15),
             onPressed: onClose,
           ),

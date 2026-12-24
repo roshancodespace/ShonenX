@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -15,6 +15,7 @@ import 'package:shonenx/source_engine/providers/source_settings_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class SourceSettingsSheet extends ConsumerStatefulWidget {
   final SourceInfo source;
   final List<SourceSetting> schema;
@@ -33,7 +34,11 @@ class SourceSettingsSheet extends ConsumerStatefulWidget {
 class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
   final _saving = <String>{};
 
-  Future<void> _saveSetting(String id, dynamic value, MediaSource? source) async {
+  Future<void> _saveSetting(
+    String id,
+    dynamic value,
+    MediaSource? source,
+  ) async {
     if (!mounted || _saving.contains(id)) return;
     if (source == null) {
       AppSnackbar.info(context, 'Source is unavailable');
@@ -41,7 +46,8 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     }
     setState(() => _saving.add(id));
     try {
-      final saved = await ref.read(sourceSettingsProvider(widget.source.id).notifier)
+      final saved = await ref
+          .read(sourceSettingsProvider(widget.source.id).notifier)
           .updateSetting(id, value, mediaSource: source);
       if (mounted && !saved) {
         AppSnackbar.info(context, 'Unable to save setting');
@@ -59,8 +65,10 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
       final notifier = ref.read(
         sourceSettingsProvider(widget.source.id).notifier,
       );
-      notifier.syncSchemaDefaults(widget.schema,
-          runtimeAuthoritative: _getMediaSource() is BaseSourceAdapter);
+      notifier.syncSchemaDefaults(
+        widget.schema,
+        runtimeAuthoritative: _getMediaSource() is BaseSourceAdapter,
+      );
     });
   }
 
@@ -82,10 +90,10 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     final schema = widget.schema;
     final settingsMap = ref.watch(sourceSettingsProvider(source.id));
     final mediaSource = _getMediaSource();
-    final l10n = context.l10n;
+    final t = context.t;
 
     return AppSheet(
-      title: l10n.sourceSettingsTitle(source.name),
+      title: t.source.settingsTitle(name: source.name),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: SettingsSection(
@@ -107,7 +115,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
                   if (setting.id == 'cf_bypass_proxy' &&
                       useWebviewBypass == true) {
                     isEnabled = false;
-                    displaySubtitle = l10n.sourceSettingsCfInactive;
+                    displaySubtitle = t.source.settingsCfInactive;
                   }
                 }
 
@@ -131,7 +139,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
                     icon: Icons.list_alt_rounded,
                     title: setting.name,
                     subtitle:
-                        currentValue?.toString() ?? l10n.sourceSettingsDefault,
+                        currentValue?.toString() ?? t.source.settingsDefault,
                     onTap: canEdit
                         ? () {
                             _showSelectSheet(
@@ -169,10 +177,12 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
                               },
                             );
                           }
-                        : isSaving ? null : () {
+                        : isSaving
+                        ? null
+                        : () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(l10n.sourceSettingsCfDisableHint),
+                                content: Text(t.source.settingsCfDisableHint),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -189,7 +199,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
                     icon: Icons.checklist_rtl_rounded,
                     title: setting.name,
                     subtitle: currentList.isEmpty
-                        ? l10n.commonNone
+                        ? t.common.none
                         : currentList.join(', '),
                     onTap: canEdit
                         ? () {
@@ -254,7 +264,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
           ),
           const SizedBox(height: 16),
           AppButton(
-            label: context.l10n.commonSave,
+            label: context.t.common.save,
             variant: AppButtonVariant.primary,
             isExpanded: true,
             onPressed: () {
@@ -302,7 +312,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  context.l10n.sourceSettingsMinOneOption,
+                                  context.t.source.settingsMinOneOption,
                                 ),
                                 duration: const Duration(seconds: 1),
                               ),
@@ -333,7 +343,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
               ),
               const SizedBox(height: 16),
               AppButton(
-                label: context.l10n.commonSave,
+                label: context.t.common.save,
                 variant: AppButtonVariant.primary,
                 isExpanded: true,
                 onPressed: () {

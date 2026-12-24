@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,8 +21,10 @@ import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+
 import 'novel_reader_provider.dart';
 import 'novel_reader_prefs.dart';
+
 import 'package:shonenx/features/settings/presentation/reader_settings_screen.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 
@@ -39,8 +42,10 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   int? _savedPosition;
 
   ReaderMode get mode => widget.mode;
-  ReaderModeOnline? get online => mode is ReaderModeOnline ? mode as ReaderModeOnline : null;
-  ReaderModeOffline? get offline => mode is ReaderModeOffline ? mode as ReaderModeOffline : null;
+  ReaderModeOnline? get online =>
+      mode is ReaderModeOnline ? mode as ReaderModeOnline : null;
+  ReaderModeOffline? get offline =>
+      mode is ReaderModeOffline ? mode as ReaderModeOffline : null;
   UnifiedMedia? get media => online?.media ?? offline?.media;
   UnifiedEpisode? get episode => online?.episode ?? offline?.episode;
   int get startPosition => online?.startPosition ?? offline?.startPosition ?? 1;
@@ -149,7 +154,10 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     final prefs = ref.watch(novelReaderPrefsProvider);
     final theme = Theme.of(context);
     final (background, foreground) = switch (prefs.theme) {
-      NovelTheme.system => (theme.colorScheme.surface, theme.colorScheme.onSurface),
+      NovelTheme.system => (
+        theme.colorScheme.surface,
+        theme.colorScheme.onSurface,
+      ),
       NovelTheme.paper => (const Color(0xfff4ecd8), const Color(0xff392f23)),
       NovelTheme.dark => (const Color(0xff181818), const Color(0xffe8e8e8)),
     };
@@ -157,13 +165,17 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     final current = online;
     final episodes = current == null
         ? null
-        : ref.watch(episodesListProvider(MediaArgs.fromMedia(current.media))).value;
+        : ref
+              .watch(episodesListProvider(MediaArgs.fromMedia(current.media)))
+              .value;
     final chapters = current != null && episodes?.source == current.sourceInfo
         ? episodes!.episodes
         : const <UnifiedEpisode>[];
     final index = chapters.indexWhere((e) => e.id == episode?.id);
     final previous = index > 0 ? chapters[index - 1] : null;
-    final next = index >= 0 && index + 1 < chapters.length ? chapters[index + 1] : null;
+    final next = index >= 0 && index + 1 < chapters.length
+        ? chapters[index + 1]
+        : null;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -171,101 +183,135 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
         if (didPop && total != null) _saveProgress(total);
       },
       child: AppScaffold(
-      title: media?.title.getPreferedTitle ?? offline?.title ?? 'Novel',
-      subtitle: episode?.title ?? offline?.chapterTitle ?? 'Chapter ${episode?.number ?? ''}',
-      actions: [
-        if (current != null)
+        title: media?.title.getPreferedTitle ?? offline?.title ?? 'Novel',
+        subtitle:
+            episode?.title ??
+            offline?.chapterTitle ??
+            'Chapter ${episode?.number ?? ''}',
+        actions: [
+          if (current != null)
+            AppIconButton(
+              tooltip: _downloaded ? 'Downloaded' : 'Download chapter',
+              icon: Icon(
+                _downloaded
+                    ? Icons.download_done_rounded
+                    : Icons.download_rounded,
+              ),
+              onPressed: _downloaded || _downloading || chapter.value == null
+                  ? null
+                  : () => _download(chapter.value!),
+            ),
           AppIconButton(
-            tooltip: _downloaded ? 'Downloaded' : 'Download chapter',
-            icon: Icon(_downloaded ? Icons.download_done_rounded : Icons.download_rounded),
-            onPressed: _downloaded || _downloading || chapter.value == null
-                ? null
-                : () => _download(chapter.value!),
+            tooltip: context.t.reader.readingSettings,
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => AppSheet.show(
+              context: context,
+              title: context.t.reader.readingSettings,
+              child: const SingleChildScrollView(child: NovelReaderSettings()),
+            ),
           ),
-        AppIconButton(
-          tooltip: 'Reading settings',
-          icon: const Icon(Icons.tune_rounded),
-          onPressed: () => AppSheet.show(
-            context: context,
-            title: 'Reading settings',
-            child: const SingleChildScrollView(child: NovelReaderSettings()),
+          const SizedBox(width: 8),
+        ],
+        body: chapter.when(
+          loading: () => const Center(
+            child: AppProgressIndicator(type: AppProgressType.circular),
           ),
-        ),
-        const SizedBox(width: 8),
-      ],
-      body: chapter.when(
-        loading: () => const Center(
-          child: AppProgressIndicator(type: AppProgressType.circular),
-        ),
-        error: (error, _) => AppEmptyState(
-          icon: Icons.error_outline_rounded,
-          title: 'Unable to load chapter',
-          subtitle: error.toString(),
-          action: AppButton(
-            label: 'Retry',
-            onPressed: () => ref.invalidate(novelChapterProvider(mode)),
+          error: (error, _) => AppEmptyState(
+            icon: Icons.error_outline_rounded,
+            title: context.t.reader.unableToLoadChapter,
+            subtitle: error.toString(),
+            action: AppButton(
+              label: context.t.common.retry,
+              onPressed: () => ref.invalidate(novelChapterProvider(mode)),
+            ),
           ),
-        ),
-        data: (paragraphs) => paragraphs.isEmpty
-            ? const AppEmptyState(icon: Icons.menu_book_outlined, title: 'Empty chapter', subtitle: 'No readable text found.')
-            : ColoredBox(color: background, child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: prefs.maxWidth),
-                  child: NotificationListener<ScrollEndNotification>(
-                    onNotification: (_) {
-                      _saveProgress(paragraphs.length);
-                      return false;
-                    },
-                    child: ScrollablePositionedList.builder(
-                      initialScrollIndex: startPosition == -1
-                          ? paragraphs.length - 1
-                          : (startPosition - 1).clamp(0, paragraphs.length - 1),
-                      itemPositionsListener: _positions,
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-                      itemCount: paragraphs.length,
-                      itemBuilder: (context, index) => Padding(
-                        padding: EdgeInsets.only(bottom: prefs.paragraphGap),
-                        child: Text(
-                          paragraphs[index],
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontSize: prefs.fontSize,
-                            height: prefs.lineHeight,
-                            fontFamily: prefs.serif ? 'serif' : null,
-                            color: foreground,
+          data: (paragraphs) => paragraphs.isEmpty
+              ? AppEmptyState(
+                  icon: Icons.menu_book_outlined,
+                  title: context.t.reader.emptyChapter,
+                  subtitle: context.t.reader.noReadableText,
+                )
+              : ColoredBox(
+                  color: background,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: prefs.maxWidth,
+                            ),
+                            child: NotificationListener<ScrollEndNotification>(
+                              onNotification: (_) {
+                                _saveProgress(paragraphs.length);
+                                return false;
+                              },
+                              child: ScrollablePositionedList.builder(
+                                initialScrollIndex: startPosition == -1
+                                    ? paragraphs.length - 1
+                                    : (startPosition - 1).clamp(
+                                        0,
+                                        paragraphs.length - 1,
+                                      ),
+                                itemPositionsListener: _positions,
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  24,
+                                  24,
+                                  32,
+                                ),
+                                itemCount: paragraphs.length,
+                                itemBuilder: (context, index) => Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: prefs.paragraphGap,
+                                  ),
+                                  child: Text(
+                                    paragraphs[index],
+                                    style: Theme.of(context).textTheme.bodyLarge
+                                        ?.copyWith(
+                                          fontSize: prefs.fontSize,
+                                          height: prefs.lineHeight,
+                                          fontFamily: prefs.serif
+                                              ? 'serif'
+                                              : null,
+                                          color: foreground,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      if (current != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              AppButton(
+                                label: context.t.common.previous,
+                                icon: Icons.chevron_left_rounded,
+                                variant: AppButtonVariant.tonal,
+                                onPressed: previous == null
+                                    ? null
+                                    : () => _openChapter(previous),
+                              ),
+                              AppButton(
+                                label: context.t.common.next,
+                                icon: Icons.chevron_right_rounded,
+                                variant: AppButtonVariant.tonal,
+                                onPressed: next == null
+                                    ? null
+                                    : () => _openChapter(next),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-            ),
-            if (current != null) Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  AppButton(
-                    label: 'Previous',
-                    icon: Icons.chevron_left_rounded,
-                    variant: AppButtonVariant.tonal,
-                    onPressed: previous == null ? null : () => _openChapter(previous),
-                  ),
-                  AppButton(
-                    label: 'Next',
-                    icon: Icons.chevron_right_rounded,
-                    variant: AppButtonVariant.tonal,
-                    onPressed: next == null ? null : () => _openChapter(next),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        )),
-      ),
+        ),
       ),
     );
   }

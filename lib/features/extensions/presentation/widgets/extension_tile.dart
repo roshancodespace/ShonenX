@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
@@ -22,6 +24,7 @@ import 'extension_badge.dart';
 import 'extension_icon.dart';
 import 'extension_source_helpers.dart';
 import 'install_method_sheet.dart';
+
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class SourceSettingsButton extends ConsumerWidget {
@@ -54,7 +57,7 @@ class SourceSettingsButton extends ConsumerWidget {
         return AppIconButton(
           icon: Icon(Icons.settings_outlined, size: iconSize),
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          tooltip: 'Source Settings',
+          tooltip: context.t.extensions.sourceSettings,
           size: iconSize <= 16 ? 30 : 34,
           onPressed: () {
             AppSheet.showContent(
@@ -358,7 +361,7 @@ class ExtensionTile extends ConsumerWidget {
         );
       }
       return AppButton(
-        label: 'Install',
+        label: context.t.common.install,
         icon: Icons.download_rounded,
         variant: AppButtonVariant.tonal,
         size: AppButtonSize.small,
@@ -401,7 +404,7 @@ class ExtensionTile extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(left: 2, right: 4),
             child: AppButton(
-              label: 'Update',
+              label: context.t.common.update,
               icon: Icons.arrow_upward_rounded,
               variant: AppButtonVariant.tonal,
               size: AppButtonSize.small,
@@ -500,10 +503,8 @@ class ExtensionGroupTile extends ConsumerWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface),
             ),
           ),
           if (isNsfw) ...[
@@ -574,7 +575,7 @@ class ExtensionGroupTile extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: AppButton(
-                label: 'Update',
+                label: context.t.common.update,
                 icon: Icons.arrow_upward_rounded,
                 variant: AppButtonVariant.tonal,
                 size: AppButtonSize.small,
@@ -585,7 +586,7 @@ class ExtensionGroupTile extends ConsumerWidget {
           AppIconButton(
             icon: const Icon(Icons.delete_outline_rounded, size: 19),
             foregroundColor: cs.onSurfaceVariant,
-            tooltip: 'Uninstall all variants',
+            tooltip: context.t.extensions.uninstallAllVariants,
             size: 34,
             onPressed: () => controller.uninstallVariantGroup(
               context,
@@ -599,7 +600,7 @@ class ExtensionGroupTile extends ConsumerWidget {
     }
 
     return AppButton(
-      label: 'Install All',
+      label: context.t.extensions.installAll,
       icon: Icons.download_rounded,
       variant: AppButtonVariant.tonal,
       size: AppButtonSize.small,
@@ -746,7 +747,7 @@ class _ExtensionVariantRow extends ConsumerWidget {
                 return AppIconButton(
                   icon: const Icon(Icons.download_rounded, size: 18),
                   foregroundColor: cs.primary,
-                  tooltip: 'Install',
+                  tooltip: context.t.common.install,
                   size: 32,
                   onPressed: () {
                     if (Platform.isAndroid &&
@@ -764,4 +765,3 @@ class _ExtensionVariantRow extends ConsumerWidget {
     );
   }
 }
-

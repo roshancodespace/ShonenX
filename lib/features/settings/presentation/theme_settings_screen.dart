@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_effects_tab.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_mode_colors_tab.dart';
 import 'package:shonenx/features/settings/presentation/widgets/theme_wallpaper_tab.dart';
@@ -16,7 +16,7 @@ class ThemeSettingsScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: AppScaffold(
-        title: context.l10n.settingsAppearance,
+        title: context.t.settings.appearance,
         barBottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: TabBar(
@@ -26,16 +26,16 @@ class ThemeSettingsScreen extends ConsumerWidget {
             tabAlignment: TabAlignment.start,
             dividerColor: Colors.transparent,
             tabs: [
-              Tab(text: context.l10n.settingsThemes),
-              Tab(text: context.l10n.settingsEffects),
-              Tab(text: context.l10n.settingsWallpaper),
+              Tab(text: context.t.settings.themes),
+              Tab(text: context.t.settings.effects),
+              Tab(text: context.t.settings.wallpaper),
             ],
           ),
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.restart_alt_rounded),
-            tooltip: context.l10n.settingsResetDefaults,
+            tooltip: context.t.settings.resetDefaults,
             onPressed: () {
               ref
                   .read(themePrefsProvider.notifier)
@@ -43,7 +43,7 @@ class ThemeSettingsScreen extends ConsumerWidget {
               ref.read(presetProvider.notifier).clearActivePresetMark();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(context.l10n.settingsThemeResetSuccess),
+                  content: Text(context.t.settings.themeResetSuccess),
                   behavior: SnackBarBehavior.floating,
                 ),
               );

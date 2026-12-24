@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -13,10 +13,10 @@ void showAppearanceSheet(
   ThemePrefsState initialThemePrefs,
   ThemeData theme,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
   AppSheet.show(
     context: context,
-    title: l10n.appearanceGlobalUiTitle,
+    title: t.appearance.globalUiTitle,
     child: Consumer(
       builder: (_, r, __) {
         final currentPrefs = r.watch(themePrefsProvider);
@@ -36,8 +36,8 @@ void showAppearanceSheet(
                 padding: EdgeInsets.zero,
                 children: [
                   SettingsSliderTile(
-                    title: l10n.appearanceBorderRoundness,
-                    subtitle: l10n.appearanceBorderRoundnessSubtitle,
+                    title: t.appearance.borderRoundness,
+                    subtitle: t.appearance.borderRoundnessSubtitle,
                     value: currentPrefs.uiRoundness,
                     min: 0.0,
                     max: 32.0,
@@ -49,8 +49,8 @@ void showAppearanceSheet(
                     ),
                   ),
                   SettingsSliderTile(
-                    title: l10n.appearanceFontScale,
-                    subtitle: l10n.appearanceFontScaleSubtitle,
+                    title: t.appearance.fontScale,
+                    subtitle: t.appearance.fontScaleSubtitle,
                     value: currentPrefs.fontScaleFactor,
                     min: 0.8,
                     max: 1.5,
@@ -62,8 +62,8 @@ void showAppearanceSheet(
                     ),
                   ),
                   SettingsSliderTile(
-                    title: l10n.appearanceWidgetScale,
-                    subtitle: l10n.appearanceWidgetScaleSubtitle,
+                    title: t.appearance.widgetScale,
+                    subtitle: t.appearance.widgetScaleSubtitle,
                     value: currentPrefs.uiScaleFactor,
                     min: 0.8,
                     max: 1.5,
@@ -110,7 +110,7 @@ Widget _buildGlobalUiPreview(
   double fontScale,
   double uiScale,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
   final cs = theme.colorScheme;
   return SizedBox(
     height: 112,
@@ -122,9 +122,8 @@ Widget _buildGlobalUiPreview(
         curve: Curves.easeOutCubic,
         child: Builder(
           builder: (context) {
-            final currentTextScale = MediaQuery.of(
-              context,
-            ).textScaler.scale(1.0);
+            final currentTextScale = MediaQuery.of(context).textScaler
+                .scale(1.0);
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(currentTextScale / uiScale),
@@ -171,7 +170,7 @@ Widget _buildGlobalUiPreview(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.appearancePrimaryText,
+                            t.appearance.primaryText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -182,7 +181,7 @@ Widget _buildGlobalUiPreview(
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            l10n.appearanceSecondaryText,
+                            t.appearance.secondaryText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

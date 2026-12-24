@@ -1,4 +1,7 @@
+
 import 'dart:io';
+
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -26,7 +29,7 @@ class AndroidUpdateWidget extends StatefulWidget {
   }) async {
     await AppSheet.show(
       context: context,
-      title: 'Android App Installer',
+      title: context.t.updates.androidAppInstaller,
       useRootNavigator: true,
       child: AndroidUpdateWidget(
         release: release,
@@ -141,8 +144,7 @@ class _AndroidUpdateWidgetState extends State<AndroidUpdateWidget> {
           if (!res.isGranted) {
             if (mounted) {
               setState(() {
-                _statusMessage =
-                    'Permission to install unknown apps is required to install updates.';
+                _statusMessage = 'Permission to install unknown apps is required to install updates.';
               });
             }
             return;
@@ -172,7 +174,9 @@ class _AndroidUpdateWidgetState extends State<AndroidUpdateWidget> {
     if (_isLoadingAsset) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: AppProgressIndicator(type: AppProgressType.circular)),
+        child: Center(
+          child: AppProgressIndicator(type: AppProgressType.circular),
+        ),
       );
     }
 
@@ -230,7 +234,7 @@ class _AndroidUpdateWidgetState extends State<AndroidUpdateWidget> {
         const SizedBox(height: 16),
         if (_downloadedFile != null) ...[
           AppButton(
-            label: 'Install APK Now',
+            label: context.t.updates.installApkNow,
             icon: Icons.install_mobile_rounded,
             isExpanded: true,
             onPressed: () => _triggerInstall(_downloadedFile!),

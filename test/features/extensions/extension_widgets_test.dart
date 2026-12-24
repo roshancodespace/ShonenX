@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_section.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_source_helpers.dart';
@@ -107,6 +108,7 @@ void main() {
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: StatefulBuilder(
                 builder: (context, setState) => ExtensionSection(
@@ -178,7 +180,8 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
+          child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: SourcesTab(
                 type: fw.MediaType.manga,
@@ -239,6 +242,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
             home: Scaffold(
               body: ExtensionTile(
                 source: single,
@@ -286,6 +290,7 @@ void main() {
           UncontrolledProviderScope(
             container: container,
             child: MaterialApp(
+              builder: (context, child) => AppTranslationScope(child: child!),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: ExtensionGroupTile(

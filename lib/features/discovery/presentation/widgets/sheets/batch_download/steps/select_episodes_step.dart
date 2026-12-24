@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -10,6 +11,7 @@ import 'package:shonenx/shared/widgets/app_dialog.dart';
 import '../batch_download_sheet.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class SelectEpisodesStep extends ConsumerWidget {
   final BatchDownloadSheetState state;
 
@@ -49,7 +51,7 @@ class SelectEpisodesStep extends ConsumerWidget {
         Row(
           children: [
             Text(
-              'Selected Episodes',
+              context.t.discovery.selectedEpisodes,
               style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
@@ -168,7 +170,7 @@ class SelectEpisodesStep extends ConsumerWidget {
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        'Watched',
+                                        context.t.discovery.watched,
                                         style: textTheme.labelSmall?.copyWith(
                                           color: cs.primary,
                                           fontSize: 10,
@@ -290,7 +292,7 @@ class SelectEpisodesStep extends ConsumerWidget {
 
     AppDialog.show(
       context: context,
-      title: 'Select Episode Range',
+      title: context.t.discovery.selectEpisodeRange,
       child: StatefulBuilder(
         builder: (context, setState) {
           final cs = Theme.of(context).colorScheme;
@@ -312,7 +314,7 @@ class SelectEpisodesStep extends ConsumerWidget {
                         decimal: true,
                       ),
                       decoration: InputDecoration(
-                        labelText: 'From Episode',
+                        labelText: context.t.discovery.fromEpisode,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -337,7 +339,7 @@ class SelectEpisodesStep extends ConsumerWidget {
                         decimal: true,
                       ),
                       decoration: InputDecoration(
-                        labelText: 'To Episode',
+                        labelText: context.t.discovery.toEpisode,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -356,13 +358,13 @@ class SelectEpisodesStep extends ConsumerWidget {
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: context.t.common.cancel,
           variant: AppButtonVariant.text,
           size: AppButtonSize.small,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppButton(
-          label: 'Apply Range',
+          label: context.t.discovery.applyRange,
           size: AppButtonSize.small,
           onPressed: () {
             final start =

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -19,11 +20,12 @@ class WebsiteWebView extends StatefulWidget {
     BuildContext context,
     Uri url, {
     bool showRetry = false,
-  }) =>
-      Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => WebsiteWebView(url: url, showRetry: showRetry),
-        fullscreenDialog: true,
-      ));
+  }) => Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => WebsiteWebView(url: url, showRetry: showRetry),
+      fullscreenDialog: true,
+    ),
+  );
 
   @override
   State<WebsiteWebView> createState() => _WebsiteWebViewState();
@@ -48,33 +50,35 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
     try {
       final controller = WebViewController();
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-      await controller.setNavigationDelegate(NavigationDelegate(
-        onNavigationRequest: (request) {
-          final uri = Uri.tryParse(request.url);
-          return uri?.scheme == 'https' || uri?.scheme == 'http'
-              ? NavigationDecision.navigate
-              : NavigationDecision.prevent;
-        },
-        onPageStarted: (url) {
-          if (!mounted) return;
-          setState(() {
-            _currentUrl = Uri.tryParse(url);
-            _loading = true;
-            _progress = 0;
-          });
-        },
-        onProgress: (progress) {
-          if (mounted) setState(() => _progress = progress / 100);
-        },
-        onPageFinished: (url) {
-          if (!mounted) return;
-          setState(() {
-            _currentUrl = Uri.tryParse(url);
-            _loading = false;
-          });
-          _updateHistory(controller);
-        },
-      ));
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            return uri?.scheme == 'https' || uri?.scheme == 'http'
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
+          onPageStarted: (url) {
+            if (!mounted) return;
+            setState(() {
+              _currentUrl = Uri.tryParse(url);
+              _loading = true;
+              _progress = 0;
+            });
+          },
+          onProgress: (progress) {
+            if (mounted) setState(() => _progress = progress / 100);
+          },
+          onPageFinished: (url) {
+            if (!mounted) return;
+            setState(() {
+              _currentUrl = Uri.tryParse(url);
+              _loading = false;
+            });
+            _updateHistory(controller);
+          },
+        ),
+      );
       if (!mounted) return;
       setState(() => _controller = controller);
       await controller.loadRequest(widget.url);
@@ -107,8 +111,11 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
 
   Future<void> _openExternal() async {
     try {
-      if (await launchUrl(_currentUrl ?? widget.url,
-          mode: LaunchMode.externalApplication)) return;
+      if (await launchUrl(
+        _currentUrl ?? widget.url,
+        mode: LaunchMode.externalApplication,
+      ))
+        return;
     } catch (_) {}
     if (mounted) AppSnackbar.info(context, 'Unable to open website');
   }
@@ -122,14 +129,14 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
       showBackButton: false,
       actions: [
         AppIconButton(
-          tooltip: 'Back',
+          tooltip: context.t.common.back,
           icon: const Icon(Icons.chevron_left_rounded),
           onPressed: controller != null && _canBack
               ? () => _navigate(controller.goBack)
               : null,
         ),
         AppIconButton(
-          tooltip: 'Forward',
+          tooltip: context.t.common.forward,
           icon: const Icon(Icons.chevron_right_rounded),
           onPressed: controller != null && _canForward
               ? () => _navigate(controller.goForward)
@@ -148,21 +155,21 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
             PopupMenuItem(
               value: 'reload',
               enabled: controller != null,
-              child: const Text('Reload'),
+              child: Text(context.t.common.reload),
             ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'external',
-              child: Text('Open in browser'),
+              child: Text(context.t.common.openInBrowser),
             ),
           ],
         ),
         if (widget.showRetry)
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Retry source'),
+            child: Text(context.t.source.retrySource),
           ),
         AppIconButton(
-          tooltip: 'Close',
+          tooltip: context.t.common.close,
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -183,13 +190,18 @@ class _WebsiteWebViewState extends State<WebsiteWebView> {
       body: _failed
           ? AppEmptyState(
               icon: Icons.public_off_rounded,
-              title: 'Unable to open website',
-              subtitle: 'Try opening it in your browser.',
-              action: AppButton(label: 'Open in browser', onPressed: _openExternal),
+              title: context.t.source.unableOpenWebsite,
+              subtitle: context.t.source.tryOpeningItInYourBrowser,
+              action: AppButton(
+                label: context.t.common.openInBrowser,
+                onPressed: _openExternal,
+              ),
             )
           : controller == null
-              ? const Center(child: AppProgressIndicator(type: AppProgressType.circular))
-              : WebViewWidget(controller: controller),
+          ? const Center(
+              child: AppProgressIndicator(type: AppProgressType.circular),
+            )
+          : WebViewWidget(controller: controller),
     );
   }
 }

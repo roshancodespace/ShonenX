@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/shell/shell_floating_insets.dart';
 import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/presentation/debug_download_button.dart';
@@ -107,11 +107,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         (state) => state.value?.items.length ?? 0,
       ),
     );
-    final l10n = context.l10n;
+    final t = context.t;
     final tabs = [
       AppActionItem(
         icon: Icons.downloading_rounded,
-        label: l10n.downloadsQueue,
+        label: t.downloads.queue,
         badge: queueCount == 0 ? null : '$queueCount',
         isSelected: !_isOffline,
         onTap: () => setState(() => _isOffline = false),
@@ -119,7 +119,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       AppActionItem(
         icon: Icons.folder_outlined,
         activeIcon: Icons.folder_rounded,
-        label: l10n.downloadsOfflineFiles,
+        label: t.downloads.offlineFiles,
         badge: offlineCount == 0 ? null : '$offlineCount',
         isSelected: _isOffline,
         onTap: () => setState(() => _isOffline = true),
@@ -236,10 +236,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         _DownloadOverview(isOffline: _isOffline),
         const SizedBox(height: 16),
         if (_isOffline) ...[
-          AppSidebarSection(title: l10n.commonFilter, child: filters),
+          AppSidebarSection(title: t.common.filter, child: filters),
           const SizedBox(height: 12),
           AppButton(
-            label: l10n.commonRefresh,
+            label: t.common.refresh,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.tonal,
             onPressed: refresh,
@@ -259,13 +259,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       },
       child: AppScaffold(
         showBackButton: false,
-        title: compactDetail ? null : l10n.downloadsTitle,
+        title: compactDetail ? null : t.downloads.title,
         actions: isWide || compactDetail
             ? null
             : [
                 if (_isOffline)
                   IconButton(
-                    tooltip: l10n.commonRefresh,
+                    tooltip: t.common.refresh,
                     icon: const Icon(Icons.refresh_rounded),
                     onPressed: refresh,
                   )

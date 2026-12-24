@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/network/doh/doh_provider.dart';
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
 import 'package:shonenx/core/services/security_service.dart';
@@ -31,7 +31,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
     final bioCapabilityAsync = ref.watch(biometricCapabilityProvider);
 
     return AppScaffold(
-      title: context.l10n.settingsSecurity,
+      title: context.t.settings.security,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 50),
         children: [
@@ -75,8 +75,8 @@ class SecuritySettingsScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 prefs.isAppLockEnabled
-                                    ? context.l10n.securityAppLockActive
-                                    : context.l10n.securityAppLockDisabled,
+                                    ? context.t.security.appLockActive
+                                    : context.t.security.appLockDisabled,
                                 style: textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -85,9 +85,9 @@ class SecuritySettingsScreen extends ConsumerWidget {
                               Text(
                                 prefs.isAppLockEnabled
                                     ? (isMobile && prefs.useBiometrics
-                                          ? context.l10n.securityProtectedPinBio
-                                          : context.l10n.securityProtectedPin)
-                                    : context.l10n.securitySetupPinPrompt,
+                                          ? context.t.security.protectedPinBio
+                                          : context.t.security.protectedPin)
+                                    : context.t.security.setupPinPrompt,
                                 style: textTheme.bodySmall?.copyWith(
                                   color: cs.onSurfaceVariant,
                                 ),
@@ -105,12 +105,12 @@ class SecuritySettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
 
           SettingsSection(
-            title: context.l10n.securityAppLockSection,
+            title: context.t.security.appLockSection,
             children: [
               SettingsSwitchTile(
                 icon: Icons.lock_outline_rounded,
-                title: context.l10n.securityEnableAppLock,
-                subtitle: context.l10n.securityEnableAppLockSubtitle,
+                title: context.t.security.enableAppLock,
+                subtitle: context.t.security.enableAppLockSubtitle,
                 value: prefs.isAppLockEnabled,
                 onChanged: (enabled) async {
                   if (enabled) {
@@ -136,9 +136,8 @@ class SecuritySettingsScreen extends ConsumerWidget {
                     final verified = await PinInputSheet.show(
                       context: context,
                       flowType: PinFlowType.verify,
-                      customTitle: context.l10n.securityDisableAppLock,
-                      customSubtitle:
-                          context.l10n.securityDisableAppLockSubtitle,
+                      customTitle: context.t.security.disableAppLock,
+                      customSubtitle: context.t.security.disableAppLockSubtitle,
                     );
                     if (verified == true) {
                       await ref
@@ -151,8 +150,8 @@ class SecuritySettingsScreen extends ConsumerWidget {
               if (prefs.isAppLockEnabled) ...[
                 SettingsNavTile(
                   icon: Icons.pin_outlined,
-                  title: context.l10n.securityChangePin,
-                  subtitle: context.l10n.securityChangePinSubtitle,
+                  title: context.t.security.changePin,
+                  subtitle: context.t.security.changePinSubtitle,
                   onTap: () async {
                     final changed = await PinInputSheet.show(
                       context: context,
@@ -160,9 +159,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                     );
                     if (changed == true && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(context.l10n.securityPinUpdated),
-                        ),
+                        SnackBar(content: Text(context.t.security.pinUpdated)),
                       );
                     }
                   },
@@ -174,7 +171,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                       return [
                         SettingsSwitchTile(
                           icon: Icons.fingerprint_rounded,
-                          title: context.l10n.securityBiometricUnlock,
+                          title: context.t.security.biometricUnlock,
                           subtitle: capability.hardwareDescription,
                           value: prefs.useBiometrics && isSupported,
                           onChanged: isSupported
@@ -186,8 +183,9 @@ class SecuritySettingsScreen extends ConsumerWidget {
                                     final success = await securityService
                                         .authenticateBiometrics(
                                           reason: context
-                                              .l10n
-                                              .securityConfirmBiometricsReason,
+                                              .t
+                                              .security
+                                              .confirmBiometricsReason,
                                         );
                                     if (success) {
                                       await ref
@@ -205,10 +203,9 @@ class SecuritySettingsScreen extends ConsumerWidget {
                         if (prefs.useBiometrics && isSupported)
                           SettingsSwitchTile(
                             icon: Icons.flash_on_outlined,
-                            title: context.l10n.securityAutoPromptBiometrics,
-                            subtitle: context
-                                .l10n
-                                .securityAutoPromptBiometricsSubtitle,
+                            title: context.t.security.autoPromptBiometrics,
+                            subtitle:
+                                context.t.security.autoPromptBiometricsSubtitle,
                             value: prefs.autoPromptBiometrics,
                             onChanged: (val) {
                               ref
@@ -223,7 +220,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   ),
                 SettingsDropdownTile<LockTimeout>(
                   icon: Icons.timer_outlined,
-                  title: context.l10n.securityAutoLockTimeout,
+                  title: context.t.security.autoLockTimeout,
                   value: prefs.lockTimeout,
                   items: LockTimeout.values
                       .map(
@@ -243,12 +240,12 @@ class SecuritySettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: context.l10n.securityPrivacySection,
+            title: context.t.security.privacySection,
             children: [
               SettingsSwitchTile(
                 icon: Icons.visibility_off_outlined,
-                title: context.l10n.securityIncognitoMode,
-                subtitle: context.l10n.securityIncognitoSubtitle,
+                title: context.t.security.incognitoMode,
+                subtitle: context.t.security.incognitoSubtitle,
                 value: prefs.incognitoMode,
                 onInfoCallback: () => _showIncognitoInfoSheet(context),
                 onChanged: (val) {
@@ -261,10 +258,10 @@ class SecuritySettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: context.l10n.securityNetworkDnsSection,
+            title: context.t.security.networkDnsSection,
             child: SettingsDropdownTile<DohProvider>(
               icon: Icons.dns_outlined,
-              title: context.l10n.securityDohTitle,
+              title: context.t.security.dohTitle,
               subtitle: dohPrefs.provider.description,
               value: dohPrefs.provider,
               items: DohProvider.values
@@ -281,25 +278,25 @@ class SecuritySettingsScreen extends ConsumerWidget {
 
           if (prefs.isAppLockEnabled)
             SettingsSection(
-              title: context.l10n.securityActionsSection,
+              title: context.t.security.actionsSection,
               children: [
                 SettingsActionTile(
                   icon: Icons.lock_clock_outlined,
-                  title: context.l10n.securityLockNow,
-                  subtitle: context.l10n.securityLockNowSubtitle,
+                  title: context.t.security.lockNow,
+                  subtitle: context.t.security.lockNowSubtitle,
                   onTap: () => ref.read(appLockProvider.notifier).lock(),
                 ),
                 SettingsActionTile(
                   icon: Icons.delete_forever_outlined,
-                  title: context.l10n.securityResetTitle,
-                  subtitle: context.l10n.securityResetSubtitle,
+                  title: context.t.security.resetTitle,
+                  subtitle: context.t.security.resetSubtitle,
                   isDestructive: true,
                   onTap: () {
                     ConfirmationBottomSheet.show(
                       context,
-                      title: context.l10n.securityResetTitle,
-                      message: context.l10n.securityResetConfirmMessage,
-                      confirmText: context.l10n.commonReset,
+                      title: context.t.security.resetTitle,
+                      message: context.t.security.resetConfirmMessage,
+                      confirmText: context.t.common.reset,
                       isDestructive: true,
                       onConfirm: () async {
                         final verified = await PinInputSheet.show(
@@ -314,7 +311,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  context.l10n.securitySettingsResetSnack,
+                                  context.t.security.settingsResetSnack,
                                 ),
                               ),
                             );
@@ -334,11 +331,11 @@ class SecuritySettingsScreen extends ConsumerWidget {
   void _showIncognitoInfoSheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final l10n = context.l10n;
+    final t = context.t;
 
     AppSheet.show(
       context: context,
-      title: l10n.securityIncognitoMode,
+      title: t.security.incognitoMode,
       titleIcon: Icons.visibility_off_outlined,
       child: AppCardGroup(
         padding: EdgeInsets.zero,
@@ -354,14 +351,14 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.securityIncognitoSheetHeading,
+                      t.security.incognitoSheetHeading,
                       style: textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      l10n.securityIncognitoSheetBody,
+                      t.security.incognitoSheetBody,
                       style: textTheme.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -388,7 +385,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        l10n.securityIncognitoSheetPauseNote,
+                        t.security.incognitoSheetPauseNote,
                         style: textTheme.bodySmall?.copyWith(
                           color: cs.onSecondaryContainer,
                         ),
@@ -407,7 +404,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Text(
-                  l10n.securityIncognitoSheetFooter,
+                  t.security.incognitoSheetFooter,
                   style: textTheme.bodySmall?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
@@ -423,11 +420,11 @@ class SecuritySettingsScreen extends ConsumerWidget {
   void _showDohInfoSheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final l10n = context.l10n;
+    final t = context.t;
 
     AppSheet.show(
       context: context,
-      title: l10n.securityDohTitle,
+      title: t.security.dohTitle,
       titleIcon: Icons.dns_outlined,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -447,14 +444,14 @@ class SecuritySettingsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.securityDohSheetHeading,
+                          t.security.dohSheetHeading,
                           style: textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          l10n.securityDohSheetBody,
+                          t.security.dohSheetBody,
                           style: textTheme.bodyMedium?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -475,21 +472,21 @@ class SecuritySettingsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.securityDohCloudflareNote,
+                          t.security.dohCloudflareNote,
                           style: textTheme.bodySmall?.copyWith(
                             color: cs.onSecondaryContainer,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          l10n.securityDohGoogleNote,
+                          t.security.dohGoogleNote,
                           style: textTheme.bodySmall?.copyWith(
                             color: cs.onSecondaryContainer,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          l10n.securityDohSystemNote,
+                          t.security.dohSystemNote,
                           style: textTheme.bodySmall?.copyWith(
                             color: cs.onSecondaryContainer,
                           ),
@@ -543,7 +540,7 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
     DohResolver.instance.clearCache();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.l10n.securityDnsCacheFlushed),
+        content: Text(context.t.security.dnsCacheFlushed),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -554,7 +551,7 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final dohPrefs = ref.watch(dohPrefsProvider);
-    final l10n = context.l10n;
+    final t = context.t;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,9 +560,7 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
           children: [
             Expanded(
               child: AppButton(
-                label: _isTesting
-                    ? l10n.securityTestingDns
-                    : l10n.securityTestDns,
+                label: _isTesting ? t.security.testingDns : t.security.testDns,
                 icon: Icons.speed_rounded,
                 variant: AppButtonVariant.tonal,
                 isLoading: _isTesting,
@@ -579,7 +574,7 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
               radius: 14,
               backgroundColor: cs.secondaryContainer,
               foregroundColor: cs.onSecondaryContainer,
-              tooltip: l10n.securityFlushDnsCache,
+              tooltip: t.security.flushDnsCache,
               onPressed: _clearDnsCache,
               icon: const Icon(Icons.cleaning_services_outlined),
             ),
@@ -612,7 +607,7 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
                         Text(
                           _result!.success
                               ? '${dohPrefs.provider.title} (${_result!.latencyMs} ms)'
-                              : l10n.securityTestFailed,
+                              : t.security.testFailed,
                           style: textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: _result!.success ? Colors.green : cs.error,
@@ -621,10 +616,12 @@ class _DohTestWidgetState extends ConsumerState<_DohTestWidget> {
                         const SizedBox(height: 2),
                         Text(
                           _result!.success
-                              ? l10n.securityResolvedTo(
-                                  _result!.addresses.take(3).join(', '),
+                              ? t.security.resolvedTo(
+                                  addresses: _result!.addresses
+                                      .take(3)
+                                      .join(', '),
                                 )
-                              : (_result!.errorMessage ?? l10n.commonUnknown),
+                              : (_result!.errorMessage ?? t.common.unknown),
                           style: textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),

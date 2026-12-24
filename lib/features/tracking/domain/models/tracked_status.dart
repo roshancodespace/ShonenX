@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 enum TrackedStatus {
@@ -30,24 +30,22 @@ enum TrackedStatus {
   }
 
   String getLocalizedLabel(BuildContext context, [bool isManga = false]) {
-    final l10n = context.l10n;
+    final t = context.t;
     switch (this) {
       case TrackedStatus.watching:
-        return isManga
-            ? l10n.trackingStatusReading
-            : l10n.trackingStatusWatching;
+        return isManga ? t.tracking.statusReading : t.tracking.statusWatching;
       case TrackedStatus.planning:
         return isManga
-            ? l10n.trackingStatusPlanToRead
-            : l10n.trackingStatusPlanToWatch;
+            ? t.tracking.statusPlanToRead
+            : t.tracking.statusPlanToWatch;
       case TrackedStatus.completed:
-        return l10n.trackingStatusCompleted;
+        return t.tracking.statusCompleted;
       case TrackedStatus.paused:
-        return l10n.trackingStatusOnHold;
+        return t.tracking.statusOnHold;
       case TrackedStatus.dropped:
-        return l10n.trackingStatusDropped;
+        return t.tracking.statusDropped;
       case TrackedStatus.unknown:
-        return l10n.commonUnknown;
+        return t.common.unknown;
     }
   }
 

@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -258,7 +260,7 @@ class TrackerProfileHeader extends StatelessWidget {
         if (profile?.bio?.trim().isNotEmpty == true) ...[
           const SizedBox(height: 16),
           Text(
-            'ABOUT',
+            context.t.tracking.about,
             style: theme.textTheme.labelSmall?.copyWith(
               fontSize: 10,
               fontWeight: FontWeight.w800,

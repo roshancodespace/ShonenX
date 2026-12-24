@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_reading_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_watching_card.dart';
@@ -70,11 +70,11 @@ void showCardStyleSheet(
   UiPrefsNotifier notifier,
   ThemeData theme,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
   _showCardStylePickerSheet(
     context: context,
-    title: l10n.uiSettingsCardStyleTitle,
-    optionsTitle: l10n.pickerCardStylePreset,
+    title: t.ui.settingsCardStyleTitle,
+    optionsTitle: t.picker.cardStylePreset,
     getStyle: (s) => s.cardStyle,
     getIsWide: (s, name) => s.isMediaCardWide(name),
     onSelectStyle: (n, style) => n.updateCardStyle(style),
@@ -93,8 +93,7 @@ void showCardStyleSheet(
             year: 2024,
             status: 'Ongoing',
             genres: const ['Action', 'Fantasy'],
-            cover:
-                'https://m.media-amazon.com/images/M/MV5BM2IyN2E0NjctYWU2ZC00ZDc4LThiOTQtODAyOGNkZWM0M2E1XkEyXkFqcGc@._V1_.jpg',
+            cover: 'https://m.media-amazon.com/images/M/MV5BM2IyN2E0NjctYWU2ZC00ZDc4LThiOTQtODAyOGNkZWM0M2E1XkEyXkFqcGc@._V1_.jpg',
           ),
           tag: 'ui-card-preview',
           onTap: () {},
@@ -117,21 +116,21 @@ void showCardStyleSheet(
         children: [
           AppChip(
             icon: Icons.star_rounded,
-            label: ctx.l10n.pickerRatingsChip,
+            label: ctx.t.picker.ratingsChip,
             showBorder: false,
             selected: uiState.showCardRatings,
             onSelected: (_) => notifier.toggleShowCardRatings(),
           ),
           AppChip(
             icon: Icons.category_rounded,
-            label: ctx.l10n.detailsGenres,
+            label: ctx.t.details.genres,
             showBorder: false,
             selected: uiState.showCardGenres,
             onSelected: (_) => notifier.toggleShowCardGenres(),
           ),
           AppChip(
             icon: Icons.calendar_today_rounded,
-            label: ctx.l10n.pickerReleaseYearChip,
+            label: ctx.t.picker.releaseYearChip,
             showBorder: false,
             selected: uiState.showCardYear,
             onSelected: (_) => notifier.toggleShowCardYear(),
@@ -140,8 +139,8 @@ void showCardStyleSheet(
             AppChip(
               icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
               label: isWide
-                  ? ctx.l10n.pickerWideModeChip
-                  : ctx.l10n.pickerPortraitModeChip,
+                  ? ctx.t.picker.wideModeChip
+                  : ctx.t.picker.portraitModeChip,
               showBorder: false,
               selected: isWide,
               onSelected: (_) => notifier.toggleMediaCardWide(current.name),
@@ -158,11 +157,11 @@ void showContinueWatchingSheet(
   UiPrefsNotifier notifier,
   ThemeData theme,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
   _showCardStylePickerSheet(
     context: context,
-    title: l10n.uiSettingsContinueWatchingTitle,
-    optionsTitle: l10n.pickerContinueWatchingPreset,
+    title: t.ui.settingsContinueWatchingTitle,
+    optionsTitle: t.picker.continueWatchingPreset,
     getStyle: (s) => s.continueWatchingStyle,
     getIsWide: (s, name) => s.isContinueWatchingWide(name),
     onSelectStyle: (n, style) => n.updateContinueWatchingStyle(style),
@@ -185,8 +184,8 @@ void showContinueWatchingSheet(
       return AppChip(
         icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
         label: isWide
-            ? ctx.l10n.pickerWideModeChip
-            : ctx.l10n.pickerPortraitModeChip,
+            ? ctx.t.picker.wideModeChip
+            : ctx.t.picker.portraitModeChip,
         showBorder: false,
         selected: isWide,
         onSelected: (_) => n.toggleContinueWatchingWide(current.name),
@@ -201,11 +200,11 @@ void showContinueReadingSheet(
   UiPrefsNotifier notifier,
   ThemeData theme,
 ) {
-  final l10n = context.l10n;
+  final t = context.t;
   _showCardStylePickerSheet(
     context: context,
-    title: l10n.uiSettingsContinueReadingTitle,
-    optionsTitle: l10n.pickerContinueReadingPreset,
+    title: t.ui.settingsContinueReadingTitle,
+    optionsTitle: t.picker.continueReadingPreset,
     getStyle: (s) => s.continueReadingStyle,
     getIsWide: (s, name) => s.isContinueReadingWide(name),
     onSelectStyle: (n, style) => n.updateContinueReadingStyle(style),
@@ -228,8 +227,8 @@ void showContinueReadingSheet(
       return AppChip(
         icon: isWide ? Icons.table_rows_rounded : Icons.grid_view_rounded,
         label: isWide
-            ? ctx.l10n.pickerWideModeChip
-            : ctx.l10n.pickerPortraitModeChip,
+            ? ctx.t.picker.wideModeChip
+            : ctx.t.picker.portraitModeChip,
         showBorder: false,
         selected: isWide,
         onSelected: (_) => n.toggleContinueReadingWide(current.name),
@@ -254,21 +253,20 @@ IconData _cardStyleIcon(MediaCardStyle s) => switch (s) {
 };
 
 String _cardStyleDesc(BuildContext context, MediaCardStyle s) {
-  final l10n = context.l10n;
+  final t = context.t;
   return switch (s) {
-    MediaCardStyle.classic => l10n.cardStyleClassicDesc,
-    MediaCardStyle.minimal => l10n.cardStyleMinimalDesc,
-    MediaCardStyle.expressive => l10n.cardStyleExpressiveDesc,
-    MediaCardStyle.material => l10n.cardStyleMaterialDesc,
-    MediaCardStyle.cinematic => l10n.cardStyleCinematicDesc,
-    MediaCardStyle.neon => l10n.cardStyleNeonDesc,
-    MediaCardStyle.compact => l10n.cardStyleCompactDesc,
-    MediaCardStyle.editorial => l10n.cardStyleEditorialDesc,
-    MediaCardStyle.wideBanner => l10n.cardStyleWideBannerDesc,
+    MediaCardStyle.classic => t.card.styleClassicDesc,
+    MediaCardStyle.minimal => t.card.styleMinimalDesc,
+    MediaCardStyle.expressive => t.card.styleExpressiveDesc,
+    MediaCardStyle.material => t.card.styleMaterialDesc,
+    MediaCardStyle.cinematic => t.card.styleCinematicDesc,
+    MediaCardStyle.neon => t.card.styleNeonDesc,
+    MediaCardStyle.compact => t.card.styleCompactDesc,
+    MediaCardStyle.editorial => t.card.styleEditorialDesc,
+    MediaCardStyle.wideBanner => t.card.styleWideBannerDesc,
     MediaCardStyle.frosted => 'Frosted glass frame with blurred backdrop',
     MediaCardStyle.liquidGlass =>
       'Refractive liquid glass with specular rim lighting',
-    MediaCardStyle.plainCover =>
-      'Pure cover artwork with no text or overlays',
+    MediaCardStyle.plainCover => 'Pure cover artwork with no text or overlays',
   };
 }

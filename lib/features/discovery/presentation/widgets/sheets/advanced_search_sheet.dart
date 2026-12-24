@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
@@ -131,19 +132,18 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
                   child: AppProgressIndicator(type: AppProgressType.circular),
                 ),
               ),
-              error: (_, __) => const AppEmptyState(
+              error: (_, __) => AppEmptyState(
                 icon: Icons.error_outline_rounded,
-                title: 'Failed to load filters',
-                subtitle: 'Try reopening the filter sheet.',
+                title: context.t.discovery.failedToLoadFilters,
+                subtitle: context.t.discovery.tryReopeningTheFilterSheet,
               ),
               data: (data) {
                 final groups = data.groups;
                 if (groups.isEmpty) {
-                  return const AppEmptyState(
+                  return AppEmptyState(
                     icon: Icons.tune_rounded,
-                    title: 'No filters available',
-                    subtitle:
-                        'This source does not expose additional search filters.',
+                    title: context.t.discovery.noFiltersAvailable,
+                    subtitle: context.t.discovery.sourceDoesNotExposeAdditional,
                   );
                 }
 
@@ -164,14 +164,14 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
         Row(
           children: [
             AppButton(
-              label: 'Reset',
+              label: context.t.common.reset,
               variant: AppButtonVariant.text,
               onPressed: _reset,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: AppButton(
-                label: 'Apply Filters',
+                label: context.t.discovery.applyFilters,
                 icon: Icons.check_rounded,
                 isExpanded: true,
                 onPressed: _submit,
@@ -251,7 +251,7 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
               runSpacing: 6,
               children: selectedSet.map((id) {
                 return AppChip(
-                      showBorder: false,
+                  showBorder: false,
                   label: group.labelFor(id),
                   selected: true,
                   onSelected: (_) => _toggleOption(group, id),
@@ -314,7 +314,7 @@ class _AdvancedSearchSheetState extends ConsumerState<AdvancedSearchSheet> {
                     opt.id == group.defaultValue);
 
             return AppChip(
-                      showBorder: false,
+              showBorder: false,
               label: opt.label,
               selected: isSelected,
               showCheckmark: group.type != FilterControlType.singleSelect,

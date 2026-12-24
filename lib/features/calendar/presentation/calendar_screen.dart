@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/calendar/domain/models/calendar_source.dart';
@@ -98,10 +99,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     Widget buildDayTimeline(int dayIndex, {EdgeInsetsGeometry? padding}) {
       if (types.isEmpty) {
-        return const AppEmptyState(
+        return AppEmptyState(
           icon: Icons.event_busy_rounded,
-          title: 'No compatible media types',
-          subtitle: 'Choose another calendar provider or enable a supported media type.',
+          title: context.t.calendar.noCompatibleMediaTypes,
+          subtitle: context.t.calendar.chooseAnotherCalendarProviderEnable,
         );
       }
       final dayDate = weekStart.add(Duration(days: dayIndex));
@@ -116,11 +117,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ),
         error: (err, _) => AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Failed to load schedule',
+          title: context.t.calendar.failedToLoadSchedule,
           subtitle:
               'Could not fetch airing schedule from ${prefs.source.displayName}.',
           action: AppButton(
-            label: 'Retry',
+            label: context.t.common.retry,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.tonal,
             onPressed: refreshSchedule,
@@ -141,7 +142,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }
 
     return AppScaffold(
-      title: 'Airing Calendar',
+      title: context.t.calendar.airingCalendar,
       actions: [
         AppDropdown<CalendarSource>(
           value: prefs.source,
@@ -185,7 +186,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             if (!isCurrentWeek)
               AppActionItem(
                 icon: Icons.today_rounded,
-                tooltip: 'This Week',
+                tooltip: context.t.calendar.thisWeek2,
                 onTap: () {
                   ref
                       .read(selectedWeekStartProvider.notifier)
@@ -224,7 +225,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     ),
                     child: AppSearchBar(
                       controller: _searchController,
-                      hintText: 'Search anime release...',
+                      hintText: context.t.calendar.searchAnimeRelease,
                       height: 46,
                       onChanged: (val) => ref
                           .read(calendarSearchQueryProvider.notifier)

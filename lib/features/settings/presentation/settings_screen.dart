@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/settings/presentation/widgets/language_selection_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -19,122 +19,122 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
+    final t = context.t;
     final currentLocaleDisplay = ref
         .watch(appLocaleProvider.notifier)
         .currentDisplayName;
 
     return AppScaffold(
-      title: l10n.settingsTitle,
+      title: t.settings.title,
       body: ListView(
         padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
           SettingsSection(
-            title: l10n.settingsGeneral,
+            title: t.settings.general,
             children: [
               SettingsNavTile(
                 icon: Icons.translate_rounded,
-                title: l10n.settingsLanguage,
+                title: t.settings.language,
                 subtitle: currentLocaleDisplay,
                 onTap: () => LanguageSelectionSheet.show(context),
               ),
               SettingsNavTile(
                 icon: Icons.palette_outlined,
-                title: l10n.settingsAppearance,
-                subtitle: l10n.settingsAppearanceSubtitle,
+                title: t.settings.appearance,
+                subtitle: t.settings.appearanceSubtitle,
                 onTap: () => context.pushSettingsTheme(),
               ),
               SettingsNavTile(
                 icon: Icons.video_settings_outlined,
-                title: l10n.settingsPlayer,
-                subtitle: l10n.settingsPlayerSubtitle,
+                title: t.settings.player,
+                subtitle: t.settings.playerSubtitle,
                 onTap: () => context.pushSettingsPlayer(),
               ),
               SettingsNavTile(
                 icon: Icons.chrome_reader_mode_outlined,
-                title: l10n.settingsReader,
-                subtitle: l10n.settingsReaderSubtitle,
+                title: t.settings.reader,
+                subtitle: t.settings.readerSubtitle,
                 onTap: () => context.pushSettingsReader(),
               ),
               SettingsNavTile(
                 icon: Icons.extension_outlined,
-                title: l10n.settingsExtensions,
-                subtitle: l10n.settingsExtensionsSubtitle,
+                title: t.settings.extensions,
+                subtitle: t.settings.extensionsSubtitle,
                 onTap: () => context.pushSettingsExtensions(),
                 onLongPress: () => context.pushSettingsRemoteConfigEditor(),
               ),
               SettingsNavTile(
                 icon: Icons.dashboard_customize_outlined,
-                title: l10n.settingsAddons,
-                subtitle: l10n.settingsAddonsSubtitle,
+                title: t.settings.addons,
+                subtitle: t.settings.addonsSubtitle,
                 onTap: () => context.pushSettingsAddons(),
               ),
               SettingsNavTile(
                 icon: Icons.download_outlined,
-                title: l10n.settingsDownloads,
-                subtitle: l10n.settingsDownloadsSubtitle,
+                title: t.settings.downloads,
+                subtitle: t.settings.downloadsSubtitle,
                 onTap: () => context.pushSettingsDownloads(),
               ),
               SettingsNavTile(
                 icon: Icons.filter_alt_outlined,
-                title: l10n.settingsContent,
-                subtitle: l10n.settingsContentSubtitle,
+                title: t.settings.content,
+                subtitle: t.settings.contentSubtitle,
                 onTap: () => context.pushSettingsContent(),
               ),
               SettingsNavTile(
                 icon: Icons.lock_outline_rounded,
-                title: l10n.settingsSecurity,
-                subtitle: l10n.settingsSecuritySubtitle,
+                title: t.settings.security,
+                subtitle: t.settings.securitySubtitle,
                 onTap: () => context.pushSettingsSecurity(),
               ),
               if (Platform.isAndroid)
                 SettingsNavTile(
                   icon: Icons.security_outlined,
-                  title: l10n.settingsPermissions,
-                  subtitle: l10n.settingsPermissionsSubtitle,
+                  title: t.settings.permissions,
+                  subtitle: t.settings.permissionsSubtitle,
                   onTap: () => context.pushSettingsPermissions(),
                 ),
             ],
           ),
 
           SettingsSection(
-            title: l10n.settingsDataSync,
+            title: t.settings.dataSync,
             children: [
               SettingsNavTile(
                 icon: Icons.sync_outlined,
-                title: l10n.settingsTracking,
-                subtitle: l10n.settingsTrackingSubtitle,
+                title: t.settings.tracking,
+                subtitle: t.settings.trackingSubtitle,
                 onTap: () => context.pushSettingsTracking(),
               ),
               SettingsNavTile(
                 icon: Icons.import_export_outlined,
-                title: l10n.settingsBackup,
-                subtitle: l10n.settingsBackupSubtitle,
+                title: t.settings.backup,
+                subtitle: t.settings.backupSubtitle,
                 onTap: () => context.pushSettingsBackup(),
               ),
             ],
           ),
 
           SettingsSection(
-            title: l10n.settingsUi,
+            title: t.settings.ui,
             children: [
               SettingsNavTile(
                 icon: Icons.view_comfortable_outlined,
-                title: l10n.settingsUi,
-                subtitle: l10n.settingsUiSubtitle,
+                title: t.settings.ui,
+                subtitle: t.settings.uiSubtitle,
                 onTap: () => context.pushSettingsUi(),
               ),
               SettingsNavTile(
                 icon: Icons.home_outlined,
-                title: l10n.settingsHome,
-                subtitle: l10n.settingsHomeSubtitle,
+                title: t.settings.home,
+                subtitle: t.settings.homeSubtitle,
                 onTap: () => context.pushSettingsHome(),
               ),
             ],
           ),
 
           SettingsSection(
-            title: l10n.settingsNotifications,
+            title: t.settings.notifications,
             child: SettingsNavTile(
               leading: SettingsIconBadge(
                 builder: (color) {
@@ -150,38 +150,38 @@ class SettingsScreen extends ConsumerWidget {
                   );
                 },
               ),
-              title: l10n.settingsNotifications,
-              subtitle: l10n.settingsNotificationsSubtitle,
+              title: t.settings.notifications,
+              subtitle: t.settings.notificationsSubtitle,
               onTap: () => context.pushSettingsNotifications(),
             ),
           ),
 
           SettingsSection(
-            title: l10n.settingsMisc,
+            title: t.settings.misc,
             children: [
               SettingsNavTile(
                 icon: Icons.storage_outlined,
-                title: l10n.settingsCache,
-                subtitle: l10n.settingsCacheSubtitle,
+                title: t.settings.cache,
+                subtitle: t.settings.cacheSubtitle,
                 onTap: () => context.pushSettingsCache(),
               ),
               SettingsNavTile(
                 icon: Icons.system_update_outlined,
-                title: l10n.settingsUpdates,
-                subtitle: l10n.settingsUpdatesSubtitle,
+                title: t.settings.updates,
+                subtitle: t.settings.updatesSubtitle,
                 onTap: () => context.pushSettingsUpdates(),
               ),
               SettingsNavTile(
                 icon: Icons.info_outline_rounded,
-                title: l10n.settingsAbout,
-                subtitle: l10n.settingsAboutSubtitle,
+                title: t.settings.about,
+                subtitle: t.settings.aboutSubtitle,
                 onTap: () => context.pushSettingsAbout(),
               ),
             ],
           ),
 
           SettingsSection(
-            title: l10n.settingsIntegrations,
+            title: t.settings.integrations,
             child: SettingsNavTile(
               leading: SettingsIconBadge(
                 builder: (color) => SvgIcon(
@@ -194,37 +194,37 @@ class SettingsScreen extends ConsumerWidget {
                   size: 22,
                 ),
               ),
-              title: l10n.settingsDiscordRpc,
-              subtitle: l10n.settingsDiscordRpcSubtitle,
+              title: t.settings.discordRpc,
+              subtitle: t.settings.discordRpcSubtitle,
               onTap: context.pushSettingsDiscord,
             ),
           ),
 
           SettingsSection(
-            title: l10n.settingsAdvanced,
+            title: t.settings.advanced,
             children: [
               SettingsNavTile(
                 icon: Icons.auto_fix_high_outlined,
-                title: l10n.settingsTroubleshoot,
-                subtitle: l10n.settingsTroubleshootSubtitle,
+                title: t.settings.troubleshoot,
+                subtitle: t.settings.troubleshootSubtitle,
                 onTap: () => context.pushSettingsTroubleshoot(),
               ),
               SettingsNavTile(
                 icon: Icons.bug_report_outlined,
-                title: l10n.settingsDebug,
-                subtitle: l10n.settingsDebugSubtitle,
+                title: t.settings.debug,
+                subtitle: t.settings.debugSubtitle,
                 onTap: () => context.pushSettingsDebug(),
               ),
               SettingsNavTile(
                 icon: Icons.article_outlined,
-                title: l10n.settingsLogs,
-                subtitle: l10n.settingsLogsSubtitle,
+                title: t.settings.logs,
+                subtitle: t.settings.logsSubtitle,
                 onTap: () => context.pushSettingsLogs(),
               ),
             ],
           ),
           SettingsSection(
-            title: l10n.settingsSupport,
+            title: t.settings.support,
             child: SettingsNavTile(
               leading: SettingsIconBadge(
                 builder: (color) => SvgIcon(
@@ -239,8 +239,8 @@ class SettingsScreen extends ConsumerWidget {
                   size: 22,
                 ),
               ),
-              title: l10n.settingsSupportDevelopment,
-              subtitle: l10n.settingsSupportDevelopmentSubtitle,
+              title: t.settings.supportDevelopment,
+              subtitle: t.settings.supportDevelopmentSubtitle,
               onTap: () => launchUrl(
                 Uri.parse('https://buymeacoffee.com/roshan.codespace'),
                 mode: LaunchMode.externalApplication,

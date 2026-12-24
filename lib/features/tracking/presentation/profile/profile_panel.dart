@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,8 +27,11 @@ import 'package:shonenx/shared/widgets/app_text_field.dart';
 part 'profile_action_dialog.dart';
 part 'profile_item_tile.dart';
 
-typedef LoadProfilePage =
-    Future<ProfilePage> Function(int page, String? filter, String query);
+typedef LoadProfilePage = Future<ProfilePage> Function(
+  int page,
+  String? filter,
+  String query,
+);
 
 String profileLocation(TrackerType type, [String? userId]) => Uri(
   path: '/profile',
@@ -290,10 +294,10 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
       if (_error != null)
         AppEmptyState(
           icon: Icons.cloud_off_outlined,
-          title: 'Couldn’t load this section',
+          title: context.t.tracking.couldnTLoadThisSection,
           subtitle: profileError(_error!),
           action: AppButton(
-            label: 'Retry',
+            label: context.t.common.retry,
             variant: AppButtonVariant.tonal,
             onPressed: () => _load(reset: !_hasMore, retain: true),
           ),
@@ -304,8 +308,8 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
           title: _isSearchMode && _submittedQuery.isEmpty
               ? widget.searchLabel!
               : _isSearchMode && _submittedQuery.isNotEmpty
-                  ? 'No results found'
-                  : 'Nothing here yet',
+              ? 'No results found'
+              : 'Nothing here yet',
           subtitle: _isSearchMode && _submittedQuery.isEmpty
               ? 'Enter a search and press Return.'
               : 'There are no entries to display.',
@@ -471,7 +475,7 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: AppButton(
-              label: 'Load more',
+              label: context.t.common.loadMore,
               variant: AppButtonVariant.tonal,
               size: AppButtonSize.small,
               onPressed: _loading ? null : _load,

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/player/data/translation/subtitle_cache_service.dart';
 import 'package:shonenx/features/player/domain/subtitle_translation_models.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
@@ -11,13 +11,14 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class SubtitleTranslationSettingsSheet extends ConsumerStatefulWidget {
   const SubtitleTranslationSettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
     return AppSheet.show(
       context: context,
-      title: context.l10n.playerSubtitleTranslation,
+      title: context.t.player.subtitleTranslation,
       titleIcon: Icons.translate_rounded,
       child: const SubtitleTranslationSettingsSheet(),
     );
@@ -65,7 +66,7 @@ class _SubtitleTranslationSettingsSheetState
     final cs = Theme.of(context).colorScheme;
     final config = ref.watch(subtitleTranslationPrefsProvider);
     final notifier = ref.read(subtitleTranslationPrefsProvider.notifier);
-    final l10n = context.l10n;
+    final t = context.t;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -74,18 +75,18 @@ class _SubtitleTranslationSettingsSheetState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SettingsSection(
-            title: l10n.settingsGeneral,
+            title: t.settings.general,
             children: [
               SettingsSwitchTile(
                 icon: Icons.translate_rounded,
-                title: l10n.subtitleTransEnable,
+                title: t.subtitle.transEnable,
                 value: config.enabled,
                 onChanged: notifier.setEnabled,
               ),
               SettingsSwitchTile(
                 icon: Icons.auto_awesome_rounded,
-                title: l10n.subtitleTransAuto,
-                subtitle: l10n.subtitleTransAutoSubtitle,
+                title: t.subtitle.transAuto,
+                subtitle: t.subtitle.transAutoSubtitle,
                 value: config.autoTranslateIfPreferredMissing,
                 onChanged: config.enabled
                     ? notifier.setAutoTranslateIfPreferredMissing
@@ -93,7 +94,7 @@ class _SubtitleTranslationSettingsSheetState
               ),
               SettingsDropdownTile<String>(
                 icon: Icons.language_rounded,
-                title: l10n.playerSubtitleTargetLanguage,
+                title: t.player.subtitleTargetLanguage,
                 value: config.defaultTargetLanguage,
                 items: kSupportedSubtitleLanguages.entries
                     .map(
@@ -109,16 +110,16 @@ class _SubtitleTranslationSettingsSheetState
               ),
               SettingsDropdownTile<TranslationStrategy>(
                 icon: Icons.download_for_offline_rounded,
-                title: l10n.subtitleTransStrategy,
+                title: t.subtitle.transStrategy,
                 value: config.strategy,
                 items: [
                   DropdownMenuItem(
                     value: TranslationStrategy.bulk,
-                    child: Text(l10n.subtitleTransStrategyBulk),
+                    child: Text(t.subtitle.transStrategyBulk),
                   ),
                   DropdownMenuItem(
                     value: TranslationStrategy.onDemand,
-                    child: Text(l10n.subtitleTransStrategyOnDemand),
+                    child: Text(t.subtitle.transStrategyOnDemand),
                   ),
                 ],
                 onChanged: config.enabled
@@ -133,7 +134,7 @@ class _SubtitleTranslationSettingsSheetState
           const SizedBox(height: 12),
 
           SettingsSection(
-            title: l10n.subtitleTransProviderPriority,
+            title: t.subtitle.transProviderPriority,
             child: ReorderableListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -222,14 +223,14 @@ class _SubtitleTranslationSettingsSheetState
           const SizedBox(height: 12),
 
           SettingsSection(
-            title: l10n.subtitleTransApiKeys,
+            title: t.subtitle.transApiKeys,
             children: [
               SettingsActionTile(
                 icon: Icons.bolt_rounded,
                 title: 'Google Gemini',
                 subtitle: config.geminiApiKey.isNotEmpty
-                    ? l10n.subtitleTransConfigured(config.geminiModel)
-                    : l10n.subtitleTransSetApiKey,
+                    ? t.subtitle.transConfigured(detail: config.geminiModel)
+                    : t.subtitle.transSetApiKey,
                 onTap: () => _showGeminiDialog(context, config, notifier),
               ),
               SettingsActionTile(
@@ -237,7 +238,7 @@ class _SubtitleTranslationSettingsSheetState
                 title: 'DeepL',
                 subtitle: config.deeplApiKey.isNotEmpty
                     ? (config.deeplUsePro ? 'Pro API' : 'Free API')
-                    : l10n.subtitleTransSetAuthKey,
+                    : t.subtitle.transSetAuthKey,
                 onTap: () => _showDeepLDialog(context, config, notifier),
               ),
               SettingsActionTile(
@@ -245,7 +246,7 @@ class _SubtitleTranslationSettingsSheetState
                 title: 'OpenAI-Compatible',
                 subtitle: config.openaiApiKey.isNotEmpty
                     ? config.openaiModel
-                    : l10n.subtitleTransSetApiKeyUrl,
+                    : t.subtitle.transSetApiKeyUrl,
                 onTap: () => _showOpenAIDialog(context, config, notifier),
               ),
             ],
@@ -254,21 +255,18 @@ class _SubtitleTranslationSettingsSheetState
           const SizedBox(height: 12),
 
           SettingsSection(
-            title: l10n.settingsStorage,
+            title: t.settings.storage,
             child: SettingsActionTile(
               icon: Icons.storage_rounded,
-              title: l10n.settingsClearCache,
+              title: t.settings.clearCache,
               subtitle: _isLoadingCache
-                  ? l10n.subtitleTransCalculating
+                  ? t.subtitle.transCalculating
                   : _formatBytes(_cacheSizeBytes),
               trailing: TextButton(
                 onPressed: _cacheSizeBytes == 0
                     ? null
                     : () => _confirmClearCache(context),
-                child: Text(
-                  l10n.commonClear,
-                  style: TextStyle(color: cs.error),
-                ),
+                child: Text(t.common.clear, style: TextStyle(color: cs.error)),
               ),
             ),
           ),
@@ -281,22 +279,24 @@ class _SubtitleTranslationSettingsSheetState
     TranslationProviderType type,
     SubtitleTranslationConfig config,
   ) {
-    final l10n = context.l10n;
+    final t = context.t;
     switch (type) {
       case TranslationProviderType.google:
-        return l10n.subtitleTransFreeNoKey;
+        return t.subtitle.transFreeNoKey;
       case TranslationProviderType.gemini:
         return config.geminiApiKey.trim().isNotEmpty
-            ? l10n.subtitleTransConfigured(config.geminiModel)
-            : l10n.subtitleTransKeyMissing;
+            ? t.subtitle.transConfigured(detail: config.geminiModel)
+            : t.subtitle.transKeyMissing;
       case TranslationProviderType.deepl:
         return config.deeplApiKey.trim().isNotEmpty
-            ? l10n.subtitleTransConfigured(config.deeplUsePro ? 'Pro' : 'Free')
-            : l10n.subtitleTransKeyMissing;
+            ? t.subtitle.transConfigured(
+                detail: config.deeplUsePro ? 'Pro' : 'Free',
+              )
+            : t.subtitle.transKeyMissing;
       case TranslationProviderType.openai:
         return config.openaiApiKey.trim().isNotEmpty
-            ? l10n.subtitleTransConfigured(config.openaiModel)
-            : l10n.subtitleTransKeyMissing;
+            ? t.subtitle.transConfigured(detail: config.openaiModel)
+            : t.subtitle.transKeyMissing;
     }
   }
 
@@ -324,7 +324,7 @@ class _SubtitleTranslationSettingsSheetState
     final keyController = TextEditingController(text: config.geminiApiKey);
     final modelController = TextEditingController(text: config.geminiModel);
 
-    final l10n = context.l10n;
+    final t = context.t;
     await AppDialog.show(
       context: context,
       title: 'Google Gemini',
@@ -336,7 +336,7 @@ class _SubtitleTranslationSettingsSheetState
             controller: keyController,
             obscureText: true,
             decoration: InputDecoration(
-              labelText: l10n.subtitleTransApiKeyLabel,
+              labelText: t.subtitle.transApiKeyLabel,
               hintText: 'AIzaSy...',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -347,7 +347,7 @@ class _SubtitleTranslationSettingsSheetState
           AppTextField(
             controller: modelController,
             decoration: InputDecoration(
-              labelText: l10n.subtitleTransModelLabel,
+              labelText: t.subtitle.transModelLabel,
               hintText: 'gemini-2.5-flash',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -359,7 +359,7 @@ class _SubtitleTranslationSettingsSheetState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
@@ -371,7 +371,7 @@ class _SubtitleTranslationSettingsSheetState
             );
             Navigator.pop(context);
           },
-          child: Text(l10n.commonSave),
+          child: Text(t.common.save),
         ),
       ],
     );
@@ -384,7 +384,7 @@ class _SubtitleTranslationSettingsSheetState
   ) async {
     final keyController = TextEditingController(text: config.deeplApiKey);
     bool usePro = config.deeplUsePro;
-    final l10n = context.l10n;
+    final t = context.t;
 
     await AppDialog.show(
       context: context,
@@ -399,7 +399,7 @@ class _SubtitleTranslationSettingsSheetState
                 controller: keyController,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: l10n.subtitleTransAuthKeyLabel,
+                  labelText: t.subtitle.transAuthKeyLabel,
                   hintText: 'xxxxxxxx-xxxx-xxxx-xxxx:fx',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -409,7 +409,7 @@ class _SubtitleTranslationSettingsSheetState
               const SizedBox(height: 8),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: Text(l10n.subtitleTransUseDeepLPro),
+                title: Text(t.subtitle.transUseDeepLPro),
                 value: usePro,
                 onChanged: (val) => setDialogState(() => usePro = val),
               ),
@@ -420,7 +420,7 @@ class _SubtitleTranslationSettingsSheetState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
@@ -428,7 +428,7 @@ class _SubtitleTranslationSettingsSheetState
             notifier.setDeeplUsePro(usePro);
             Navigator.pop(context);
           },
-          child: Text(l10n.commonSave),
+          child: Text(t.common.save),
         ),
       ],
     );
@@ -442,7 +442,7 @@ class _SubtitleTranslationSettingsSheetState
     final urlController = TextEditingController(text: config.openaiBaseUrl);
     final keyController = TextEditingController(text: config.openaiApiKey);
     final modelController = TextEditingController(text: config.openaiModel);
-    final l10n = context.l10n;
+    final t = context.t;
 
     await AppDialog.show(
       context: context,
@@ -454,7 +454,7 @@ class _SubtitleTranslationSettingsSheetState
           AppTextField(
             controller: urlController,
             decoration: InputDecoration(
-              labelText: l10n.subtitleTransBaseUrlLabel,
+              labelText: t.subtitle.transBaseUrlLabel,
               hintText: 'https://api.openai.com/v1',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -466,8 +466,8 @@ class _SubtitleTranslationSettingsSheetState
             controller: keyController,
             obscureText: true,
             decoration: InputDecoration(
-              labelText: l10n.subtitleTransApiKeyLabel,
-              hintText: 'sk-...',
+              labelText: t.subtitle.transApiKeyLabel,
+              hintText: context.t.settings.sk,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -477,8 +477,8 @@ class _SubtitleTranslationSettingsSheetState
           AppTextField(
             controller: modelController,
             decoration: InputDecoration(
-              labelText: l10n.subtitleTransModelLabel,
-              hintText: 'gpt-4o-mini',
+              labelText: t.subtitle.transModelLabel,
+              hintText: context.t.settings.gpt4oMini,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -489,7 +489,7 @@ class _SubtitleTranslationSettingsSheetState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           onPressed: () {
@@ -502,30 +502,30 @@ class _SubtitleTranslationSettingsSheetState
             );
             Navigator.pop(context);
           },
-          child: Text(l10n.commonSave),
+          child: Text(t.common.save),
         ),
       ],
     );
   }
 
   Future<void> _confirmClearCache(BuildContext context) async {
-    final l10n = context.l10n;
+    final t = context.t;
     final confirmed = await AppDialog.show<bool>(
       context: context,
-      title: l10n.settingsClearCache,
+      title: t.settings.clearCache,
       maxWidth: 380,
-      child: Text(l10n.subtitleTransDeleteAllConfirm),
+      child: Text(t.subtitle.transDeleteAllConfirm),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.commonCancel),
+          child: Text(t.common.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: Text(l10n.commonClear),
+          child: Text(t.common.clear),
         ),
       ],
     );

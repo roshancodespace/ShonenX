@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -464,7 +465,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      'CF Bypass',
+                                      context.t.tv.cfBypass,
                                       style: TextStyle(
                                         color: active
                                             ? Colors.black
@@ -513,7 +514,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    'Fix Match',
+                                    context.t.source.fixMatch,
                                     style: TextStyle(
                                       color: active
                                           ? Colors.black
@@ -749,8 +750,8 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
         children: [
           const Icon(Icons.inbox_outlined, size: 36, color: Colors.white30),
           const SizedBox(height: 10),
-          const Text(
-            'No content found for this source',
+          Text(
+            context.t.tv.noContentFoundForThisSource,
             style: TextStyle(color: Colors.white70, fontSize: 14),
           ),
           const SizedBox(height: 14),
@@ -779,7 +780,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                       borderRadius: BorderRadius.circular(radius),
                     ),
                     child: Text(
-                      'Switch Source',
+                      context.t.source.switchSource,
                       style: TextStyle(
                         color: active ? Colors.black : Colors.white,
                         fontSize: 13,
@@ -822,7 +823,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Fix Match',
+                            context.t.source.fixMatch,
                             style: TextStyle(
                               color: active ? Colors.black : Colors.white,
                               fontSize: 13,
@@ -886,7 +887,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                       borderRadius: BorderRadius.circular(radius),
                     ),
                     child: Text(
-                      'Retry',
+                      context.t.common.retry,
                       style: TextStyle(
                         color: active ? Colors.black : Colors.white,
                         fontSize: 12.5,
@@ -919,7 +920,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                       borderRadius: BorderRadius.circular(radius),
                     ),
                     child: Text(
-                      'Change Source',
+                      context.t.source.changeSource,
                       style: TextStyle(
                         color: active ? Colors.black : Colors.white,
                         fontSize: 12.5,
@@ -962,7 +963,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'Fix Match',
+                            context.t.source.fixMatch,
                             style: TextStyle(
                               color: active ? Colors.black : Colors.white,
                               fontSize: 12.5,
@@ -1175,8 +1176,8 @@ class _TvEpisodeCard extends StatelessWidget {
                             (radius * 0.5).clamp(0.0, radius),
                           ),
                         ),
-                        child: const Text(
-                          'FILLER',
+                        child: Text(
+                          context.t.tv.filler,
                           style: TextStyle(
                             color: Colors.orangeAccent,
                             fontSize: 8.5,

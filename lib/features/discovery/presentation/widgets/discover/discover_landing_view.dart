@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -89,9 +90,9 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
       error: (_, __) => AppEmptyState(
         icon: Icons.category_outlined,
         title: 'Failed to load filters from ${tracker.type.displayName}',
-        subtitle: 'Check your connection or try again.',
+        subtitle: context.t.discovery.checkYourConnectionOrTryAgain,
         action: AppButton(
-          label: 'Retry',
+          label: context.t.common.retry,
           icon: Icons.refresh_rounded,
           variant: AppButtonVariant.outlined,
           size: AppButtonSize.small,
@@ -111,7 +112,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
           return AppEmptyState(
             icon: Icons.category_outlined,
             title: 'No browse filters for ${tracker.type.displayName}',
-            subtitle: 'Use the search bar above to find media directly.',
+            subtitle: context.t.discovery.useSearchBarAboveFind,
           );
         }
 
@@ -246,7 +247,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'CATEGORIES',
+                        context.t.discovery.categories,
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -405,7 +406,7 @@ class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
       child: Padding(
         padding: AppPageInsets.scroll(context, top: 12),
         child: AppChipGroup(
-          title: 'Genres',
+          title: context.t.discovery.genres,
           children: dummy.map((e) => AppChip(label: e)).toList(),
         ),
       ),
@@ -443,7 +444,7 @@ class _SourceLandingView extends ConsumerWidget {
       ),
       error: (e, _) => AppEmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Failed to load sources',
+        title: context.t.source.failedLoadSources,
         subtitle: e.toString(),
       ),
       data: (allSources) {
@@ -455,11 +456,11 @@ class _SourceLandingView extends ConsumerWidget {
         if (sources.isEmpty) {
           return AppEmptyState(
             icon: Icons.extension_off_rounded,
-            title: 'No sources available',
+            title: context.t.source.noSources,
             subtitle:
-                'Install extensions to discover content directly from sources.',
+                context.t.discovery.installExtensionsDiscoverContentDirectly,
             action: AppButton(
-              label: 'Manage Extensions',
+              label: context.t.extensions.manageExtensions,
               icon: Icons.extension_rounded,
               size: AppButtonSize.small,
               onPressed: () => context.pushSettingsExtensions(),
@@ -480,7 +481,7 @@ class _SourceLandingView extends ConsumerWidget {
               padding: AppPageInsets.scroll(context),
               sliver: SliverToBoxAdapter(
                 child: AppChipGroup(
-                  title: 'Sources',
+                  title: context.t.extensions.sourcesTitle,
                   spacing: 8,
                   runSpacing: 8,
                   children: [
@@ -549,7 +550,7 @@ class SourceFilterBar extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: AppChip(
                 showBorder: false,
-                label: 'Manage Extensions',
+                label: context.t.extensions.manageExtensions,
                 icon: Icons.extension_rounded,
                 onTap: () => context.pushSettingsExtensions(),
               ),

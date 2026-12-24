@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
@@ -269,7 +270,7 @@ class _WallpaperCustomizationOverlayState
                             foregroundColor: cs.onSurfaceVariant,
                           ),
                           child: Text(
-                            context.l10n.commonCancel,
+                            context.t.common.cancel,
                             style: const TextStyle(fontSize: 16),
                           ),
                         ),
@@ -321,11 +322,15 @@ class _WallpaperCustomizationOverlayState
                               ? SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2, color: cs.onPrimary),
+                                  child: AppProgressIndicator(
+                                    type: AppProgressType.circular,
+                                    strokeWidth: 2,
+                                    color: cs.onPrimary,
+                                  ),
                                 )
                               : const Icon(Icons.check_rounded, size: 20),
                           label: Text(
-                            context.l10n.themeWallpaperApplyBtn,
+                            context.t.theme.wallpaperApplyBtn,
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,

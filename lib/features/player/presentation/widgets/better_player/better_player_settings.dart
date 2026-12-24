@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
@@ -15,12 +16,12 @@ class BetterPlayerSettingsContent extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SettingsSection(
-          title: 'Stream Tracks',
+          title: context.t.player.streamTracks,
           children: [
             SettingsSwitchTile(
               icon: Icons.subtitles,
-              title: 'Use ASMS Subtitles',
-              subtitle: 'Automatically parse HLS/DASH subtitles',
+              title: context.t.player.useAsmsSubtitles,
+              subtitle: context.t.player.automaticallyParseHlsDashSubtitles,
               value: prefs.useAsmsSubtitles,
               onChanged: (val) => prefsNotifier.updatePrefs(
                 prefs.copyWith(useAsmsSubtitles: val),
@@ -28,8 +29,8 @@ class BetterPlayerSettingsContent extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               icon: Icons.audiotrack,
-              title: 'Use ASMS Audio Tracks',
-              subtitle: 'Automatically parse HLS/DASH audio tracks',
+              title: context.t.player.useAsmsAudioTracks,
+              subtitle: context.t.player.automaticallyParseHlsDashAudioTracks,
               value: prefs.useAsmsAudioTracks,
               onChanged: (val) => prefsNotifier.updatePrefs(
                 prefs.copyWith(useAsmsAudioTracks: val),
@@ -38,12 +39,12 @@ class BetterPlayerSettingsContent extends ConsumerWidget {
           ],
         ),
         SettingsSection(
-          title: 'Video Cache',
+          title: context.t.player.videoCache,
           children: [
             SettingsSwitchTile(
               icon: Icons.sd_storage,
-              title: 'Enable Video Cache',
-              subtitle: 'Cache video chunks to storage to save bandwidth',
+              title: context.t.player.enableVideoCache,
+              subtitle: context.t.player.cacheVideoChunksStorageSave,
               value: prefs.enableCache,
               onChanged: (val) =>
                   prefsNotifier.updatePrefs(prefs.copyWith(enableCache: val)),
@@ -51,7 +52,7 @@ class BetterPlayerSettingsContent extends ConsumerWidget {
             if (prefs.enableCache)
               SettingsDropdownTile<int>(
                 icon: Icons.memory,
-                title: 'Max Cache Size',
+                title: context.t.player.maxCacheSize,
                 value: prefs.maxCacheSizeMb,
                 items: const [
                   DropdownMenuItem(value: 50, child: Text('50 MB')),

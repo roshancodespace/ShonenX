@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,7 +43,7 @@ class SourceSelectorList extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: Center(
           child: Text(
-            'No sources available',
+            context.t.source.noSources,
             style: textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
         ),
@@ -66,7 +67,7 @@ class SourceSelectorList extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'AVAILABLE SOURCES',
+                    context.t.source.availableSources,
                     style: textTheme.labelMedium?.copyWith(
                       color: cs.primary,
                       letterSpacing: 1.1,
@@ -75,7 +76,7 @@ class SourceSelectorList extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Select an extension for media playback and chapter reading.',
+                    context.t.source.selectExtensionMediaPlaybackChapter,
                     style: textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant,
                     ),
@@ -110,8 +111,8 @@ class SourceSelectorList extends ConsumerWidget {
                 ),
                 elevation: 1,
               ),
-              child: const Text(
-                'Done',
+              child: Text(
+                context.t.common.done,
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
@@ -238,7 +239,7 @@ class _SourceGroupCardTile extends ConsumerWidget {
           icon: const Icon(Icons.settings_outlined, size: 18),
           color: cs.onSurfaceVariant,
           visualDensity: VisualDensity.compact,
-          tooltip: 'Source Settings',
+          tooltip: context.t.extensions.sourceSettings,
           onPressed: () {
             AppSheet.showContent(
               context: context,

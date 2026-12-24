@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -217,10 +219,10 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
       );
     }
     if (_servers!.isEmpty) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.dns_outlined,
-        title: 'No servers available',
-        subtitle: 'Try another source or refresh.',
+        title: context.t.player.noServers,
+        subtitle: context.t.discovery.tryAnotherSourceOrRefresh,
       );
     }
 
@@ -330,7 +332,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
-          'No streams found for this server.',
+          context.t.discovery.noStreamsFoundForThisServer,
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
         ),
       );
@@ -409,7 +411,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     if (!mounted) return [];
     return AppSheet.show<List<SubtitleTrack>>(
       context: context,
-      title: 'Select Subtitles',
+      title: context.t.discovery.selectSubtitles,
       titleIcon: Icons.subtitles_rounded,
       child: _SubtitleSelectionSheet(subtitles: subsList),
     );
@@ -420,9 +422,9 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     if (downloadUrl == null || DownloadUrlHelper.isTorrent(stream.url)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Torrents are not supported by the internal downloader. Please use 1DM.',
+              context.t.discovery.torrentsNotSupportedInternalDownloader,
             ),
           ),
         );
@@ -443,9 +445,8 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         final granted = await PermissionSheet.show(
           context,
           permission: permission,
-          title: 'Storage Permission',
-          description:
-              'To download episodes, ShonenX needs access to your device storage.',
+          title: context.t.discovery.storagePermission,
+          description: context.t.discovery.downloadEpisodesShonenxNeedsAccess,
           rationale:
               'Used only to save downloaded video files to your chosen folder.',
         );
@@ -461,11 +462,10 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         await PermissionSheet.show(
           context,
           permission: Permission.ignoreBatteryOptimizations,
-          title: 'Background Download Permission',
+          title: context.t.discovery.backgroundDownloadPermission,
           description:
-              'To keep downloads running when ShonenX is in the background or recent apps, please disable battery optimization.',
-          rationale:
-              'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
+              context.t.discovery.keepDownloadsRunningShonenxBackground,
+          rationale: 'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
         );
       }
     }
@@ -537,9 +537,9 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         .startDownload(task, media: widget.media, episode: widget.episode);
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Download started')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.t.downloads.downloadStarted)),
+      );
       Navigator.of(context).pop();
     }
   }
@@ -614,13 +614,13 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     if (mounted) {
       if (success) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Sent stream to 1DM')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t.discovery.sentStreamTo1dm)),
+        );
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Failed to launch 1DM')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t.discovery.failedToLaunch1dm)),
+        );
       }
     }
   }
@@ -630,8 +630,8 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     Clipboard.setData(ClipboardData(text: copyUrl));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Stream URL copied to clipboard!'),
+        SnackBar(
+          content: Text(context.t.discovery.streamUrlCopiedToClipboard),
           duration: Duration(seconds: 2),
         ),
       );
@@ -719,14 +719,14 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
       if (launched) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Opening stream in external player...')),
+          SnackBar(
+            content: Text(context.t.discovery.openingStreamInExternalPlayer),
+          ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not launch external player. Make sure MPV, VLC, or a video player is installed.',
-            ),
+          SnackBar(
+            content: Text(context.t.discovery.couldNotLaunchExternalPlayer),
           ),
         );
       }
@@ -803,14 +803,14 @@ class _StreamRowItem extends StatelessWidget {
             children: [
               AppIconButton(
                 size: 32,
-                tooltip: 'Copy Stream Link',
+                tooltip: context.t.discovery.copyStreamLink,
                 foregroundColor: cs.onSurfaceVariant,
                 icon: const Icon(Icons.copy_rounded),
                 onPressed: onCopyUrl,
               ),
               AppIconButton(
                 size: 32,
-                tooltip: 'Play in External Player',
+                tooltip: context.t.discovery.playInExternalPlayer,
                 foregroundColor: cs.onSurfaceVariant,
                 icon: const Icon(Icons.open_in_new_rounded),
                 onPressed: onExternalPlayer,
@@ -818,7 +818,7 @@ class _StreamRowItem extends StatelessWidget {
               if (isOneDMInstalled && Platform.isAndroid)
                 AppIconButton(
                   size: 32,
-                  tooltip: 'Download via 1DM',
+                  tooltip: context.t.discovery.downloadVia1dm,
                   foregroundColor: cs.primary,
                   icon: const Icon(Icons.cloud_download_outlined),
                   onPressed: on1DMDownload,
@@ -827,7 +827,7 @@ class _StreamRowItem extends StatelessWidget {
               AppIconButton(
                 size: 34,
                 radius: 17,
-                tooltip: 'Download',
+                tooltip: context.t.common.download,
                 backgroundColor: cs.primary,
                 foregroundColor: cs.onPrimary,
                 icon: const Icon(Icons.download_rounded),
@@ -926,7 +926,7 @@ class _ServerTile extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
-          'No streams found.',
+          context.t.discovery.noStreamsFound,
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
         ),
       );
@@ -1014,7 +1014,7 @@ class _ErrorState extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           AppButton(
-            label: 'Retry',
+            label: context.t.common.retry,
             icon: Icons.refresh_rounded,
             variant: AppButtonVariant.text,
             size: AppButtonSize.small,
@@ -1109,14 +1109,14 @@ class _SubtitleSelectionSheetState extends State<_SubtitleSelectionSheet> {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             AppButton(
-              label: 'Cancel',
+              label: context.t.common.cancel,
               variant: AppButtonVariant.text,
               size: AppButtonSize.small,
               onPressed: () => Navigator.of(context).pop(null),
             ),
             const SizedBox(width: 8),
             AppButton(
-              label: 'Download',
+              label: context.t.common.download,
               size: AppButtonSize.small,
               onPressed: () => Navigator.of(context).pop(_selected.toList()),
             ),

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/providers/backup_provider.dart';
 import 'package:shonenx/core/services/backup_service.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -53,7 +53,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
         context.pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.backupRestoredSuccess),
+            content: Text(context.t.backup.restoredSuccess),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -62,7 +62,7 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.backupImportFailed(e.toString())),
+            content: Text(context.t.backup.importFailed(error: e.toString())),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -78,12 +78,14 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
     final colorScheme = theme.colorScheme;
     final manifest = widget.manifest;
 
-    final l10n = context.l10n;
+    final t = context.t;
 
     return AppScaffold(
-      title: l10n.backupImportPreviewTitle,
+      title: t.backup.importPreviewTitle,
       body: _loading
-          ? const Center(child: AppProgressIndicator(type: AppProgressType.circular))
+          ? const Center(
+              child: AppProgressIndicator(type: AppProgressType.circular),
+            )
           : ListView(
               padding: const EdgeInsets.only(bottom: 50),
               children: [
@@ -94,8 +96,8 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                     Icons.description_outlined,
                     color: colorScheme.primary,
                   ),
-                  title: const Text(
-                    'ShonenX Backup',
+                  title: Text(
+                    context.t.settings.shonenxBackup,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
@@ -114,13 +116,13 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                     vertical: 4,
                   ),
                   child: Text(
-                    l10n.backupImportWarning,
+                    t.backup.importWarning,
                     style: TextStyle(fontSize: 12, color: colorScheme.error),
                   ),
                 ),
 
                 SettingsSection(
-                  title: l10n.backupCategoriesSection,
+                  title: t.backup.categoriesSection,
                   children: [
                     for (final cat in manifest.categories) ...[
                       SettingsSwitchTile(
@@ -139,10 +141,12 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                 // Import action
                 SettingsActionTile(
                   icon: Icons.download_done_outlined,
-                  title: l10n.backupConfirmImport,
+                  title: t.backup.confirmImport,
                   subtitle: _importing
-                      ? l10n.backupImporting
-                      : l10n.backupCategoriesSelected(_selected.length.toString()),
+                      ? t.backup.importing
+                      : t.backup.categoriesSelected(
+                          count: _selected.length.toString(),
+                        ),
                   isDestructive: true,
                   onTap: _importing || _selected.isEmpty
                       ? null
@@ -151,7 +155,10 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: AppProgressIndicator(type: AppProgressType.circular, strokeWidth: 2),
+                          child: AppProgressIndicator(
+                            type: AppProgressType.circular,
+                            strokeWidth: 2,
+                          ),
                         )
                       : null,
                 ),
@@ -166,12 +173,12 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
     final incoming = widget.manifest.countFor(cat);
     final existing = _existingCounts?[cat] ?? 0;
     if (existing > 0 && _selected.contains(cat)) {
-      return context.l10n.backupItemsReplace(
-        incoming.toString(),
-        existing.toString(),
+      return context.t.backup.itemsReplace(
+        incoming: incoming.toString(),
+        existing: existing.toString(),
       );
     }
-    return context.l10n.backupItemsCount(incoming.toString());
+    return context.t.backup.itemsCount(count: incoming.toString());
   }
 
   String _fmtDate(DateTime d) {

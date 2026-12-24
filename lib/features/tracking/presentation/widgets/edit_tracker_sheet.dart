@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+
 class EditTrackerSheet extends ConsumerStatefulWidget {
   final UnifiedMedia media;
   final TrackedListItem initialItem;
@@ -82,9 +84,8 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error saving: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error saving: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -96,13 +97,13 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
     final maxEpisodes = widget.media.episodes;
 
     return AppSheet(
-      title: 'Edit Tracking',
+      title: context.t.tracking.editTracking,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Status',
+          Text(
+            context.t.discovery.status,
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
           ),
           const SizedBox(height: 8),
@@ -130,8 +131,8 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
             },
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Progress',
+          Text(
+            context.t.tracking.progress,
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
           ),
           const SizedBox(height: 10),
@@ -147,12 +148,12 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                 child: AppIconButton(
                   size: 40,
                   radius: 14,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onPrimaryContainer,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onPrimaryContainer,
                   onPressed: _progress > 0
                       ? () => setState(() => _progress--)
                       : null,
@@ -165,7 +166,7 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                   onTap: () {
                     AppSheet.show(
                       context: context,
-                      title: 'Edit Progress',
+                      title: context.t.tracking.editProgress,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Column(
@@ -188,9 +189,9 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                                         .displayMedium
                                         ?.copyWith(
                                           fontWeight: FontWeight.bold,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
@@ -215,16 +216,16 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                                       .textTheme
                                       .displayMedium
                                       ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.outline,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outline,
                                       ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 20),
                             AppButton(
-                              label: 'Save',
+                              label: context.t.common.save,
                               size: AppButtonSize.large,
                               isExpanded: true,
                               onPressed: () => context.pop(),
@@ -257,12 +258,12 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
                 child: AppIconButton(
                   size: 40,
                   radius: 14,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onPrimaryContainer,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onPrimaryContainer,
                   onPressed: (maxEpisodes == null || _progress < maxEpisodes)
                       ? () => setState(() => _progress++)
                       : null,
@@ -275,8 +276,8 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Score',
+              Text(
+                context.t.tracking.score,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: Colors.grey,
@@ -300,7 +301,7 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
           ),
           const SizedBox(height: 24),
           AppButton(
-            label: 'Save Changes',
+            label: context.t.discord.saveChanges,
             isLoading: _isSaving,
             isExpanded: true,
             onPressed: _isSaving ? null : _save,

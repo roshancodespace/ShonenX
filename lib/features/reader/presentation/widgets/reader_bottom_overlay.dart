@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/core/localization/l10n_extension.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
 
@@ -57,13 +57,13 @@ class _ReaderBottomOverlayState extends State<ReaderBottomOverlay> {
       items: [
         AppActionItem(
           icon: Icons.skip_previous_rounded,
-          tooltip: context.l10n.readerPreviousChapter,
+          tooltip: context.t.reader.previousChapter,
           enabled: widget.hasPrevChapter,
           onTap: widget.hasPrevChapter ? widget.onPrevChapter : null,
         ),
         AppActionItem(
           icon: Icons.chevron_left_rounded,
-          tooltip: context.l10n.readerPreviousPage,
+          tooltip: context.t.reader.previousPage,
           enabled: widget.currentPage > 0,
           onTap: widget.currentPage > 0
               ? () => widget.onPageChanged(widget.currentPage - 1)
@@ -81,7 +81,7 @@ class _ReaderBottomOverlayState extends State<ReaderBottomOverlay> {
       items: [
         AppActionItem(
           icon: Icons.chevron_right_rounded,
-          tooltip: context.l10n.readerNextPage,
+          tooltip: context.t.reader.nextPage,
           enabled: widget.currentPage < maxPage,
           onTap: widget.currentPage < maxPage
               ? () => widget.onPageChanged(widget.currentPage + 1)
@@ -89,13 +89,13 @@ class _ReaderBottomOverlayState extends State<ReaderBottomOverlay> {
         ),
         AppActionItem(
           icon: Icons.skip_next_rounded,
-          tooltip: context.l10n.readerNextChapter,
+          tooltip: context.t.reader.nextChapter,
           enabled: widget.hasNextChapter,
           onTap: widget.hasNextChapter ? widget.onNextChapter : null,
         ),
         AppActionItem(
           icon: Icons.format_list_bulleted_rounded,
-          tooltip: context.l10n.readerChaptersList,
+          tooltip: context.t.reader.chaptersList,
           onTap: widget.onChaptersTap,
         ),
       ],

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_md/flutter_md.dart';
@@ -35,7 +36,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
   }) {
     return AppSheet.show(
       context: context,
-      title: 'Characters',
+      title: context.t.details.characters,
       titleIcon: Icons.people_alt_rounded,
       contentPadding: EdgeInsets.zero,
       child: CharactersSheet(
@@ -55,7 +56,7 @@ class CharactersSheet extends ConsumerStatefulWidget {
   }) {
     return AppSheet.show(
       context: context,
-      title: 'Character',
+      title: context.t.discovery.character,
       titleIcon: Icons.person_rounded,
       contentPadding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
       child: _CharacterDetailsModal(character: character, origin: origin),
@@ -203,7 +204,7 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search character or voice actor...',
+                  hintText: context.t.discovery.searchCharacterOrVoiceActor,
                   hintStyle: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant.withValues(alpha: 0.65),
                   ),
@@ -310,7 +311,7 @@ class _CharactersSheetState extends ConsumerState<CharactersSheet> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'No matching characters',
+                        context.t.discovery.noMatchingCharacters,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: cs.onSurfaceVariant,
@@ -589,7 +590,7 @@ class _CharacterDetailsModalState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'VOICED BY',
+                        context.t.discovery.voicedBy,
                         style: textTheme.labelSmall?.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -615,7 +616,7 @@ class _CharacterDetailsModalState
           Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.16)),
           const SizedBox(height: 16),
           Text(
-            'BIOGRAPHY',
+            context.t.discovery.biography,
             style: textTheme.labelSmall?.copyWith(
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -656,7 +657,7 @@ class _CharacterDetailsModalState
             )
           else
             Text(
-              'No bio available for this character.',
+              context.t.discovery.noBioAvailableForThisCharacter,
               style: textTheme.bodyMedium?.copyWith(
                 color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                 fontStyle: FontStyle.italic,

@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -218,7 +219,7 @@ class _NotificationSubscriptionSheetState
     ];
 
     return AppSheet(
-      title: 'Airing reminders',
+      title: context.t.notifications.airingReminders,
       subtitle: query.title,
       footer: OverflowBar(
         alignment: MainAxisAlignment.end,
@@ -227,12 +228,12 @@ class _NotificationSubscriptionSheetState
         children: [
           if (_existing != null)
             AppButton(
-              label: 'Remove reminders',
+              label: context.t.notifications.removeReminders,
               variant: AppButtonVariant.text,
               onPressed: _busy ? null : _remove,
             ),
           AppButton(
-            label: 'Save reminders',
+            label: context.t.notifications.saveReminders,
             isLoading: _busy,
             onPressed: canSave ? () => _save(releases) : null,
           ),
@@ -246,7 +247,7 @@ class _NotificationSubscriptionSheetState
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  'Desktop preview. Reminders can be saved here, but this platform won’t deliver them.',
+                  context.t.notifications.desktopPreviewRemindersSavedHere,
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -332,7 +333,7 @@ class _NotificationSubscriptionSheetState
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: AppButton(
-                    label: 'Match on AniList',
+                    label: context.t.notifications.matchOnAniList,
                     variant: AppButtonVariant.text,
                     size: AppButtonSize.small,
                     onPressed: _busy ? null : () => _matchAiring(query),
@@ -340,7 +341,10 @@ class _NotificationSubscriptionSheetState
                 ),
             ],
             const SizedBox(height: 16),
-            Text('Remind me', style: theme.textTheme.titleSmall),
+            Text(
+              context.t.notifications.remindMe,
+              style: theme.textTheme.titleSmall,
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,

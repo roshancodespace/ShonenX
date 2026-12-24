@@ -1,5 +1,7 @@
+
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,9 +129,9 @@ class UpdateUI {
                       fontStyle: FontStyle.italic,
                     ),
                     monospaceFontFamily: 'monospace',
-                    monospaceBackgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    monospaceBackgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     linkColor: Theme.of(context).colorScheme.primary,
                     onLinkTap: (title, url) {
                       launchUrl(
@@ -157,7 +159,7 @@ class UpdateUI {
             children: [
               if (onDismiss != null)
                 AppButton(
-                  label: 'Later',
+                  label: context.t.updates.later,
                   variant: AppButtonVariant.text,
                   onPressed: () {
                     onDismiss();
@@ -177,7 +179,7 @@ class UpdateUI {
               ),
               if (Platform.isLinux && !UpdateService.isNixManaged) ...[
                 AppButton(
-                  label: 'Terminal Command',
+                  label: context.t.updates.terminalCommand,
                   icon: Icons.terminal_rounded,
                   variant: AppButtonVariant.tonal,
                   onPressed: () {
@@ -191,7 +193,7 @@ class UpdateUI {
                   },
                 ),
                 AppButton(
-                  label: 'Quick Update',
+                  label: context.t.updates.quickUpdate,
                   icon: Icons.system_update_alt_rounded,
                   onPressed: () {
                     onDownload?.call();
@@ -206,7 +208,7 @@ class UpdateUI {
                 ),
               ] else if (Platform.isWindows) ...[
                 AppButton(
-                  label: 'Update Now',
+                  label: context.t.updates.updateNow,
                   icon: Icons.download_rounded,
                   onPressed: () {
                     onDownload?.call();
@@ -220,7 +222,7 @@ class UpdateUI {
                 ),
               ] else if (Platform.isAndroid) ...[
                 AppButton(
-                  label: 'In-App Install',
+                  label: context.t.updates.inAppInstall,
                   icon: Icons.install_mobile_rounded,
                   onPressed: () {
                     onDownload?.call();
@@ -236,7 +238,7 @@ class UpdateUI {
                   (release.downloadUrl != null ||
                       release.htmlUrl.isNotEmpty)) ...[
                 AppButton(
-                  label: 'Download',
+                  label: context.t.common.download,
                   icon: Icons.download_rounded,
                   onPressed: () async {
                     onDownload?.call();

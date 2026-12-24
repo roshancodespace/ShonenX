@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_capabilities.dart';
@@ -194,7 +195,7 @@ class TrackerProfileEditForm extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'PROFILE DETAILS',
+                context.t.tracking.profileDetails,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -228,13 +229,13 @@ class TrackerProfileEditForm extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   AppButton(
-                    label: 'Cancel',
+                    label: context.t.common.cancel,
                     variant: AppButtonVariant.text,
                     onPressed: onCancel,
                   ),
                   const SizedBox(width: 8),
                   AppButton(
-                    label: 'Save changes',
+                    label: context.t.tracking.saveChanges,
                     icon: Icons.check_rounded,
                     variant: AppButtonVariant.primary,
                     onPressed: onSave,
@@ -324,37 +325,37 @@ class _ImageMenuTrigger extends StatelessWidget {
         if (val == 2) onRemove();
       },
       items: [
-        const DropdownMenuItem(
+        DropdownMenuItem(
           value: 0,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.photo_library_outlined, size: 18),
               SizedBox(width: 10),
-              Text('Pick Image File'),
+              Text(context.t.tracking.pickImageFile),
             ],
           ),
         ),
-        const DropdownMenuItem(
+        DropdownMenuItem(
           value: 1,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.link_rounded, size: 18),
               SizedBox(width: 10),
-              Text('Paste Image URL'),
+              Text(context.t.tracking.pasteImageUrl),
             ],
           ),
         ),
         if (hasImage)
-          const DropdownMenuItem(
+          DropdownMenuItem(
             value: 2,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.delete_outline_rounded, size: 18),
                 SizedBox(width: 10),
-                Text('Remove Image'),
+                Text(context.t.tracking.removeImage),
               ],
             ),
           ),

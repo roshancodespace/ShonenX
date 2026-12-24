@@ -1,6 +1,8 @@
+
 import 'dart:async';
 import 'dart:io';
 
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
@@ -224,15 +226,17 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
       items: [
         AppActionItem(
           icon: Icons.lock_outline_rounded,
-          tooltip: 'Lock Controls',
+          tooltip: context.t.player.lockControls,
           onTap: () => widget.onToggleLockControls(),
         ),
         if (DownloadUrlHelper.isTorrent(
-          DownloadUrlHelper.extractUrl(widget.playerState.activeStream?.url ?? ''),
+          DownloadUrlHelper.extractUrl(
+            widget.playerState.activeStream?.url ?? '',
+          ),
         ))
           AppActionItem(
             icon: Icons.network_check_rounded,
-            tooltip: 'Torrent status',
+            tooltip: context.t.player.torrentStatus,
             onTap: () => showTorrentStatusSheet(
               context,
               stats: widget.controller.torrentStats,
@@ -245,7 +249,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             icon: hasSub
                 ? Icons.subtitles_outlined
                 : Icons.subtitles_off_outlined,
-            tooltip: 'Subtitles',
+            tooltip: context.t.player.subtitleTrack,
             badge: subCount > 0 ? '$subCount' : null,
             onTap: () => _showSubtitleSelector(context),
             onLongPress: () => _showSubtitleSettings(context),
@@ -255,12 +259,12 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             icon: activeAudioTrack?.id == 'no'
                 ? Icons.volume_off_outlined
                 : Icons.audiotrack_outlined,
-            tooltip: 'Audio',
+            tooltip: context.t.common.audio,
             badge: '$actualAudioCount',
             onTap: () {
               AppSheet.showSelector<AudioTrack>(
                 context: context,
-                title: 'Audio',
+                title: context.t.common.audio,
                 items: audioTracks,
                 selectedValue: activeAudioTrack,
                 itemLabel: (s) => s.label,
@@ -272,7 +276,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             (widget.controller.offlineEpisodes?.isNotEmpty ?? false))
           AppActionItem(
             icon: Icons.format_list_bulleted_rounded,
-            tooltip: 'Episodes',
+            tooltip: context.t.details.episodes,
             onTap: widget.onShowEpisodePanel,
           ),
       ],
@@ -295,7 +299,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         AppActionItem(
           icon: Icons.dns_outlined,
           label: serverLabel,
-          tooltip: 'Server',
+          tooltip: context.t.player.server,
           onTap: () => _showServerSelector(context),
         ),
       if (widget.playerState.streams.length > 1 && !isCompact)
@@ -305,7 +309,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             widget.playerState.activeStream?.displayTitle ?? 'Auto',
             maxLength: 24,
           ),
-          tooltip: 'Stream Quality',
+          tooltip: context.t.player.streamQuality,
           onTap: () => showPlaybackStreamSelector(
             context,
             widget.playerState,
@@ -317,7 +321,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           icon: _isPortrait
               ? Icons.screen_lock_landscape_outlined
               : Icons.screen_lock_portrait_outlined,
-          tooltip: 'Toggle Orientation',
+          tooltip: context.t.player.toggleOrientation,
           onTap: _toggleOrientation,
         ),
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
@@ -377,7 +381,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
 
     final action = await AppSheet.show<_SubtitleAction>(
       context: context,
-      title: 'Subtitles',
+      title: context.t.player.subtitleTrack,
       actions: [
         Builder(
           builder: (sheetContext) => AppActionButtonGroup(
@@ -385,13 +389,13 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             variant: AppActionGroupVariant.surface,
             items: [
               AppActionItem(
-                tooltip: 'Load Local Subtitle',
+                tooltip: context.t.player.loadLocalSubtitle,
                 icon: Icons.folder_open_rounded,
                 onTap: () =>
                     Navigator.of(sheetContext).pop(_SubtitleAction.load),
               ),
               AppActionItem(
-                tooltip: 'Customize Subtitles',
+                tooltip: context.t.player.customizeSubtitles,
                 icon: Icons.tune_rounded,
                 onTap: () =>
                     Navigator.of(sheetContext).pop(_SubtitleAction.customize),
@@ -586,7 +590,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
 
     AppSheet.show(
       context: context,
-      title: 'Playback Source & Servers',
+      title: context.t.player.playbackSourceServers,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),

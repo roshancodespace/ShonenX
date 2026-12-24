@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
@@ -11,7 +12,7 @@ class VideoAdjustmentsOverlay {
   static void show(BuildContext context) {
     AppSheet.show(
       context: context,
-      title: 'Color Adjustments',
+      title: context.t.player.colorAdjustments,
       titleIcon: Icons.tune_rounded,
       isFloating: true,
       barrierColor: Colors.transparent,
@@ -341,7 +342,7 @@ class _AdjustmentRow extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Tooltip(
-            message: 'Tap to reset',
+            message: context.t.player.tapToReset,
             child: Material(
               color: Colors.transparent,
               child: InkWell(

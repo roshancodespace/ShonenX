@@ -1,3 +1,4 @@
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -188,7 +189,7 @@ class _SchemeCreatorSheetState extends ConsumerState<SchemeCreatorSheet> {
     );
 
     return AppSheet(
-      title: 'Scheme Creator',
+      title: context.t.settings.schemeCreator,
       titleIcon: Icons.palette_rounded,
       actions: [
         FilledButton.icon(
@@ -201,8 +202,8 @@ class _SchemeCreatorSheetState extends ConsumerState<SchemeCreatorSheet> {
           ),
           onPressed: _apply,
           icon: const Icon(Icons.check_rounded, size: 16),
-          label: const Text(
-            'Apply',
+          label: Text(
+            context.t.common.apply,
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ),
@@ -291,14 +292,14 @@ class _SchemeCreatorSheetState extends ConsumerState<SchemeCreatorSheet> {
                   child: AppButtonGroup<_CreatorMode>(
                     expandSegments: true,
                     height: 38,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: _CreatorMode.seed,
-                        label: Text('Seed'),
+                        label: Text(context.t.settings.seed),
                       ),
                       ButtonSegment(
                         value: _CreatorMode.palette,
-                        label: Text('Palette'),
+                        label: Text(context.t.settings.palette),
                       ),
                     ],
                     selected: {_mode},

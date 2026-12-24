@@ -88,6 +88,53 @@ ExtensionSource _source(String id, MediaType type) =>
     ExtensionSource(id: id, engineId: 'test', name: id, mediaType: type);
 
 void main() {
+  test('batch prefers one English or universal Aniyomi/Mihon variant', () {
+    ExtensionSource apk(
+      String id,
+      String lang,
+      String package, {
+      String engine = 'aniyomi',
+      MediaType type = MediaType.manga,
+    }) => ExtensionSource(
+      id: id,
+      engineId: engine,
+      name: id,
+      lang: lang,
+      mediaType: type,
+      metadata: {'pkgName': package},
+    );
+    final sources = [
+      apk('fr', 'fr', 'multi.package'),
+      apk('all', 'all', 'multi.package'),
+      apk('en', 'en', 'multi.package'),
+      apk('en-us', 'en-US', 'multi.package'),
+      apk('universal', 'all', 'universal.package'),
+      apk('ja', 'ja', 'japanese.package'),
+      apk('mihon-fr', 'fr', 'mihon.package', engine: 'mihon'),
+      apk('mihon-en', 'en', 'mihon.package', engine: 'mihon'),
+      apk('anime', 'en', 'multi.package', type: MediaType.anime),
+    ];
+    expect(selectBatchSources(sources).map((s) => s.id), [
+      'en',
+      'universal',
+      'mihon-en',
+      'anime',
+    ]);
+    expect(selectBatchSources(sources, allLanguages: true), sources);
+  });
+
+  test('batch preserves distinct providers in a non-APK package', () {
+    const first = ExtensionSource(
+      id: 'one',
+      engineId: 'cloudstream',
+      name: 'One',
+      mediaType: MediaType.video,
+      metadata: {'jarName': 'shared'},
+    );
+    final second = first.copyWith(id: 'two', name: 'Two');
+    expect(selectBatchSources([first, second, first]), [first, second]);
+  });
+
   test('cleanup excludes existing packages and unrelated installs, including language variants', () async {
     ExtensionSource apk(String id, String package) => ExtensionSource(
       id: id,

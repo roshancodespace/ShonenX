@@ -42,3 +42,36 @@ class BatchInstallLedger {
 
   void forget(ExtensionSource source) => _temporary.remove(source);
 }
+
+int _languagePriority(String language) {
+  final lang = language.trim().toLowerCase().replaceAll('_', '-');
+  if (lang == 'en' || lang.startsWith('en-') || lang == 'eng') return 0;
+  if (lang.isEmpty || lang == 'all' || lang == 'multi') return 1;
+  return 2;
+}
+
+List<ExtensionSource> selectBatchSources(
+  Iterable<ExtensionSource> sources, {
+  bool allLanguages = false,
+}) {
+  final unique = <String, ExtensionSource>{};
+  for (final source in sources) {
+    if (allLanguages) {
+      unique.putIfAbsent(source.uniqueKey, () => source);
+      continue;
+    }
+    final priority = _languagePriority(source.lang);
+    if (priority == 2) continue;
+    final grouped =
+        (source.engineId == 'aniyomi' || source.engineId == 'mihon') &&
+        source.packageName != null;
+    final key = grouped
+        ? '${source.packageKey}:${source.mediaType.name}'
+        : source.uniqueKey;
+    final previous = unique[key];
+    if (previous == null || priority < _languagePriority(previous.lang)) {
+      unique[key] = source;
+    }
+  }
+  return unique.values.toList();
+}

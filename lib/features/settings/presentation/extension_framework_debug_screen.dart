@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
+import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -31,7 +34,6 @@ class _ExtensionFrameworkDebugScreenState
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   String _selectedEngineId = 'aniyomi';
-  final _repoController = TextEditingController();
   final _searchController = TextEditingController(text: 'one piece');
   final _catalogFilterController = TextEditingController();
 
@@ -41,24 +43,32 @@ class _ExtensionFrameworkDebugScreenState
   String _statusLine = 'Idle';
   double? _progress;
 
-  List<ExtensionRepository> _repos = const [];
-  List<ExtensionSource> _available = const [];
   List<ExtensionSource> _installed = const [];
   ExtensionSource? _selectedSource;
   List<MediaItem> _mediaItems = const [];
   MediaDetail? _detail;
   List<PageImage> _pages = const [];
   List<VideoStream> _videos = const [];
-  final List<String> _logs = [];
+  final List<LogRecord> _logs = [];
+  final _logVersion = ValueNotifier<int>(0);
+  Timer? _logRefresh;
+  bool _showLogs = false;
+  bool _errorsOnly = true;
+  bool _manualTest = false;
+  String? _chapterText;
 
   CancellationToken? _activeToken;
   StreamSubscription<LogRecord>? _logSub;
   StreamSubscription<RuntimeStatus>? _runtimeSub;
 
+  void _update(VoidCallback action) {
+    if (mounted) setState(action);
+  }
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -66,8 +76,9 @@ class _ExtensionFrameworkDebugScreenState
     _tabController.dispose();
     unawaited(_activeToken?.cancel() ?? Future<void>.value());
     _logSub?.cancel();
+    _logRefresh?.cancel();
+    _logVersion.dispose();
     _runtimeSub?.cancel();
-    _repoController.dispose();
     _searchController.dispose();
     _catalogFilterController.dispose();
     super.dispose();
@@ -76,23 +87,20 @@ class _ExtensionFrameworkDebugScreenState
   void _attachListeners(ShonenXExtensionService service) {
     _logSub ??= service.framework.logger.stream.listen((record) {
       if (!mounted) return;
-      setState(() {
-        _logs.insert(
-          0,
-          '${record.timestamp.toIso8601String()} ${record.toString()}${record.stackTrace == null ? '' : '\n${record.stackTrace}'}',
-        );
-        if (_logs.length > 2000) _logs.removeLast();
+      _logs.add(record);
+      if (_logs.length > 2000) _logs.removeAt(0);
+      _logRefresh ??= Timer(const Duration(milliseconds: 250), () {
+        _logRefresh = null;
+        if (mounted) _logVersion.value++;
       });
     });
     final jvm = service.framework.runtimes.find('jvm');
     if (jvm != null) {
-      _runtimeSub ??= jvm.statusStream.listen((status) {
+      _runtimeSub ??= jvm.statusStream.listen((_) {
         if (!mounted) return;
-        setState(() {
-          _statusLine =
-              'JVM: ${status.state.name}'
-              '${status.message != null ? ' (${status.message})' : ''}';
-        });
+        if (_tabController.index == 2 && !_showLogs && !_busy) {
+          _update(() {});
+        }
       });
     }
   }
@@ -104,7 +112,7 @@ class _ExtensionFrameworkDebugScreenState
   ) async {
     if (_busy || _batchBusy) return;
     service.framework.logger.info('DebugUI', 'Starting: $label');
-    setState(() {
+    _update(() {
       _busy = true;
       _statusLine = label;
       _progress = null;
@@ -120,7 +128,7 @@ class _ExtensionFrameworkDebugScreenState
         stackTrace: st,
       );
       if (mounted) {
-        setState(() => _statusLine = 'Error ($label): $e');
+        _update(() => _statusLine = 'Error ($label): $e');
         AppSnackbar.show(
           context,
           message: '$label failed: $e',
@@ -129,8 +137,9 @@ class _ExtensionFrameworkDebugScreenState
       }
     } finally {
       if (mounted) {
-        setState(() {
+        _update(() {
           _busy = false;
+          _activeToken = null;
           _progress = null;
         });
       }
@@ -139,13 +148,9 @@ class _ExtensionFrameworkDebugScreenState
 
   Future<void> _refreshEngineState(ShonenXExtensionService service) async {
     final avail = await service.isJvmRuntimeAvailable();
-    final repos = await service.framework.getRepositories(
-      engineId: _selectedEngineId,
-    );
     if (!mounted) return;
-    setState(() {
+    _update(() {
       _jvmAvailable = avail;
-      _repos = repos;
       _statusLine = avail
           ? 'Provisioned (available locally)'
           : 'Not provisioned';
@@ -157,7 +162,7 @@ class _ExtensionFrameworkDebugScreenState
     final serviceAsync = ref.watch(shonenXExtensionServiceProvider);
 
     return AppScaffold(
-      title: 'Extension Runtime Workbench',
+      title: 'Extension workbench',
       body: serviceAsync.when(
         loading: () => const Center(
           child: AppProgressIndicator(type: AppProgressType.circular),
@@ -171,46 +176,86 @@ class _ExtensionFrameworkDebugScreenState
           _attachListeners(service);
           return Column(
             children: [
-              _buildStatusHeader(context),
               TabBar(
                 controller: _tabController,
-                isScrollable: true,
-                tabs: [
-                  const Tab(icon: Icon(Icons.memory_rounded), text: 'Runtime'),
-                  Tab(
-                    icon: const Icon(Icons.extension_rounded),
-                    text: 'Catalog (${_installed.length})',
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.science_rounded),
-                    text: _selectedSource == null
-                        ? 'Tester'
-                        : 'Tester: ${_selectedSource!.name}',
-                  ),
-                  const Tab(
-                    icon: Icon(Icons.playlist_play_rounded),
-                    text: 'Batch',
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.terminal_rounded),
-                    text: 'Logs (${_logs.length})',
-                  ),
+                tabs: const [
+                  Tab(text: 'Batch'),
+                  Tab(text: 'Single'),
+                  Tab(text: 'Diagnostics'),
                 ],
               ),
               Expanded(
                 child: TabBarView(
                   controller: _tabController,
                   children: [
-                    _buildRuntimeTab(service),
-                    _buildCatalogTab(service),
-                    _buildTesterTab(service),
                     ExtensionBatchTab(
                       service: service,
                       blocked: _busy,
-                      onBusyChanged: (busy) =>
-                          setState(() => _batchBusy = busy),
+                      onBusyChanged: (busy) {
+                        if (mounted) _update(() => _batchBusy = busy);
+                      },
                     ),
-                    _buildLogsTab(),
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Wrap(
+                            spacing: 8,
+                            children: [
+                              AppChip(
+                                label: 'Sources',
+                                selected: !_manualTest,
+                                onSelected: (_) =>
+                                    _update(() => _manualTest = false),
+                              ),
+                              AppChip(
+                                label: 'Test',
+                                selected: _manualTest,
+                                onSelected: (_) =>
+                                    _update(() => _manualTest = true),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_busy || _statusLine.startsWith('Error'))
+                          _buildStatusHeader(context),
+                        Expanded(
+                          child: _manualTest
+                              ? _buildTesterTab(service)
+                              : _buildCatalogTab(service),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Wrap(
+                            spacing: 8,
+                            children: [
+                              AppChip(
+                                label: 'Runtime',
+                                selected: !_showLogs,
+                                onSelected: (_) =>
+                                    _update(() => _showLogs = false),
+                              ),
+                              AppChip(
+                                label: 'Logs',
+                                selected: _showLogs,
+                                onSelected: (_) =>
+                                    _update(() => _showLogs = true),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_busy) _buildStatusHeader(context),
+                        Expanded(
+                          child: _showLogs
+                              ? _buildLogsTab()
+                              : _buildRuntimeTab(service),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -321,7 +366,7 @@ class _ExtensionFrameworkDebugScreenState
                             await service.provisionJvmRuntime(
                               onProgress: (p) {
                                 if (!mounted) return;
-                                setState(() {
+                                _update(() {
                                   _statusLine = p.stage;
                                   _progress = p.progress;
                                 });
@@ -342,7 +387,7 @@ class _ExtensionFrameworkDebugScreenState
                               'jvm',
                             );
                             await _refreshEngineState(service);
-                            setState(() => _statusLine = 'JVM Ready');
+                            _update(() => _statusLine = 'JVM Ready');
                           }),
                   ),
                 ],
@@ -361,23 +406,28 @@ class _ExtensionFrameworkDebugScreenState
                     spacing: 8,
                     runSpacing: 8,
                     children: engines.map((e) {
-                      return ChoiceChip(
-                        label: Text(e.displayName),
+                      return AppChip(
+                        label: e.displayName,
                         selected: e.id == _selectedEngineId,
+                        enabled: !_busy && !_batchBusy,
                         onSelected: (_busy || _batchBusy)
                             ? null
                             : (_) {
-                                setState(() {
+                                _update(() {
                                   _selectedEngineId = e.id;
-                                  _available = const [];
                                   _installed = const [];
                                   _selectedSource = null;
                                   _mediaItems = const [];
                                   _detail = null;
                                   _pages = const [];
                                   _videos = const [];
+                                  _chapterText = null;
                                 });
-                                _refreshEngineState(service);
+                                _runTask(
+                                  service,
+                                  'Checking runtime',
+                                  () => _refreshEngineState(service),
+                                );
                               },
                       );
                     }).toList(),
@@ -398,275 +448,119 @@ class _ExtensionFrameworkDebugScreenState
     );
   }
 
-  Widget _buildCatalogTab(ShonenXExtensionService service) {
-    final filteredAvailable = _available.where((s) {
-      final q = _catalogFilterController.text.trim().toLowerCase();
-      if (q.isEmpty) return true;
-      return s.name.toLowerCase().contains(q) || s.id.toLowerCase().contains(q);
-    }).toList();
+  Future<void> _loadInstalled(
+    ShonenXExtensionService service,
+    String engineId,
+  ) => _runTask(service, 'Loading sources', () async {
+    final installed = await service.framework.fetchInstalled(
+      engineId: engineId,
+    );
+    if (mounted)
+      _update(() {
+        _installed = installed;
+        _statusLine = '${installed.length} sources';
+      });
+  });
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
-      children: [
-        SettingsSection(
-          title: 'Repositories',
-          children: [
-            SettingsCustomTile(
+  void _selectSource(ExtensionSource source) {
+    if (_busy || _batchBusy) return;
+    _update(() {
+      _selectedSource = source;
+      _mediaItems = [];
+      _detail = null;
+      _pages = [];
+      _videos = [];
+      _chapterText = null;
+      _manualTest = true;
+    });
+  }
+
+  Widget _buildCatalogTab(ShonenXExtensionService service) {
+    final engines = service.framework.engines.supported;
+    if (engines.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.extension_outlined,
+        title: 'No supported extension engines',
+        subtitle: '',
+      );
+    }
+    final engineId = engines.any((e) => e.id == _selectedEngineId)
+        ? _selectedEngineId
+        : engines.first.id;
+    final query = _catalogFilterController.text.trim().toLowerCase();
+    final sources = _installed
+        .where(
+          (source) => '${source.name} ${source.lang} ${source.id}'
+              .toLowerCase()
+              .contains(query),
+        )
+        .toList();
+    final locked = _busy || _batchBusy;
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: 1 + sources.length,
+      itemBuilder: (_, index) {
+        if (index == 0) {
+          return SettingsSection(
+            title: 'Installed sources',
+            child: SettingsCustomTile(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppTextField(
-                          controller: _repoController,
-                          decoration: const InputDecoration(
-                            hintText: 'https://.../index.min.json',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                  AppDropdown<String>(
+                    value: engineId,
+                    isExpanded: true,
+                    items: [
+                      for (final engine in engines)
+                        DropdownMenuItem(
+                          value: engine.id,
+                          child: Text(engine.displayName),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      AppButton(
-                        label: 'Add',
-                        size: AppButtonSize.small,
-                        onPressed: (_busy || _batchBusy)
-                            ? null
-                            : () => _runTask(service, 'Adding repo', () async {
-                                final url = _repoController.text.trim();
-                                if (url.isEmpty) return;
-                                final avail = await service
-                                    .addRepositoryAndRefresh(
-                                      engineId: _selectedEngineId,
-                                      repoUrl: url,
-                                    );
-                                final repos = await service.framework
-                                    .getRepositories(
-                                      engineId: _selectedEngineId,
-                                    );
-                                setState(() {
-                                  _repos = repos;
-                                  _available = avail;
-                                  _statusLine =
-                                      'Loaded ${avail.length} available';
-                                });
-                              }),
-                      ),
                     ],
+                    onChanged: locked
+                        ? null
+                        : (value) {
+                            if (value == null) return;
+                            _update(() {
+                              _selectedEngineId = value;
+                              _installed = [];
+                              _selectedSource = null;
+                            });
+                            _loadInstalled(service, value);
+                          },
                   ),
-                  if (_repos.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: _repos
-                          .map(
-                            (r) => InputChip(
-                              label: Text(
-                                r.url,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              onDeleted: (_busy || _batchBusy)
-                                  ? null
-                                  : () => _runTask(
-                                      service,
-                                      'Removing repo',
-                                      () async {
-                                        await service.framework.engines
-                                            .require(_selectedEngineId)
-                                            .removeRepository(r.url);
-                                        await _refreshEngineState(service);
-                                      },
-                                    ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      AppButton(
-                        label: 'Fetch Available (${_available.length})',
-                        icon: Icons.cloud_download_outlined,
-                        variant: AppButtonVariant.outlined,
-                        size: AppButtonSize.small,
-                        onPressed: (_busy || _batchBusy)
-                            ? null
-                            : () => _runTask(
-                                service,
-                                'Fetching available',
-                                () async {
-                                  final list = await service.framework
-                                      .fetchAvailable(
-                                        engineId: _selectedEngineId,
-                                        forceRefresh: true,
-                                      );
-                                  setState(() {
-                                    _available = list;
-                                    _statusLine = 'Available: ${list.length}';
-                                  });
-                                },
-                              ),
-                      ),
-                      AppButton(
-                        label: 'Fetch Installed (${_installed.length})',
-                        icon: Icons.inventory_2_outlined,
-                        variant: AppButtonVariant.tonal,
-                        size: AppButtonSize.small,
-                        onPressed: (_busy || _batchBusy)
-                            ? null
-                            : () => _runTask(
-                                service,
-                                'Fetching installed',
-                                () async {
-                                  final list = await service.framework
-                                      .fetchInstalled(
-                                        engineId: _selectedEngineId,
-                                      );
-                                  setState(() {
-                                    _installed = list;
-                                    _statusLine = 'Installed: ${list.length}';
-                                  });
-                                },
-                              ),
-                      ),
-                    ],
+                  const SizedBox(height: 8),
+                  AppButton(
+                    label: 'Load installed',
+                    icon: Icons.refresh,
+                    variant: AppButtonVariant.tonal,
+                    onPressed: locked
+                        ? null
+                        : () => _loadInstalled(service, engineId),
+                  ),
+                  const SizedBox(height: 8),
+                  AppTextField(
+                    controller: _catalogFilterController,
+                    labelText: 'Filter sources',
+                    onChanged: (_) => _update(() {}),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        if (_installed.isNotEmpty)
-          SettingsSection(
-            title: 'Installed (${_installed.length})',
-            children: _installed
-                .map(
-                  (s) => SettingsActionTile(
-                    icon: Icons.check_circle_outline_rounded,
-                    title: '${s.name} (${s.lang})',
-                    subtitle: 'v${s.version} • ${s.mediaType.name}',
-                    onTap: () {
-                      setState(() {
-                        _selectedSource = s;
-                        _mediaItems = const [];
-                        _detail = null;
-                        _pages = const [];
-                        _videos = const [];
-                      });
-                      _tabController.animateTo(2);
-                    },
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppButton(
-                          label: 'Test',
-                          variant: AppButtonVariant.tonal,
-                          size: AppButtonSize.small,
-                          onPressed: () {
-                            setState(() {
-                              _selectedSource = s;
-                              _mediaItems = const [];
-                              _detail = null;
-                              _pages = const [];
-                              _videos = const [];
-                            });
-                            _tabController.animateTo(2);
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded),
-                          onPressed: (_busy || _batchBusy)
-                              ? null
-                              : () => _runTask(
-                                  service,
-                                  'Uninstalling ${s.name}',
-                                  () async {
-                                    await service.framework.uninstall(s);
-                                    final list = await service.framework
-                                        .fetchInstalled(
-                                          engineId: _selectedEngineId,
-                                        );
-                                    setState(() => _installed = list);
-                                  },
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-                .toList(),
+          );
+        }
+        final source = sources[index - 1];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: SettingsActionTile(
+            icon: Icons.extension_outlined,
+            title: source.name,
+            subtitle: '${source.lang.toUpperCase()} · ${source.mediaType.name}',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _selectSource(source),
           ),
-        if (_available.isNotEmpty)
-          SettingsSection(
-            title:
-                'Available (${filteredAvailable.take(30).length} / ${filteredAvailable.length})',
-            children: [
-              SettingsCustomTile(
-                child: AppTextField(
-                  controller: _catalogFilterController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: 'Filter by name or id...',
-                    prefixIcon: Icon(Icons.filter_list_rounded),
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              ...filteredAvailable.take(30).map((s) {
-                final isInst = _installed.any(
-                  (i) =>
-                      i.id == s.id ||
-                      (i.metadata['pkgName'] != null &&
-                          i.metadata['pkgName'] == s.metadata['pkgName']),
-                );
-                return SettingsActionTile(
-                  icon: Icons.extension_outlined,
-                  title: '${s.name} (${s.lang})',
-                  subtitle: 'v${s.version} • ${s.mediaType.name}',
-                  onTap: () {},
-                  trailing: isInst
-                      ? const SettingsValueChip(label: 'Installed')
-                      : AppButton(
-                          label: 'Install',
-                          variant: AppButtonVariant.primary,
-                          size: AppButtonSize.small,
-                          onPressed: (_busy || _batchBusy)
-                              ? null
-                              : () => _runTask(service, 'Installing ${s.name}', () async {
-                                  await service.framework.install(
-                                    s,
-                                    onProgress: (p) {
-                                      if (mounted) {
-                                        setState(() => _progress = p);
-                                      }
-                                    },
-                                  );
-                                  final list = await service.framework
-                                      .fetchInstalled(
-                                        engineId: _selectedEngineId,
-                                      );
-                                  service.framework.logger.info(
-                                    'DebugUI',
-                                    'fetchInstalled($_selectedEngineId) -> ${list.length} source(s)',
-                                  );
-                                  setState(() {
-                                    _installed = list;
-                                    _statusLine = 'Installed: ${list.length}';
-                                  });
-                                }),
-                        ),
-                );
-              }),
-            ],
-          ),
-      ],
+        );
+      },
     );
   }
 
@@ -676,8 +570,7 @@ class _ExtensionFrameworkDebugScreenState
       return const AppEmptyState(
         icon: Icons.science_outlined,
         title: 'No Extension Selected',
-        subtitle:
-            'Pick an installed extension in the Catalog tab and tap Test.',
+        subtitle: 'Select an installed source.',
       );
     }
 
@@ -685,7 +578,7 @@ class _ExtensionFrameworkDebugScreenState
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         SettingsSection(
-          title: 'Query: ${source.name}',
+          title: source.name,
           children: [
             SettingsCustomTile(
               child: Column(
@@ -719,11 +612,12 @@ class _ExtensionFrameworkDebugScreenState
                                     _searchController.text.trim(),
                                     cancellationToken: _activeToken,
                                   );
-                                  setState(() {
+                                  _update(() {
                                     _mediaItems = page.items;
                                     _detail = null;
                                     _pages = const [];
                                     _videos = const [];
+                                    _chapterText = null;
                                     _statusLine =
                                         'Search: ${page.items.length} results';
                                   });
@@ -752,11 +646,12 @@ class _ExtensionFrameworkDebugScreenState
                                     1,
                                     cancellationToken: _activeToken,
                                   );
-                                  setState(() {
+                                  _update(() {
                                     _mediaItems = page.items;
                                     _detail = null;
                                     _pages = const [];
                                     _videos = const [];
+                                    _chapterText = null;
                                     _statusLine =
                                         'Popular: ${page.items.length} items';
                                   });
@@ -781,11 +676,12 @@ class _ExtensionFrameworkDebugScreenState
                                     1,
                                     cancellationToken: _activeToken,
                                   );
-                                  setState(() {
+                                  _update(() {
                                     _mediaItems = page.items;
                                     _detail = null;
                                     _pages = const [];
                                     _videos = const [];
+                                    _chapterText = null;
                                     _statusLine =
                                         'Latest: ${page.items.length} items';
                                   });
@@ -808,6 +704,15 @@ class _ExtensionFrameworkDebugScreenState
             ),
           ],
         ),
+        if (_chapterText != null)
+          SettingsSection(
+            title: 'Chapter',
+            child: SettingsCustomTile(
+              child: SelectableText(
+                _chapterText!.isEmpty ? 'Empty chapter' : _chapterText!,
+              ),
+            ),
+          ),
         if (_pages.isNotEmpty)
           SettingsSection(
             title: 'Pages (${_pages.length})',
@@ -846,7 +751,7 @@ class _ExtensionFrameworkDebugScreenState
                   (ep) => SettingsActionTile(
                     icon: Icons.play_arrow_rounded,
                     title: ep.name,
-                    subtitle: ep.url,
+                    subtitle: null,
                     onTap: (_busy || _batchBusy)
                         ? () {}
                         : () => _runTask(
@@ -856,16 +761,35 @@ class _ExtensionFrameworkDebugScreenState
                               final session = service.framework.openSession(
                                 source,
                               );
+                              _activeToken = CancellationToken();
                               try {
-                                if (source.mediaType == MediaType.manga) {
-                                  final pages = await session.getPageList(ep);
-                                  setState(() {
+                                if (source.mediaType == MediaType.novel) {
+                                  final text = await session.getChapterText(
+                                    ep,
+                                    cancellationToken: _activeToken,
+                                  );
+                                  if (mounted)
+                                    _update(() {
+                                      _chapterText = text;
+                                      _statusLine =
+                                          'Chapter: ${text.length} characters';
+                                    });
+                                } else if (source.mediaType ==
+                                    MediaType.manga) {
+                                  final pages = await session.getPageList(
+                                    ep,
+                                    cancellationToken: _activeToken,
+                                  );
+                                  _update(() {
                                     _pages = pages;
                                     _statusLine = 'Pages: ${pages.length}';
                                   });
                                 } else {
-                                  final videos = await session.getVideoList(ep);
-                                  setState(() {
+                                  final videos = await session.getVideoList(
+                                    ep,
+                                    cancellationToken: _activeToken,
+                                  );
+                                  _update(() {
                                     _videos = videos;
                                     _statusLine = 'Videos: ${videos.length}';
                                   });
@@ -888,19 +812,24 @@ class _ExtensionFrameworkDebugScreenState
                   (item) => SettingsActionTile(
                     icon: Icons.movie_outlined,
                     title: item.title,
-                    subtitle: item.url,
+                    subtitle: null,
                     onTap: (_busy || _batchBusy)
                         ? () {}
                         : () => _runTask(service, 'getDetail', () async {
                             final session = service.framework.openSession(
                               source,
                             );
+                            _activeToken = CancellationToken();
                             try {
-                              final detail = await session.getDetail(item);
-                              setState(() {
+                              final detail = await session.getDetail(
+                                item,
+                                cancellationToken: _activeToken,
+                              );
+                              _update(() {
                                 _detail = detail;
                                 _pages = const [];
                                 _videos = const [];
+                                _chapterText = null;
                                 _statusLine =
                                     'Detail: ${detail.episodes.length} episodes/chapters';
                               });
@@ -916,58 +845,93 @@ class _ExtensionFrameworkDebugScreenState
     );
   }
 
-  Widget _buildLogsTab() {
-    if (_logs.isEmpty) {
-      return const AppEmptyState(
-        icon: Icons.terminal_rounded,
-        title: 'No Logs Yet',
-        subtitle:
-            'Run runtime or extension operations to see live framework logs.',
-      );
-    }
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              SettingsValueChip(label: '${_logs.length} entries'),
-              const Spacer(),
-              AppButton(
-                label: 'Copy',
-                icon: Icons.copy,
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                onPressed: () => Clipboard.setData(
-                  ClipboardData(text: _logs.reversed.join('\n\n')),
+  Widget _buildLogsTab() => ValueListenableBuilder<int>(
+    valueListenable: _logVersion,
+    builder: (context, _, _) {
+      final logs = _logs.reversed
+          .where(
+            (record) =>
+                !_errorsOnly || record.level.index >= LogLevel.warning.index,
+          )
+          .toList();
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AppChip(
+                  label: 'Warnings / errors',
+                  selected: _errorsOnly,
+                  onSelected: (value) => _update(() => _errorsOnly = value),
                 ),
-              ),
-              AppButton(
-                label: 'Clear',
-                icon: Icons.delete_sweep_outlined,
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                onPressed: () => setState(() => _logs.clear()),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: _logs.length,
-            itemBuilder: (_, idx) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: SelectableText(
-                _logs[idx],
-                style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
-              ),
+                AppButton(
+                  label: 'Copy',
+                  icon: Icons.copy,
+                  variant: AppButtonVariant.text,
+                  size: AppButtonSize.small,
+                  onPressed: _logs.isEmpty
+                      ? null
+                      : () => Clipboard.setData(
+                          ClipboardData(
+                            text: _logs
+                                .map(
+                                  (record) =>
+                                      '${record.timestamp.toIso8601String()} $record${record.stackTrace == null ? '' : '\n${record.stackTrace}'}',
+                                )
+                                .join('\n\n'),
+                          ),
+                        ),
+                ),
+                AppButton(
+                  label: 'Clear',
+                  icon: Icons.delete_outline,
+                  variant: AppButtonVariant.text,
+                  size: AppButtonSize.small,
+                  onPressed: _logs.isEmpty
+                      ? null
+                      : () {
+                          _logs.clear();
+                          _logVersion.value++;
+                        },
+                ),
+              ],
             ),
           ),
-        ),
-      ],
-    );
-  }
+          Expanded(
+            child: logs.isEmpty
+                ? AppEmptyState(
+                    icon: Icons.terminal_rounded,
+                    title: _errorsOnly ? 'No warnings or errors' : 'No logs',
+                    subtitle: '',
+                  )
+                : ListView.builder(
+                    itemCount: logs.length,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    itemBuilder: (_, index) {
+                      final record = logs[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: AppExpandable(
+                          key: ObjectKey(record),
+                          title: '${record.scope} · ${record.level.name}',
+                          subtitle: record.message,
+                          bodyBuilder: (_) => SelectableText(
+                            '${record.timestamp.toIso8601String()} $record'
+                            '${record.stackTrace == null ? '' : '\n${record.stackTrace}'}',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      );
+    },
+  );
 }

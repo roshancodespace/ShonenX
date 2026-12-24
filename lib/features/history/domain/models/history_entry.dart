@@ -14,7 +14,7 @@ class HistoryEntry {
     name: 'mediaId_itemNumber',
     unique: true,
     replace: true,
-    composite: [CompositeIndex('itemNumber'), CompositeIndex('season')],
+    composite: [CompositeIndex('season'), CompositeIndex('itemNumber')],
   )
   late String mediaId;
 

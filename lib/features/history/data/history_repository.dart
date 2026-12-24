@@ -21,10 +21,10 @@ class HistoryRepository {
 
     await _isar.writeTxn(() async {
       if (entry.thumbnailUrl?.trim().isNotEmpty != true) {
-        final previous = await _isar.historyEntrys.getByMediaIdItemNumberSeason(
+        final previous = await _isar.historyEntrys.getByMediaIdSeasonItemNumber(
           entry.mediaId,
-          entry.itemNumber,
           entry.season,
+          entry.itemNumber,
         );
         final previousThumbnail =
             previous?.mediaType == entry.mediaType &&

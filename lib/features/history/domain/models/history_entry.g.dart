@@ -114,12 +114,12 @@ const HistoryEntrySchema = CollectionSchema(
           caseSensitive: true,
         ),
         IndexPropertySchema(
-          name: r'itemNumber',
+          name: r'season',
           type: IndexType.value,
           caseSensitive: false,
         ),
         IndexPropertySchema(
-          name: r'season',
+          name: r'itemNumber',
           type: IndexType.value,
           caseSensitive: false,
         ),
@@ -168,12 +168,6 @@ int _historyEntryEstimateSize(
 ) {
   var bytesCount = offsets.last;
   {
-    final value = object.originJson;
-    if (value != null) {
-      bytesCount += 3 + value.length * 3;
-    }
-  }
-  {
     final value = object.banner;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -212,6 +206,12 @@ int _historyEntryEstimateSize(
   }
   bytesCount += 3 + object.mediaTitle.length * 3;
   bytesCount += 3 + object.mediaType.length * 3;
+  {
+    final value = object.originJson;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   {
     final value = object.providerId;
     if (value != null) {
@@ -377,111 +377,130 @@ void _historyEntryAttach(
 }
 
 extension HistoryEntryByIndex on IsarCollection<HistoryEntry> {
-  Future<HistoryEntry?> getByMediaIdItemNumberSeason(
+  Future<HistoryEntry?> getByMediaIdSeasonItemNumber(
     String mediaId,
-    double itemNumber,
     int? season,
+    double itemNumber,
   ) {
-    return getByIndex(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
+    return getByIndex(r'mediaId_itemNumber', [mediaId, season, itemNumber]);
   }
 
-  HistoryEntry? getByMediaIdItemNumberSeasonSync(String mediaId, double itemNumber, int? season) {
-    return getByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
+  HistoryEntry? getByMediaIdSeasonItemNumberSync(
+    String mediaId,
+    int? season,
+    double itemNumber,
+  ) {
+    return getByIndexSync(r'mediaId_itemNumber', [mediaId, season, itemNumber]);
   }
 
-  Future<bool> deleteByMediaIdItemNumberSeason(String mediaId, double itemNumber, int? season) {
-    return deleteByIndex(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
+  Future<bool> deleteByMediaIdSeasonItemNumber(
+    String mediaId,
+    int? season,
+    double itemNumber,
+  ) {
+    return deleteByIndex(r'mediaId_itemNumber', [mediaId, season, itemNumber]);
   }
 
-  bool deleteByMediaIdItemNumberSeasonSync(String mediaId, double itemNumber, int? season) {
-    return deleteByIndexSync(r'mediaId_itemNumber', [mediaId, itemNumber, season]);
+  bool deleteByMediaIdSeasonItemNumberSync(
+    String mediaId,
+    int? season,
+    double itemNumber,
+  ) {
+    return deleteByIndexSync(r'mediaId_itemNumber', [
+      mediaId,
+      season,
+      itemNumber,
+    ]);
   }
 
-  Future<List<HistoryEntry?>> getAllByMediaIdItemNumberSeason(
+  Future<List<HistoryEntry?>> getAllByMediaIdSeasonItemNumber(
     List<String> mediaIdValues,
-    List<double> itemNumberValues,
     List<int?> seasonValues,
+    List<double> itemNumberValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len && seasonValues.length == len,
+      seasonValues.length == len && itemNumberValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
+      values.add([mediaIdValues[i], seasonValues[i], itemNumberValues[i]]);
     }
 
     return getAllByIndex(r'mediaId_itemNumber', values);
   }
 
-  List<HistoryEntry?> getAllByMediaIdItemNumberSeasonSync(
+  List<HistoryEntry?> getAllByMediaIdSeasonItemNumberSync(
     List<String> mediaIdValues,
-    List<double> itemNumberValues,
     List<int?> seasonValues,
+    List<double> itemNumberValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len && seasonValues.length == len,
+      seasonValues.length == len && itemNumberValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
+      values.add([mediaIdValues[i], seasonValues[i], itemNumberValues[i]]);
     }
 
     return getAllByIndexSync(r'mediaId_itemNumber', values);
   }
 
-  Future<int> deleteAllByMediaIdItemNumberSeason(
+  Future<int> deleteAllByMediaIdSeasonItemNumber(
     List<String> mediaIdValues,
-    List<double> itemNumberValues,
     List<int?> seasonValues,
+    List<double> itemNumberValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len && seasonValues.length == len,
+      seasonValues.length == len && itemNumberValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
+      values.add([mediaIdValues[i], seasonValues[i], itemNumberValues[i]]);
     }
 
     return deleteAllByIndex(r'mediaId_itemNumber', values);
   }
 
-  int deleteAllByMediaIdItemNumberSeasonSync(
+  int deleteAllByMediaIdSeasonItemNumberSync(
     List<String> mediaIdValues,
-    List<double> itemNumberValues,
     List<int?> seasonValues,
+    List<double> itemNumberValues,
   ) {
     final len = mediaIdValues.length;
     assert(
-      itemNumberValues.length == len && seasonValues.length == len,
+      seasonValues.length == len && itemNumberValues.length == len,
       'All index values must have the same length',
     );
     final values = <List<dynamic>>[];
     for (var i = 0; i < len; i++) {
-      values.add([mediaIdValues[i], itemNumberValues[i], seasonValues[i]]);
+      values.add([mediaIdValues[i], seasonValues[i], itemNumberValues[i]]);
     }
 
     return deleteAllByIndexSync(r'mediaId_itemNumber', values);
   }
 
-  Future<Id> putByMediaIdItemNumberSeason(HistoryEntry object) {
+  Future<Id> putByMediaIdSeasonItemNumber(HistoryEntry object) {
     return putByIndex(r'mediaId_itemNumber', object);
   }
 
-  Id putByMediaIdItemNumberSeasonSync(HistoryEntry object, {bool saveLinks = true}) {
+  Id putByMediaIdSeasonItemNumberSync(
+    HistoryEntry object, {
+    bool saveLinks = true,
+  }) {
     return putByIndexSync(r'mediaId_itemNumber', object, saveLinks: saveLinks);
   }
 
-  Future<List<Id>> putAllByMediaIdItemNumberSeason(List<HistoryEntry> objects) {
+  Future<List<Id>> putAllByMediaIdSeasonItemNumber(List<HistoryEntry> objects) {
     return putAllByIndex(r'mediaId_itemNumber', objects);
   }
 
-  List<Id> putAllByMediaIdItemNumberSeasonSync(
+  List<Id> putAllByMediaIdSeasonItemNumberSync(
     List<HistoryEntry> objects, {
     bool saveLinks = true,
   }) {
@@ -583,7 +602,7 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdEqualToAnyItemNumber(String mediaId) {
+  mediaIdEqualToAnySeasonItemNumber(String mediaId) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.equalTo(
@@ -595,7 +614,7 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdNotEqualToAnyItemNumber(String mediaId) {
+  mediaIdNotEqualToAnySeasonItemNumber(String mediaId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -638,19 +657,45 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdItemNumberEqualTo(String mediaId, double itemNumber) {
+  mediaIdEqualToSeasonIsNullAnyItemNumber(String mediaId) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.equalTo(
           indexName: r'mediaId_itemNumber',
-          value: [mediaId, itemNumber],
+          value: [mediaId, null],
         ),
       );
     });
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdEqualToItemNumberNotEqualTo(String mediaId, double itemNumber) {
+  mediaIdEqualToSeasonIsNotNullAnyItemNumber(String mediaId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_itemNumber',
+          lower: [mediaId, null],
+          includeLower: false,
+          upper: [mediaId],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonEqualToAnyItemNumber(String mediaId, int? season) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_itemNumber',
+          value: [mediaId, season],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdEqualToSeasonNotEqualToAnyItemNumber(String mediaId, int? season) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -658,14 +703,14 @@ extension HistoryEntryQueryWhere
               IndexWhereClause.between(
                 indexName: r'mediaId_itemNumber',
                 lower: [mediaId],
-                upper: [mediaId, itemNumber],
+                upper: [mediaId, season],
                 includeUpper: false,
               ),
             )
             .addWhereClause(
               IndexWhereClause.between(
                 indexName: r'mediaId_itemNumber',
-                lower: [mediaId, itemNumber],
+                lower: [mediaId, season],
                 includeLower: false,
                 upper: [mediaId],
               ),
@@ -675,7 +720,7 @@ extension HistoryEntryQueryWhere
             .addWhereClause(
               IndexWhereClause.between(
                 indexName: r'mediaId_itemNumber',
-                lower: [mediaId, itemNumber],
+                lower: [mediaId, season],
                 includeLower: false,
                 upper: [mediaId],
               ),
@@ -684,7 +729,7 @@ extension HistoryEntryQueryWhere
               IndexWhereClause.between(
                 indexName: r'mediaId_itemNumber',
                 lower: [mediaId],
-                upper: [mediaId, itemNumber],
+                upper: [mediaId, season],
                 includeUpper: false,
               ),
             );
@@ -693,16 +738,16 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdEqualToItemNumberGreaterThan(
+  mediaIdEqualToSeasonGreaterThanAnyItemNumber(
     String mediaId,
-    double itemNumber, {
+    int? season, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.between(
           indexName: r'mediaId_itemNumber',
-          lower: [mediaId, itemNumber],
+          lower: [mediaId, season],
           includeLower: include,
           upper: [mediaId],
         ),
@@ -711,9 +756,9 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdEqualToItemNumberLessThan(
+  mediaIdEqualToSeasonLessThanAnyItemNumber(
     String mediaId,
-    double itemNumber, {
+    int? season, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
@@ -721,7 +766,7 @@ extension HistoryEntryQueryWhere
         IndexWhereClause.between(
           indexName: r'mediaId_itemNumber',
           lower: [mediaId],
-          upper: [mediaId, itemNumber],
+          upper: [mediaId, season],
           includeUpper: include,
         ),
       );
@@ -729,8 +774,131 @@ extension HistoryEntryQueryWhere
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
-  mediaIdEqualToItemNumberBetween(
+  mediaIdEqualToSeasonBetweenAnyItemNumber(
     String mediaId,
+    int? lowerSeason,
+    int? upperSeason, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_itemNumber',
+          lower: [mediaId, lowerSeason],
+          includeLower: includeLower,
+          upper: [mediaId, upperSeason],
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonItemNumberEqualTo(
+    String mediaId,
+    int? season,
+    double itemNumber,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_itemNumber',
+          value: [mediaId, season, itemNumber],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonEqualToItemNumberNotEqualTo(
+    String mediaId,
+    int? season,
+    double itemNumber,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_itemNumber',
+                lower: [mediaId, season],
+                upper: [mediaId, season, itemNumber],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_itemNumber',
+                lower: [mediaId, season, itemNumber],
+                includeLower: false,
+                upper: [mediaId, season],
+              ),
+            );
+      } else {
+        return query
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_itemNumber',
+                lower: [mediaId, season, itemNumber],
+                includeLower: false,
+                upper: [mediaId, season],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_itemNumber',
+                lower: [mediaId, season],
+                upper: [mediaId, season, itemNumber],
+                includeUpper: false,
+              ),
+            );
+      }
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonEqualToItemNumberGreaterThan(
+    String mediaId,
+    int? season,
+    double itemNumber, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_itemNumber',
+          lower: [mediaId, season, itemNumber],
+          includeLower: include,
+          upper: [mediaId, season],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonEqualToItemNumberLessThan(
+    String mediaId,
+    int? season,
+    double itemNumber, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_itemNumber',
+          lower: [mediaId, season],
+          upper: [mediaId, season, itemNumber],
+          includeUpper: include,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterWhereClause>
+  mediaIdSeasonEqualToItemNumberBetween(
+    String mediaId,
+    int? season,
     double lowerItemNumber,
     double upperItemNumber, {
     bool includeLower = true,
@@ -740,9 +908,9 @@ extension HistoryEntryQueryWhere
       return query.addWhereClause(
         IndexWhereClause.between(
           indexName: r'mediaId_itemNumber',
-          lower: [mediaId, lowerItemNumber],
+          lower: [mediaId, season, lowerItemNumber],
           includeLower: includeLower,
-          upper: [mediaId, upperItemNumber],
+          upper: [mediaId, season, upperItemNumber],
           includeUpper: includeUpper,
         ),
       );
@@ -2487,6 +2655,165 @@ extension HistoryEntryQueryFilter
   }
 
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'originJson'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'originJson'),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'originJson',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'originJson',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'originJson',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'originJson', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
+  originJsonIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'originJson', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterFilterCondition>
   progressEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -3686,6 +4013,19 @@ extension HistoryEntryQuerySortBy
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByOriginJson() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originJson', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy>
+  sortByOriginJsonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originJson', Sort.desc);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> sortByProgress() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'progress', Sort.asc);
@@ -3951,6 +4291,19 @@ extension HistoryEntryQuerySortThenBy
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByOriginJson() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originJson', Sort.asc);
+    });
+  }
+
+  QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy>
+  thenByOriginJsonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originJson', Sort.desc);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QAfterSortBy> thenByProgress() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'progress', Sort.asc);
@@ -4152,6 +4505,14 @@ extension HistoryEntryQueryWhereDistinct
     });
   }
 
+  QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctByOriginJson({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'originJson', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<HistoryEntry, HistoryEntry, QDistinct> distinctByProgress() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'progress');
@@ -4289,6 +4650,12 @@ extension HistoryEntryQueryProperty
   QueryBuilder<HistoryEntry, String, QQueryOperations> mediaTypeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'mediaType');
+    });
+  }
+
+  QueryBuilder<HistoryEntry, String?, QQueryOperations> originJsonProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originJson');
     });
   }
 

@@ -5,7 +5,16 @@ import 'package:shonenx/features/extensions/providers/extension_service_provider
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+
+bool _isStreamOnly(SourceInfo source) =>
+    ShonenXExtensionService.instance?.isDirectStreamOnly(
+      id: source.id,
+      name: source.name,
+      engineId: source.engineId,
+    ) ==
+    true;
 
 String _sourceEngineLabel(SourceInfo source) {
   if (source.type == SourceType.inbuilt) return 'Built-in';
@@ -76,9 +85,12 @@ class DiscoverySourceTile extends StatelessWidget {
           )
         : (isClassic ? Colors.transparent : cs.surfaceContainer);
 
+    final streamOnly = _isStreamOnly(source);
     final subtitle = source.type == SourceType.inbuilt
         ? 'Built-in source'
-        : '${_sourceEngineLabel(source)} • ${source.displayLang}';
+        : streamOnly
+            ? '${_sourceEngineLabel(source)} • ${source.displayLang} • Playback only'
+            : '${_sourceEngineLabel(source)} • ${source.displayLang}';
 
     return AppCardSurface(
       color: bgColor,
@@ -117,6 +129,16 @@ class DiscoverySourceTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (streamOnly) ...[
+                      const SizedBox(width: 6),
+                      ExtensionBadge(
+                        label: 'Stream-only',
+                        backgroundColor: cs.secondaryContainer.withValues(
+                          alpha: 0.9,
+                        ),
+                        foregroundColor: cs.onSecondaryContainer,
+                      ),
+                    ],
                     if (source.isNsfw) ...[
                       const SizedBox(width: 6),
                       ExtensionBadge(
@@ -170,6 +192,7 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
     final first = variants.first;
     final activeInGroup = variants.where((s) => activeIds.contains(s.id)).length;
     final hasNsfw = variants.any((s) => s.isNsfw);
+    final allStreamOnly = variants.every(_isStreamOnly);
     final engineLabel = _sourceEngineLabel(first);
 
     return AppExpandable(
@@ -194,6 +217,14 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
               ),
             ),
           ),
+          if (allStreamOnly) ...[
+            const SizedBox(width: 6),
+            ExtensionBadge(
+              label: 'Stream-only',
+              backgroundColor: cs.secondaryContainer.withValues(alpha: 0.9),
+              foregroundColor: cs.onSecondaryContainer,
+            ),
+          ],
           if (hasNsfw) ...[
             const SizedBox(width: 6),
             ExtensionBadge(

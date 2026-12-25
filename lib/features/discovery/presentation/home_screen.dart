@@ -25,6 +25,7 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
@@ -185,6 +186,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               Text(context.t.source.loadingSources),
                             ],
                           ),
+                        ),
+                      ),
+                    );
+                  }
+                  final selectedStreamOnly = ref
+                      .watch(allAvailableSourcesProvider)
+                      .value
+                      ?.where(
+                        (s) =>
+                            discPrefs.activeSources.contains(s.id) &&
+                            ShonenXExtensionService.instance?.isDirectStreamOnly(
+                                  id: s.id,
+                                  name: s.name,
+                                  engineId: s.engineId,
+                                ) ==
+                                true,
+                      )
+                      .toList();
+                  if (selectedStreamOnly != null &&
+                      selectedStreamOnly.isNotEmpty) {
+                    final names = selectedStreamOnly
+                        .map((s) => s.name)
+                        .take(3)
+                        .join(', ');
+                    final suffix = selectedStreamOnly.length > 3
+                        ? ' +${selectedStreamOnly.length - 3} more'
+                        : '';
+                    return SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AppEmptyState(
+                        icon: Icons.play_circle_outline_rounded,
+                        title: 'Stream-only sources selected',
+                        subtitle:
+                            '$names$suffix provide playback streams only (no home feed or search). Switch to Tracker mode to browse titles and play with them, or select a catalog source.',
+                        action: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            AppButton(
+                              label: 'Switch to Tracker',
+                              icon: Icons.cloud_rounded,
+                              onPressed: () => ref
+                                  .read(discoveryPrefsProvider.notifier)
+                                  .setMode(MetadataMode.tracker),
+                            ),
+                            AppButton(
+                              label: context.t.source.selectSources,
+                              variant: AppButtonVariant.tonal,
+                              onPressed: () => DiscoveryModeSheet.show(context),
+                            ),
+                          ],
                         ),
                       ),
                     );

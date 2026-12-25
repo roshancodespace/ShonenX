@@ -21,11 +21,14 @@ import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
@@ -641,6 +644,37 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         _clearSearch();
                         _clearAllFilters();
                       },
+                    )
+                  : !isTrackerMode &&
+                        _selectedSources.length == 1 &&
+                        (ref
+                                .watch(allAvailableSourcesProvider)
+                                .value
+                                ?.any(
+                                  (s) =>
+                                      s.id == _selectedSources.first &&
+                                      ShonenXExtensionService.instance
+                                              ?.isDirectStreamOnly(
+                                                id: s.id,
+                                                name: s.name,
+                                                engineId: s.engineId,
+                                              ) ==
+                                          true,
+                                ) ==
+                            true)
+                  ? AppEmptyState(
+                      icon: Icons.play_circle_outline_rounded,
+                      title: 'Stream-only source',
+                      subtitle:
+                          'This extension provides playback streams only (no search or catalog). Switch to Tracker mode to find titles and play with it.',
+                      action: AppButton(
+                        label: 'Switch to Tracker',
+                        icon: Icons.cloud_rounded,
+                        size: AppButtonSize.small,
+                        onPressed: () => ref
+                            .read(discoveryPrefsProvider.notifier)
+                            .setMode(MetadataMode.tracker),
+                      ),
                     )
                   : Column(
                       children: [

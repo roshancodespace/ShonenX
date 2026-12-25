@@ -15,6 +15,7 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
@@ -468,7 +469,55 @@ class _SourceLandingView extends ConsumerWidget {
           );
         }
 
-        final packageGroups = groupSourcesByProvider(sources)
+        final service = ShonenXExtensionService.instance;
+        final searchableSources = sources
+            .where(
+              (s) =>
+                  service?.isDirectStreamOnly(
+                    id: s.id,
+                    name: s.name,
+                    engineId: s.engineId,
+                  ) !=
+                  true,
+            )
+            .toList();
+        final streamOnlySources = sources
+            .where(
+              (s) =>
+                  service?.isDirectStreamOnly(
+                    id: s.id,
+                    name: s.name,
+                    engineId: s.engineId,
+                  ) ==
+                  true,
+            )
+            .toList();
+
+        if (searchableSources.isEmpty && streamOnlySources.isNotEmpty) {
+          final names = streamOnlySources
+              .map((s) => s.name)
+              .take(3)
+              .join(', ');
+          final suffix = streamOnlySources.length > 3
+              ? ' +${streamOnlySources.length - 3} more'
+              : '';
+          return AppEmptyState(
+            icon: Icons.play_circle_outline_rounded,
+            title: 'Stream-only sources',
+            subtitle:
+                '$names$suffix provide playback streams only (no search or catalog). Switch to Tracker mode to find titles and play with them.',
+            action: AppButton(
+              label: 'Switch to Tracker',
+              icon: Icons.cloud_rounded,
+              size: AppButtonSize.small,
+              onPressed: () => ref
+                  .read(discoveryPrefsProvider.notifier)
+                  .setMode(MetadataMode.tracker),
+            ),
+          );
+        }
+
+        final packageGroups = groupSourcesByProvider(searchableSources)
             .map((group) => group.sources)
             .toList();
         final duplicateNames = _findDuplicatePackageNames(packageGroups);
@@ -480,18 +529,34 @@ class _SourceLandingView extends ConsumerWidget {
             SliverPadding(
               padding: AppPageInsets.scroll(context),
               sliver: SliverToBoxAdapter(
-                child: AppChipGroup(
-                  title: context.t.extensions.sourcesTitle,
-                  spacing: 8,
-                  runSpacing: 8,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final variants in packageGroups)
-                      _SourcePackageChip(
-                        variants: variants,
-                        duplicateNames: duplicateNames,
-                        selectedSources: selectedSources,
-                        onToggleSource: onToggleSource,
+                    AppChipGroup(
+                      title: context.t.extensions.sourcesTitle,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final variants in packageGroups)
+                          _SourcePackageChip(
+                            variants: variants,
+                            duplicateNames: duplicateNames,
+                            selectedSources: selectedSources,
+                            onToggleSource: onToggleSource,
+                          ),
+                      ],
+                    ),
+                    if (streamOnlySources.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Stream-only (${streamOnlySources.map((s) => s.name).take(3).join(', ')}'
+                        '${streamOnlySources.length > 3 ? ' +${streamOnlySources.length - 3} more' : ''}) — '
+                        'no search or catalog. Switch to Tracker mode to browse and play with them.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -538,10 +603,22 @@ class SourceFilterBar extends ConsumerWidget {
       ),
       error: (_, __) => const SizedBox.shrink(),
       data: (allSources) {
+        final service = ShonenXExtensionService.instance;
         final active = allSources
             .where((s) => prefs.activeSources.contains(s.id))
             .toList();
-        final sources = active.isNotEmpty ? active : allSources;
+        final baseSources = active.isNotEmpty ? active : allSources;
+        final sources = baseSources
+            .where(
+              (s) =>
+                  service?.isDirectStreamOnly(
+                    id: s.id,
+                    name: s.name,
+                    engineId: s.engineId,
+                  ) !=
+                  true,
+            )
+            .toList();
 
         if (sources.isEmpty) {
           return Padding(

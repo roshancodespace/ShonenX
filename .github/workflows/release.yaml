@@ -510,11 +510,13 @@ jobs:
           [Desktop Entry]
           Version=1.0
           Name=ShonenX
-          Exec=$EXE_NAME
+          Exec=$EXE_NAME %U
           Icon=$EXE_NAME
           Type=Application
           Terminal=false
           Categories=AudioVideo;Video;
+          StartupWMClass=com.roshancodespace.shonenx
+          MimeType=x-scheme-handler/shonenx;x-scheme-handler/aniyomi;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;x-scheme-handler/mangayomi;x-scheme-handler/kotatsu;x-scheme-handler/sora;x-scheme-handler/cloudstream;x-scheme-handler/cloudstreamrepo;x-scheme-handler/lnreader;x-scheme-handler/stremio;x-scheme-handler/nuvio;
           EOF
 
           if [ -f "linux/application_icon.png" ]; then

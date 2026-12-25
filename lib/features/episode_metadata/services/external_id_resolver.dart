@@ -5,9 +5,6 @@ import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
-/// Builds a [fw.MediaIdentity] from ShonenX's existing metadata (`externalIds`
-/// + cached AniZip mappings) so stream-only and subtitle-only addons can
-/// resolve directly without running redundant source searches.
 class ExternalIdResolver {
   final AniZipEpisodeMetadataClient _anizip;
 

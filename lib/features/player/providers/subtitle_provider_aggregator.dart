@@ -3,8 +3,6 @@ import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
-/// Thin app adapter mapping `framework.resolveSubtitles` results into ShonenX
-/// [SubtitleTrack] models.
 class SubtitleProviderAggregator {
   final Duration perSourceTimeout;
 

@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
-/// Thin Riverpod wrapper over `ExtensionFramework`'s persisted opt-in consent
-/// for sharing playback or library activity events.
 class AddonConsentStore {
   Future<Set<String>> loadConsentedKeys() async =>
       await ShonenXExtensionService.instance?.framework

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_badge.dart';
 import 'package:shonenx/features/extensions/providers/addon_consent_provider.dart';
+import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
@@ -10,8 +11,6 @@ import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:url_launcher/url_launcher.dart';
 
-/// Shared sheet displaying addon capabilities, external `/configure` link with
-/// URL update flow, and opt-in privacy toggle for activity events.
 class AddonConfigureSheet extends ConsumerStatefulWidget {
   final fw.ExtensionSource source;
 
@@ -61,6 +60,7 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
 
   List<String> _capabilityLabels() => [
     if (_caps.catalog) 'Catalog',
+    if (_caps.search) 'Search',
     if (_caps.metadata) 'Metadata',
     if (_caps.streams) 'Streams',
     if (_caps.subtitles) 'Subtitles',
@@ -86,7 +86,10 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
     setState(() => _isSaving = true);
     try {
       final normalized = engine.normalizeRepositoryUrl(_urlController.text);
-      await engine.addRepository(normalized, mediaTypes: {widget.source.mediaType});
+      await engine.addRepository(
+        normalized,
+        mediaTypes: {widget.source.mediaType},
+      );
       final updated = await engine.fetchAvailable(
         mediaType: widget.source.mediaType,
         forceRefresh: true,
@@ -122,67 +125,101 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final labels = _capabilityLabels();
     final configUrl = _engine?.configurationUrl(widget.source);
     final supportsEvents = _caps.playerEvents || _caps.libraryEvents;
+    final engineName = _engine?.displayName ?? widget.source.engineId;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.source.name, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 10),
-          if (labels.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+    return AppSheet(
+      title: widget.source.name,
+      subtitle: '$engineName • v${widget.source.version}',
+      titleIcon: Icons.tune_rounded,
+      footer: configUrl != null
+          ? Row(
               children: [
-                for (final label in labels) ExtensionBadge(label: label),
+                Expanded(
+                  child: AppButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.tonal,
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: AppButton(
+                    label: 'Save',
+                    isLoading: _isSaving,
+                    onPressed: _isSaving ? null : _applyConfiguredUrl,
+                  ),
+                ),
               ],
-            ),
-          if (configUrl != null) ...[
-            const SizedBox(height: 16),
-            AppButton(
-              label: 'Open Configuration Page',
-              icon: Icons.open_in_new_rounded,
+            )
+          : AppButton(
+              label: 'Done',
               isExpanded: true,
-              onPressed: _openConfigurePage,
+              onPressed: () => Navigator.of(context).pop(),
             ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _urlController,
-              labelText: 'Configured Manifest URL',
-              hintText: 'stremio://... or https://.../manifest.json',
-            ),
-            const SizedBox(height: 10),
-            AppButton(
-              label: 'Save Configuration',
-              isLoading: _isSaving,
-              isExpanded: true,
-              onPressed: _isSaving ? null : _applyConfiguredUrl,
-            ),
-          ],
-          if (supportsEvents) ...[
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Share playback & library activity'),
-              subtitle: const Text(
-                'Off by default. Sends watch progress or library changes only to this addon.',
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (labels.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final label in labels) ExtensionBadge(label: label),
+                ],
               ),
-              value: _consentGranted,
-              onChanged: (value) async {
-                await ref
-                    .read(addonConsentStoreProvider)
-                    .setConsent(widget.source, value);
-                if (mounted) setState(() => _consentGranted = value);
-              },
-            ),
+              const SizedBox(height: 16),
+            ],
+            if (configUrl != null) ...[
+              SettingsGroup(
+                padding: EdgeInsets.zero,
+                children: [
+                  SettingsActionTile(
+                    icon: Icons.open_in_new_rounded,
+                    title: 'Open Configuration Page',
+                    subtitle: 'Configure in browser, then paste the URL below.',
+                    onTap: _openConfigurePage,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _urlController,
+                labelText: 'Configured Manifest URL',
+                hintText: 'stremio://... or https://.../manifest.json',
+                keyboardType: TextInputType.url,
+              ),
+            ],
+            if (supportsEvents) ...[
+              if (configUrl != null) const SizedBox(height: 16),
+              SettingsGroup(
+                padding: EdgeInsets.zero,
+                children: [
+                  SettingsSwitchTile(
+                    icon: Icons.sync_rounded,
+                    title: 'Share playback & library activity',
+                    subtitle: 'Off by default. Sent only to this addon.',
+                    value: _consentGranted,
+                    onChanged: (value) async {
+                      await ref
+                          .read(addonConsentStoreProvider)
+                          .setConsent(widget.source, value);
+                      if (mounted) setState(() => _consentGranted = value);
+                    },
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

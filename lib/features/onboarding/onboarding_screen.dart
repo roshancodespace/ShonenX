@@ -34,9 +34,11 @@ import 'package:shonenx/core/theme/standard_schemes.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/continue/continue_card_layout.dart';
 import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
+import 'package:shonenx/features/discord/presentation/widgets/discord_connection_selector.dart';
 import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_preview_card.dart';
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
+import 'package:shonenx/features/discord/models/discord_rpc_mode.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/preset_gallery_sheet.dart';
@@ -1852,7 +1854,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ],
                   ),
                 ),
-                if (discordState.isLoggedIn)
+                if ((kIsWeb ||
+                        !Platform.isAndroid ||
+                        rpcState.mode == DiscordRpcMode.gateway) &&
+                    discordState.isLoggedIn)
                   AppCardSurface(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -1968,7 +1973,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   )
-                else
+                else if (kIsWeb ||
+                    !Platform.isAndroid ||
+                    rpcState.mode == DiscordRpcMode.gateway)
                   AppCardSurface(
                     enableHaptics: true,
                     padding: const EdgeInsets.symmetric(
@@ -2005,6 +2012,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
               ],
             ),
+            if (!kIsWeb && Platform.isAndroid) ...[
+              const SizedBox(height: 10),
+              DiscordConnectionSelector(
+                selectedMode: rpcState.mode,
+                isConnected: rpcState.isConnected,
+                onModeChanged: (mode) =>
+                    ref.read(discordRpcProvider.notifier).setMode(mode),
+              ),
+            ],
             const SizedBox(height: 12),
             FittedBox(
               fit: BoxFit.scaleDown,

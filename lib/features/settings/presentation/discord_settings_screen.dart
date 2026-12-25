@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
+import 'package:shonenx/features/discord/models/discord_rpc_mode.dart';
 import 'package:shonenx/features/discord/presentation/discord_login_page.dart';
+import 'package:shonenx/features/discord/presentation/widgets/discord_connection_selector.dart';
 import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_preview_card.dart';
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
@@ -161,6 +163,10 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
           );
 
+    final isAndroid = !kIsWeb && Platform.isAndroid;
+    final showAccountCard =
+        !isAndroid || rpcState.mode == DiscordRpcMode.gateway;
+
     final accountCard = _AccountCard(
       discordState: discordState,
       isConnected: rpcState.isConnected,
@@ -178,6 +184,22 @@ class DiscordSettingsScreen extends ConsumerWidget {
         });
       },
     );
+
+    final connectionSelector = isAndroid
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _MicroLabel('CONNECTION METHOD'),
+              const SizedBox(height: 8),
+              DiscordConnectionSelector(
+                selectedMode: rpcState.mode,
+                isConnected: rpcState.isConnected,
+                onModeChanged: notifier.setMode,
+              ),
+              const SizedBox(height: 12),
+            ],
+          )
+        : null;
 
     final enableTile = SettingsSwitchTile(
       icon: Icons.discord,
@@ -371,9 +393,13 @@ class DiscordSettingsScreen extends ConsumerWidget {
                             errorBanner,
                             const SizedBox(height: 12),
                           ],
+                          if (connectionSelector != null) connectionSelector,
                           AppCardGroup(
                             padding: EdgeInsets.zero,
-                            children: [accountCard, enableTile],
+                            children: [
+                              if (showAccountCard) accountCard,
+                              enableTile,
+                            ],
                           ),
                           if (rpcState.isEnabled) ...[
                             const SizedBox(height: 16),
@@ -405,9 +431,13 @@ class DiscordSettingsScreen extends ConsumerWidget {
                   errorBanner,
                   const SizedBox(height: 12),
                 ],
+                if (connectionSelector != null) connectionSelector,
                 AppCardGroup(
                   padding: EdgeInsets.zero,
-                  children: [accountCard, enableTile],
+                  children: [
+                    if (showAccountCard) accountCard,
+                    enableTile,
+                  ],
                 ),
                 if (rpcState.isEnabled) ...[
                   const SizedBox(height: 16),

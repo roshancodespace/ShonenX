@@ -1,0 +1,4 @@
+enum DiscordRpcMode {
+  socialSdk,
+  gateway,
+}

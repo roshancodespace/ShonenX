@@ -23,6 +23,8 @@ dependencies:
     path: packages/byte_me
   commentum_client:
     path: packages/commentum_client
+  discord_social_rpc:
+    path: packages/discord_social_rpc
   media_kit:
     path: packages/media_kit/media_kit
   media_kit_video:

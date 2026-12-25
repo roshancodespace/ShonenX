@@ -2,26 +2,34 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:discord_social_rpc/discord_social_rpc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/features/discord/models/discord_rpc_mode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
-/// Manages Discord presence across Desktop IPC and Gateway WebSocket.
+/// Manages Discord presence across Desktop IPC, Android Social SDK, and Gateway WebSocket.
 class DiscordRpcService {
   static const String applicationId = '1519961030078234666';
   static const String _appIconUrl =
       'https://raw.githubusercontent.com/roshancodespace/ShonenX/refs/heads/main/assets/images/app_icon.png';
 
+  DiscordRpcService({DiscordSocialRpc? socialRpc}) : _socialRpc = socialRpc;
+
   final _log = AppLogger.scope(DiscordRpcService);
   final _desktop = _DesktopRpc();
+  final DiscordSocialRpc? _socialRpc;
   late final _gateway = _GatewayConnection(
     token: () => _token,
     onReady: _onGatewayReady,
   );
 
+  DiscordRpcMode _mode = DiscordRpcMode.gateway;
+  bool _socialConnected = false;
   String? _token;
   RPCActivity? _lastDesktopActivity;
+  RPCActivity? _lastSocialActivity;
   Map<String, dynamic>? _lastGatewayPayload;
   int? _browsingStartMs;
   int? _mediaStartMs;
@@ -30,10 +38,20 @@ class DiscordRpcService {
   bool get isDesktopPlatform =>
       !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);
 
-  bool get isConnected =>
-      _gateway.isConnected || (isDesktopPlatform && _desktop.isConnected);
+  bool get isAndroidPlatform => !kIsWeb && Platform.isAndroid;
+
+  bool get _useSocialSdk => isAndroidPlatform && _mode == DiscordRpcMode.socialSdk;
+
+  bool get isConnected {
+    if (_useSocialSdk) return _socialConnected;
+    return _gateway.isConnected || (isDesktopPlatform && _desktop.isConnected);
+  }
 
   Map<String, dynamic>? get lastPresencePayload => _lastGatewayPayload;
+
+  void setMode(DiscordRpcMode mode) {
+    _mode = mode;
+  }
 
   // ---------------------------------------------------------------------------
   // Lifecycle
@@ -54,6 +72,32 @@ class DiscordRpcService {
       }
     }
 
+    if (_useSocialSdk) {
+      final social = _socialRpc;
+      if (social == null) {
+        _socialConnected = false;
+        return;
+      }
+      try {
+        final installed = await social.isDiscordAppInstalled();
+        if (!installed) {
+          _socialConnected = false;
+          return;
+        }
+        final ok = social.isInitialized
+            ? true
+            : await social.initialize(applicationId);
+        _socialConnected = ok;
+        if (ok && _lastSocialActivity != null) {
+          await social.updateActivity(_toSocialActivity(_lastSocialActivity!));
+        }
+      } catch (e) {
+        _socialConnected = false;
+        _log.d('Android Social SDK connect skipped: $e');
+      }
+      return;
+    }
+
     if (_token != null && _token!.isNotEmpty) {
       try {
         await _gateway.connect();
@@ -65,8 +109,12 @@ class DiscordRpcService {
 
   Future<void> disconnect() async {
     _log.i('Disconnecting Discord RPC');
+    _socialConnected = false;
     try {
       _desktop.disconnect();
+    } catch (_) {}
+    try {
+      await _socialRpc?.clearActivity();
     } catch (_) {}
     try {
       await _gateway.disconnect();
@@ -347,6 +395,9 @@ class DiscordRpcService {
     try {
       _desktop.clearActivity();
     } catch (_) {}
+    try {
+      await _socialRpc?.clearActivity();
+    } catch (_) {}
     if (_gateway.isConnected) {
       try {
         _gateway.sendPresenceUpdate({'activities': [], 'status': 'online'});
@@ -358,6 +409,7 @@ class DiscordRpcService {
   void resetPresenceState() {
     _lastGatewayPayload = null;
     _lastDesktopActivity = null;
+    _lastSocialActivity = null;
     _mediaStartMs = null;
     _browsingStartMs = null;
   }
@@ -381,19 +433,69 @@ class DiscordRpcService {
     }
   }
 
+  DiscordActivity _toSocialActivity(RPCActivity activity) {
+    final type = switch (activity.activityType) {
+      ActivityType.playing => DiscordActivityType.playing,
+      ActivityType.streaming => DiscordActivityType.streaming,
+      ActivityType.listening => DiscordActivityType.listening,
+      ActivityType.watching => DiscordActivityType.watching,
+      ActivityType.competing => DiscordActivityType.competing,
+    };
+    return DiscordActivity(
+      name: 'ShonenX',
+      type: type,
+      details: activity.details,
+      state: activity.state,
+      timestamps: activity.timestamps != null
+          ? DiscordActivityTimestamps.fromMilliseconds(
+              startMs: activity.timestamps!.start,
+              endMs: activity.timestamps!.end,
+            )
+          : null,
+      assets: activity.assets != null
+          ? DiscordActivityAssets(
+              largeImage: activity.assets!.largeImage,
+              largeText: activity.assets!.largeText,
+              smallImage: activity.assets!.smallImage,
+              smallText: activity.assets!.smallText,
+            )
+          : null,
+      buttons: activity.buttons
+              ?.map((b) => DiscordActivityButton(label: b.label, url: b.url))
+              .toList() ??
+          const [],
+    );
+  }
+
+  bool _sameActivity(RPCActivity? a, RPCActivity b) =>
+      a?.state == b.state &&
+      a?.details == b.details &&
+      a?.timestamps?.start == b.timestamps?.start &&
+      a?.timestamps?.end == b.timestamps?.end &&
+      a?.assets?.largeImage == b.assets?.largeImage;
+
   Future<void> _dispatch({
     required RPCActivity desktop,
     required Future<Map<String, dynamic>> gateway,
   }) async {
+    if (_useSocialSdk) {
+      final social = _socialRpc;
+      if (social != null && _socialConnected) {
+        if (!_sameActivity(_lastSocialActivity, desktop)) {
+          _lastSocialActivity = desktop;
+          try {
+            await social.updateActivity(_toSocialActivity(desktop));
+          } catch (_) {}
+        }
+      } else {
+        _lastSocialActivity = desktop;
+      }
+      return;
+    }
+
     // Deduplicate Desktop IPC updates
     if (isDesktopPlatform && _desktop.isConnected) {
-      if (_lastDesktopActivity?.state != desktop.state ||
-          _lastDesktopActivity?.details != desktop.details ||
-          _lastDesktopActivity?.timestamps?.start !=
-              desktop.timestamps?.start ||
-          _lastDesktopActivity?.timestamps?.end != desktop.timestamps?.end ||
-          _lastDesktopActivity?.assets?.largeImage !=
-              desktop.assets?.largeImage) {
+      if (!_sameActivity(_lastDesktopActivity, desktop)) {
         _lastDesktopActivity = desktop;
         try {
           _desktop.setActivity(desktop);

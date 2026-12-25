@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize package submodules
-        run: git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+        run: git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - uses: subosito/flutter-action@v2
         with:

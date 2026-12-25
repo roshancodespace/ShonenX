@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/core/network/http_client.dart';
@@ -28,7 +30,9 @@ class TraktTracker extends BaseTracker
   @override
   late final profileAdapter = TraktProfileAdapter(_http, () async {
     final token = await _getToken();
-    if (token == null) throw const FormatException('Reconnect Trakt in Tracking settings.');
+    if (token == null) {
+      throw const FormatException('Reconnect Trakt in Tracking settings.');
+    }
     return _authHeaders(token);
   });
 
@@ -50,13 +54,18 @@ class TraktTracker extends BaseTracker
     authMode: ref.read(trackingPrefsProvider).authMode,
   );
 
-  Future<String?> _getToken() async {
+  Future<String?> _getToken({bool forceRefresh = false}) async {
     final tokens = await ref.read(authTokensProvider.future);
-    return tokens[TrackerType.trakt];
+    if (!ref.mounted || tokens[TrackerType.trakt] == null) return null;
+    final refreshed = await ref
+        .read(authTokensProvider.notifier)
+        .refreshIfNeeded(type, force: forceRefresh);
+    return refreshed ?? (forceRefresh ? null : tokens[TrackerType.trakt]);
   }
 
   Map<String, String> _authHeaders(String token) => {
     ...traktHeaders,
+    'Accept': 'application/json',
     'Authorization': 'Bearer $token',
   };
 
@@ -92,6 +101,9 @@ class TraktTracker extends BaseTracker
         .toList();
   }
 
+  static const _postMinInterval = Duration(milliseconds: 1100);
+  DateTime? _lastWriteAt;
+  String? _cachedToken;
   final Map<String, DateTime> _cacheTimes = {};
   final Map<String, List<dynamic>> _cachedLists = {};
 
@@ -100,19 +112,127 @@ class TraktTracker extends BaseTracker
     _cachedLists.clear();
   }
 
+  Future<void> _paceWrite() async {
+    final last = _lastWriteAt;
+    if (last != null) {
+      final elapsed = DateTime.now().difference(last);
+      if (elapsed < _postMinInterval) {
+        await Future<void>.delayed(_postMinInterval - elapsed);
+      }
+    }
+    _lastWriteAt = DateTime.now();
+  }
+
+  Duration _retryDelay(HttpResponse response) {
+    final header = response.headers?['retry-after'];
+    final seconds = int.tryParse(header ?? '');
+    if (seconds != null && seconds > 0) {
+      return Duration(seconds: seconds.clamp(1, 5));
+    }
+    return const Duration(milliseconds: 1200);
+  }
+
+  Future<HttpResponse> _authedGet(
+    String url, {
+    required String token,
+    Map<String, String>? queryParameters,
+    bool forceRefresh = false,
+  }) async {
+    var activeToken = token;
+    var didRefresh = false;
+    var didRateRetry = false;
+    while (true) {
+      final response = await _http.get(
+        url,
+        queryParameters: queryParameters,
+        headers: _authHeaders(activeToken),
+        forceRefresh: forceRefresh,
+      );
+      if (response.statusCode == 401 && !didRefresh) {
+        didRefresh = true;
+        final next = await _getToken(forceRefresh: true);
+        if (next != null && next != activeToken) {
+          activeToken = next;
+          _invalidateCache();
+          continue;
+        }
+      }
+      if (response.statusCode == 429 && !didRateRetry) {
+        didRateRetry = true;
+        await Future<void>.delayed(_retryDelay(response));
+        continue;
+      }
+      return response;
+    }
+  }
+
+  Future<HttpResponse> _authedPost(
+    String url, {
+    required String token,
+    Object? body,
+  }) async {
+    var activeToken = token;
+    var didRefresh = false;
+    var didRateRetry = false;
+    while (true) {
+      await _paceWrite();
+      final response = await _http.post(
+        url,
+        body: body,
+        headers: _authHeaders(activeToken),
+      );
+      if (response.statusCode == 401 && !didRefresh) {
+        didRefresh = true;
+        final next = await _getToken(forceRefresh: true);
+        if (next != null && next != activeToken) {
+          activeToken = next;
+          _invalidateCache();
+          continue;
+        }
+      }
+      if (response.statusCode == 429 && !didRateRetry) {
+        didRateRetry = true;
+        await Future<void>.delayed(_retryDelay(response));
+        continue;
+      }
+      return response;
+    }
+  }
+
+  List<dynamic> _parseListResponse(HttpResponse res) {
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw HttpException('HTTP ${res.statusCode}: ${res.body}');
+    }
+    if (res.statusCode == 204 || res.body.trim().isEmpty) {
+      return const [];
+    }
+    final decoded = res.json;
+    return decoded is List ? decoded : const [];
+  }
+
   Future<List<dynamic>> _getCachedSyncList(
     String cacheKey,
     String url,
-    String token,
-  ) async {
+    String token, {
+    Map<String, String>? queryParameters,
+  }) async {
+    if (_cachedToken != token) {
+      _invalidateCache();
+      _cachedToken = token;
+    }
     final lastTime = _cacheTimes[cacheKey];
     if (lastTime != null &&
         DateTime.now().difference(lastTime) < const Duration(minutes: 5)) {
       return _cachedLists[cacheKey] ?? const [];
     }
 
-    final res = await _http.get(url, headers: _authHeaders(token));
-    final list = res.json as List? ?? const [];
+    final res = await _authedGet(
+      url,
+      token: token,
+      queryParameters: queryParameters,
+      forceRefresh: true,
+    );
+    final list = _parseListResponse(res);
     _cachedLists[cacheKey] = list;
     _cacheTimes[cacheKey] = DateTime.now();
     return list;
@@ -121,11 +241,26 @@ class TraktTracker extends BaseTracker
   String _syncBucket(MediaType type) =>
       type == MediaType.MOVIE ? 'movies' : 'shows';
 
+  Map<String, dynamic> _idsPayload(String trackingId) {
+    final id = int.tryParse(trackingId);
+    return id != null ? {'trakt': id} : {'slug': trackingId};
+  }
+
+  bool _matchesId(Map<dynamic, dynamic>? inner, String mediaId) {
+    final ids = inner?['ids'] as Map?;
+    if (ids == null) return false;
+    final trakt = ids['trakt']?.toString();
+    final slug = ids['slug']?.toString();
+    return trakt == mediaId || slug == mediaId;
+  }
+
   int _countWatchedEpisodes(Map<dynamic, dynamic> watchedItem) {
     final seasons = watchedItem['seasons'] as List?;
     if (seasons == null) return 0;
     var count = 0;
     for (final season in seasons.whereType<Map>()) {
+      final seasonNum = (season['number'] as num?)?.toInt() ?? 0;
+      if (seasonNum == 0) continue; // Skip specials
       final eps = season['episodes'] as List?;
       if (eps != null) count += eps.length;
     }
@@ -138,9 +273,9 @@ class TraktTracker extends BaseTracker
     if (token == null) throw Exception('Trakt is not authenticated');
 
     return executeApi('PROFILE', () async {
-      final res = await _http.get(
+      final res = await _authedGet(
         'https://api.trakt.tv/users/settings',
-        headers: _authHeaders(token),
+        token: token,
         forceRefresh: true,
       );
 
@@ -150,8 +285,10 @@ class TraktTracker extends BaseTracker
       final avatar = user['images']?['avatar']?['full']?.toString();
       final username = user['username']?.toString();
       final id = (ids['slug'] ?? ids['uuid'])?.toString();
-      if (username == null || username.trim().isEmpty ||
-          id == null || id.trim().isEmpty) {
+      if (username == null ||
+          username.trim().isEmpty ||
+          id == null ||
+          id.trim().isEmpty) {
         throw const FormatException('Trakt returned no valid user profile.');
       }
 
@@ -160,7 +297,9 @@ class TraktTracker extends BaseTracker
         username: username,
         avatarUrl: TraktMetadata.normalizeTraktImageUrl(avatar),
         bio: user['about'] as String?,
-        profileUrl: ids['slug'] == null ? null : 'https://trakt.tv/users/${Uri.encodeComponent(ids['slug'].toString())}',
+        profileUrl: ids['slug'] == null
+            ? null
+            : 'https://trakt.tv/users/${Uri.encodeComponent(ids['slug'].toString())}',
         lastSyncedAt: DateTime.now(),
       );
     });
@@ -174,15 +313,14 @@ class TraktTracker extends BaseTracker
   }) async {
     final token = await _getToken();
     if (token == null) throw StateError('Trakt is not authenticated');
-    final id = int.parse(trackingId);
-    final headers = _authHeaders(token);
-    final watched = await _http.get(
+    final idsPayload = _idsPayload(trackingId);
+    final watched = await _authedGet(
       'https://api.trakt.tv/sync/watched/shows',
-      headers: headers,
+      token: token,
       forceRefresh: true,
     );
-    for (final show in (watched.json as List).whereType<Map>()) {
-      if (show['show']?['ids']?['trakt'] != id) continue;
+    for (final show in _parseListResponse(watched).whereType<Map>()) {
+      if (!_matchesId(show['show'] as Map?, trackingId)) continue;
       for (final entry in (show['seasons'] as List? ?? []).whereType<Map>()) {
         if (entry['number'] == season &&
             (entry['episodes'] as List? ?? []).whereType<Map>().any(
@@ -193,12 +331,13 @@ class TraktTracker extends BaseTracker
       }
     }
 
-    final result = await _http.post(
+    final result = await _authedPost(
       'https://api.trakt.tv/sync/history',
+      token: token,
       body: {
         'shows': [
           {
-            'ids': {'trakt': id},
+            'ids': idsPayload,
             'seasons': [
               {
                 'number': season,
@@ -210,7 +349,6 @@ class TraktTracker extends BaseTracker
           },
         ],
       },
-      headers: headers,
     );
     final data = result.json as Map;
     if ((data['added']?['episodes'] as num? ?? 0) == 0) {
@@ -231,115 +369,137 @@ class TraktTracker extends BaseTracker
     if (token == null) throw Exception('Trakt is not authenticated');
 
     return executeApi('UPDATE_ENTRY', () async {
-      final id = int.tryParse(trackingId);
-      if (id == null) throw Exception('Invalid tracking ID: $trackingId');
+      final cleanId = trackingId.trim();
+      if (cleanId.isEmpty) {
+        throw Exception('Invalid tracking ID: $trackingId');
+      }
 
       final bucket = _syncBucket(media.type);
-      final headers = _authHeaders(token);
+      final idsPayload = _idsPayload(cleanId);
+      final hasScore = score != null && score > 0;
+      final markMovieWatched =
+          media.type == MediaType.MOVIE &&
+          ((progress != null && progress > 0) ||
+              status == TrackedStatus.completed);
+      final hasShowProgress =
+          media.type != MediaType.MOVIE && progress != null && progress > 0;
+
+      if (media.type != MediaType.MOVIE &&
+          status != null &&
+          status != TrackedStatus.planning &&
+          !hasShowProgress &&
+          !hasScore) {
+        throw StateError(
+          'Trakt requires at least 1 watched episode, a rating, or Plan to Watch status to add a show.',
+        );
+      }
 
       if (status != null) {
         if (status == TrackedStatus.planning) {
-          final response = await _http.post(
+          final response = await _authedPost(
             'https://api.trakt.tv/sync/watchlist',
+            token: token,
             body: {
               bucket: [
-                {
-                  'ids': {'trakt': id},
-                },
+                {'ids': idsPayload},
               ],
             },
-            headers: headers,
           );
           if (response.statusCode < 200 || response.statusCode >= 300) {
             throw StateError('Tracker update failed: ${response.statusCode}');
           }
         } else {
-          final response = await _http.post(
-            'https://api.trakt.tv/sync/watchlist/remove',
-            body: {
-              bucket: [
-                {
-                  'ids': {'trakt': id},
-                },
-              ],
-            },
-            headers: headers,
+          final watchlist = await _getCachedSyncList(
+            'watchlist_$bucket',
+            'https://api.trakt.tv/sync/watchlist/$bucket',
+            token,
           );
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw StateError('Tracker update failed: ${response.statusCode}');
+          final isOnWatchlist = watchlist.whereType<Map>().any((item) {
+            final inner = item['show'] as Map? ?? item['movie'] as Map?;
+            return _matchesId(inner, cleanId);
+          });
+          if (isOnWatchlist) {
+            final response = await _authedPost(
+              'https://api.trakt.tv/sync/watchlist/remove',
+              token: token,
+              body: {
+                bucket: [
+                  {'ids': idsPayload},
+                ],
+              },
+            );
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+              throw StateError('Tracker update failed: ${response.statusCode}');
+            }
           }
         }
       }
 
-      if (score != null && score > 0) {
-        final response = await _http.post(
+      if (hasScore) {
+        final response = await _authedPost(
           'https://api.trakt.tv/sync/ratings',
+          token: token,
           body: {
             bucket: [
               {
                 'rating': score.round().clamp(1, 10),
-                'ids': {'trakt': id},
+                'ids': idsPayload,
               },
             ],
           },
-          headers: headers,
         );
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw StateError('Tracker update failed: ${response.statusCode}');
         }
       }
 
-      if (progress != null && progress > 0) {
-        if (media.type == MediaType.MOVIE) {
-          final response = await _http.post(
+      if (markMovieWatched) {
+        final response = await _authedPost(
+          'https://api.trakt.tv/sync/history',
+          token: token,
+          body: {
+            'movies': [
+              {'ids': idsPayload},
+            ],
+          },
+        );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Tracker update failed: ${response.statusCode}');
+        }
+      } else if (hasShowProgress) {
+        final epCount = progress.toInt();
+        final res = await _authedGet(
+          'https://api.trakt.tv/shows/${Uri.encodeComponent(cleanId)}/seasons',
+          token: token,
+          queryParameters: const {'extended': 'episodes'},
+        );
+        final seasons = _parseListResponse(res).whereType<Map>().toList();
+        final episodesToMark = <Map<String, dynamic>>[];
+
+        for (final season in seasons) {
+          final seasonNum = (season['number'] as num?)?.toInt() ?? 0;
+          if (seasonNum == 0) continue; // Skip specials
+          final eps = (season['episodes'] as List? ?? []).whereType<Map>();
+          for (final ep in eps) {
+            if (episodesToMark.length >= epCount) break;
+            final epId = ep['ids']?['trakt'];
+            if (epId != null) {
+              episodesToMark.add({
+                'ids': {'trakt': epId},
+              });
+            }
+          }
+          if (episodesToMark.length >= epCount) break;
+        }
+
+        if (episodesToMark.isNotEmpty) {
+          final response = await _authedPost(
             'https://api.trakt.tv/sync/history',
-            body: {
-              'movies': [
-                {
-                  'ids': {'trakt': id},
-                },
-              ],
-            },
-            headers: headers,
+            token: token,
+            body: {'episodes': episodesToMark},
           );
           if (response.statusCode < 200 || response.statusCode >= 300) {
             throw StateError('Tracker update failed: ${response.statusCode}');
-          }
-        } else {
-          final epCount = progress.toInt();
-          final res = await _http.get(
-            'https://api.trakt.tv/shows/$id/seasons',
-            queryParameters: const {'extended': 'episodes'},
-            headers: headers,
-          );
-          final seasons = (res.json as List? ?? []).whereType<Map>().toList();
-          final episodesToMark = <Map<String, dynamic>>[];
-
-          for (final season in seasons) {
-            final seasonNum = (season['number'] as num?)?.toInt() ?? 0;
-            if (seasonNum == 0) continue; // Skip specials
-            final eps = (season['episodes'] as List? ?? []).whereType<Map>();
-            for (final ep in eps) {
-              if (episodesToMark.length >= epCount) break;
-              final epId = ep['ids']?['trakt'];
-              if (epId != null) {
-                episodesToMark.add({
-                  'ids': {'trakt': epId},
-                });
-              }
-            }
-            if (episodesToMark.length >= epCount) break;
-          }
-
-          if (episodesToMark.isNotEmpty) {
-            final response = await _http.post(
-              'https://api.trakt.tv/sync/history',
-              body: {'episodes': episodesToMark},
-              headers: headers,
-            );
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-              throw StateError('Tracker update failed: ${response.statusCode}');
-            }
           }
         }
       }
@@ -356,29 +516,34 @@ class TraktTracker extends BaseTracker
     final token = await _getToken();
     if (token == null) return null;
 
-    return executeApi('FETCH_ENTRY', fallback: (_, __) => null, () async {
+    return executeApi('FETCH_ENTRY', () async {
       final bucket = _syncBucket(mediaType);
       final watched = await _getCachedSyncList(
         'watched_$bucket',
         'https://api.trakt.tv/sync/watched/$bucket',
         token,
+        queryParameters: const {'extended': 'full'},
       );
       final watchlist = await _getCachedSyncList(
         'watchlist_$bucket',
         'https://api.trakt.tv/sync/watchlist/$bucket',
         token,
       );
-      final ratings = await _getCachedSyncList(
-        'ratings_$bucket',
-        'https://api.trakt.tv/sync/ratings/$bucket',
-        token,
-      );
+      List<dynamic> ratings = const [];
+      try {
+        ratings = await _getCachedSyncList(
+          'ratings_$bucket',
+          'https://api.trakt.tv/sync/ratings/$bucket',
+          token,
+        );
+      } catch (_) {
+        // Ratings are supplementary; do not mask watched or watchlist entries.
+      }
 
       double? userScore;
       for (final item in ratings.whereType<Map>()) {
         final inner = item['show'] as Map? ?? item['movie'] as Map?;
-        final id = inner?['ids']?['trakt']?.toString();
-        if (id == mediaId) {
+        if (_matchesId(inner, mediaId)) {
           userScore = (item['rating'] as num?)?.toDouble();
           break;
         }
@@ -386,8 +551,8 @@ class TraktTracker extends BaseTracker
 
       for (final item in watched.whereType<Map>()) {
         final inner = item['show'] as Map? ?? item['movie'] as Map?;
-        final id = inner?['ids']?['trakt']?.toString();
-        if (id == mediaId) {
+        if (_matchesId(inner, mediaId)) {
+          final id = inner?['ids']?['trakt']?.toString() ?? mediaId;
           final count = mediaType == MediaType.MOVIE
               ? 1.0
               : _countWatchedEpisodes(item).toDouble();
@@ -406,8 +571,8 @@ class TraktTracker extends BaseTracker
 
       for (final item in watchlist.whereType<Map>()) {
         final inner = item['show'] as Map? ?? item['movie'] as Map?;
-        final id = inner?['ids']?['trakt']?.toString();
-        if (id == mediaId) {
+        if (_matchesId(inner, mediaId)) {
+          final id = inner?['ids']?['trakt']?.toString() ?? mediaId;
           return TrackedListItem(
             id: id,
             status: TrackedStatus.planning,
@@ -441,15 +606,14 @@ class TraktTracker extends BaseTracker
 
     return executeApi('FETCH_LIBRARY', () async {
       final bucket = _syncBucket(mediaType);
-      final headers = _authHeaders(token);
 
       if (status == TrackedStatus.planning) {
-        final res = await _http.get(
+        final res = await _authedGet(
           'https://api.trakt.tv/sync/watchlist/$bucket',
+          token: token,
           queryParameters: const {'extended': 'full'},
-          headers: headers,
         );
-        final list = res.json as List? ?? [];
+        final list = _parseListResponse(res);
         return _mapLibraryEntries(
           list,
           status: status,
@@ -460,12 +624,12 @@ class TraktTracker extends BaseTracker
 
       if (status == TrackedStatus.watching ||
           status == TrackedStatus.completed) {
-        final res = await _http.get(
+        final res = await _authedGet(
           'https://api.trakt.tv/sync/watched/$bucket',
+          token: token,
           queryParameters: const {'extended': 'full'},
-          headers: headers,
         );
-        final list = res.json as List? ?? [];
+        final list = _parseListResponse(res);
         return _mapLibraryEntries(
           list,
           status: status,
@@ -552,28 +716,25 @@ class TraktTracker extends BaseTracker
     if (token == null) throw Exception('Trakt is not authenticated');
 
     return executeApi('DELETE', () async {
-      final id = int.tryParse(trackingId);
-      if (id == null) return;
+      final cleanId = trackingId.trim();
+      if (cleanId.isEmpty) return;
 
       final bucket = _syncBucket(mediaType);
-      final headers = _authHeaders(token);
       final payload = {
         bucket: [
-          {
-            'ids': {'trakt': id},
-          },
+          {'ids': _idsPayload(cleanId)},
         ],
       };
 
-      await _http.post(
+      await _authedPost(
         'https://api.trakt.tv/sync/history/remove',
+        token: token,
         body: payload,
-        headers: headers,
       );
-      await _http.post(
+      await _authedPost(
         'https://api.trakt.tv/sync/watchlist/remove',
+        token: token,
         body: payload,
-        headers: headers,
       );
 
       _invalidateCache();

@@ -20,8 +20,11 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
+import 'package:shonenx/shared/widgets/app_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
@@ -871,82 +874,13 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
     Set<double> completed,
     double trackedProgress,
   ) {
-    final selected = <UnifiedEpisode>{};
     AppSheet.showContent(
       context: context,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => AppSheet(
-          title: media.type.usesAnimeSources ? 'Mark episodes' : 'Mark chapters',
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.5,
-            child: Column(
-              children: [
-                AppButton(
-                  label: selected.length == episodes.length ? 'Clear selection' : 'Select all',
-                  variant: AppButtonVariant.tonal,
-                  onPressed: () => setSheetState(() {
-                    if (selected.length == episodes.length) {
-                      selected.clear();
-                    } else {
-                      selected.addAll(episodes);
-                    }
-                  }),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: episodes.length,
-                    itemBuilder: (_, index) {
-                      final episode = episodes[index];
-                      return CheckboxListTile(
-                        value: selected.contains(episode),
-                        title: Text(episode.title ?? episode.number.toString()),
-                        secondary: completed.contains(episode.number) ||
-                                trackedProgress >= episode.number
-                            ? const Icon(Icons.check_circle_outline)
-                            : null,
-                        onChanged: (checked) => setSheetState(() {
-                          if (checked == true) {
-                            selected.add(episode);
-                          } else {
-                            selected.remove(episode);
-                          }
-                        }),
-                      );
-                    },
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        label: 'Mark incomplete',
-                        variant: AppButtonVariant.tonal,
-                        onPressed: selected.isEmpty ? null : () {
-                          ref.read(syncEngineProvider).markEpisodes(
-                            media,
-                            selected,
-                            completed: false,
-                          );
-                          Navigator.pop(sheetContext);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppButton(
-                        label: 'Mark complete',
-                        onPressed: selected.isEmpty ? null : () {
-                          ref.read(syncEngineProvider).markEpisodes(media, selected);
-                          Navigator.pop(sheetContext);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => _BatchCompletionSheet(
+        media: media,
+        episodes: episodes,
+        completed: completed,
+        trackedProgress: trackedProgress,
       ),
     );
   }
@@ -1384,6 +1318,209 @@ class _ViewModeToggle extends ConsumerWidget {
         final nextIndex = (values.indexOf(current) + 1) % values.length;
         onChanged(values[nextIndex]);
       },
+    );
+  }
+}
+
+class _BatchCompletionSheet extends ConsumerStatefulWidget {
+  final UnifiedMedia media;
+  final List<UnifiedEpisode> episodes;
+  final Set<double> completed;
+  final double trackedProgress;
+
+  const _BatchCompletionSheet({
+    required this.media,
+    required this.episodes,
+    required this.completed,
+    required this.trackedProgress,
+  });
+
+  @override
+  ConsumerState<_BatchCompletionSheet> createState() =>
+      _BatchCompletionSheetState();
+}
+
+class _BatchCompletionSheetState extends ConsumerState<_BatchCompletionSheet> {
+  final Set<UnifiedEpisode> _selected = {};
+
+  bool _isCompleted(UnifiedEpisode episode) =>
+      widget.completed.contains(episode.number) ||
+      widget.trackedProgress >= episode.number;
+
+  String _formatNumber(double number) =>
+      number % 1 == 0 ? number.toInt().toString() : number.toString();
+
+  void _apply(bool completed) {
+    if (_selected.isEmpty) return;
+    ref
+        .read(syncEngineProvider)
+        .markEpisodes(widget.media, _selected, completed: completed);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = ref.watch(settingsStyleProvider);
+    final isClassic = !style.isExpressive;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isAnime = widget.media.type.usesAnimeSources;
+    final unitLabel = isAnime ? 'Episode' : 'Chapter';
+    final doneLabel = isAnime ? context.t.discovery.watched : 'Read';
+    final todoLabel = isAnime ? 'Unwatched' : 'Unread';
+    final allSelected =
+        widget.episodes.isNotEmpty && _selected.length == widget.episodes.length;
+    final uncompleted = widget.episodes.where((ep) => !_isCompleted(ep)).toSet();
+    final alreadyDone = widget.episodes.where(_isCompleted).toSet();
+
+    final listView = ListView.separated(
+      shrinkWrap: true,
+      itemCount: widget.episodes.length,
+      separatorBuilder: (_, _) =>
+          isClassic ? const SizedBox.shrink() : const SizedBox(height: 3),
+      itemBuilder: (_, index) {
+        final episode = widget.episodes[index];
+        final isSelected = _selected.contains(episode);
+        final isDone = _isCompleted(episode);
+        final epNum = _formatNumber(episode.number);
+        final rawTitle = episode.title?.trim();
+        final hasTitle = rawTitle != null && rawTitle.isNotEmpty;
+
+        return AppCardScope(
+          style: style,
+          position: AppCardPosition.at(index, widget.episodes.length),
+          child: SelectionCardTile(
+            title: hasTitle ? rawTitle : '$unitLabel $epNum',
+            subtitle: hasTitle ? '$unitLabel $epNum' : null,
+            isSelected: isSelected,
+            showDivider: isClassic && index < widget.episodes.length - 1,
+            trailing: isDone
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      doneLabel,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : null,
+            onTap: () => setState(() {
+              if (isSelected) {
+                _selected.remove(episode);
+              } else {
+                _selected.add(episode);
+              }
+            }),
+          ),
+        );
+      },
+    );
+
+    return AppSheet(
+      title: isAnime ? 'Mark episodes' : 'Mark chapters',
+      subtitle: '${_selected.length} / ${widget.episodes.length} selected',
+      footer: Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: 'Mark incomplete',
+              icon: Icons.remove_done_rounded,
+              variant: AppButtonVariant.tonal,
+              isExpanded: true,
+              onPressed: _selected.isEmpty ? null : () => _apply(false),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AppButton(
+              label: 'Mark complete',
+              icon: Icons.done_all_rounded,
+              isExpanded: true,
+              onPressed: _selected.isEmpty ? null : () => _apply(true),
+            ),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: AppGroup(
+              children: [
+                AppChip(
+                  label: 'Select all',
+                  selected: allSelected,
+                  onSelected: (_) => setState(() {
+                    if (allSelected) {
+                      _selected.clear();
+                    } else {
+                      _selected
+                        ..clear()
+                        ..addAll(widget.episodes);
+                    }
+                  }),
+                ),
+                if (uncompleted.isNotEmpty)
+                  AppChip(
+                    label: todoLabel,
+                    selected:
+                        _selected.length == uncompleted.length &&
+                        _selected.containsAll(uncompleted),
+                    onSelected: (selected) => setState(() {
+                      _selected.clear();
+                      if (selected) _selected.addAll(uncompleted);
+                    }),
+                  ),
+                if (alreadyDone.isNotEmpty)
+                  AppChip(
+                    label: doneLabel,
+                    selected:
+                        _selected.length == alreadyDone.length &&
+                        _selected.containsAll(alreadyDone),
+                    onSelected: (selected) => setState(() {
+                      _selected.clear();
+                      if (selected) _selected.addAll(alreadyDone);
+                    }),
+                  ),
+                AppChip(
+                  label: 'Clear',
+                  icon: Icons.close_rounded,
+                  enabled: _selected.isNotEmpty,
+                  onTap: () => setState(_selected.clear),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: isClassic
+                ? Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(GlobalUI.uiRoundness),
+                      border: Border.all(
+                        color: cs.outline.withValues(alpha: 0.15),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: listView,
+                  )
+                : listView,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -30,6 +30,7 @@ class AddonService {
 
   Future<String> resolveTorrentStream({
     required String url,
+    int? preferredFileIndex,
     String? episode,
     String? title,
     void Function(fw.TorrentPreparationStage)? onStage,
@@ -51,9 +52,11 @@ class AddonService {
 
     final target = DownloadUrlHelper.extractUrl(url);
     final uri = Uri.tryParse(target);
-    final selectedFile = uri?.scheme == 'magnet'
-        ? int.tryParse(uri?.queryParameters['so'] ?? '')
-        : null;
+    final selectedFile =
+        preferredFileIndex ??
+        (uri?.scheme == 'magnet'
+            ? int.tryParse(uri?.queryParameters['so'] ?? '')
+            : null);
     return addon.startStream(
       url: target,
       preferredFileIndex: selectedFile == null || selectedFile < 0

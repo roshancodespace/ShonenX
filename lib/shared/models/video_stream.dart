@@ -1,4 +1,7 @@
 import 'package:shonenx/core/utils/stream_cleaner.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
+    as fw
+    show StreamKind;
 
 class VideoStream {
   final String url;
@@ -8,6 +11,16 @@ class VideoStream {
   final List<ExternalAudioTrack> externalAudio;
   final String? size;
   final bool requiresProxy;
+  final fw.StreamKind kind;
+  final String? bingeGroup;
+  final int? seeders;
+  final int? peers;
+  final String? videoHash;
+  final int? videoSize;
+  final String? filename;
+  final int? fileIdx;
+  final String? clearKeys;
+  final String? externalUrl;
 
   const VideoStream({
     required this.url,
@@ -17,7 +30,23 @@ class VideoStream {
     this.externalAudio = const [],
     this.size,
     this.requiresProxy = false,
+    this.kind = fw.StreamKind.http,
+    this.bingeGroup,
+    this.seeders,
+    this.peers,
+    this.videoHash,
+    this.videoSize,
+    this.filename,
+    this.fileIdx,
+    this.clearKeys,
+    this.externalUrl,
   });
+
+  bool get isPlayableDirectly =>
+      kind == fw.StreamKind.http ||
+      kind == fw.StreamKind.hls ||
+      kind == fw.StreamKind.dash ||
+      kind == fw.StreamKind.torrent;
 
   /// Clean, concise resolution string (e.g. '4K', '1080p', 'Auto').
   String get resolution => StreamCleaner.extractResolution(quality);
@@ -44,6 +73,16 @@ class VideoStream {
     List<ExternalAudioTrack>? externalAudio,
     String? size,
     bool? requiresProxy,
+    fw.StreamKind? kind,
+    String? bingeGroup,
+    int? seeders,
+    int? peers,
+    String? videoHash,
+    int? videoSize,
+    String? filename,
+    int? fileIdx,
+    String? clearKeys,
+    String? externalUrl,
   }) {
     return VideoStream(
       url: url ?? this.url,
@@ -53,6 +92,16 @@ class VideoStream {
       externalAudio: externalAudio ?? this.externalAudio,
       size: size ?? this.size,
       requiresProxy: requiresProxy ?? this.requiresProxy,
+      kind: kind ?? this.kind,
+      bingeGroup: bingeGroup ?? this.bingeGroup,
+      seeders: seeders ?? this.seeders,
+      peers: peers ?? this.peers,
+      videoHash: videoHash ?? this.videoHash,
+      videoSize: videoSize ?? this.videoSize,
+      filename: filename ?? this.filename,
+      fileIdx: fileIdx ?? this.fileIdx,
+      clearKeys: clearKeys ?? this.clearKeys,
+      externalUrl: externalUrl ?? this.externalUrl,
     );
   }
 }

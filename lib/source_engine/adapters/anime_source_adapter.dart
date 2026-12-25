@@ -143,12 +143,31 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
           url: e.url,
           quality: e.title ?? e.quality,
           headers: finalHeaders,
+          size: e.size,
+          requiresProxy: e.requiresProxy,
+          kind: e.kind,
+          bingeGroup: e.bingeGroup,
+          seeders: e.seeders,
+          peers: e.peers,
+          videoHash: e.videoHash,
+          videoSize: e.videoSize,
+          filename: e.filename,
+          fileIdx: e.fileIdx,
+          clearKeys: e.clearKeys,
+          externalUrl: e.externalUrl,
           externalAudio: e.audios
               .where((a) => a.url.isNotEmpty)
               .map((a) => ExternalAudioTrack(url: a.url, label: a.label))
               .toList(),
           subtitles: e.subtitles
-              .map((s) => SubtitleTrack(url: s.url, language: s.label))
+              .map(
+                (s) => SubtitleTrack(
+                  url: s.url,
+                  language: s.lang ?? s.label,
+                  label: s.label,
+                  headers: s.headers.isEmpty ? null : s.headers,
+                ),
+              )
               .toList(),
         );
       }).toList();

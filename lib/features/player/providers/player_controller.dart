@@ -1094,6 +1094,7 @@ class PlayerController extends Notifier<PlayerState> {
       _phase(PlaybackPhase.startingTorrent);
       final resolvedUrl = await addonService.resolveTorrentStream(
         url: stream.url,
+        preferredFileIndex: stream.fileIdx,
         episode: epString,
         title: _media?.title.getPreferedTitle,
         isCancelled: () => !_isCurrent(request),

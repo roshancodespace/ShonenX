@@ -8,6 +8,7 @@ import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/media_preference_provider.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/matchmaker/match_service.dart';
@@ -140,6 +141,25 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
         matchedMedia: MatchedMedia(
           id: prefs.matchedMediaId!,
           title: prefs.matchedMediaTitle!,
+        ),
+      );
+    }
+
+    if (ShonenXExtensionService.instance?.isDirectByIdNoSearch(
+          id: prefs.sourceInfo.id,
+          name: prefs.sourceInfo.name,
+          engineId: prefs.sourceInfo.engineId,
+        ) ==
+        true) {
+      _log.i(
+        'Bypassing search match for direct-by-ID source ${prefs.sourceInfo.name}',
+      );
+      retainProviderFor(buildRef, const Duration(minutes: 5));
+      return MatchedMediaState(
+        sourceInfo: prefs.sourceInfo,
+        matchedMedia: MatchedMedia(
+          id: 'direct:${args.type.id}',
+          title: args.mediaTitle,
         ),
       );
     }

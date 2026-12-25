@@ -7,6 +7,7 @@ import 'package:shonenx/features/episode_metadata/providers/episode_metadata_pro
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/source_settings_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -55,6 +56,74 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         return EpisodesListState(
           source: matchState.sourceInfo,
           episodes: const [],
+        );
+      }
+
+      if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+            id: matchState.sourceInfo.id,
+            name: matchState.sourceInfo.name,
+            engineId: matchState.sourceInfo.engineId,
+          ) ==
+          true) {
+        if (arg.type == MediaType.MOVIE) {
+          return EpisodesListState(
+            source: matchState.sourceInfo,
+            episodes: [
+              UnifiedEpisode(
+                id: 'direct:movie:1',
+                number: 1,
+                season: 1,
+                title: arg.mediaTitle,
+              ),
+            ],
+          );
+        }
+        final media = arg.toMedia();
+        var meta = await buildRef
+            .read(anizipMetadataProvider)
+            .fetchEpisodes(media: media);
+        if (meta.isEmpty && buildRef.mounted) {
+          meta = await buildRef
+              .read(tenraiMetadataProvider)
+              .fetchEpisodes(media: media);
+        }
+        if (meta.isEmpty && buildRef.mounted) {
+          meta = await buildRef
+              .read(kitsuMetadataProvider)
+              .fetchEpisodes(media: media);
+        }
+        if (!buildRef.mounted) throw StateError('Episode request superseded');
+        if (meta.isEmpty) {
+          return EpisodesListState(
+            source: matchState.sourceInfo,
+            episodes: const [
+              UnifiedEpisode(
+                id: 'direct:ep:1',
+                number: 1,
+                season: 1,
+                title: 'Episode 1',
+              ),
+            ],
+          );
+        }
+        final episodes = meta
+            .map(
+              (m) => UnifiedEpisode(
+                id: 'direct:ep:${m.number}',
+                number: m.number,
+                season: 1,
+                title: m.title,
+                description: m.description,
+                thumbnailUrl: m.thumbnailUrl,
+                airDate: m.airDate,
+                isFiller: m.isFiller ?? false,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => a.number.compareTo(b.number));
+        return EpisodesListState(
+          source: matchState.sourceInfo,
+          episodes: episodes,
         );
       }
 
@@ -157,6 +226,15 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
 
       if (sourceInfo == null) {
         throw Exception('Source "${arg.sourceId}" not found');
+      }
+
+      if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+            id: sourceInfo.id,
+            name: sourceInfo.name,
+            engineId: sourceInfo.engineId,
+          ) ==
+          true) {
+        return EpisodesListState(source: sourceInfo, episodes: const []);
       }
 
       List<UnifiedEpisode> episodes = [];

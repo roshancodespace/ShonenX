@@ -10,12 +10,14 @@ import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/models/content_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/features/discovery/providers/discovery_tracker_error_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class HomeFeedSection {
   final String id;
@@ -181,6 +183,14 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
       if (!activeIds.contains(source.id)) continue;
       final type = source.mediaType;
       if (!enabled.contains(type)) continue;
+      if (ShonenXExtensionService.instance?.isDirectStreamOnly(
+            id: source.id,
+            name: source.name,
+            engineId: source.engineId,
+          ) ==
+          true) {
+        continue;
+      }
       final section = HomeFeedSection(
         id: 'src-${type.id}-${source.id}',
         title: '${source.name} (${type.displayName})',
@@ -228,6 +238,52 @@ final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   }
 });
 
+Future<List<UnifiedMedia>> _fetchAddonCatalog(
+  String catalogRef,
+  MediaType mediaType,
+) async {
+  final parts = catalogRef.split('|');
+  if (parts.length < 3) return const [];
+  final service = ShonenXExtensionService.instance;
+  if (service == null) return const [];
+  final ext = service.findInstalledSource(id: parts[0]);
+  if (ext == null || !ext.isEnabled) return const [];
+
+  final session = service.framework.openSession(ext);
+  try {
+    final catalogs = await session.getCatalogs();
+    final descriptor = catalogs
+        .where((c) => c.type == parts[1] && c.id == parts[2])
+        .firstOrNull;
+    if (descriptor == null) return const [];
+    final extras = descriptor.defaultBrowseExtras() ?? const {};
+    final page = await session.getCatalog(descriptor, extras: extras);
+    return page.items
+        .map(
+          (e) => UnifiedMedia(
+            id: '${e.url}|${e.title}',
+            origin: MediaRef.extension(
+              ext.id,
+              '${e.url}|${e.title}',
+              engineId: ext.engineId,
+            ),
+            type: mediaType,
+            needsTypeSelection: ext.mediaType == fw.MediaType.video,
+            sourceId: ext.id,
+            sourceName: ext.name,
+            providerId: e.url,
+            url: e.url,
+            title: MediaTitle(english: e.title),
+            cover: e.coverUrl,
+            description: e.description,
+          ),
+        )
+        .toList();
+  } finally {
+    await session.dispose();
+  }
+}
+
 final homeSectionFeedProvider = FutureProvider.autoDispose
     .family<List<UnifiedMedia>, HomeFeedSection>(
       retry: (retryCount, error) => null,
@@ -241,9 +297,14 @@ final homeSectionFeedProvider = FutureProvider.autoDispose
           );
         }
 
-        // 2. Tracker mode
+        // 2. Tracker mode (and optional pinned addon catalog rows)
         final hs = section.homeSection;
         if (hs == null || hs.type != HomeSectionType.discovery) return const [];
+
+        final catalogRef = hs.addonCatalogRef;
+        if (catalogRef != null && catalogRef.isNotEmpty) {
+          return _fetchAddonCatalog(catalogRef, section.mediaType);
+        }
 
         final tracker = ref.watch(metadataSourceProvider);
 

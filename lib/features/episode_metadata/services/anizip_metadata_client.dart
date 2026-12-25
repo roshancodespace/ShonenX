@@ -12,8 +12,49 @@ class AniZipEpisodeMetadataClient implements EpisodeMetadataProvider {
   final _log = AppLogger.scope('EpisodeMetadata.AniZip');
   static const _cacheDuration = Duration(days: 30);
   static const _aniListEndpoint = 'https://graphql.anilist.co';
+  static final Map<String, Map<String, String>> _mappingsCache = {};
 
   AniZipEpisodeMetadataClient({HTTP? http}) : _http = http ?? HTTP();
+
+  /// Returns cached external ID mappings for [target] (e.g. `anilist_id=1`).
+  static Map<String, String>? cachedMappings(String target) =>
+      _mappingsCache[target];
+
+  /// Fetches and caches `api.ani.zip/mappings` external IDs for [media].
+  Future<Map<String, String>> resolveMappings({
+    required UnifiedMedia media,
+  }) async {
+    final target = await resolveId(media: media);
+    if (target == null || target.isEmpty) return const {};
+    final cached = _mappingsCache[target];
+    if (cached != null) return cached;
+    try {
+      final res = await _http.get(
+        'https://api.ani.zip/mappings?$target',
+        cacheDuration: _cacheDuration,
+      );
+      if (res.statusCode != 200) return const {};
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map) return const {};
+      return _recordMappings(target, decoded['mappings']);
+    } catch (e) {
+      _log.d('AniZip mapping lookup failed ($target): $e');
+      return const {};
+    }
+  }
+
+  static Map<String, String> _recordMappings(String target, dynamic raw) {
+    if (raw is! Map) return const {};
+    final mapped = <String, String>{};
+    for (final entry in raw.entries) {
+      final value = entry.value?.toString().trim();
+      if (value != null && value.isNotEmpty) {
+        mapped[entry.key.toString()] = value;
+      }
+    }
+    if (mapped.isNotEmpty) _mappingsCache[target] = mapped;
+    return mapped;
+  }
 
   @override
   String get id => 'anizip';
@@ -249,6 +290,7 @@ class AniZipEpisodeMetadataClient implements EpisodeMetadataProvider {
 
       final jsonBody = jsonDecode(res.body);
       if (jsonBody is! Map) return const [];
+      _recordMappings(target, jsonBody['mappings']);
 
       final episodesMap = jsonBody['episodes'];
       if (episodesMap is! Map || episodesMap.isEmpty) {

@@ -14,6 +14,8 @@ import 'package:shonenx/source_engine/addon_service.dart';
 import 'package:collection/collection.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/player/providers/episode_playback_sources.dart';
+import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
+import 'package:shonenx/features/player/providers/subtitle_provider_aggregator.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
@@ -903,9 +905,30 @@ class PlayerController extends Notifier<PlayerState> {
     );
     if (!_isCurrentEpisode(request)) return;
 
+    List<SubtitleTrack> addonSubtitles = const [];
+    final media = _media;
+    if (media != null) {
+      try {
+        final activeStream = state.activeStream;
+        final identity = (await ref
+                .read(externalIdResolverProvider)
+                .resolve(media, episode: state.activeEpisode))
+            .withStreamHints(
+              videoHash: activeStream?.videoHash,
+              videoSize: activeStream?.videoSize,
+              filename: activeStream?.filename,
+            );
+        addonSubtitles = await ref
+            .read(subtitleProviderAggregatorProvider)
+            .fetchSubtitles(identity);
+      } catch (_) {}
+    }
+    if (!_isCurrentEpisode(request)) return;
+
     final byUrl = {
       for (final track in state.subtitles) track.url: track,
       for (final track in remoteSubtitles) track.url: track,
+      for (final track in addonSubtitles) track.url: track,
     };
     final subtitles = byUrl.values.toList();
     state = state.copyWith(subtitles: subtitles);

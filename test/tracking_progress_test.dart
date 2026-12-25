@@ -104,4 +104,22 @@ void main() {
       ]),
     );
   });
+
+  test('syncErrorsProvider records and clears per-update errors', () {
+    final container = ProviderContainer.test();
+    expect(container.read(syncErrorsProvider), isEmpty);
+
+    final notifier = container.read(syncErrorsProvider.notifier);
+    notifier.setError('trakt:101', 'Trakt rejected this request (403 Forbidden).');
+    expect(
+      container.read(syncErrorsProvider),
+      {'trakt:101': 'Trakt rejected this request (403 Forbidden).'},
+    );
+
+    notifier.clearError('missing');
+    expect(container.read(syncErrorsProvider), hasLength(1));
+
+    notifier.clearError('trakt:101');
+    expect(container.read(syncErrorsProvider), isEmpty);
+  });
 }

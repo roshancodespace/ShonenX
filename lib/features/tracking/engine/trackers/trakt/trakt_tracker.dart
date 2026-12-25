@@ -267,6 +267,94 @@ class TraktTracker extends BaseTracker
     return count;
   }
 
+  void _ensureOk(HttpResponse response, String action) {
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    final hint = switch (response.statusCode) {
+      401 => 'Trakt session expired. Reconnect in Tracking settings.',
+      403 => 'Trakt rejected this request (403 Forbidden).',
+      420 => 'Trakt account limit reached (420).',
+      429 => 'Trakt rate limit exceeded (429). Please retry in a moment.',
+      _ => 'Trakt $action failed (${response.statusCode})',
+    };
+    final body = response.body.trim();
+    if (body.isEmpty || body.startsWith('<')) {
+      throw StateError(hint);
+    }
+    final snippet = body.length > 180 ? '${body.substring(0, 180)}…' : body;
+    throw StateError('$hint: $snippet');
+  }
+
+  void _ensureHistoryAccepted(HttpResponse response, String kind) {
+    if (response.statusCode == 204 || response.body.trim().isEmpty) return;
+    final decoded = response.json;
+    if (decoded is! Map) return;
+    final added = (decoded['added']?[kind] as num?)?.toInt() ?? 0;
+    final notFoundMap = decoded['not_found'];
+    if (added != 0 || notFoundMap is! Map) return;
+    for (final key in [
+      kind,
+      if (kind == 'episodes') ...const ['shows', 'seasons'],
+    ]) {
+      final notFound = notFoundMap[key];
+      if (notFound is List && notFound.isNotEmpty) {
+        throw StateError(
+          'Trakt could not find ${notFound.length} $key to mark as watched.',
+        );
+      }
+    }
+  }
+
+  Future<Set<(int, int)>> _watchedEpisodeCoords(
+    String mediaId,
+    String token,
+  ) async {
+    try {
+      final watched = await _getCachedSyncList(
+        'watched_shows',
+        'https://api.trakt.tv/sync/watched/shows',
+        token,
+        queryParameters: const {'extended': 'full'},
+      );
+      final coords = <(int, int)>{};
+      for (final item in watched.whereType<Map>()) {
+        if (!_matchesId(item['show'] as Map?, mediaId)) continue;
+        for (final season in (item['seasons'] as List? ?? []).whereType<Map>()) {
+          final seasonNum = (season['number'] as num?)?.toInt() ?? 0;
+          if (seasonNum <= 0) continue;
+          for (final ep in (season['episodes'] as List? ?? []).whereType<Map>()) {
+            final epNum = (ep['number'] as num?)?.toInt() ?? 0;
+            if (epNum > 0) coords.add((seasonNum, epNum));
+          }
+        }
+        break;
+      }
+      return coords;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Map<String, dynamic> _buildShowHistoryPayload(
+    Map<String, dynamic> idsPayload,
+    List<(int, int)> episodes,
+  ) {
+    final bySeason = <int, List<Map<String, int>>>{};
+    for (final (seasonNum, epNum) in episodes) {
+      bySeason.putIfAbsent(seasonNum, () => []).add({'number': epNum});
+    }
+    return {
+      'shows': [
+        {
+          'ids': idsPayload,
+          'seasons': [
+            for (final entry in bySeason.entries)
+              {'number': entry.key, 'episodes': entry.value},
+          ],
+        },
+      ],
+    };
+  }
+
   @override
   Future<TrackerProfile> fetchProfile() async {
     final token = await _getToken();
@@ -350,6 +438,7 @@ class TraktTracker extends BaseTracker
         ],
       },
     );
+    _ensureOk(result, 'history update');
     final data = result.json as Map;
     if ((data['added']?['episodes'] as num? ?? 0) == 0) {
       throw StateError('Trakt did not accept the episode');
@@ -405,9 +494,7 @@ class TraktTracker extends BaseTracker
               ],
             },
           );
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw StateError('Tracker update failed: ${response.statusCode}');
-          }
+          _ensureOk(response, 'watchlist update');
         } else {
           final watchlist = await _getCachedSyncList(
             'watchlist_$bucket',
@@ -428,9 +515,7 @@ class TraktTracker extends BaseTracker
                 ],
               },
             );
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-              throw StateError('Tracker update failed: ${response.statusCode}');
-            }
+            _ensureOk(response, 'watchlist remove');
           }
         }
       }
@@ -448,9 +533,7 @@ class TraktTracker extends BaseTracker
             ],
           },
         );
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw StateError('Tracker update failed: ${response.statusCode}');
-        }
+        _ensureOk(response, 'rating update');
       }
 
       if (markMovieWatched) {
@@ -463,9 +546,8 @@ class TraktTracker extends BaseTracker
             ],
           },
         );
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw StateError('Tracker update failed: ${response.statusCode}');
-        }
+        _ensureOk(response, 'history update');
+        _ensureHistoryAccepted(response, 'movies');
       } else if (hasShowProgress) {
         final epCount = progress.toInt();
         final res = await _authedGet(
@@ -473,34 +555,61 @@ class TraktTracker extends BaseTracker
           token: token,
           queryParameters: const {'extended': 'episodes'},
         );
-        final seasons = _parseListResponse(res).whereType<Map>().toList();
-        final episodesToMark = <Map<String, dynamic>>[];
+        final seasons = _parseListResponse(res).whereType<Map>().toList()
+          ..sort(
+            (a, b) => ((a['number'] as num?)?.toInt() ?? 0).compareTo(
+              (b['number'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        final targetEpisodes = <(int, int)>[];
 
         for (final season in seasons) {
           final seasonNum = (season['number'] as num?)?.toInt() ?? 0;
-          if (seasonNum == 0) continue; // Skip specials
-          final eps = (season['episodes'] as List? ?? []).whereType<Map>();
+          if (seasonNum <= 0) continue; // Skip specials
+          final eps = (season['episodes'] as List? ?? []).whereType<Map>().toList()
+            ..sort(
+              (a, b) => ((a['number'] as num?)?.toInt() ?? 0).compareTo(
+                (b['number'] as num?)?.toInt() ?? 0,
+              ),
+            );
           for (final ep in eps) {
-            if (episodesToMark.length >= epCount) break;
-            final epId = ep['ids']?['trakt'];
-            if (epId != null) {
-              episodesToMark.add({
-                'ids': {'trakt': epId},
-              });
+            if (targetEpisodes.length >= epCount) break;
+            final epNum = (ep['number'] as num?)?.toInt() ?? 0;
+            if (epNum > 0) {
+              targetEpisodes.add((seasonNum, epNum));
             }
           }
-          if (episodesToMark.length >= epCount) break;
+          if (targetEpisodes.length >= epCount) break;
         }
 
-        if (episodesToMark.isNotEmpty) {
-          final response = await _authedPost(
-            'https://api.trakt.tv/sync/history',
-            token: token,
-            body: {'episodes': episodesToMark},
+        if (targetEpisodes.isEmpty) {
+          throw StateError(
+            'No trackable episodes found on Trakt for show $cleanId.',
           );
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            throw StateError('Tracker update failed: ${response.statusCode}');
+        }
+
+        final alreadyWatched = await _watchedEpisodeCoords(cleanId, token);
+        final missingEpisodes = targetEpisodes
+            .where((coord) => !alreadyWatched.contains(coord))
+            .toList();
+
+        const chunkSize = 500;
+        var postedAny = false;
+        try {
+          for (var i = 0; i < missingEpisodes.length; i += chunkSize) {
+            final end = (i + chunkSize).clamp(0, missingEpisodes.length);
+            final chunk = missingEpisodes.sublist(i, end);
+            final response = await _authedPost(
+              'https://api.trakt.tv/sync/history',
+              token: token,
+              body: _buildShowHistoryPayload(idsPayload, chunk),
+            );
+            _ensureOk(response, 'history update');
+            _ensureHistoryAccepted(response, 'episodes');
+            postedAny = true;
           }
+        } finally {
+          if (postedAny) _invalidateCache();
         }
       }
 

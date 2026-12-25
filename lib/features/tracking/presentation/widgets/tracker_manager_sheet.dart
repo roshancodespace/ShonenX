@@ -31,8 +31,13 @@ class TrackerManagerSheet extends ConsumerWidget {
 
   const TrackerManagerSheet({super.key, required this.media});
 
+  static String _fmt(double value) =>
+      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final trackerLinks =
         ref.watch(trackerLinkProvider(media.storageKey)).value ?? {};
     final activeTrackers = ref.watch(activeTrackersProvider(media.type));
@@ -41,121 +46,379 @@ class TrackerManagerSheet extends ConsumerWidget {
     final pending = ref.watch(trackingQueueProvider).values
         .where((update) => trackingMediaKey(update.media) == key)
         .toList();
+    final syncErrors = ref.watch(syncErrorsProvider);
     final prefs = ref.watch(trackingPrefsProvider);
-    final linearProgress = <double>[];
+    final isReading =
+        media.type == MediaType.MANGA || media.type == MediaType.NOVEL;
+    final unitLabel = isReading ? 'Ch' : 'Ep';
+
+    final linearEntries = <({TrackingService tracker, double progress})>[];
     for (final tracker in activeTrackers) {
       if (!linearTrackingTypes.contains(tracker.type) ||
           !prefs.isTrackerEnabled(tracker.type) ||
           !trackerLinks.containsKey(tracker.type)) {
         continue;
       }
-      final progress = ref.watch(
-        mediaTrackingProvider(TrackingQuery(tracker.type, media)),
-      ).value?.progress;
-      if (progress != null) linearProgress.add(progress);
+      final progress = ref
+          .watch(mediaTrackingProvider(TrackingQuery(tracker.type, media)))
+          .value
+          ?.progress;
+      if (progress != null) {
+        linearEntries.add((tracker: tracker, progress: progress));
+      }
     }
-    final target = linearProgress.fold<double>(0, (a, b) => a > b ? a : b);
+    final target = linearEntries.fold<double>(
+      0,
+      (max, entry) => entry.progress > max ? entry.progress : max,
+    );
+    final leadingNames = linearEntries
+        .where((entry) => entry.progress == target && target > 0)
+        .map((entry) => entry.tracker.type.displayName)
+        .toList();
+    final laggingEntries = linearEntries
+        .where((entry) => entry.progress < target)
+        .toList();
+    final showSync =
+        media.type != MediaType.TV &&
+        linearEntries.length > 1 &&
+        laggingEntries.isNotEmpty;
+    final failedMessages = <String>[
+      for (final update in pending)
+        if (syncErrors[update.key] case final message?)
+          '${update.tracker.displayName}: $message',
+    ];
+    final hasSyncErrors = failedMessages.isNotEmpty;
+    final showTools = showSync || completion != null;
 
     return AppSheet(
       title: context.t.details.manageTrackers,
-      child: AppCardGroup(
-        padding: EdgeInsets.zero,
-        children: [
-          if (completion != null)
-            AppCardSurface(
-              child: ListTile(
-                title: Text('Session ${completion.session} · ${completion.completed.length} completed'),
-                subtitle: Text('${completion.totalCompleted} completed across all sessions'),
-                trailing: AppButton(
-                  label: media.type == MediaType.MANGA || media.type == MediaType.NOVEL
-                      ? 'Reread'
-                      : 'Rewatch',
-                  size: AppButtonSize.small,
-                  variant: AppButtonVariant.tonal,
-                  onPressed: completion.completed.isEmpty ? null : () async {
-                    final confirmed = await AppSheet.showContent<bool>(
-                      context: context,
-                      builder: (sheetContext) => AppSheet(
-                        title: 'Start a new session?',
-                        subtitle: 'Previous completion is kept on this device.',
-                        child: AppButton(
-                          label: 'Start',
-                          onPressed: () => Navigator.of(sheetContext).pop(true),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pending.isNotEmpty) ...[
+              AppCardGroup(
+                padding: EdgeInsets.zero,
+                children: [
+                  AppCardSurface(
+                    padding: EdgeInsets.zero,
+                    color: hasSyncErrors
+                        ? cs.errorContainer.withValues(alpha: 0.65)
+                        : null,
+                    child: ListTile(
+                      minTileHeight: 40,
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasSyncErrors
+                              ? cs.errorContainer
+                              : cs.surfaceContainerHighest,
+                        ),
+                        child: Icon(
+                          hasSyncErrors
+                              ? Icons.sync_problem_rounded
+                              : Icons.sync_rounded,
+                          size: 20,
+                          color: hasSyncErrors
+                              ? cs.onErrorContainer
+                              : cs.onSurfaceVariant,
                         ),
                       ),
-                    );
-                    if (confirmed == true && context.mounted) {
-                      await ref.read(syncEngineProvider).startRewatch(media);
-                    }
-                  },
-                ),
-              ),
-            ),
-          if (pending.isNotEmpty)
-            AppCardSurface(
-              child: ListTile(
-                title: Text('${pending.length} pending updates'),
-                subtitle: Text(
-                  pending.map((update) => update.tracker.displayName).toSet().join(', '),
-                ),
-                trailing: AppButton(
-                  label: context.t.common.retry,
-                  size: AppButtonSize.small,
-                  variant: AppButtonVariant.tonal,
-                  onPressed: () => ref.read(syncEngineProvider).retryPending(),
-                ),
-              ),
-            ),
-          if (media.type != MediaType.TV &&
-              linearProgress.length > 1 &&
-              linearProgress.any((progress) => progress < target))
-            AppCardSurface(
-              child: ListTile(
-                title: const Text('Synchronize progress'),
-                subtitle: Text('Bring linked trackers up to ${target.toStringAsFixed(target % 1 == 0 ? 0 : 1)}'),
-                trailing: AppButton(
-                  label: 'Sync',
-                  size: AppButtonSize.small,
-                  onPressed: () async {
-                    final confirmed = await AppSheet.showContent<bool>(
-                      context: context,
-                      builder: (sheetContext) => AppSheet(
-                        title: 'Sync linked trackers?',
-                        subtitle: 'Only trackers behind will be advanced. Scores are unchanged.',
-                        child: AppButton(
-                          label: 'Synchronize',
-                          onPressed: () => Navigator.of(sheetContext).pop(true),
+                      title: Text(
+                        hasSyncErrors
+                            ? '${failedMessages.length} sync ${failedMessages.length == 1 ? 'update failed' : 'updates failed'}'
+                            : '${pending.length} pending ${pending.length == 1 ? 'update' : 'updates'}',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: hasSyncErrors ? cs.onErrorContainer : null,
                         ),
                       ),
-                    );
-                    if (confirmed == true && context.mounted) {
-                      await ref.read(syncEngineProvider).synchronizeProgress(media, target);
-                    }
-                  },
-                ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          hasSyncErrors
+                              ? failedMessages.join('\n')
+                              : pending
+                                    .map((update) => update.tracker.displayName)
+                                    .toSet()
+                                    .join(', '),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: hasSyncErrors
+                                ? cs.onErrorContainer.withValues(alpha: 0.88)
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      trailing: AppButton(
+                        label: context.t.common.retry,
+                        size: AppButtonSize.small,
+                        variant: AppButtonVariant.tonal,
+                        onPressed: () =>
+                            ref.read(syncEngineProvider).retryPending(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 16),
+            ],
+            AppCardGroup(
+              padding: EdgeInsets.zero,
+              children: activeTrackers.map((tracker) {
+                final type = tracker.type;
+                final isRemote = tracker is RemoteTracker;
+                final isLinked = isRemote
+                    ? trackerLinks.containsKey(type)
+                    : true;
+                final isAuthenticated = type.isAuthenticated(ref) || !isRemote;
+
+                if (isLinked) {
+                  return _LinkedTrackerRow(
+                    media: media,
+                    trackerMapping: isRemote ? trackerLinks[type] : null,
+                    tracker: tracker,
+                  );
+                }
+
+                if (isAuthenticated) {
+                  return _AvailableTrackerRow(media: media, tracker: tracker);
+                }
+
+                return _LoginTrackerRow(tracker: tracker);
+              }).toList(),
             ),
-          ...activeTrackers.map((tracker) {
-          final type = tracker.type;
-          final isRemote = tracker is RemoteTracker;
-          final isLinked = isRemote ? trackerLinks.containsKey(type) : true;
-          final isAuthenticated = type.isAuthenticated(ref) || !isRemote;
-
-          if (isLinked) {
-            return _LinkedTrackerRow(
-              media: media,
-              trackerMapping: isRemote ? trackerLinks[type] : null,
-              tracker: tracker,
-            );
-          }
-
-          if (isAuthenticated) {
-            return _AvailableTrackerRow(media: media, tracker: tracker);
-          }
-
-          return _LoginTrackerRow(tracker: tracker);
-          }),
-        ],
+            if (showTools) ...[
+              const SizedBox(height: 16),
+              AppCardGroup(
+                padding: EdgeInsets.zero,
+                header: Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 8),
+                  child: Text(
+                    'SYNC & LOCAL HISTORY',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: cs.primary,
+                      letterSpacing: 1.0,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                children: [
+                  if (showSync)
+                    AppCardSurface(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        minTileHeight: 40,
+                        leading: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.secondaryContainer,
+                          ),
+                          child: Icon(
+                            Icons.sync_rounded,
+                            size: 20,
+                            color: cs.onSecondaryContainer,
+                          ),
+                        ),
+                        title: Text(
+                          'Sync progress to $unitLabel ${_fmt(target)}',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'From ${leadingNames.join(', ')} · updates ${laggingEntries.map((e) => '${e.tracker.type.displayName} (${_fmt(e.progress)} → ${_fmt(target)})').join(', ')}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        trailing: AppButton(
+                          label: 'Sync',
+                          size: AppButtonSize.small,
+                          onPressed: () async {
+                            final confirmed = await AppSheet.showContent<bool>(
+                              context: context,
+                              useRootNavigator: false,
+                              builder: (sheetContext) => AppSheet(
+                                title:
+                                    'Sync progress to $unitLabel ${_fmt(target)}?',
+                                subtitle:
+                                    'Only trackers behind will advance. Ratings and status stay unchanged.',
+                                footer: Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppButton(
+                                        label: context.t.common.cancel,
+                                        variant: AppButtonVariant.tonal,
+                                        isExpanded: true,
+                                        onPressed: () => Navigator.of(
+                                          sheetContext,
+                                        ).pop(false),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: AppButton(
+                                        label: 'Sync now',
+                                        isExpanded: true,
+                                        onPressed: () => Navigator.of(
+                                          sheetContext,
+                                        ).pop(true),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                child: AppCardGroup(
+                                  padding: EdgeInsets.zero,
+                                  children: [
+                                    for (final entry in laggingEntries)
+                                      AppCardSurface(
+                                        padding: EdgeInsets.zero,
+                                        child: ListTile(
+                                          dense: true,
+                                          leading: entry.tracker.type
+                                              .getIconWidget(
+                                                size: 18,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                          title: Text(
+                                            entry.tracker.type.displayName,
+                                          ),
+                                          trailing: Text(
+                                            '$unitLabel ${_fmt(entry.progress)} → ${_fmt(target)}',
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  color: cs.primary,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            if (confirmed == true && context.mounted) {
+                              await ref
+                                  .read(syncEngineProvider)
+                                  .synchronizeProgress(media, target);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  if (completion != null)
+                    AppCardSurface(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        minTileHeight: 40,
+                        leading: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.surfaceContainerHighest,
+                          ),
+                          child: Icon(
+                            Icons.replay_rounded,
+                            size: 20,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        title: Text(
+                          isReading ? 'Local reading log' : 'Local watch log',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            completion.session > 1
+                                ? 'Run ${completion.session} · ${completion.completed.length} marked (${completion.totalCompleted} total on this device)'
+                                : '${completion.completed.length} marked · reset checkmarks on this device only',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        trailing: AppButton(
+                          label: isReading ? 'Reread' : 'Rewatch',
+                          size: AppButtonSize.small,
+                          variant: AppButtonVariant.tonal,
+                          onPressed: completion.completed.isEmpty
+                              ? null
+                              : () async {
+                                  final confirmed =
+                                      await AppSheet.showContent<bool>(
+                                        context: context,
+                                        useRootNavigator: false,
+                                        builder: (sheetContext) => AppSheet(
+                                          title: isReading
+                                              ? 'Start a local reread?'
+                                              : 'Start a local rewatch?',
+                                          subtitle:
+                                              'Resets checkmarks on this device only.',
+                                          footer: Row(
+                                            children: [
+                                              Expanded(
+                                                child: AppButton(
+                                                  label:
+                                                      context.t.common.cancel,
+                                                  variant:
+                                                      AppButtonVariant.tonal,
+                                                  isExpanded: true,
+                                                  onPressed: () => Navigator.of(
+                                                    sheetContext,
+                                                  ).pop(false),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: AppButton(
+                                                  label: isReading
+                                                      ? 'Start reread'
+                                                      : 'Start rewatch',
+                                                  isExpanded: true,
+                                                  onPressed: () => Navigator.of(
+                                                    sheetContext,
+                                                  ).pop(true),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          child: Text(
+                                            'Your previous run (${completion.completed.length} marked) stays saved on this device. Linked trackers such as AniList, MyAnimeList, Simkl, and Trakt are not changed.',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: cs.onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      );
+                                  if (confirmed == true && context.mounted) {
+                                    await ref
+                                        .read(syncEngineProvider)
+                                        .startRewatch(media);
+                                  }
+                                },
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

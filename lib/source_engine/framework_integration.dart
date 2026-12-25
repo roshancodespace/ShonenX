@@ -244,15 +244,12 @@ class ShonenXExtensionService {
             : candidates.where((s) => s.name == name).firstOrNull);
   }
 
-  /// Returns advertised capabilities for an installed runtime source, if found.
   SourceCapabilities? capabilitiesFor({
     required String id,
     String? name,
     String? engineId,
   }) => findInstalledSource(id: id, name: name, engineId: engineId)?.capabilities;
 
-  /// True when a runtime source resolves streams directly by ID without
-  /// advertising browsable catalogs or search.
   bool isDirectStreamOnly({
     required String id,
     String? name,
@@ -261,7 +258,6 @@ class ShonenXExtensionService {
       capabilitiesFor(id: id, name: name, engineId: engineId)?.isStreamOnly ==
       true;
 
-  /// True when a runtime source supports direct-by-ID resolution and cannot search.
   bool isDirectByIdNoSearch({
     required String id,
     String? name,
@@ -271,7 +267,6 @@ class ShonenXExtensionService {
           ?.requiresDirectIdentity ==
       true;
 
-  /// True when a runtime source supports direct-by-ID resolution and lacks metadata.
   bool isDirectByIdNoMetadata({
     required String id,
     String? name,

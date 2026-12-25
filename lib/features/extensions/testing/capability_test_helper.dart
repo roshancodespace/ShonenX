@@ -3,8 +3,6 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 export 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
     show CapabilityTestPlan;
 
-/// Delegates capability-aware direct stream/subtitle checks to
-/// `ExtensionFramework.probeDirectCapabilities`.
 Future<({int streamCount, int subtitleCount})> runDirectCapabilityProbe(
   fw.ExtensionFramework framework,
   fw.ExtensionSource source,

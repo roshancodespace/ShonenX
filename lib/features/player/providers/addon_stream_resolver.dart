@@ -17,8 +17,6 @@ class AddonStreamBatch {
   bool get hasError => error != null;
 }
 
-/// Thin app adapter mapping `framework.resolveStreamsProgressive` batches into
-/// ShonenX [VideoStream] models.
 class AddonStreamResolver {
   final int maxConcurrency;
   final Duration perSourceTimeout;

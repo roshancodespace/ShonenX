@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:discord_social_rpc/discord_social_rpc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shonenx/core/network/secure_storage.dart';
+import 'package:shonenx/features/discord/models/discord_user.dart';
 import 'package:shonenx/features/discord/services/discord_rpc_service.dart';
 
 final Map<Abi, DiscordRuntimeSpec> discordSocialSdkBundles = {};
@@ -22,7 +24,7 @@ final discordSocialRpcClientProvider = Provider<DiscordSocialRpc>((ref) {
 
 class DiscordSocialSdkState {
   final DiscordRuntimeState runtime;
-  final bool isDiscordAppInstalled;
+  final DiscordRpcCapability capability;
   final int? estimatedSizeBytes;
   final bool isOAuthLinked;
   final bool isAuthenticating;
@@ -31,7 +33,7 @@ class DiscordSocialSdkState {
 
   const DiscordSocialSdkState({
     this.runtime = const DiscordRuntimeState(),
-    this.isDiscordAppInstalled = false,
+    this.capability = const DiscordRpcCapability(),
     this.estimatedSizeBytes,
     this.isOAuthLinked = false,
     this.isAuthenticating = false,
@@ -39,14 +41,35 @@ class DiscordSocialSdkState {
     this.authError,
   });
 
+  bool get isDiscordAppInstalled => capability.isDiscordInstalled;
+  bool get isOfficialRpcAvailable => capability.isOfficialRpcAvailable;
   bool get isReady => runtime.isReady;
   bool get isBusy => runtime.isBusy || isAuthenticating;
   bool get isConfigured =>
       runtime.isBundled || runtime.status != DiscordRuntimeStatus.notConfigured;
 
+  DiscordUser? get linkedDiscordUser {
+    final user = linkedUser;
+    if (user == null) return null;
+    String? avatarHash;
+    final url = user.avatarUrl;
+    if (url != null && url.isNotEmpty) {
+      final match = RegExp(
+        r'/avatars/\d+/([a-zA-Z0-9_]+)\.',
+      ).firstMatch(url);
+      avatarHash = match?.group(1);
+    }
+    return DiscordUser(
+      id: user.id,
+      username: user.username,
+      globalName: user.globalName ?? user.displayName,
+      avatar: avatarHash,
+    );
+  }
+
   DiscordSocialSdkState copyWith({
     DiscordRuntimeState? runtime,
-    bool? isDiscordAppInstalled,
+    DiscordRpcCapability? capability,
     int? estimatedSizeBytes,
     bool? isOAuthLinked,
     bool? isAuthenticating,
@@ -57,8 +80,7 @@ class DiscordSocialSdkState {
   }) {
     return DiscordSocialSdkState(
       runtime: runtime ?? this.runtime,
-      isDiscordAppInstalled:
-          isDiscordAppInstalled ?? this.isDiscordAppInstalled,
+      capability: capability ?? this.capability,
       estimatedSizeBytes: estimatedSizeBytes ?? this.estimatedSizeBytes,
       isOAuthLinked: isOAuthLinked ?? this.isOAuthLinked,
       isAuthenticating: isAuthenticating ?? this.isAuthenticating,
@@ -77,6 +99,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
   static const _accessTokenKey = 'discord_social_access_token';
   static const _refreshTokenKey = 'discord_social_refresh_token';
   static const _expiresAtKey = 'discord_social_expires_at';
+  static const _userKey = 'discord_social_user';
   static Future<void>? _activeDownload;
 
   DiscordSocialRpc get _client => ref.read(discordSocialRpcClientProvider);
@@ -102,26 +125,55 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
     }
   }
 
+  Future<DiscordUserInfo?> _readCachedUser() async {
+    final raw = await _storage.read(key: _userKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) {
+        return DiscordUserInfo.fromMap(map);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _saveUser(DiscordUserInfo? user) async {
+    if (user == null) return;
+    await _storage.write(
+      key: _userKey,
+      value: jsonEncode({
+        'id': user.id,
+        'username': user.username,
+        'globalName': user.globalName,
+        'displayName': user.displayName,
+        'avatarUrl': user.avatarUrl,
+      }),
+    );
+  }
+
   Future<void> refreshStatus() async {
     if (!Platform.isAndroid || _activeDownload != null) return;
 
-    final installed = await _client.isDiscordAppInstalled();
-    final bundled = await _client.isBundled();
+    final capability = await _client.getRpcCapability();
     final savedAccess = await _storage.read(key: _accessTokenKey);
     final savedRefresh = await _storage.read(key: _refreshTokenKey);
     final hasSession =
         (savedAccess != null && savedAccess.isNotEmpty) ||
         (savedRefresh != null && savedRefresh.isNotEmpty);
-    final user = hasSession ? await _client.getCurrentUser() : null;
+    final liveUser = hasSession ? await _client.getCurrentUser() : null;
+    if (liveUser != null) {
+      await _saveUser(liveUser);
+    }
+    final user = liveUser ?? (hasSession ? await _readCachedUser() : null);
 
-    if (bundled) {
+    if (capability.isBundled) {
       _setState(
         DiscordSocialSdkState(
           runtime: const DiscordRuntimeState(
             status: DiscordRuntimeStatus.ready,
             isBundled: true,
           ),
-          isDiscordAppInstalled: installed,
+          capability: capability,
           isOAuthLinked: hasSession,
           linkedUser: user,
         ),
@@ -137,7 +189,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
           runtime: const DiscordRuntimeState(
             status: DiscordRuntimeStatus.notConfigured,
           ),
-          isDiscordAppInstalled: installed,
+          capability: capability,
           isOAuthLinked: hasSession,
           linkedUser: user,
         ),
@@ -155,7 +207,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
             directoryPath: path,
             sizeBytes: size,
           ),
-          isDiscordAppInstalled: installed,
+          capability: capability,
           estimatedSizeBytes: spec.estimatedSizeBytes,
           isOAuthLinked: hasSession,
           linkedUser: user,
@@ -167,7 +219,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
           runtime: const DiscordRuntimeState(
             status: DiscordRuntimeStatus.notDownloaded,
           ),
-          isDiscordAppInstalled: installed,
+          capability: capability,
           estimatedSizeBytes: spec.estimatedSizeBytes,
           isOAuthLinked: hasSession,
           linkedUser: user,
@@ -192,6 +244,18 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
         ? DateTime.now().millisecondsSinceEpoch + (tokens.expiresIn * 1000)
         : 0;
     await _storage.write(key: _expiresAtKey, value: expiresAtMs.toString());
+  }
+
+  Future<DiscordUserInfo?> _fetchAndCacheUser() async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final user = await _client.getCurrentUser();
+      if (user != null) {
+        await _saveUser(user);
+        return user;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return _readCachedUser();
   }
 
   Future<bool> connectWithSavedToken() async {
@@ -223,7 +287,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
           tokenType: refreshed.tokenType,
         );
         if (ok) {
-          final user = await _client.getCurrentUser();
+          final user = await _fetchAndCacheUser();
           _setState(state.copyWith(isOAuthLinked: true, linkedUser: user));
         }
         return ok;
@@ -236,7 +300,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
     if (access != null && access.isNotEmpty) {
       final ok = await _client.connectWithToken(access);
       if (ok) {
-        final user = await _client.getCurrentUser();
+        final user = await _fetchAndCacheUser();
         _setState(state.copyWith(isOAuthLinked: true, linkedUser: user));
       }
       return ok;
@@ -254,7 +318,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
         DiscordRpcService.applicationId,
       );
       await _saveTokens(tokens);
-      final user = await _client.getCurrentUser();
+      final user = await _fetchAndCacheUser();
       _setState(
         state.copyWith(
           isAuthenticating: false,
@@ -284,6 +348,7 @@ class DiscordSocialSdkNotifier extends Notifier<DiscordSocialSdkState> {
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
     await _storage.delete(key: _expiresAtKey);
+    await _storage.delete(key: _userKey);
     _setState(
       state.copyWith(
         isOAuthLinked: false,

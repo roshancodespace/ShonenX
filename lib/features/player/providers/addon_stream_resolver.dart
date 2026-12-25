@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
+import 'package:shonenx/shared/models/unified_episode.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class AddonStreamBatch {
@@ -25,6 +29,56 @@ class AddonStreamResolver {
     this.maxConcurrency = 4,
     this.perSourceTimeout = const Duration(seconds: 25),
   });
+
+  static bool isDirectEpisode(UnifiedEpisode episode, SourceInfo source) =>
+      episode.id.startsWith('direct:') ||
+      ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+            id: source.id,
+            name: source.name,
+            engineId: source.engineId,
+          ) ==
+          true;
+
+  Future<List<VideoStream>> resolveEpisodeStreams({
+    required ExternalIdResolver idResolver,
+    required UnifiedMedia media,
+    required UnifiedEpisode episode,
+    required SourceInfo source,
+    fw.CancellationToken? cancellationToken,
+  }) async {
+    final identity = await idResolver.resolve(media, episode: episode);
+    final service = ShonenXExtensionService.instance;
+    final primary = service?.findInstalledSource(
+      id: source.id,
+      name: source.name,
+      engineId: source.engineId,
+    );
+
+    final seenUrls = <String>{};
+    final collected = <VideoStream>[];
+    Object? lastError;
+
+    await for (final batch in resolveProgressive(
+      identity,
+      cancellationToken: cancellationToken,
+      sourcesOverride: primary == null ? null : [primary],
+    )) {
+      if (batch.hasError) {
+        lastError ??= batch.error;
+        continue;
+      }
+      for (final stream in batch.streams) {
+        if (stream.url.isNotEmpty && seenUrls.add(stream.url)) {
+          collected.add(stream);
+        }
+      }
+    }
+
+    if (collected.isEmpty && lastError != null) {
+      throw lastError;
+    }
+    return collected;
+  }
 
   Stream<AddonStreamBatch> resolveProgressive(
     fw.MediaIdentity identity, {

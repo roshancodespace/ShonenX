@@ -18,6 +18,8 @@ import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
+import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
+import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/models/video_server.dart';
@@ -88,11 +90,16 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     _loadServers();
   }
 
+  bool get _isDirect =>
+      AddonStreamResolver.isDirectEpisode(widget.episode, widget.source);
+
   Future<void> _loadServers() async {
     try {
-      final servers = await ref
-          .read(animeSourceProvider(widget.source))
-          .getServers(widget.episode.id);
+      final servers = _isDirect
+          ? [VideoServer(id: 'auto', name: widget.source.name)]
+          : await ref
+                .read(animeSourceProvider(widget.source))
+                .getServers(widget.episode.id);
       if (mounted) {
         setState(() => _servers = servers);
         if (servers.length == 1) {
@@ -116,9 +123,18 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     });
 
     try {
-      final streams = await ref
-          .read(animeSourceProvider(widget.source))
-          .getSources(widget.episode.id, server);
+      final streams = _isDirect
+          ? await ref
+                .read(addonStreamResolverProvider)
+                .resolveEpisodeStreams(
+                  idResolver: ref.read(externalIdResolverProvider),
+                  media: widget.media,
+                  episode: widget.episode,
+                  source: widget.source,
+                )
+          : await ref
+                .read(animeSourceProvider(widget.source))
+                .getSources(widget.episode.id, server);
 
       final splitStreamsList = <VideoStream>[];
       final httpClient = ref.read(httpClientProvider);
@@ -369,9 +385,11 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
 
     if (_servers == null) {
       try {
-        _servers = await ref
-            .read(animeSourceProvider(widget.source))
-            .getServers(widget.episode.id);
+        _servers = _isDirect
+            ? [VideoServer(id: 'auto', name: widget.source.name)]
+            : await ref
+                  .read(animeSourceProvider(widget.source))
+                  .getServers(widget.episode.id);
       } catch (_) {}
     }
 
@@ -384,9 +402,18 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
         final results = await Future.wait(
           missingServers.map((s) async {
             try {
-              return await ref
-                  .read(animeSourceProvider(widget.source))
-                  .getSources(widget.episode.id, s);
+              return _isDirect
+                  ? await ref
+                        .read(addonStreamResolverProvider)
+                        .resolveEpisodeStreams(
+                          idResolver: ref.read(externalIdResolverProvider),
+                          media: widget.media,
+                          episode: widget.episode,
+                          source: widget.source,
+                        )
+                  : await ref
+                        .read(animeSourceProvider(widget.source))
+                        .getSources(widget.episode.id, s);
             } catch (_) {
               return <VideoStream>[];
             }

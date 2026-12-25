@@ -11,11 +11,29 @@ class SnackbarUtils {
     Duration duration = const Duration(seconds: 3),
   }) {
     if (!context.mounted) return;
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final cs = Theme.of(context).colorScheme;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    showWithOverlay(
+      overlay,
+      Theme.of(context).colorScheme,
+      message,
+      isError: isError,
+      isSuccess: isSuccess,
+      duration: duration,
+    );
+  }
 
-    _currentSnackbar?.remove();
-    _currentSnackbar = null;
+  static void showWithOverlay(
+    OverlayState overlay,
+    ColorScheme cs,
+    String message, {
+    bool isError = false,
+    bool isSuccess = false,
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    if (!overlay.mounted) return;
+
+    dismissCurrent();
 
     late OverlayEntry entry;
     entry = OverlayEntry(
@@ -76,7 +94,10 @@ class SnackbarUtils {
   }
 
   static void dismissCurrent() {
-    _currentSnackbar?.remove();
+    final current = _currentSnackbar;
     _currentSnackbar = null;
+    if (current != null && current.mounted) {
+      current.remove();
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
+import 'package:shonenx/features/episode_metadata/domain/models/episode_metadata.dart';
 import 'package:shonenx/features/episode_metadata/providers/episode_metadata_providers.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -79,48 +80,53 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           );
         }
         final media = arg.toMedia();
-        var meta = await buildRef
-            .read(anizipMetadataProvider)
-            .fetchEpisodes(media: media);
-        if (meta.isEmpty && buildRef.mounted) {
-          meta = await buildRef
-              .read(tenraiMetadataProvider)
-              .fetchEpisodes(media: media);
-        }
-        if (meta.isEmpty && buildRef.mounted) {
-          meta = await buildRef
-              .read(kitsuMetadataProvider)
-              .fetchEpisodes(media: media);
-        }
+        final meta = await _fetchDirectEpisodeMetadata(buildRef, media);
         if (!buildRef.mounted) throw StateError('Episode request superseded');
         if (meta.isEmpty) {
+          final count = arg.episodeCount;
+          final fallbackEpisodes = count != null && count > 0
+              ? List<UnifiedEpisode>.generate(
+                  count,
+                  (i) => UnifiedEpisode(
+                    id: 'direct:s1e${i + 1}',
+                    number: (i + 1).toDouble(),
+                    season: 1,
+                    title: 'Episode ${i + 1}',
+                  ),
+                )
+              : const [
+                  UnifiedEpisode(
+                    id: 'direct:s1e1',
+                    number: 1,
+                    season: 1,
+                    title: 'Episode 1',
+                  ),
+                ];
           return EpisodesListState(
             source: matchState.sourceInfo,
-            episodes: const [
-              UnifiedEpisode(
-                id: 'direct:ep:1',
-                number: 1,
-                season: 1,
-                title: 'Episode 1',
-              ),
-            ],
+            episodes: fallbackEpisodes,
           );
         }
-        final episodes = meta
-            .map(
-              (m) => UnifiedEpisode(
-                id: 'direct:ep:${m.number}',
-                number: m.number,
-                season: 1,
-                title: m.title,
-                description: m.description,
-                thumbnailUrl: m.thumbnailUrl,
-                airDate: m.airDate,
-                isFiller: m.isFiller ?? false,
-              ),
-            )
-            .toList()
-          ..sort((a, b) => a.number.compareTo(b.number));
+        final episodes = meta.map((m) {
+          final season = m.season ?? 1;
+          final numLabel = m.number % 1 == 0
+              ? m.number.toInt().toString()
+              : m.number.toString();
+          return UnifiedEpisode(
+            id: 'direct:s${season}e$numLabel',
+            number: m.number,
+            season: season,
+            title: m.title,
+            description: m.description,
+            thumbnailUrl: m.thumbnailUrl,
+            airDate: m.airDate,
+            isFiller: m.isFiller ?? false,
+          );
+        }).toList()
+          ..sort((a, b) {
+            final seasonCmp = (a.season ?? 1).compareTo(b.season ?? 1);
+            return seasonCmp != 0 ? seasonCmp : a.number.compareTo(b.number);
+          });
         return EpisodesListState(
           source: matchState.sourceInfo,
           episodes: episodes,
@@ -170,22 +176,54 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
     }
   }
 
+  Future<List<EpisodeMetadata>> _fetchDirectEpisodeMetadata(
+    Ref buildRef,
+    UnifiedMedia media,
+  ) async {
+    if (arg.type == MediaType.TV) {
+      return buildRef.read(tvmazeMetadataProvider).fetchEpisodes(media: media);
+    }
+
+    var meta = await buildRef
+        .read(anizipMetadataProvider)
+        .fetchEpisodes(media: media);
+    if (meta.isEmpty && buildRef.mounted) {
+      meta = await buildRef
+          .read(tenraiMetadataProvider)
+          .fetchEpisodes(media: media);
+    }
+    if (meta.isEmpty && buildRef.mounted) {
+      meta = await buildRef
+          .read(kitsuMetadataProvider)
+          .fetchEpisodes(media: media);
+    }
+    return meta;
+  }
+
   Future<void> refreshEpisodes() async {
     final requestRef = ref;
     final matchState = await requestRef.read(matchedMediaProvider(arg).future);
     if (!requestRef.mounted) return;
-    if (matchState.matchedMedia != null) {
-      ref
-          .read(
-            sourceEpisodesProvider((
-              providerId: matchState.matchedMedia!.id,
-              sourceId: matchState.sourceInfo.id,
-              sourceType: matchState.sourceInfo.type,
-              type: arg.type,
-            )).notifier,
-          )
-          .forceRefreshFetch();
+    if (matchState.matchedMedia == null) return;
+    if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+          id: matchState.sourceInfo.id,
+          name: matchState.sourceInfo.name,
+          engineId: matchState.sourceInfo.engineId,
+        ) ==
+        true) {
+      ref.invalidateSelf();
+      return;
     }
+    ref
+        .read(
+          sourceEpisodesProvider((
+            providerId: matchState.matchedMedia!.id,
+            sourceId: matchState.sourceInfo.id,
+            sourceType: matchState.sourceInfo.type,
+            type: arg.type,
+          )).notifier,
+        )
+        .forceRefreshFetch();
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:shonenx/features/episode_metadata/services/episode_metadata_serv
 import 'package:shonenx/features/episode_metadata/services/jikan_metadata_client.dart';
 import 'package:shonenx/features/episode_metadata/services/kitsu_metadata_client.dart';
 import 'package:shonenx/features/episode_metadata/services/tenrai_metadata_client.dart';
+import 'package:shonenx/features/episode_metadata/services/tvmaze_metadata_client.dart';
 
 final anizipMetadataProvider =
     Provider.autoDispose<AniZipEpisodeMetadataClient>((ref) {
@@ -31,6 +32,12 @@ final jikanMetadataProvider = Provider.autoDispose<JikanEpisodeMetadataClient>((
   final http = ref.watch(httpClientProvider);
   return JikanEpisodeMetadataClient(http: http);
 });
+
+final tvmazeMetadataProvider =
+    Provider.autoDispose<TvMazeEpisodeMetadataClient>((ref) {
+      final http = ref.watch(httpClientProvider);
+      return TvMazeEpisodeMetadataClient(http: http);
+    });
 
 final episodeMetadataServiceProvider =
     Provider.autoDispose<EpisodeMetadataService>((ref) {

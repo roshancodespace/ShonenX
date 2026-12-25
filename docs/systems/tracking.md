@@ -23,8 +23,8 @@ graph TD
 
     subgraph Dispatcher
         Queue -->|Local >= Cloud| Broadcaster[Multi-Tracker Dispatcher]
-        Broadcaster --> AL[AniList (GraphQL)]
-        Broadcaster --> MAL[MyAnimeList (REST PKCE)]
+        Broadcaster --> AL["AniList (GraphQL)"]
+        Broadcaster --> MAL["MyAnimeList (REST PKCE)"]
         Broadcaster --> Simkl[Simkl API]
         Broadcaster --> Kitsu[Kitsu JSON:API]
     end

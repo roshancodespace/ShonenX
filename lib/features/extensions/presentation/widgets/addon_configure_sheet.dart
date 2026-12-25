@@ -94,21 +94,26 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
         mediaType: widget.source.mediaType,
         forceRefresh: true,
       );
-      final match = updated
-          .where((s) => s.id == widget.source.id || s.repoUrl == normalized)
-          .firstOrNull;
-      if (match != null) {
-        await service.framework.install(match);
-        await service.refreshInstalledSources();
+      final match =
+          updated.where((s) => s.repoUrl == normalized).firstOrNull ??
+          updated.where((s) => s.id == widget.source.id).firstOrNull;
+      if (match == null) {
+        throw StateError('No addon manifest found at $normalized');
       }
+      await service.framework.install(match);
+      await service.refreshInstalledSources();
       if (mounted) {
-        final messengerContext = Navigator.of(context).context;
+        final overlay = Overlay.maybeOf(context, rootOverlay: true);
+        final colorScheme = Theme.of(context).colorScheme;
         Navigator.of(context).pop();
-        SnackbarUtils.show(
-          messengerContext,
-          'Updated ${widget.source.name}',
-          isSuccess: true,
-        );
+        if (overlay != null && overlay.mounted) {
+          SnackbarUtils.showWithOverlay(
+            overlay,
+            colorScheme,
+            'Updated ${widget.source.name}',
+            isSuccess: true,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

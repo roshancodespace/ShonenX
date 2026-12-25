@@ -16,7 +16,9 @@ import 'package:shonenx/features/downloads/domain/models/download_task.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
+import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
+import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
@@ -272,7 +274,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
       for (final ep in sortedSelected) {
         try {
-          final servers = await sourceImpl.getServers(ep.id);
+          final servers = AddonStreamResolver.isDirectEpisode(ep, widget.source)
+              ? [VideoServer(id: 'auto', name: widget.source.name)]
+              : await sourceImpl.getServers(ep.id);
           if (servers.isNotEmpty) {
             foundServers = servers;
             workingEp = ep;
@@ -320,13 +324,23 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
     });
     try {
       final sourceImpl = ref.read(animeSourceProvider(widget.source));
+      final isDirect = AddonStreamResolver.isDirectEpisode(ep, widget.source);
       final serverKey = '${server.id}_${server.name}_${server.type.name}';
 
       List<VideoStream> splitStreamsList;
       if (referenceStreamsCache.containsKey(serverKey)) {
         splitStreamsList = referenceStreamsCache[serverKey]!;
       } else {
-        final streams = await sourceImpl.getSources(ep.id, server);
+        final streams = isDirect
+            ? await ref
+                  .read(addonStreamResolverProvider)
+                  .resolveEpisodeStreams(
+                    idResolver: ref.read(externalIdResolverProvider),
+                    media: widget.media,
+                    episode: ep,
+                    source: widget.source,
+                  )
+            : await sourceImpl.getSources(ep.id, server);
         splitStreamsList = <VideoStream>[];
         final httpClient = ref.read(httpClientProvider);
 
@@ -366,9 +380,11 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
         server: splitStreamsList,
       };
 
-      final otherServers = (availableServers ?? [])
-          .where((s) => s.id != server.id || s.type != server.type)
-          .toList();
+      final otherServers = isDirect
+          ? const <VideoServer>[]
+          : (availableServers ?? [])
+                .where((s) => s.id != server.id || s.type != server.type)
+                .toList();
 
       if (otherServers.isNotEmpty) {
         final streamsList = await Future.wait(
@@ -493,7 +509,10 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       });
 
       try {
-        final servers = await sourceImpl.getServers(ep.id);
+        final isDirect = AddonStreamResolver.isDirectEpisode(ep, widget.source);
+        final servers = isDirect
+            ? [VideoServer(id: 'auto', name: widget.source.name)]
+            : await sourceImpl.getServers(ep.id);
         if (servers.isEmpty) {
           failedEpisodes.add(ep);
           failureReasons[ep] = 'No servers returned';
@@ -501,14 +520,17 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           continue;
         }
 
-        VideoServer? matchedServer =
-            servers
-                .where(
-                  (s) => s.name == prefServerName && s.type == prefServerType,
-                )
-                .firstOrNull ??
-            servers.where((s) => s.name == prefServerName).firstOrNull ??
-            servers.where((s) => s.type == prefServerType).firstOrNull;
+        VideoServer? matchedServer = isDirect
+            ? servers.first
+            : (servers
+                      .where(
+                        (s) =>
+                            s.name == prefServerName &&
+                            s.type == prefServerType,
+                      )
+                      .firstOrNull ??
+                  servers.where((s) => s.name == prefServerName).firstOrNull ??
+                  servers.where((s) => s.type == prefServerType).firstOrNull);
 
         if (matchedServer == null) {
           failedEpisodes.add(ep);
@@ -518,7 +540,16 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
           continue;
         }
 
-        final streams = await sourceImpl.getSources(ep.id, matchedServer);
+        final streams = isDirect
+            ? await ref
+                  .read(addonStreamResolverProvider)
+                  .resolveEpisodeStreams(
+                    idResolver: ref.read(externalIdResolverProvider),
+                    media: widget.media,
+                    episode: ep,
+                    source: widget.source,
+                  )
+            : await sourceImpl.getSources(ep.id, matchedServer);
         if (streams.isEmpty) {
           failedEpisodes.add(ep);
           failureReasons[ep] = 'No video streams returned';

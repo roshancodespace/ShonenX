@@ -5,21 +5,7 @@ import 'dart:io';
 import 'package:discord_social_rpc/discord_social_rpc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Shared runtime bundle configuration for Android Discord Social SDK.
-///
-/// Fill in hosted URLs and SHA-256 checksums once the per-ABI release bundles
-/// are published. While empty, the UI shows the official option cleanly as
-/// unavailable for download without breaking existing RPC methods.
-final Map<Abi, DiscordRuntimeSpec> discordSocialSdkBundles = {
-  // Abi.androidArm64: DiscordRuntimeSpec(
-  //   abi: 'arm64-v8a',
-  //   url: Uri.parse('https://.../discord-sdk-1.11.25943-arm64-v8a.zip'),
-  //   sha256: '...',
-  //   version: '1.11.25943',
-  //   estimatedSizeBytes: 3695931,
-  //   entries: const {'libdiscord_partner_sdk.so': 'libdiscord_partner_sdk.so'},
-  // ),
-};
+final Map<Abi, DiscordRuntimeSpec> discordSocialSdkBundles = {};
 
 final discordSocialRpcClientProvider = Provider<DiscordSocialRpc>((ref) {
   final client = DiscordSocialRpc(

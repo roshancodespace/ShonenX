@@ -84,7 +84,6 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     final mode = switch (rawMode) {
       'socialSdk' => DiscordRpcMode.socialSdk,
       'gateway' => DiscordRpcMode.gateway,
-      // Keep existing token users on Gateway after updating.
       _ =>
         (savedToken != null && savedToken.isNotEmpty)
             ? DiscordRpcMode.gateway

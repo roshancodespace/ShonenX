@@ -8,7 +8,6 @@ import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
-/// Android-only selector between the official Social SDK and WebView sign-in.
 class DiscordConnectionSelector extends ConsumerWidget {
   final DiscordRpcMode selectedMode;
   final bool isConnected;

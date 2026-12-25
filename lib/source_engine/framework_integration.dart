@@ -257,30 +257,28 @@ class ShonenXExtensionService {
     required String id,
     String? name,
     String? engineId,
-  }) {
-    final caps = capabilitiesFor(id: id, name: name, engineId: engineId);
-    return caps != null && caps.directById && !caps.catalog && !caps.search;
-  }
+  }) =>
+      capabilitiesFor(id: id, name: name, engineId: engineId)?.isStreamOnly ==
+      true;
 
   /// True when a runtime source supports direct-by-ID resolution and cannot search.
   bool isDirectByIdNoSearch({
     required String id,
     String? name,
     String? engineId,
-  }) {
-    final caps = capabilitiesFor(id: id, name: name, engineId: engineId);
-    return caps != null && caps.directById && !caps.search;
-  }
+  }) =>
+      capabilitiesFor(id: id, name: name, engineId: engineId)
+          ?.requiresDirectIdentity ==
+      true;
 
   /// True when a runtime source supports direct-by-ID resolution and lacks metadata.
   bool isDirectByIdNoMetadata({
     required String id,
     String? name,
     String? engineId,
-  }) {
-    final caps = capabilitiesFor(id: id, name: name, engineId: engineId);
-    return caps != null && caps.directById && !caps.metadata;
-  }
+  }) =>
+      capabilitiesFor(id: id, name: name, engineId: engineId)?.lacksMetadata ==
+      true;
 
   /// Checks whether the JVM runtime is provisioned and ready.
   Future<bool> isJvmRuntimeAvailable() async {

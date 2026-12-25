@@ -275,6 +275,74 @@ class ShonenXExtensionService {
       capabilitiesFor(id: id, name: name, engineId: engineId)?.lacksMetadata ==
       true;
 
+  /// Checks whether [source] exposes a searchable catalog matching
+  /// [mediaProtocolType] (`movie`, `series`, `anime`).
+  ///
+  /// Hybrid Stremio addons (such as PenguPlay) declare live-TV `tv` search
+  /// catalogs alongside direct `movie`/`series` stream resources; those must
+  /// route directly by external ID instead of searching live-TV catalogs.
+  bool canSearchForMediaType({
+    required String id,
+    String? name,
+    String? engineId,
+    required String mediaProtocolType,
+  }) {
+    final source = findInstalledSource(id: id, name: name, engineId: engineId);
+    if (source == null) return true;
+    final caps = source.capabilities;
+    if (!caps.search) return false;
+
+    final rawManifest = source.metadata['manifest'];
+    if (rawManifest is! Map) return true;
+    final rawCatalogs = rawManifest['catalogs'];
+    if (rawCatalogs is! List) return true;
+
+    final targetTypes = switch (mediaProtocolType.toLowerCase()) {
+      'movie' => const {'movie'},
+      'tv' || 'series' => const {'series'},
+      'anime' => const {'anime', 'series'},
+      _ => <String>{mediaProtocolType.toLowerCase()},
+    };
+
+    return rawCatalogs.whereType<Map>().any((catalog) {
+      final type = catalog['type']?.toString().toLowerCase() ?? '';
+      if (!targetTypes.contains(type)) return false;
+      final extra = catalog['extra'];
+      if (extra is List) {
+        return extra.whereType<Map>().any(
+          (e) => e['name']?.toString() == 'search',
+        );
+      }
+      final extraSupported = catalog['extraSupported'];
+      if (extraSupported is List && extraSupported.contains('search')) {
+        return true;
+      }
+      final extraRequired = catalog['extraRequired'];
+      if (extraRequired is List && extraRequired.contains('search')) {
+        return true;
+      }
+      return false;
+    });
+  }
+
+  /// True when a source supports direct external-ID lookup and cannot search
+  /// catalogs for [mediaProtocolType] (`movie`, `series`, `anime`).
+  bool shouldUseDirectIdentity({
+    required String id,
+    String? name,
+    String? engineId,
+    required String mediaProtocolType,
+  }) {
+    final caps = capabilitiesFor(id: id, name: name, engineId: engineId);
+    if (caps == null || !caps.directById) return false;
+    return !canSearchForMediaType(
+      id: id,
+      name: name,
+      engineId: engineId,
+      mediaProtocolType: mediaProtocolType,
+    );
+  }
+
   /// Checks whether the JVM runtime is provisioned and ready.
   Future<bool> isJvmRuntimeAvailable() async {
     final jvm = framework.runtimes.find('jvm');

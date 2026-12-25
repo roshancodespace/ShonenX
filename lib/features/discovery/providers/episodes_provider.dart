@@ -5,6 +5,7 @@ import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/matched_media_provider.dart';
 import 'package:shonenx/features/episode_metadata/domain/models/episode_metadata.dart';
 import 'package:shonenx/features/episode_metadata/providers/episode_metadata_providers.dart';
+import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
@@ -13,6 +14,7 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/source_settings_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class EpisodesListState {
   final SourceInfo source;
@@ -60,12 +62,28 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         );
       }
 
-      if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
-            id: matchState.sourceInfo.id,
-            name: matchState.sourceInfo.name,
-            engineId: matchState.sourceInfo.engineId,
-          ) ==
-          true) {
+      final protocolType = switch (arg.type) {
+        MediaType.MOVIE => 'movie',
+        MediaType.TV => 'series',
+        MediaType.ANIME => 'anime',
+        _ => arg.type.id,
+      };
+      final isDirect =
+          matchState.matchedMedia!.id.startsWith('direct:') ||
+          ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+                id: matchState.sourceInfo.id,
+                name: matchState.sourceInfo.name,
+                engineId: matchState.sourceInfo.engineId,
+              ) ==
+              true ||
+          ShonenXExtensionService.instance?.shouldUseDirectIdentity(
+                id: matchState.sourceInfo.id,
+                name: matchState.sourceInfo.name,
+                engineId: matchState.sourceInfo.engineId,
+                mediaProtocolType: protocolType,
+              ) ==
+              true;
+      if (isDirect) {
         if (arg.type == MediaType.MOVIE) {
           return EpisodesListState(
             source: matchState.sourceInfo,
@@ -80,7 +98,11 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           );
         }
         final media = arg.toMedia();
-        final meta = await _fetchDirectEpisodeMetadata(buildRef, media);
+        final meta = await _fetchDirectEpisodeMetadata(
+          buildRef,
+          media,
+          matchState.sourceInfo,
+        );
         if (!buildRef.mounted) throw StateError('Episode request superseded');
         if (meta.isEmpty) {
           final count = arg.episodeCount;
@@ -179,7 +201,64 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
   Future<List<EpisodeMetadata>> _fetchDirectEpisodeMetadata(
     Ref buildRef,
     UnifiedMedia media,
+    SourceInfo sourceInfo,
   ) async {
+    final service = ShonenXExtensionService.instance;
+    final runtimeSource = service?.findInstalledSource(
+      id: sourceInfo.id,
+      name: sourceInfo.name,
+      engineId: sourceInfo.engineId,
+    );
+    if (service != null &&
+        runtimeSource != null &&
+        runtimeSource.capabilities.metadata) {
+      try {
+        final identity = await buildRef
+            .read(externalIdResolverProvider)
+            .resolve(media);
+        final matchId = identity.matchForPrefixes(
+          runtimeSource.capabilities.idPrefixesFor('meta'),
+        );
+        final type = media.type == MediaType.MOVIE ? 'movie' : 'series';
+        if (matchId != null && matchId.isNotEmpty) {
+          final session = service.framework.openSession(runtimeSource);
+          try {
+            final detail = await session
+                .getDetail(
+                  fw.MediaItem(
+                    url: '$type/${Uri.encodeComponent(matchId)}',
+                    title: media.title.getPreferedTitle,
+                  ),
+                )
+                .timeout(const Duration(seconds: 20));
+            final parsed = [
+              for (final ep in detail.episodes)
+                if ((ep.number ?? 0) > 0)
+                  EpisodeMetadata(
+                    season: ep.season ?? 1,
+                    number: ep.number!,
+                    title: ep.name,
+                    description: ep.description,
+                    thumbnailUrl: ep.metadata['thumbnail']?.toString(),
+                    airDate: ep.dateUpload != null
+                        ? DateTime.fromMillisecondsSinceEpoch(ep.dateUpload!)
+                              .toIso8601String()
+                              .split('T')
+                              .first
+                        : null,
+                  ),
+            ];
+            if (parsed.isNotEmpty) return parsed;
+          } finally {
+            await session.dispose();
+          }
+        }
+      } catch (_) {
+        // Fall through to external metadata lookup when addon meta fails.
+      }
+      if (!buildRef.mounted) return const [];
+    }
+
     if (arg.type == MediaType.TV) {
       return buildRef.read(tvmazeMetadataProvider).fetchEpisodes(media: media);
     }
@@ -205,12 +284,13 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
     final matchState = await requestRef.read(matchedMediaProvider(arg).future);
     if (!requestRef.mounted) return;
     if (matchState.matchedMedia == null) return;
-    if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
-          id: matchState.sourceInfo.id,
-          name: matchState.sourceInfo.name,
-          engineId: matchState.sourceInfo.engineId,
-        ) ==
-        true) {
+    if (matchState.matchedMedia!.id.startsWith('direct:') ||
+        ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+              id: matchState.sourceInfo.id,
+              name: matchState.sourceInfo.name,
+              engineId: matchState.sourceInfo.engineId,
+            ) ==
+            true) {
       ref.invalidateSelf();
       return;
     }

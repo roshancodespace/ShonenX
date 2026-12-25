@@ -145,10 +145,17 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       );
     }
 
-    if (ShonenXExtensionService.instance?.isDirectByIdNoSearch(
+    final protocolType = switch (args.type) {
+      MediaType.MOVIE => 'movie',
+      MediaType.TV => 'series',
+      MediaType.ANIME => 'anime',
+      _ => args.type.id,
+    };
+    if (ShonenXExtensionService.instance?.shouldUseDirectIdentity(
           id: prefs.sourceInfo.id,
           name: prefs.sourceInfo.name,
           engineId: prefs.sourceInfo.engineId,
+          mediaProtocolType: protocolType,
         ) ==
         true) {
       _log.i(

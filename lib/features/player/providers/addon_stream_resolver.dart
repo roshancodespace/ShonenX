@@ -27,7 +27,7 @@ class AddonStreamResolver {
 
   const AddonStreamResolver({
     this.maxConcurrency = 4,
-    this.perSourceTimeout = const Duration(seconds: 25),
+    this.perSourceTimeout = const Duration(seconds: 45),
   });
 
   static bool isDirectEpisode(UnifiedEpisode episode, SourceInfo source) =>
@@ -77,7 +77,8 @@ class AddonStreamResolver {
     if (collected.isEmpty && lastError != null) {
       throw lastError;
     }
-    return collected;
+    final playable = collected.where((s) => s.isPlayableDirectly).toList();
+    return playable.isNotEmpty ? playable : collected;
   }
 
   Stream<AddonStreamBatch> resolveProgressive(

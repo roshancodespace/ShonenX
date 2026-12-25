@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_badge.dart';
 import 'package:shonenx/features/extensions/providers/addon_consent_provider.dart';
+import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -80,46 +83,63 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
   }
 
   Future<void> _applyConfiguredUrl() async {
-    final service = ShonenXExtensionService.instance;
     final engine = _engine;
-    if (service == null || engine == null) return;
+    if (engine == null) return;
     setState(() => _isSaving = true);
     try {
-      final normalized = engine.normalizeRepositoryUrl(_urlController.text);
-      await engine.addRepository(
-        normalized,
-        mediaTypes: {widget.source.mediaType},
-      );
-      final updated = await engine.fetchAvailable(
-        mediaType: widget.source.mediaType,
-        forceRefresh: true,
-      );
-      final match =
-          updated.where((s) => s.repoUrl == normalized).firstOrNull ??
-          updated.where((s) => s.id == widget.source.id).firstOrNull;
-      if (match == null) {
-        throw StateError('No addon manifest found at $normalized');
-      }
-      await service.framework.install(match);
-      await service.refreshInstalledSources();
-      if (mounted) {
-        final overlay = Overlay.maybeOf(context, rootOverlay: true);
-        final colorScheme = Theme.of(context).colorScheme;
-        Navigator.of(context).pop();
-        if (overlay != null && overlay.mounted) {
-          SnackbarUtils.showWithOverlay(
-            overlay,
-            colorScheme,
-            'Updated ${widget.source.name}',
-            isSuccess: true,
-          );
+      final adapter = ref.read(extensionAdapterProvider);
+      if (widget.source.engineId == 'stremio') {
+        await adapter.replaceStremioAddonUrl(
+          widget.source,
+          _urlController.text,
+          http: ref.read(httpClientProvider),
+        );
+      } else {
+        final service = ShonenXExtensionService.instance;
+        if (service == null) return;
+        final normalized = engine.normalizeRepositoryUrl(_urlController.text);
+        await engine.addRepository(
+          normalized,
+          mediaTypes: {widget.source.mediaType},
+        );
+        final updated = await engine.fetchAvailable(
+          mediaType: widget.source.mediaType,
+          forceRefresh: true,
+        );
+        final match =
+            updated.where((s) => s.repoUrl == normalized).firstOrNull ??
+            updated.where((s) => s.id == widget.source.id).firstOrNull;
+        if (match == null) {
+          throw StateError('No addon manifest found at $normalized');
         }
+        await service.framework.install(match);
+        await service.refreshInstalledSources();
+      }
+      if (!mounted) return;
+      ref.invalidate(activeExtReposProvider);
+      ref.invalidateAllSources();
+      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      final colorScheme = Theme.of(context).colorScheme;
+      Navigator.of(context).pop();
+      if (overlay != null && overlay.mounted) {
+        SnackbarUtils.showWithOverlay(
+          overlay,
+          colorScheme,
+          'Updated ${widget.source.name}',
+          isSuccess: true,
+        );
       }
     } catch (e) {
+      var message = e.toString();
+      if (message.startsWith('Exception: ')) {
+        message = message.substring('Exception: '.length);
+      } else if (message.startsWith('FormatException: ')) {
+        message = message.substring('FormatException: '.length);
+      }
       if (mounted) {
         SnackbarUtils.show(
           context,
-          'Failed to update configuration: $e',
+          'Failed to update configuration: $message',
           isError: true,
         );
       }

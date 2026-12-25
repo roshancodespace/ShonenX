@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
@@ -240,6 +241,159 @@ class ExtensionAdapter {
     }
 
     return repos;
+  }
+
+  Future<({String engineId, String displayName, int sourceCount, bool installed})>
+  addAddonUrl(
+    String rawUrl, {
+    required String preferredEngineId,
+    HTTP? http,
+  }) async {
+    final fwInstance = _framework;
+    if (fwInstance == null) {
+      throw Exception('Extension framework is not initialized.');
+    }
+
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      throw Exception('Please enter a manifest URL.');
+    }
+
+    final normalizedInput = preferredEngineId == 'nuvio'
+        ? fw.normalizeNuvioManifestUri(trimmed).toString()
+        : fw.normalizeAddonManifestUri(trimmed).toString();
+
+    final client = http ?? HTTP();
+    final res = await client
+        .get(normalizedInput, forceRefresh: true)
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Failed to fetch manifest (HTTP ${res.statusCode}).');
+    }
+
+    final detected = fw.detectAddonManifestKind(res.body);
+    final targetEngineId = switch (detected) {
+      fw.AddonManifestKind.stremio => 'stremio',
+      fw.AddonManifestKind.nuvio => 'nuvio',
+      fw.AddonManifestKind.unknown => preferredEngineId,
+    };
+
+    final engine = _resolveManager(targetEngineId);
+    if (engine == null) {
+      throw Exception(
+        '${_getEngineDisplayName(targetEngineId)} engine is not initialized.',
+      );
+    }
+
+    final normalizedUrl = targetEngineId == 'nuvio'
+        ? fw.normalizeNuvioManifestUri(trimmed).toString()
+        : fw.normalizeAddonManifestUri(trimmed).toString();
+
+    final List<fw.ExtensionSource> parsed;
+    if (engine is fw.StremioEngine) {
+      parsed = engine.parseCatalog(res.body, normalizedUrl);
+    } else if (engine is fw.NuvioEngine) {
+      parsed = engine.parseCatalog(res.body, normalizedUrl);
+    } else {
+      throw Exception('${engine.displayName} is not a Stremio or Nuvio engine.');
+    }
+
+    if (parsed.isEmpty) {
+      throw Exception(
+        targetEngineId == 'nuvio'
+            ? 'No compatible Nuvio plugins found in this manifest.'
+            : 'Invalid Stremio addon manifest.',
+      );
+    }
+
+    final repoName = targetEngineId == 'stremio' ? parsed.first.name : null;
+    await engine.addRepository(
+      normalizedUrl,
+      name: repoName,
+      mediaTypes: const {fw.MediaType.video},
+    );
+    await ShonenXExtensionService.instance?.refreshAvailableSources(
+      engineId: targetEngineId,
+      forceRefresh: true,
+    );
+
+    if (targetEngineId == 'stremio') {
+      final addon = parsed.first;
+      await fwInstance.install(addon);
+      await ShonenXExtensionService.instance?.refreshInstalledSources(
+        engineId: targetEngineId,
+      );
+      return (
+        engineId: targetEngineId,
+        displayName: addon.name,
+        sourceCount: parsed.length,
+        installed: true,
+      );
+    }
+
+    return (
+      engineId: targetEngineId,
+      displayName: engine.displayName,
+      sourceCount: parsed.length,
+      installed: false,
+    );
+  }
+
+  Future<fw.ExtensionSource> replaceStremioAddonUrl(
+    fw.ExtensionSource current,
+    String rawNewUrl, {
+    HTTP? http,
+  }) async {
+    final fwInstance = _framework;
+    if (fwInstance == null) {
+      throw Exception('Extension framework is not initialized.');
+    }
+    final engine = _resolveManager('stremio');
+    if (engine is! fw.StremioEngine) {
+      throw Exception('Stremio engine is not initialized.');
+    }
+
+    final normalizedUrl = fw.normalizeAddonManifestUri(rawNewUrl).toString();
+    final client = http ?? HTTP();
+    final res = await client
+        .get(normalizedUrl, forceRefresh: true)
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Failed to fetch manifest (HTTP ${res.statusCode}).');
+    }
+
+    final parsed = engine.parseCatalog(res.body, normalizedUrl);
+    if (parsed.isEmpty) {
+      throw Exception('Invalid Stremio addon manifest.');
+    }
+    final updated = parsed.first;
+
+    await engine.addRepository(
+      normalizedUrl,
+      name: updated.name,
+      mediaTypes: {current.mediaType},
+    );
+    await fwInstance.install(updated);
+
+    final oldUrl = current.repoUrl?.trim();
+    if (oldUrl != null &&
+        oldUrl.isNotEmpty &&
+        repoKey(oldUrl) != repoKey(normalizedUrl)) {
+      try {
+        await engine.removeRepository(oldUrl);
+      } catch (e) {
+        _log.child('replaceStremioAddonUrl').w('Failed to remove old URL: $e');
+      }
+    }
+
+    await ShonenXExtensionService.instance?.refreshAvailableSources(
+      engineId: 'stremio',
+      forceRefresh: true,
+    );
+    await ShonenXExtensionService.instance?.refreshInstalledSources(
+      engineId: 'stremio',
+    );
+    return updated;
   }
 
   Future<bool> addRepo(String url, String engineId, fw.MediaType type) async {

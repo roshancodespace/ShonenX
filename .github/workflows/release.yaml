@@ -131,7 +131,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -244,6 +244,11 @@ jobs:
               exit 1
             fi
 
+            if [ -f "$abi_dir/lib/${abi}/libdiscord_partner_sdk.so" ]; then
+              echo "::error::$apk unexpectedly bundles libdiscord_partner_sdk.so (should be downloadable)"
+              exit 1
+            fi
+
             needed=$(readelf -d "$helper_so" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
             for lib in $needed; do
               if [[ " $system_libs " != *" $lib "* ]] && [ ! -f "$abi_dir/lib/${abi}/${lib}" ]; then
@@ -310,7 +315,7 @@ jobs:
       - &linux-submodules
         name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - &linux-version
         name: Override pubspec.yaml version
@@ -627,7 +632,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -757,7 +762,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'
@@ -866,7 +871,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - name: Override pubspec.yaml version
         if: github.event_name == 'workflow_dispatch'

@@ -211,21 +211,20 @@ jobs:
 
       - name: Fetch Discord Social SDK AAR (optional)
         env:
-          GH_TOKEN: ${{ secrets.DISCORD_SDK_PAT }}
+          DISCORD_SDK_PAT: ${{ secrets.DISCORD_SDK_PAT }}
           DISCORD_SDK_REPO: ${{ vars.DISCORD_SDK_REPO || 'roshancodespace/shonenx-discord-sdk' }}
-          DISCORD_SDK_TAG: ${{ vars.DISCORD_SDK_TAG || 'latest' }}
+          DISCORD_SDK_REF: ${{ vars.DISCORD_SDK_REF || 'main' }}
         run: |
           set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
+          if [ -z "${DISCORD_SDK_PAT:-}" ]; then
             echo "DISCORD_SDK_PAT not set; building without bundled Discord Social SDK."
             exit 0
           fi
-          mkdir -p "$RUNNER_TEMP/discord-sdk"
-          if [ "$DISCORD_SDK_TAG" = "latest" ]; then
-            gh release download --repo "$DISCORD_SDK_REPO" --pattern "discord_partner_sdk.aar" --dir "$RUNNER_TEMP/discord-sdk" --clobber
-          else
-            gh release download "$DISCORD_SDK_TAG" --repo "$DISCORD_SDK_REPO" --pattern "discord_partner_sdk.aar" --dir "$RUNNER_TEMP/discord-sdk" --clobber
-          fi
+          rm -rf "$RUNNER_TEMP/discord-sdk"
+          git clone --depth 1 --branch "$DISCORD_SDK_REF" \
+            "https://x-access-token:${DISCORD_SDK_PAT}@github.com/${DISCORD_SDK_REPO}.git" \
+            "$RUNNER_TEMP/discord-sdk"
+          test -f "$RUNNER_TEMP/discord-sdk/discord_partner_sdk.aar"
           echo "DISCORD_SOCIAL_SDK_AAR=$RUNNER_TEMP/discord-sdk/discord_partner_sdk.aar" >> "$GITHUB_ENV"
 
       - name: Build APKs

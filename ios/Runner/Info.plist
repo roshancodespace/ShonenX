@@ -46,5 +46,29 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.roshancodespace.shonenx</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>shonenx</string>
+				<string>aniyomi</string>
+				<string>tachiyomi</string>
+				<string>mihon</string>
+				<string>mangayomi</string>
+				<string>kotatsu</string>
+				<string>sora</string>
+				<string>cloudstream</string>
+				<string>cloudstreamrepo</string>
+				<string>lnreader</string>
+				<string>stremio</string>
+				<string>nuvio</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

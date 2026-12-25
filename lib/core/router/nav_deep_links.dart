@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/app_init.dart';
 import 'package:shonenx/core/router/app_launch_uri.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/core/router/extension_deep_link.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/preset_provider.dart';
 
@@ -37,7 +38,6 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
   @protected
   void handleDeepLink(Uri uri) {
     if (!mounted) return;
-    final scheme = uri.scheme.toLowerCase();
     final host = uri.host.toLowerCase();
 
     if (isThemeFileUri(uri)) {
@@ -80,67 +80,10 @@ mixin NavDeepLinkHandling<T extends StatefulWidget> on State<T> {
       }
     }
 
-    if ((scheme == 'aniyomi' ||
-            scheme == 'tachiyomi' ||
-            scheme == 'mihon' ||
-            scheme == 'mangayomi' ||
-            scheme.contains('cloudstream') ||
-            scheme == 'kotatsu' ||
-            scheme == 'sora' ||
-            scheme == 'shonenx') &&
-        (host == 'add-repo' ||
-            host == 'add-repository' ||
-            host == 'extension-store' ||
-            scheme == 'cloudstreamrepo' ||
-            uri.queryParameters.containsKey('url'))) {
-      String? url = uri.queryParameters['url'];
-      String? managerId;
-      String? type;
-
-      if (scheme == 'aniyomi') {
-        managerId = 'aniyomi';
-        type = 'anime';
-      } else if (scheme == 'tachiyomi' || scheme == 'mihon') {
-        managerId = 'aniyomi';
-        type = 'manga';
-      } else if (scheme.contains('cloudstream')) {
-        managerId = 'cloudstream';
-        if (url == null &&
-            host.isNotEmpty &&
-            host != 'add-repo' &&
-            host != 'add-repository') {
-          url = uri.toString().replaceFirst(
-            RegExp(
-              r'^cloudstreamrepo://|^cloudstream://',
-              caseSensitive: false,
-            ),
-            '',
-          );
-          if (!url.startsWith('http://') && !url.startsWith('https://')) {
-            url = 'https://$url';
-          }
-        }
-      } else if (scheme == 'kotatsu') {
-        managerId = 'kotatsu';
-        type = 'manga';
-      } else if (scheme == 'sora') {
-        managerId = 'sora';
-      } else if (scheme == 'shonenx' && host == 'add-repo') {
-        managerId = uri.queryParameters['manager'] ?? 'aniyomi';
-        type = uri.queryParameters['type'];
-      }
-
-      final targetUri = Uri(
-        path: '/settings/extensions',
-        queryParameters: {
-          if (url != null && url.isNotEmpty && url != '()') 'autoAddUrl': url,
-          if (managerId != null) 'autoAddManager': managerId,
-          if (type != null) 'autoAddType': type,
-        },
-      );
-      final target = targetUri.toString();
-
-      _openExtensionsDeepLink(target, url);
+    final target = parseExtensionDeepLink(uri);
+    if (target != null) {
+      final parsed = Uri.tryParse(target);
+      _openExtensionsDeepLink(target, parsed?.queryParameters['autoAddUrl']);
     }
   }
 

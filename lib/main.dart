@@ -19,6 +19,7 @@ import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/core/router/app_launch_uri.dart';
 import 'package:shonenx/core/router/app_router.dart';
+import 'package:shonenx/core/router/desktop_deep_link_registrar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
 import 'package:shonenx/core/network/session_manager.dart';
@@ -120,6 +121,9 @@ void main(List<String> args) async {
         child: const ShonenXApp(),
       ),
     );
+    if (Platform.isLinux || Platform.isWindows) {
+      unawaited(registerDesktopDeepLinks());
+    }
   } catch (e, st) {
     _log.e(e.toString(), e, st);
 

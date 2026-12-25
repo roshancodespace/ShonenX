@@ -7,6 +7,7 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
+import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_badge.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -14,7 +15,9 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
 class DiscoverGroupedResults extends ConsumerWidget {
@@ -64,6 +67,43 @@ class DiscoverGroupedResults extends ConsumerWidget {
     }
 
     if (state.totalSources == 0) {
+      final activeIds = ref.watch(
+        discoveryPrefsProvider.select((p) => p.activeSources),
+      );
+      final streamOnly = ref
+          .watch(allAvailableSourcesProvider)
+          .value
+          ?.where(
+            (s) =>
+                activeIds.contains(s.id) &&
+                ShonenXExtensionService.instance?.isDirectStreamOnly(
+                      id: s.id,
+                      name: s.name,
+                      engineId: s.engineId,
+                    ) ==
+                    true,
+          )
+          .toList();
+      if (streamOnly != null && streamOnly.isNotEmpty) {
+        final names = streamOnly.map((s) => s.name).take(3).join(', ');
+        final suffix = streamOnly.length > 3
+            ? ' +${streamOnly.length - 3} more'
+            : '';
+        return AppEmptyState(
+          icon: Icons.play_circle_outline_rounded,
+          title: 'Stream-only sources selected',
+          subtitle:
+              '$names$suffix provide playback streams only (no search or catalog). Switch to Tracker mode to find titles and play with them.',
+          action: AppButton(
+            label: 'Switch to Tracker',
+            icon: Icons.cloud_rounded,
+            size: AppButtonSize.small,
+            onPressed: () => ref
+                .read(discoveryPrefsProvider.notifier)
+                .setMode(MetadataMode.tracker),
+          ),
+        );
+      }
       return AppEmptyState(
         icon: Icons.extension_off_rounded,
         title: context.t.source.noSources,

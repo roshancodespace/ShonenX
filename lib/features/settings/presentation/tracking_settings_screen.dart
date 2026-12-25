@@ -12,7 +12,9 @@ import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
+import 'package:shonenx/features/tracking/presentation/widgets/tracker_logout_dialog.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
+import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
@@ -514,28 +516,33 @@ class _TrackingSettingsScreenState
                   label: Text(t.tracking.loggingIn),
                 );
               } else if (!isRemote || isLoggedIn) {
-                trailingWidget = Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.key_rounded, size: 20),
-                      onPressed: () => _showCredentialsDialog(tracker.type),
-                      tooltip: t.tracking.customApiCredsTooltip,
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton.filledTonal(
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(badgeRadius),
-                        ),
+                trailingWidget = AppActionButtonGroup(
+                  height: 36,
+                  variant: AppActionGroupVariant.surface,
+                  outlined: false,
+                  items: [
+                    if (isRemote)
+                      AppActionItem(
+                        icon: Icons.key_rounded,
+                        tooltip: t.tracking.customApiCredsTooltip,
+                        onTap: () => _showCredentialsDialog(tracker.type),
                       ),
-                      onPressed: () => ProfileScreen.open(
+                    AppActionItem(
+                      icon: Icons.edit_outlined,
+                      tooltip: t.settings.customize,
+                      onTap: () => ProfileScreen.open(
                         context,
                         trackerType: tracker.type,
                       ),
-                      icon: const Icon(Icons.edit_outlined, size: 19),
-                      tooltip: t.settings.customize,
                     ),
+                    if (tracker is RemoteTracker)
+                      AppActionItem(
+                        icon: Icons.logout_rounded,
+                        tooltip: t.common.logOut,
+                        isDestructive: true,
+                        onTap: () =>
+                            confirmTrackerLogout(context, ref, tracker),
+                      ),
                   ],
                 );
               } else if (!hasCreds) {

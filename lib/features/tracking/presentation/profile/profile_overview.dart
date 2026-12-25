@@ -282,7 +282,7 @@ class _Overview extends ConsumerWidget {
   }
 }
 
-class _OverviewPreview extends StatefulWidget {
+class _OverviewPreview extends ConsumerStatefulWidget {
   const _OverviewPreview({
     super.key,
     required this.subject,
@@ -296,10 +296,10 @@ class _OverviewPreview extends StatefulWidget {
   final ProfileSection section;
 
   @override
-  State<_OverviewPreview> createState() => _OverviewPreviewState();
+  ConsumerState<_OverviewPreview> createState() => _OverviewPreviewState();
 }
 
-class _OverviewPreviewState extends State<_OverviewPreview> {
+class _OverviewPreviewState extends ConsumerState<_OverviewPreview> {
   late Future<ProfilePage> _future = _load();
 
   Future<ProfilePage> _load() => widget.adapter.loadSection(
@@ -312,11 +312,16 @@ class _OverviewPreviewState extends State<_OverviewPreview> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final prefs = ref.watch(contentPrefsProvider);
     return FutureBuilder(
       future: _future,
       builder: (_, snapshot) {
         final items =
-            snapshot.data?.items.take(3).toList() ?? const <ProfileItem>[];
+            snapshot.data?.items
+                .where((item) => allowsProfileItem(item, prefs))
+                .take(3)
+                .toList() ??
+            const <ProfileItem>[];
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
             padding: EdgeInsets.only(top: 24),

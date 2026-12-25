@@ -78,6 +78,13 @@ class ProfilePanel extends ConsumerStatefulWidget {
   ConsumerState<ProfilePanel> createState() => _ProfilePanelState();
 }
 
+bool allowsProfileItem(ProfileItem item, ContentPrefs prefs) {
+  final media = item.media;
+  return media == null ||
+      (prefs.enabledMediaTypes.contains(media.type) &&
+          prefs.adultContentMode.allows(media.isAdult));
+}
+
 class _ProfilePanelState extends ConsumerState<ProfilePanel> {
   final _query = TextEditingController();
   final _scroll = ScrollController();
@@ -173,12 +180,8 @@ class _ProfilePanelState extends ConsumerState<ProfilePanel> {
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(contentPrefsProvider);
-    final visibleItems = _items.where((item) {
-      final media = item.media;
-      return media == null ||
-          (prefs.enabledMediaTypes.contains(media.type) &&
-              prefs.adultContentMode.allows(media.isAdult));
-    }).toList();
+    final visibleItems =
+        _items.where((item) => allowsProfileItem(item, prefs)).toList();
     final children = <Widget>[
       if (widget.filters.length > 1 || _hasSearch)
         Padding(

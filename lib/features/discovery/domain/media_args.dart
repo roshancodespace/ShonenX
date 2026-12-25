@@ -11,6 +11,8 @@ class MediaArgs {
   final String? mediaTitleNative;
   final MediaExternalIds? externalIds;
   final MediaRef? origin;
+  final int? episodeCount;
+  final int? year;
 
   const MediaArgs({
     required this.mediaTitle,
@@ -23,6 +25,8 @@ class MediaArgs {
     this.mediaTitleNative,
     this.externalIds,
     this.origin,
+    this.episodeCount,
+    this.year,
   });
 
   MediaArgs copyWith({
@@ -35,6 +39,8 @@ class MediaArgs {
     String? mediaTitleRomaji,
     String? mediaTitleNative,
     MediaExternalIds? externalIds,
+    int? episodeCount,
+    int? year,
   }) {
     return MediaArgs(
       mediaTitle: mediaTitle ?? this.mediaTitle,
@@ -47,6 +53,8 @@ class MediaArgs {
       mediaTitleNative: mediaTitleNative ?? this.mediaTitleNative,
       externalIds: externalIds ?? this.externalIds,
       origin: origin,
+      episodeCount: episodeCount ?? this.episodeCount,
+      year: year ?? this.year,
     );
   }
 
@@ -71,6 +79,8 @@ class MediaArgs {
       mediaTitleNative: media.title.native,
       externalIds: media.externalIds,
       origin: media.detailsRef,
+      episodeCount: media.episodes,
+      year: media.year,
     );
   }
 
@@ -97,6 +107,8 @@ class MediaArgs {
       providerId: providerId,
       sourceId: sourceId,
       type: type,
+      episodes: episodeCount,
+      year: year,
       externalIds: externalIds ?? const MediaExternalIds(),
       title: MediaTitle(
         english: mediaTitle,

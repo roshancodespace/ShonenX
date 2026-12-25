@@ -1,5 +1,6 @@
 class EpisodeMetadata {
   final double number;
+  final int? season;
   final String? title;
   final String? japaneseTitle;
   final String? romanjiTitle;
@@ -11,6 +12,7 @@ class EpisodeMetadata {
 
   const EpisodeMetadata({
     required this.number,
+    this.season,
     this.title,
     this.japaneseTitle,
     this.romanjiTitle,
@@ -23,6 +25,7 @@ class EpisodeMetadata {
 
   EpisodeMetadata copyWith({
     double? number,
+    int? season,
     String? title,
     String? japaneseTitle,
     String? romanjiTitle,
@@ -34,6 +37,7 @@ class EpisodeMetadata {
   }) {
     return EpisodeMetadata(
       number: number ?? this.number,
+      season: season ?? this.season,
       title: title ?? this.title,
       japaneseTitle: japaneseTitle ?? this.japaneseTitle,
       romanjiTitle: romanjiTitle ?? this.romanjiTitle,
@@ -48,6 +52,7 @@ class EpisodeMetadata {
   EpisodeMetadata merge(EpisodeMetadata other) {
     return EpisodeMetadata(
       number: number,
+      season: other.season ?? season,
       title: (other.title != null && other.title!.isNotEmpty)
           ? other.title
           : title,

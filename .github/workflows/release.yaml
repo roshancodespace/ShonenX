@@ -209,6 +209,24 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
 
+      - name: Fetch Discord Social SDK AAR (optional)
+        env:
+          DISCORD_SDK_PAT: ${{ secrets.DISCORD_SDK_PAT }}
+          DISCORD_SDK_REPO: ${{ vars.DISCORD_SDK_REPO || 'roshancodespace/shonenx-discord-sdk' }}
+          DISCORD_SDK_REF: ${{ vars.DISCORD_SDK_REF || 'main' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_SDK_PAT:-}" ]; then
+            echo "DISCORD_SDK_PAT not set; building without bundled Discord Social SDK."
+            exit 0
+          fi
+          rm -rf "$RUNNER_TEMP/discord-sdk"
+          git clone --depth 1 --branch "$DISCORD_SDK_REF" \
+            "https://x-access-token:${DISCORD_SDK_PAT}@github.com/${DISCORD_SDK_REPO}.git" \
+            "$RUNNER_TEMP/discord-sdk"
+          test -f "$RUNNER_TEMP/discord-sdk/discord_partner_sdk.aar"
+          echo "DISCORD_SOCIAL_SDK_AAR=$RUNNER_TEMP/discord-sdk/discord_partner_sdk.aar" >> "$GITHUB_ENV"
+
       - name: Build APKs
         run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/android --dart-define-from-file=keys.json
 
@@ -244,8 +262,8 @@ jobs:
               exit 1
             fi
 
-            if [ -f "$abi_dir/lib/${abi}/libdiscord_partner_sdk.so" ]; then
-              echo "::error::$apk unexpectedly bundles libdiscord_partner_sdk.so (should be downloadable)"
+            if [ -n "${DISCORD_SOCIAL_SDK_AAR:-}" ] && [ ! -f "$abi_dir/lib/${abi}/libdiscord_partner_sdk.so" ]; then
+              echo "::error::$apk is missing lib/${abi}/libdiscord_partner_sdk.so despite DISCORD_SOCIAL_SDK_AAR being set"
               exit 1
             fi
 

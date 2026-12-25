@@ -46,10 +46,10 @@ class DiscordConnectionSelector extends ConsumerWidget {
           selected: selectedMode == DiscordRpcMode.socialSdk,
           icon: Icons.verified_rounded,
           iconColor: _discordBlurple,
-          title: 'Official (Discord App)',
+          title: 'Official (Social SDK)',
           badge: 'Recommended',
           badgeColor: _discordGreen,
-          subtitle: 'No login needed. Talks directly to the Discord app.',
+          subtitle: 'Works with the Discord app or optional OAuth2 sign-in.',
           onTap: () => onModeChanged(DiscordRpcMode.socialSdk),
           footer: selectedMode == DiscordRpcMode.socialSdk
               ? _SocialSdkFooter(
@@ -70,6 +70,16 @@ class DiscordConnectionSelector extends ConsumerWidget {
                     await sdkNotifier.refreshStatus();
                     await rpcNotifier.reconnect();
                   },
+                  onLinkOAuth: () async {
+                    final ok = await sdkNotifier.linkAccount();
+                    if (ok) {
+                      await rpcNotifier.reconnect();
+                    }
+                  },
+                  onUnlinkOAuth: () async {
+                    await sdkNotifier.unlinkAccount();
+                    await rpcNotifier.reconnect();
+                  },
                 )
               : null,
         ),
@@ -78,7 +88,7 @@ class DiscordConnectionSelector extends ConsumerWidget {
           icon: Icons.language_rounded,
           iconColor: cs.onSurfaceVariant,
           title: 'Account Sign-In (WebView)',
-          badge: 'No app needed',
+          badge: 'Legacy',
           badgeColor: cs.onSurfaceVariant,
           subtitle:
               'Works without the Discord app installed (uses your account token).',
@@ -205,6 +215,8 @@ class _SocialSdkFooter extends StatelessWidget {
   final Future<void> Function() onDownload;
   final Future<void> Function() onDelete;
   final Future<void> Function() onRefresh;
+  final Future<void> Function() onLinkOAuth;
+  final Future<void> Function() onUnlinkOAuth;
 
   const _SocialSdkFooter({
     required this.state,
@@ -213,6 +225,8 @@ class _SocialSdkFooter extends StatelessWidget {
     required this.onDownload,
     required this.onDelete,
     required this.onRefresh,
+    required this.onLinkOAuth,
+    required this.onUnlinkOAuth,
   });
 
   @override
@@ -278,12 +292,10 @@ class _SocialSdkFooter extends StatelessWidget {
             child: Text(
               state.isDiscordAppInstalled
                   ? 'Download once to enable official RPC.'
-                  : 'Discord app not detected on this device.',
+                  : 'Download once to use OAuth2 or Discord app RPC.',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 11.5,
-                color: state.isDiscordAppInstalled
-                    ? cs.onSurfaceVariant
-                    : cs.error,
+                color: cs.onSurfaceVariant,
               ),
             ),
           ),
@@ -322,55 +334,105 @@ class _SocialSdkFooter extends StatelessWidget {
           ),
         ],
       ),
-      DiscordRuntimeStatus.ready => Row(
+      DiscordRuntimeStatus.ready => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: !state.isDiscordAppInstalled
-                  ? Colors.orange
-                  : (isConnected
-                        ? DiscordConnectionSelector._discordGreen
-                        : Colors.orange),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              !state.isDiscordAppInstalled
-                  ? 'Installed · Discord app not found'
-                  : (isConnected ? 'Ready & connected' : 'Module ready') +
-                        (runtime.sizeBytes != null
-                            ? ' (${formatSize(runtime.sizeBytes)})'
-                            : ''),
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: state.isDiscordAppInstalled && isConnected
-                    ? DiscordConnectionSelector._discordGreen
-                    : cs.onSurfaceVariant,
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (!state.isDiscordAppInstalled && !state.isOAuthLinked)
+                      ? Colors.orange
+                      : (isConnected
+                            ? DiscordConnectionSelector._discordGreen
+                            : Colors.orange),
+                ),
               ),
-            ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  (!state.isDiscordAppInstalled && !state.isOAuthLinked)
+                      ? 'Installed · Link OAuth or install Discord'
+                      : (isConnected ? 'Ready & connected' : 'Module ready') +
+                            (runtime.sizeBytes != null
+                                ? ' (${formatSize(runtime.sizeBytes)})'
+                                : ''),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: isConnected
+                        ? DiscordConnectionSelector._discordGreen
+                        : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                tooltip: 'Refresh status',
+                visualDensity: VisualDensity.compact,
+                onPressed: onRefresh,
+              ),
+              if (!runtime.isBundled)
+                IconButton(
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: cs.error,
+                  ),
+                  tooltip: 'Remove module',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            tooltip: 'Refresh status',
-            visualDensity: VisualDensity.compact,
-            onPressed: onRefresh,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  state.isOAuthLinked
+                      ? 'OAuth linked${state.linkedUser != null ? ' · @${state.linkedUser!.username}' : ''}'
+                      : 'Optional: link account to work without the Discord app.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    color: state.authError != null
+                        ? cs.error
+                        : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppButton(
+                label: state.isAuthenticating
+                    ? 'Linking…'
+                    : (state.isOAuthLinked ? 'Unlink' : 'Link OAuth'),
+                variant: state.isOAuthLinked
+                    ? AppButtonVariant.tonal
+                    : AppButtonVariant.primary,
+                size: AppButtonSize.small,
+                onPressed: state.isAuthenticating
+                    ? null
+                    : (state.isOAuthLinked ? onUnlinkOAuth : onLinkOAuth),
+              ),
+            ],
           ),
-          if (!runtime.isBundled)
-            IconButton(
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
+          if (state.authError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              state.authError!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
                 color: cs.error,
               ),
-              tooltip: 'Remove module',
-              visualDensity: VisualDensity.compact,
-              onPressed: onDelete,
             ),
+          ],
         ],
       ),
     };

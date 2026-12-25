@@ -54,6 +54,8 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
   final _log = AppLogger.scope(DiscordRpcNotifier);
   late final DiscordRpcService _rpcService = DiscordRpcService(
     socialRpc: ref.read(discordSocialRpcClientProvider),
+    connectSocialOAuth: () =>
+        ref.read(discordSocialSdkProvider.notifier).connectWithSavedToken(),
   );
 
   SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);

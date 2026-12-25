@@ -13,9 +13,11 @@ import 'package:shonenx/source_engine/addon_service.dart';
 
 import 'package:collection/collection.dart';
 import 'package:shonenx/core/network/http_client.dart';
+import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
 import 'package:shonenx/features/player/providers/episode_playback_sources.dart';
 import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
 import 'package:shonenx/features/player/providers/subtitle_provider_aggregator.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
@@ -333,6 +335,8 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> _engineOperation = Future.value();
   AniSkipArgs? _skipRequest;
   ProviderSubscription<AsyncValue<List<AniSkipStamp>>>? _skipSubscription;
+  StreamSubscription<AddonStreamBatch>? _addonStreamSub;
+  fw.CancellationToken? _addonStreamToken;
   void Function()? _releaseHlsStream;
   PlayerMode? _activeMode;
 
@@ -419,6 +423,10 @@ class PlayerController extends Notifier<PlayerState> {
       _episodesSub?.close();
       _episodesSub = null;
       _skipSubscription?.close();
+      unawaited(_addonStreamSub?.cancel());
+      _addonStreamSub = null;
+      unawaited(_addonStreamToken?.cancel());
+      _addonStreamToken = null;
       _playbackLifecycle.dispose();
       _endingSkipCooldownTimer?.cancel();
       _progressTracker.cancel();
@@ -709,6 +717,10 @@ class PlayerController extends Notifier<PlayerState> {
       }
     }
     _stopTorrentPolling();
+    unawaited(_addonStreamSub?.cancel());
+    _addonStreamSub = null;
+    unawaited(_addonStreamToken?.cancel());
+    _addonStreamToken = null;
     _retryPosition = startPosition;
     final episodeRequest = ++_episodeRequest;
     final source = _source;
@@ -773,6 +785,28 @@ class PlayerController extends Notifier<PlayerState> {
         if (_isCurrent(request) && sources != null) {
           unawaited(_loadLocalPlaybackMetadata(episodeRequest, sources));
         }
+        return;
+      }
+
+      final mode = _activeMode;
+      final service = ShonenXExtensionService.instance;
+      if (mode is PlayerModeOnline &&
+          _media != null &&
+          (episode.id.startsWith('direct:') ||
+              service?.isDirectByIdNoMetadata(
+                    id: mode.sourceInfo.id,
+                    name: mode.sourceInfo.name,
+                    engineId: mode.sourceInfo.engineId,
+                  ) ==
+                  true)) {
+        await _loadDirectAddonStreams(
+          request,
+          episodeRequest,
+          mode,
+          episode,
+          startPosition: startPosition,
+          autoPlay: autoPlay,
+        );
         return;
       }
 
@@ -845,6 +879,165 @@ class PlayerController extends Notifier<PlayerState> {
       if (_isCurrent(request)) {
         _fail(error);
       }
+    }
+  }
+
+  Future<void> _loadDirectAddonStreams(
+    int request,
+    int episodeRequest,
+    PlayerModeOnline mode,
+    UnifiedEpisode episode, {
+    Duration? startPosition,
+    required bool autoPlay,
+  }) async {
+    final media = _media;
+    if (media == null) {
+      throw const PlaybackFailure(PlaybackFailureKind.noStreams);
+    }
+
+    final defaultServer = VideoServer(id: 'auto', name: mode.sourceInfo.name);
+    state = state.copyWith(servers: [defaultServer], activeServer: defaultServer);
+    _phase(PlaybackPhase.findingStreams);
+
+    final identity = await ref
+        .read(externalIdResolverProvider)
+        .resolve(media, episode: episode);
+    if (!_isCurrent(request)) return;
+
+    final service = ShonenXExtensionService.instance;
+    final primary = service?.findInstalledSource(
+      id: mode.sourceInfo.id,
+      name: mode.sourceInfo.name,
+      engineId: mode.sourceInfo.engineId,
+    );
+    final token = fw.CancellationToken();
+    _addonStreamToken = token;
+
+    final seenUrls = <String>{};
+    final collected = <VideoStream>[];
+    final seenSubUrls = <String>{};
+    final collectedSubs = <SubtitleTrack>[SubtitleTrack.none];
+    var opened = false;
+    Object? lastError;
+
+    final completer = Completer<void>();
+    _addonStreamSub = ref
+        .read(addonStreamResolverProvider)
+        .resolveProgressive(
+          identity,
+          cancellationToken: token,
+          sourcesOverride: primary == null ? null : [primary],
+        )
+        .listen(
+          (batch) async {
+            if (!_isCurrent(request)) return;
+            if (batch.hasError) {
+              lastError ??= batch.error;
+              return;
+            }
+            final newStreams = batch.streams
+                .where((s) => s.url.isNotEmpty && seenUrls.add(s.url))
+                .toList();
+            if (newStreams.isEmpty) return;
+            collected.addAll(newStreams);
+            for (final s in newStreams) {
+              for (final sub in s.subtitles) {
+                if (sub.url.isNotEmpty && seenSubUrls.add(sub.url)) {
+                  collectedSubs.add(sub);
+                }
+              }
+            }
+            if (opened) {
+              state = state.copyWith(
+                streams: List<VideoStream>.from(collected),
+                subtitles: List<SubtitleTrack>.from(collectedSubs),
+              );
+              return;
+            }
+            opened = true;
+            try {
+              final stream = _resolver.resolveStream(collected);
+              final subtitle = _resolver.resolveSubtitle(collectedSubs);
+              final qualities = _resolver.resolveQualities(
+                collected,
+                stream,
+                ref.read(httpClientProvider),
+              );
+              final wantsFixedQuality =
+                  _resolver.preferredQuality != null &&
+                  _resolver.preferredQuality != 'Auto';
+              if (wantsFixedQuality) _phase(PlaybackPhase.extractingQualities);
+              final initialQualities = wantsFixedQuality
+                  ? await qualities
+                  : null;
+              if (!_isCurrent(request)) return;
+              state = state.copyWith(
+                streams: List<VideoStream>.from(collected),
+                subtitles: List<SubtitleTrack>.from(collectedSubs),
+                activeSubtitle: subtitle,
+              );
+              await _openEpisodeStream(
+                request,
+                episode,
+                stream,
+                quality: initialQualities?.active,
+                qualities: initialQualities?.list,
+                startPosition: startPosition,
+                autoPlay: autoPlay,
+              );
+              if (!_isCurrent(request)) return;
+              if (state.activeSubtitle == subtitle &&
+                  subtitle != SubtitleTrack.none) {
+                _checkAndTriggerAutoTranslation(subtitle, state.subtitles);
+              }
+              unawaited(() async {
+                try {
+                  final activeStream = state.activeStream;
+                  final subIdentity = identity.withStreamHints(
+                    videoHash: activeStream?.videoHash,
+                    videoSize: activeStream?.videoSize,
+                    filename: activeStream?.filename,
+                  );
+                  final extraSubs = await ref
+                      .read(subtitleProviderAggregatorProvider)
+                      .fetchSubtitles(subIdentity);
+                  if (!_isCurrentEpisode(episodeRequest) || extraSubs.isEmpty) {
+                    return;
+                  }
+                  final byUrl = {
+                    for (final track in state.subtitles) track.url: track,
+                    for (final track in extraSubs) track.url: track,
+                  };
+                  state = state.copyWith(subtitles: byUrl.values.toList());
+                } catch (_) {}
+              }());
+              if (initialQualities == null) {
+                final result = await qualities;
+                if (!_isCurrent(request)) return;
+                state = state.copyWith(
+                  qualities: result.list,
+                  activeQuality: result.active,
+                );
+              }
+            } catch (e) {
+              if (_isCurrent(request)) _fail(e);
+            }
+          },
+          onError: (Object e) {
+            lastError ??= e;
+            if (!completer.isCompleted) completer.complete();
+          },
+          onDone: () {
+            if (!completer.isCompleted) completer.complete();
+          },
+          cancelOnError: false,
+        );
+
+    await completer.future;
+    if (!_isCurrent(request)) return;
+    if (!opened) {
+      if (lastError != null) throw lastError!;
+      throw const PlaybackFailure(PlaybackFailureKind.noStreams);
     }
   }
 

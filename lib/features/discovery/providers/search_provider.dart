@@ -10,6 +10,7 @@ import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/adapters/base_source_adapter.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -117,16 +118,31 @@ Future<List<SourceInfo>> _resolveTargetSources(
   final allSources = await ref.read(arg.type.availableSourcesProvider.future);
   if (!ref.mounted) return const [];
 
+  final service = ShonenXExtensionService.instance;
+  bool isSearchable(SourceInfo s) =>
+      service?.isDirectStreamOnly(
+        id: s.id,
+        name: s.name,
+        engineId: s.engineId,
+      ) !=
+      true;
+
   if (arg.sources.isNotEmpty) {
-    return allSources.where((s) => arg.sources.contains(s.id)).toList();
+    return allSources
+        .where((s) => arg.sources.contains(s.id) && isSearchable(s))
+        .toList();
   }
   if (arg.source != null) {
-    return allSources.where((s) => s.id == arg.source).toList();
+    return allSources
+        .where((s) => s.id == arg.source && isSearchable(s))
+        .toList();
   }
   final active = allSources
-      .where((s) => prefs.activeSources.contains(s.id))
+      .where((s) => prefs.activeSources.contains(s.id) && isSearchable(s))
       .toList();
-  return active.isNotEmpty ? active : allSources;
+  return active.isNotEmpty
+      ? active
+      : allSources.where(isSearchable).toList();
 }
 
 Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(

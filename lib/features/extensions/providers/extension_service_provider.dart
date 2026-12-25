@@ -59,18 +59,22 @@ class ExtensionAdapter {
       _framework?.engines.supported ?? const [];
 
   bool isEngineRuntimeReady(fw.ExtensionEngine engine) {
-    if (engine.requiredRuntimeId != 'jvm') return true;
-    return _framework?.runtimes.find('jvm')?.status.isReady ?? false;
+    if (!engine.requiresExternalRuntime) return true;
+    final runtimeId = engine.requiredRuntimeId;
+    if (runtimeId == null) return true;
+    return _framework?.runtimes.find(runtimeId)?.status.isReady ?? false;
   }
 
   Future<bool> ensureEngineRuntimeReady(fw.ExtensionEngine engine) async {
-    if (engine.requiredRuntimeId != 'jvm') return true;
-    final jvm = _framework?.runtimes.find('jvm');
-    if (jvm == null) return false;
-    if (jvm.status.isReady) return true;
-    if (await jvm.isAvailable()) {
-      await jvm.initialize();
-      return jvm.status.isReady;
+    if (!engine.requiresExternalRuntime) return true;
+    final runtimeId = engine.requiredRuntimeId;
+    if (runtimeId == null) return true;
+    final runtime = _framework?.runtimes.find(runtimeId);
+    if (runtime == null) return false;
+    if (runtime.status.isReady) return true;
+    if (await runtime.isAvailable()) {
+      await runtime.initialize();
+      return runtime.status.isReady;
     }
     return false;
   }
@@ -105,9 +109,11 @@ class ExtensionAdapter {
     }
 
     final engine = engineId.replaceAll('-desktop', '').toLowerCase();
-    if (engine == 'stremio' || engine == 'nuvio') {
+    final registered =
+        ShonenXExtensionService.instance?.framework.engines.find(engine);
+    if (registered != null && registered.isConfigurable) {
       try {
-        return fw.normalizeAddonManifestUri(url).toString();
+        return registered.normalizeRepositoryUrl(url);
       } on FormatException {
         return '';
       }

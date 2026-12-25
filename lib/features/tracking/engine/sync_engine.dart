@@ -22,6 +22,8 @@ const linearTrackingTypes = {
   TrackerType.anilist,
   TrackerType.myanimelist,
   TrackerType.kitsu,
+  TrackerType.simkl,
+  TrackerType.trakt,
   TrackerType.mangabaka,
 };
 

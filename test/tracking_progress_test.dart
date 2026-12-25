@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'package:shonenx/features/tracking/providers/episode_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_queue_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -88,5 +89,19 @@ void main() {
     expect(restoredUpdate.accountId, 'account');
     expect(restoredUpdate.season, 2);
     expect(restoredUpdate.media.storageKey, media.storageKey);
+  });
+
+  test('linearTrackingTypes includes simkl and trakt for non-TV sync', () {
+    expect(
+      linearTrackingTypes,
+      containsAll([
+        TrackerType.anilist,
+        TrackerType.myanimelist,
+        TrackerType.kitsu,
+        TrackerType.simkl,
+        TrackerType.trakt,
+        TrackerType.mangabaka,
+      ]),
+    );
   });
 }

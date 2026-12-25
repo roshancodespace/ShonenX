@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
@@ -20,11 +17,9 @@ class AddonStreamBatch {
   bool get hasError => error != null;
 }
 
-/// Resolves streams concurrently across installed direct-by-ID providers
-/// (such as Stremio stream addons and Nuvio plugins), emitting each provider's
-/// results progressively without blocking the UI.
+/// Thin app adapter mapping `framework.resolveStreamsProgressive` batches into
+/// ShonenX [VideoStream] models.
 class AddonStreamResolver {
-  static final _log = AppLogger.scope('AddonStreamResolver');
   final int maxConcurrency;
   final Duration perSourceTimeout;
 
@@ -33,18 +28,6 @@ class AddonStreamResolver {
     this.perSourceTimeout = const Duration(seconds: 25),
   });
 
-  /// Lists enabled installed video sources capable of answering [identity]
-  /// directly without a search round-trip.
-  List<fw.ExtensionSource> compatibleSources(fw.MediaIdentity identity) {
-    final service = ShonenXExtensionService.instance;
-    if (service == null) return const [];
-    return service.installedSources.where((source) {
-      if (!source.isEnabled) return false;
-      final caps = source.capabilities;
-      return caps.directById && caps.supportsIdentity('stream', identity);
-    }).toList();
-  }
-
   Stream<AddonStreamBatch> resolveProgressive(
     fw.MediaIdentity identity, {
     fw.CancellationToken? cancellationToken,
@@ -52,58 +35,21 @@ class AddonStreamResolver {
   }) {
     final service = ShonenXExtensionService.instance;
     if (service == null) return const Stream.empty();
-    final sources = sourcesOverride ?? compatibleSources(identity);
-    if (sources.isEmpty) return const Stream.empty();
-
-    final controller = StreamController<AddonStreamBatch>();
-    final token = cancellationToken ?? fw.CancellationToken();
-    var nextIndex = 0;
-    var active = 0;
-    var done = 0;
-
-    void schedule() {
-      while (!controller.isClosed &&
-          !token.isCancelled &&
-          active < maxConcurrency &&
-          nextIndex < sources.length) {
-        final source = sources[nextIndex++];
-        active++;
-        unawaited(() async {
-          final session = service.framework.openSession(source);
-          try {
-            final raw = await session
-                .getStreamsForIdentity(identity, cancellationToken: token)
-                .timeout(perSourceTimeout);
-            if (!controller.isClosed && !token.isCancelled) {
-              controller.add(
-                AddonStreamBatch(
-                  source: source,
-                  streams: raw.map(_mapStream).toList(),
-                ),
-              );
-            }
-          } catch (e) {
-            _log.d('Direct stream lookup failed for ${source.name}: $e');
-            if (!controller.isClosed && !token.isCancelled) {
-              controller.add(AddonStreamBatch(source: source, error: e));
-            }
-          } finally {
-            await session.dispose();
-            active--;
-            done++;
-            if (done >= sources.length || token.isCancelled) {
-              if (!controller.isClosed) await controller.close();
-            } else {
-              schedule();
-            }
-          }
-        }());
-      }
-    }
-
-    controller.onCancel = () => unawaited(token.cancel());
-    schedule();
-    return controller.stream;
+    return service.framework
+        .resolveStreamsProgressive(
+          identity,
+          sources: sourcesOverride,
+          maxConcurrency: maxConcurrency,
+          perSourceTimeout: perSourceTimeout,
+          cancellationToken: cancellationToken,
+        )
+        .map(
+          (batch) => AddonStreamBatch(
+            source: batch.source,
+            streams: batch.streams.map(_mapStream).toList(),
+            error: batch.error,
+          ),
+        );
   }
 
   static VideoStream _mapStream(fw.VideoStream e) {

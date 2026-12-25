@@ -242,46 +242,34 @@ Future<List<UnifiedMedia>> _fetchAddonCatalog(
   String catalogRef,
   MediaType mediaType,
 ) async {
-  final parts = catalogRef.split('|');
-  if (parts.length < 3) return const [];
+  final ref = fw.CatalogRef.tryParse(catalogRef);
   final service = ShonenXExtensionService.instance;
-  if (service == null) return const [];
-  final ext = service.findInstalledSource(id: parts[0]);
+  if (ref == null || service == null) return const [];
+  final ext = service.findInstalledSource(id: ref.sourceId);
   if (ext == null || !ext.isEnabled) return const [];
 
-  final session = service.framework.openSession(ext);
-  try {
-    final catalogs = await session.getCatalogs();
-    final descriptor = catalogs
-        .where((c) => c.type == parts[1] && c.id == parts[2])
-        .firstOrNull;
-    if (descriptor == null) return const [];
-    final extras = descriptor.defaultBrowseExtras() ?? const {};
-    final page = await session.getCatalog(descriptor, extras: extras);
-    return page.items
-        .map(
-          (e) => UnifiedMedia(
-            id: '${e.url}|${e.title}',
-            origin: MediaRef.extension(
-              ext.id,
-              '${e.url}|${e.title}',
-              engineId: ext.engineId,
-            ),
-            type: mediaType,
-            needsTypeSelection: ext.mediaType == fw.MediaType.video,
-            sourceId: ext.id,
-            sourceName: ext.name,
-            providerId: e.url,
-            url: e.url,
-            title: MediaTitle(english: e.title),
-            cover: e.coverUrl,
-            description: e.description,
+  final page = await service.framework.fetchCatalogRef(ref);
+  return page.items
+      .map(
+        (e) => UnifiedMedia(
+          id: '${e.url}|${e.title}',
+          origin: MediaRef.extension(
+            ext.id,
+            '${e.url}|${e.title}',
+            engineId: ext.engineId,
           ),
-        )
-        .toList();
-  } finally {
-    await session.dispose();
-  }
+          type: mediaType,
+          needsTypeSelection: ext.mediaType == fw.MediaType.video,
+          sourceId: ext.id,
+          sourceName: ext.name,
+          providerId: e.url,
+          url: e.url,
+          title: MediaTitle(english: e.title),
+          cover: e.coverUrl,
+          description: e.description,
+        ),
+      )
+      .toList();
 }
 
 final homeSectionFeedProvider = FutureProvider.autoDispose

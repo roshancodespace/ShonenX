@@ -27,6 +27,25 @@ const linearTrackingTypes = {
   TrackerType.mangabaka,
 };
 
+class SyncErrorsNotifier extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => const {};
+
+  void setError(String key, String message) {
+    state = {...state, key: message};
+  }
+
+  void clearError(String key) {
+    if (!state.containsKey(key)) return;
+    state = {...state}..remove(key);
+  }
+}
+
+final syncErrorsProvider =
+    NotifierProvider<SyncErrorsNotifier, Map<String, String>>(
+      SyncErrorsNotifier.new,
+    );
+
 final syncEngineProvider = Provider<SyncEngine>(
   (ref) => SyncEngine(ref, ref.watch(availableTrackersProvider)),
 );
@@ -361,9 +380,20 @@ class SyncEngine {
           }
           if (!ref.mounted) return;
           await ref.read(trackingQueueProvider.notifier).remove(update);
+          ref.read(syncErrorsProvider.notifier).clearError(update.key);
           ref.invalidate(mediaTrackingProvider(TrackingQuery(update.tracker, update.media)));
           ref.invalidate(cloudLibraryProvider);
         } catch (error, stack) {
+          if (ref.mounted) {
+            final raw = error
+                .toString()
+                .replaceFirst(RegExp(r'^(Bad state|Exception|StateError):\s*'), '')
+                .trim();
+            ref.read(syncErrorsProvider.notifier).setError(
+              update.key,
+              raw.isEmpty ? 'Sync failed' : raw,
+            );
+          }
           _log.w('Sync pending for ${update.tracker.displayName}', [error, stack]);
         }
       }

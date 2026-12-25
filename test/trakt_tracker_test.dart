@@ -180,6 +180,7 @@ void main() {
   test('updateListItem skips watchlist remove when item is not on watchlist', () async {
     final http = _FakeHttp((method, url, query, body) {
       if (url.endsWith('/sync/watchlist/shows')) return _jsonResponse([]);
+      if (url.endsWith('/sync/watched/shows')) return _jsonResponse([]);
       if (url.endsWith('/shows/101/seasons')) {
         return _jsonResponse([
           {
@@ -214,9 +215,277 @@ void main() {
       http.requests.any((r) => r.url.endsWith('/sync/watchlist/remove')),
       isFalse,
     );
-    expect(
-      http.requests.any((r) => r.url.endsWith('/sync/history')),
-      isTrue,
+    final historyReq = http.requests.firstWhere(
+      (r) => r.url.endsWith('/sync/history'),
     );
+    expect(historyReq.body, {
+      'shows': [
+        {
+          'ids': {'trakt': 101},
+          'seasons': [
+            {
+              'number': 1,
+              'episodes': [
+                {'number': 1},
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test('updateListItem sorts seasons/episodes, skips specials and watched episodes', () async {
+    final http = _FakeHttp((method, url, query, body) {
+      if (url.endsWith('/shows/101/seasons')) {
+        return _jsonResponse([
+          {
+            'number': 2,
+            'episodes': [
+              {'number': 2},
+              {'number': 1},
+            ],
+          },
+          {
+            'number': 0,
+            'episodes': [
+              {'number': 1},
+            ],
+          },
+          {
+            'number': 1,
+            'episodes': [
+              {'number': 2},
+              {'number': 1},
+            ],
+          },
+        ]);
+      }
+      if (url.endsWith('/sync/watched/shows')) {
+        return _jsonResponse([
+          {
+            'show': {
+              'ids': {'trakt': 101},
+            },
+            'seasons': [
+              {
+                'number': 1,
+                'episodes': [
+                  {'number': 1},
+                ],
+              },
+            ],
+          },
+        ]);
+      }
+      if (url.endsWith('/sync/history')) {
+        return _jsonResponse({
+          'added': {'episodes': 2},
+        });
+      }
+      throw StateError('Unexpected $method $url');
+    });
+
+    final tracker = await createTracker(http);
+    await tracker.updateListItem(
+      media: UnifiedMedia(id: '101', type: MediaType.ANIME),
+      trackingId: '101',
+      progress: 3,
+    );
+
+    final historyReq = http.requests.singleWhere(
+      (r) => r.url.endsWith('/sync/history'),
+    );
+    expect(historyReq.body, {
+      'shows': [
+        {
+          'ids': {'trakt': 101},
+          'seasons': [
+            {
+              'number': 1,
+              'episodes': [
+                {'number': 2},
+              ],
+            },
+            {
+              'number': 2,
+              'episodes': [
+                {'number': 1},
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test('updateListItem chunks history posts over 500 episodes', () async {
+    final http = _FakeHttp((method, url, query, body) {
+      if (url.endsWith('/shows/101/seasons')) {
+        return _jsonResponse([
+          {
+            'number': 1,
+            'episodes': [
+              for (var i = 1; i <= 502; i++) {'number': i},
+            ],
+          },
+        ]);
+      }
+      if (url.endsWith('/sync/watched/shows')) return _jsonResponse([]);
+      if (url.endsWith('/sync/history')) {
+        final payload = body as Map<String, dynamic>;
+        final eps = ((payload['shows'] as List).first['seasons'] as List)
+            .first['episodes'] as List;
+        return _jsonResponse({
+          'added': {'episodes': eps.length},
+        });
+      }
+      throw StateError('Unexpected $method $url');
+    });
+
+    final tracker = await createTracker(http);
+    await tracker.updateListItem(
+      media: UnifiedMedia(id: '101', type: MediaType.ANIME),
+      trackingId: '101',
+      progress: 502,
+    );
+
+    final historyReqs = http.requests
+        .where((r) => r.url.endsWith('/sync/history'))
+        .toList();
+    expect(historyReqs, hasLength(2));
+    final firstEps = (((historyReqs[0].body as Map)['shows'] as List)
+            .first['seasons'] as List)
+        .first['episodes'] as List;
+    final secondEps = (((historyReqs[1].body as Map)['shows'] as List)
+            .first['seasons'] as List)
+        .first['episodes'] as List;
+    expect(firstEps, hasLength(500));
+    expect(secondEps, hasLength(2));
+  });
+
+  test('updateListItem throws when show has no trackable episodes', () async {
+    final http = _FakeHttp((method, url, query, body) {
+      if (url.endsWith('/shows/101/seasons')) {
+        return _jsonResponse([
+          {
+            'number': 0,
+            'episodes': [
+              {'number': 1},
+            ],
+          },
+        ]);
+      }
+      throw StateError('Unexpected $method $url');
+    });
+
+    final tracker = await createTracker(http);
+    await expectLater(
+      tracker.updateListItem(
+        media: UnifiedMedia(id: '101', type: MediaType.ANIME),
+        trackingId: '101',
+        progress: 5,
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('No trackable episodes'),
+        ),
+      ),
+    );
+  });
+
+  test('updateListItem surfaces HTTP status and body snippet on failure', () async {
+    final http = _FakeHttp((method, url, query, body) {
+      if (url.endsWith('/shows/101/seasons')) {
+        return _jsonResponse([
+          {
+            'number': 1,
+            'episodes': [
+              {'number': 1},
+            ],
+          },
+        ]);
+      }
+      if (url.endsWith('/sync/watched/shows')) return _jsonResponse([]);
+      if (url.endsWith('/sync/history')) {
+        return _jsonResponse({'error': 'bad payload'}, statusCode: 422);
+      }
+      throw StateError('Unexpected $method $url');
+    });
+
+    final tracker = await createTracker(http);
+    await expectLater(
+      tracker.updateListItem(
+        media: UnifiedMedia(id: '101', type: MediaType.ANIME),
+        trackingId: '101',
+        progress: 1,
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          allOf(contains('422'), contains('bad payload')),
+        ),
+      ),
+    );
+  });
+
+  test('updateListItem throws when Trakt returns added 0 with not_found episodes or shows', () async {
+    for (final notFound in [
+      {
+        'episodes': [
+          {'number': 1},
+        ],
+      },
+      {
+        'shows': [
+          {
+            'ids': {'trakt': 101},
+          },
+        ],
+      },
+    ]) {
+      final http = _FakeHttp((method, url, query, body) {
+        if (url.endsWith('/shows/101/seasons')) {
+          return _jsonResponse([
+            {
+              'number': 1,
+              'episodes': [
+                {'number': 1},
+              ],
+            },
+          ]);
+        }
+        if (url.endsWith('/sync/watched/shows')) return _jsonResponse([]);
+        if (url.endsWith('/sync/history')) {
+          return _jsonResponse(
+            {
+              'added': {'episodes': 0},
+              'not_found': notFound,
+            },
+            statusCode: 201,
+          );
+        }
+        throw StateError('Unexpected $method $url');
+      });
+
+      final tracker = await createTracker(http);
+      await expectLater(
+        tracker.updateListItem(
+          media: UnifiedMedia(id: '101', type: MediaType.ANIME),
+          trackingId: '101',
+          progress: 1,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('could not find'),
+          ),
+        ),
+      );
+    }
   });
 }

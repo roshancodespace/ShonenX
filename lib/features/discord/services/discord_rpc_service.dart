@@ -15,11 +15,16 @@ class DiscordRpcService {
   static const String _appIconUrl =
       'https://raw.githubusercontent.com/roshancodespace/ShonenX/refs/heads/main/assets/images/app_icon.png';
 
-  DiscordRpcService({DiscordSocialRpc? socialRpc}) : _socialRpc = socialRpc;
+  DiscordRpcService({
+    DiscordSocialRpc? socialRpc,
+    Future<bool> Function()? connectSocialOAuth,
+  }) : _socialRpc = socialRpc,
+       _connectSocialOAuth = connectSocialOAuth;
 
   final _log = AppLogger.scope(DiscordRpcService);
   final _desktop = _DesktopRpc();
   final DiscordSocialRpc? _socialRpc;
+  final Future<bool> Function()? _connectSocialOAuth;
   late final _gateway = _GatewayConnection(
     token: () => _token,
     onReady: _onGatewayReady,
@@ -79,6 +84,16 @@ class DiscordRpcService {
         return;
       }
       try {
+        final oauthConnected = await _connectSocialOAuth?.call() ?? false;
+        if (oauthConnected) {
+          _socialConnected = true;
+          if (_lastSocialActivity != null) {
+            await social.updateActivity(
+              _toSocialActivity(_lastSocialActivity!),
+            );
+          }
+          return;
+        }
         final installed = await social.isDiscordAppInstalled();
         if (!installed) {
           _socialConnected = false;

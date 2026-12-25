@@ -68,21 +68,27 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         MediaType.ANIME => 'anime',
         _ => arg.type.id,
       };
+      final isFromSameSource =
+          arg.sourceId != null &&
+          arg.providerId != null &&
+          arg.sourceId == matchState.sourceInfo.id &&
+          !matchState.matchedMedia!.id.startsWith('direct:');
       final isDirect =
-          matchState.matchedMedia!.id.startsWith('direct:') ||
-          ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
-                id: matchState.sourceInfo.id,
-                name: matchState.sourceInfo.name,
-                engineId: matchState.sourceInfo.engineId,
-              ) ==
-              true ||
-          ShonenXExtensionService.instance?.shouldUseDirectIdentity(
-                id: matchState.sourceInfo.id,
-                name: matchState.sourceInfo.name,
-                engineId: matchState.sourceInfo.engineId,
-                mediaProtocolType: protocolType,
-              ) ==
-              true;
+          !isFromSameSource &&
+          (matchState.matchedMedia!.id.startsWith('direct:') ||
+              ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+                    id: matchState.sourceInfo.id,
+                    name: matchState.sourceInfo.name,
+                    engineId: matchState.sourceInfo.engineId,
+                  ) ==
+                  true ||
+              ShonenXExtensionService.instance?.shouldUseDirectIdentity(
+                    id: matchState.sourceInfo.id,
+                    name: matchState.sourceInfo.name,
+                    engineId: matchState.sourceInfo.engineId,
+                    mediaProtocolType: protocolType,
+                  ) ==
+                  true);
       if (isDirect) {
         if (arg.type == MediaType.MOVIE) {
           return EpisodesListState(
@@ -165,6 +171,21 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
       );
 
       if (!buildRef.mounted) throw StateError('Episode request superseded');
+      if (sourceEpisodesState.episodes.isEmpty &&
+          isFromSameSource &&
+          matchState.matchedMedia!.id.contains('/')) {
+        return EpisodesListState(
+          source: sourceEpisodesState.source,
+          episodes: [
+            UnifiedEpisode(
+              id: '${matchState.matchedMedia!.id}##1',
+              number: 1,
+              season: 1,
+              title: arg.mediaTitle,
+            ),
+          ],
+        );
+      }
       if (!arg.type.usesAnimeSources || sourceEpisodesState.episodes.isEmpty) {
         return sourceEpisodesState;
       }

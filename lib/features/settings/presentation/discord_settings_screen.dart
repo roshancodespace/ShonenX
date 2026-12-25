@@ -11,6 +11,7 @@ import 'package:shonenx/features/discord/presentation/widgets/discord_connection
 import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_preview_card.dart';
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
+import 'package:shonenx/features/discord/providers/discord_social_sdk_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -89,7 +90,11 @@ class DiscordSettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _confirmDisconnect(BuildContext context, WidgetRef ref) {
+  void _confirmDisconnect(
+    BuildContext context,
+    WidgetRef ref, {
+    VoidCallback? onConfirm,
+  }) {
     final t = context.t;
     AppDialog.show(
       context: context,
@@ -109,7 +114,11 @@ class DiscordSettingsScreen extends ConsumerWidget {
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: () {
-            ref.read(discordProvider.notifier).logout();
+            if (onConfirm != null) {
+              onConfirm();
+            } else {
+              ref.read(discordProvider.notifier).logout();
+            }
             Navigator.of(context).pop();
           },
           child: Text(t.discord.disconnectAction),
@@ -121,6 +130,8 @@ class DiscordSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discordState = ref.watch(discordProvider);
+    final socialState = ref.watch(discordSocialSdkProvider);
+    final socialNotifier = ref.read(discordSocialSdkProvider.notifier);
     final rpcState = ref.watch(discordRpcProvider);
     final settings = rpcState.customSettings;
     final notifier = ref.read(discordRpcProvider.notifier);
@@ -139,7 +150,14 @@ class DiscordSettingsScreen extends ConsumerWidget {
       );
     }
 
-    final errorBanner = discordState.error == null
+    final isAndroid = !kIsWeb && Platform.isAndroid;
+    final usingSocialSdk =
+        isAndroid && rpcState.mode == DiscordRpcMode.socialSdk;
+    final activeError = usingSocialSdk
+        ? socialState.authError
+        : discordState.error;
+
+    final errorBanner = activeError == null
         ? null
         : Container(
             padding: const EdgeInsets.all(12),
@@ -153,7 +171,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    discordState.error!,
+                    activeError,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onErrorContainer,
                     ),
@@ -163,27 +181,64 @@ class DiscordSettingsScreen extends ConsumerWidget {
             ),
           );
 
-    final isAndroid = !kIsWeb && Platform.isAndroid;
-    final showAccountCard =
-        !isAndroid || rpcState.mode == DiscordRpcMode.gateway;
+    final socialUser = socialState.linkedUser;
+    final socialAvatarUrl =
+        socialState.linkedDiscordUser?.avatarUrl ?? socialUser?.avatarUrl;
+    final socialSignedOutSubtitle = socialState.isOfficialRpcAvailable
+        ? 'Using Discord app · Sign in optional'
+        : socialState.capability.hasThirdPartyRpcOnly
+        ? 'Sign in to sync with your Discord client'
+        : 'Sign in to show your status on Discord';
 
-    final accountCard = _AccountCard(
-      discordState: discordState,
-      isConnected: rpcState.isConnected,
-      onRefresh: () {
-        if (discordState.token != null) {
-          ref
-              .read(discordProvider.notifier)
-              .loginWithToken(discordState.token!);
-        }
-      },
-      onDisconnect: () => _confirmDisconnect(context, ref),
-      onSignIn: () {
-        context.showDiscordLogin((token) async {
-          await ref.read(discordProvider.notifier).loginWithToken(token);
-        });
-      },
-    );
+    final accountCard = usingSocialSdk
+        ? _AccountCard(
+            isLoggedIn: socialState.isOAuthLinked,
+            displayName: socialUser?.displayName,
+            username: socialUser?.username,
+            avatarUrl: socialAvatarUrl,
+            isConnected: rpcState.isConnected,
+            isAuthenticating: socialState.isAuthenticating,
+            signedOutTitle: 'Discord Account',
+            signedOutSubtitle: socialSignedOutSubtitle,
+            onRefresh: () async {
+              await socialNotifier.refreshStatus();
+              await notifier.reconnect();
+            },
+            onDisconnect: () => _confirmDisconnect(
+              context,
+              ref,
+              onConfirm: () async {
+                await socialNotifier.unlinkAccount();
+                await notifier.reconnect();
+              },
+            ),
+            onSignIn: () async {
+              final ok = await socialNotifier.linkAccount();
+              if (ok) {
+                await notifier.reconnect();
+              }
+            },
+          )
+        : _AccountCard(
+            isLoggedIn: discordState.isLoggedIn,
+            displayName: discordState.user?.displayName,
+            username: discordState.user?.username,
+            avatarUrl: discordState.user?.avatarUrl,
+            isConnected: rpcState.isConnected,
+            onRefresh: () {
+              if (discordState.token != null) {
+                ref
+                    .read(discordProvider.notifier)
+                    .loginWithToken(discordState.token!);
+              }
+            },
+            onDisconnect: () => _confirmDisconnect(context, ref),
+            onSignIn: () {
+              context.showDiscordLogin((token) async {
+                await ref.read(discordProvider.notifier).loginWithToken(token);
+              });
+            },
+          );
 
     final connectionSelector = isAndroid
         ? Column(
@@ -195,6 +250,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
                 selectedMode: rpcState.mode,
                 isConnected: rpcState.isConnected,
                 onModeChanged: notifier.setMode,
+                showAccountControls: false,
               ),
               const SizedBox(height: 12),
             ],
@@ -210,7 +266,7 @@ class DiscordSettingsScreen extends ConsumerWidget {
     );
 
     final preview = DiscordRpcPreviewCard(
-      user: discordState.user,
+      user: usingSocialSdk ? socialState.linkedDiscordUser : discordState.user,
       settings: settings,
     );
 
@@ -393,14 +449,17 @@ class DiscordSettingsScreen extends ConsumerWidget {
                             errorBanner,
                             const SizedBox(height: 12),
                           ],
-                          if (connectionSelector != null) connectionSelector,
                           AppCardGroup(
                             padding: EdgeInsets.zero,
                             children: [
-                              if (showAccountCard) accountCard,
+                              accountCard,
                               enableTile,
                             ],
                           ),
+                          if (connectionSelector != null) ...[
+                            const SizedBox(height: 16),
+                            connectionSelector,
+                          ],
                           if (rpcState.isEnabled) ...[
                             const SizedBox(height: 16),
                             const _MicroLabel('LIVE PREVIEW'),
@@ -431,14 +490,17 @@ class DiscordSettingsScreen extends ConsumerWidget {
                   errorBanner,
                   const SizedBox(height: 12),
                 ],
-                if (connectionSelector != null) connectionSelector,
                 AppCardGroup(
                   padding: EdgeInsets.zero,
                   children: [
-                    if (showAccountCard) accountCard,
+                    accountCard,
                     enableTile,
                   ],
                 ),
+                if (connectionSelector != null) ...[
+                  const SizedBox(height: 16),
+                  connectionSelector,
+                ],
                 if (rpcState.isEnabled) ...[
                   const SizedBox(height: 16),
                   const _MicroLabel('LIVE PREVIEW'),
@@ -454,15 +516,27 @@ class DiscordSettingsScreen extends ConsumerWidget {
 }
 
 class _AccountCard extends StatelessWidget {
-  final DiscordState discordState;
+  final bool isLoggedIn;
+  final String? displayName;
+  final String? username;
+  final String? avatarUrl;
   final bool isConnected;
+  final bool isAuthenticating;
+  final String? signedOutTitle;
+  final String? signedOutSubtitle;
   final VoidCallback onRefresh;
   final VoidCallback onDisconnect;
   final VoidCallback onSignIn;
 
   const _AccountCard({
-    required this.discordState,
+    required this.isLoggedIn,
+    this.displayName,
+    this.username,
+    this.avatarUrl,
     required this.isConnected,
+    this.isAuthenticating = false,
+    this.signedOutTitle,
+    this.signedOutSubtitle,
     required this.onRefresh,
     required this.onDisconnect,
     required this.onSignIn,
@@ -478,7 +552,7 @@ class _AccountCard extends StatelessWidget {
 
     return AppCardSurface(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: discordState.isLoggedIn
+      child: isLoggedIn
           ? Row(
               children: [
                 Container(
@@ -493,9 +567,9 @@ class _AccountCard extends StatelessWidget {
                     ),
                   ),
                   child: ClipOval(
-                    child: discordState.user?.avatarUrl != null
+                    child: avatarUrl != null && avatarUrl!.isNotEmpty
                         ? SmartImage(
-                            imageUrl: discordState.user!.avatarUrl!,
+                            imageUrl: avatarUrl!,
                             fit: BoxFit.cover,
                             placeholder: (_, __) => const AppProgressIndicator(
                               type: AppProgressType.circular,
@@ -513,8 +587,7 @@ class _AccountCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        discordState.user?.displayName ??
-                            t.discord.userFallback,
+                        displayName ?? t.discord.userFallback,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -536,9 +609,11 @@ class _AccountCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              isConnected
-                                  ? t.discord.activeSynced
-                                  : t.discord.connected,
+                              (username != null && username!.isNotEmpty)
+                                  ? '@$username · ${isConnected ? t.discord.activeSynced : t.discord.connected}'
+                                  : (isConnected
+                                        ? t.discord.activeSynced
+                                        : t.discord.connected),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -596,19 +671,21 @@ class _AccountCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isDesktop
-                            ? (isConnected
-                                  ? 'Connected locally'
-                                  : 'Desktop RPC')
-                            : 'Discord Account',
+                        signedOutTitle ??
+                            (isDesktop
+                                ? (isConnected
+                                      ? 'Connected locally'
+                                      : 'Desktop RPC')
+                                : 'Discord Account'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
-                        isDesktop
-                            ? 'Sign in optional'
-                            : 'Required for mobile RPC',
+                        signedOutSubtitle ??
+                            (isDesktop
+                                ? 'Sign in optional'
+                                : 'Required for mobile RPC'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -619,10 +696,12 @@ class _AccountCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 isDesktop
                     ? AppButton(
-                        label: context.t.common.signIn,
+                        label: isAuthenticating
+                            ? 'Signing in…'
+                            : context.t.common.signIn,
                         variant: AppButtonVariant.tonal,
                         size: AppButtonSize.small,
-                        onPressed: onSignIn,
+                        onPressed: isAuthenticating ? null : onSignIn,
                       )
                     : FilledButton(
                         style: FilledButton.styleFrom(
@@ -631,8 +710,12 @@ class _AccountCard extends StatelessWidget {
                           foregroundColor: Colors.white,
                           visualDensity: VisualDensity.compact,
                         ),
-                        onPressed: onSignIn,
-                        child: Text(context.t.common.signIn),
+                        onPressed: isAuthenticating ? null : onSignIn,
+                        child: Text(
+                          isAuthenticating
+                              ? 'Signing in…'
+                              : context.t.common.signIn,
+                        ),
                       ),
               ],
             ),

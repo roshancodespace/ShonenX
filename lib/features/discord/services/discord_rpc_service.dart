@@ -94,8 +94,8 @@ class DiscordRpcService {
           }
           return;
         }
-        final installed = await social.isDiscordAppInstalled();
-        if (!installed) {
+        final capability = await social.getRpcCapability();
+        if (!capability.isOfficialRpcAvailable) {
           _socialConnected = false;
           return;
         }

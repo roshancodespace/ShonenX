@@ -7,17 +7,20 @@ import 'package:shonenx/features/discord/providers/discord_social_sdk_provider.d
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 
 class DiscordConnectionSelector extends ConsumerWidget {
   final DiscordRpcMode selectedMode;
   final bool isConnected;
   final ValueChanged<DiscordRpcMode> onModeChanged;
+  final bool showAccountControls;
 
   const DiscordConnectionSelector({
     super.key,
     required this.selectedMode,
     required this.isConnected,
     required this.onModeChanged,
+    this.showAccountControls = true,
   });
 
   static const _discordBlurple = Color(0xFF5865F2);
@@ -44,17 +47,18 @@ class DiscordConnectionSelector extends ConsumerWidget {
       children: [
         _MethodCard(
           selected: selectedMode == DiscordRpcMode.socialSdk,
-          icon: Icons.verified_rounded,
+          icon: Icons.discord,
           iconColor: _discordBlurple,
-          title: 'Official (Social SDK)',
+          title: 'Discord',
           badge: 'Recommended',
           badgeColor: _discordGreen,
-          subtitle: 'Works with the Discord app or optional OAuth2 sign-in.',
+          subtitle: 'Sign in with Discord or use the installed app.',
           onTap: () => onModeChanged(DiscordRpcMode.socialSdk),
           footer: selectedMode == DiscordRpcMode.socialSdk
               ? _SocialSdkFooter(
                   state: sdkState,
                   isConnected: isConnected,
+                  showAccountControls: showAccountControls,
                   formatSize: _formatSize,
                   onDownload: () async {
                     final ok = await sdkNotifier.download();
@@ -70,13 +74,13 @@ class DiscordConnectionSelector extends ConsumerWidget {
                     await sdkNotifier.refreshStatus();
                     await rpcNotifier.reconnect();
                   },
-                  onLinkOAuth: () async {
+                  onSignIn: () async {
                     final ok = await sdkNotifier.linkAccount();
                     if (ok) {
                       await rpcNotifier.reconnect();
                     }
                   },
-                  onUnlinkOAuth: () async {
+                  onSignOut: () async {
                     await sdkNotifier.unlinkAccount();
                     await rpcNotifier.reconnect();
                   },
@@ -87,11 +91,10 @@ class DiscordConnectionSelector extends ConsumerWidget {
           selected: selectedMode == DiscordRpcMode.gateway,
           icon: Icons.language_rounded,
           iconColor: cs.onSurfaceVariant,
-          title: 'Account Sign-In (WebView)',
+          title: 'Browser Login',
           badge: 'Legacy',
           badgeColor: cs.onSurfaceVariant,
-          subtitle:
-              'Works without the Discord app installed (uses your account token).',
+          subtitle: 'Use the older browser sign-in method.',
           onTap: () => onModeChanged(DiscordRpcMode.gateway),
         ),
       ],
@@ -211,23 +214,40 @@ class _MethodCard extends StatelessWidget {
 class _SocialSdkFooter extends StatelessWidget {
   final DiscordSocialSdkState state;
   final bool isConnected;
+  final bool showAccountControls;
   final String Function(int?) formatSize;
   final Future<void> Function() onDownload;
   final Future<void> Function() onDelete;
   final Future<void> Function() onRefresh;
-  final Future<void> Function() onLinkOAuth;
-  final Future<void> Function() onUnlinkOAuth;
+  final Future<void> Function() onSignIn;
+  final Future<void> Function() onSignOut;
 
   const _SocialSdkFooter({
     required this.state,
     required this.isConnected,
+    required this.showAccountControls,
     required this.formatSize,
     required this.onDownload,
     required this.onDelete,
     required this.onRefresh,
-    required this.onLinkOAuth,
-    required this.onUnlinkOAuth,
+    required this.onSignIn,
+    required this.onSignOut,
   });
+
+  String _signedOutStatus() {
+    if (state.capability.isOfficialRpcAvailable) {
+      return isConnected
+          ? 'Connected via Discord app'
+          : 'Discord app ready · Sign in optional';
+    }
+    if (state.capability.hasThirdPartyRpcOnly) {
+      return 'Other Discord client found · Sign in to connect';
+    }
+    if (state.capability.isDiscordInstalled) {
+      return 'Local sync unavailable · Sign in to connect';
+    }
+    return 'Sign in to show your Discord activity';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +268,7 @@ class _SocialSdkFooter extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'Checking module status…',
+            'Checking Discord status…',
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
             ),
@@ -269,7 +289,7 @@ class _SocialSdkFooter extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               runtime.status == DiscordRuntimeStatus.extracting
-                  ? 'Extracting module…'
+                  ? 'Finishing setup…'
                   : 'Downloading ${formatSize(runtime.downloadedBytes)}'
                         '${runtime.totalBytes > 0 ? ' / ${formatSize(runtime.totalBytes)}' : ''}…',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -280,7 +300,7 @@ class _SocialSdkFooter extends StatelessWidget {
           ],
         ),
       DiscordRuntimeStatus.notConfigured => Text(
-        'Optional module bundle is not configured in this build yet. Use WebView sign-in for now.',
+        'Not included in this build. Use Browser Login instead.',
         style: theme.textTheme.bodySmall?.copyWith(
           fontSize: 11.5,
           color: cs.onSurfaceVariant,
@@ -290,9 +310,7 @@ class _SocialSdkFooter extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              state.isDiscordAppInstalled
-                  ? 'Download once to enable official RPC.'
-                  : 'Download once to use OAuth2 or Discord app RPC.',
+              'Download once to enable Discord status.',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 11.5,
                 color: cs.onSurfaceVariant,
@@ -315,7 +333,7 @@ class _SocialSdkFooter extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              runtime.errorMessage ?? 'Download failed.',
+              runtime.errorMessage ?? 'Setup failed.',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -334,107 +352,175 @@ class _SocialSdkFooter extends StatelessWidget {
           ),
         ],
       ),
-      DiscordRuntimeStatus.ready => Column(
+      DiscordRuntimeStatus.ready => _buildReadyFooter(context, theme, cs),
+    };
+  }
+
+  Widget _buildReadyFooter(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme cs,
+  ) {
+    if (!showAccountControls) {
+      if (state.isOAuthLinked || state.capability.isOfficialRpcAvailable) {
+        return const SizedBox.shrink();
+      }
+      return Row(
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 14,
+            color: Colors.orange,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              state.capability.hasThirdPartyRpcOnly
+                  ? 'Third-party Discord client detected — sign in above to connect.'
+                  : 'Local app sync unavailable — sign in above to connect.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final user = state.linkedUser;
+    final avatarUrl = state.linkedDiscordUser?.avatarUrl ?? user?.avatarUrl;
+
+    if (state.isOAuthLinked) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 7,
-                height: 7,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: (!state.isDiscordAppInstalled && !state.isOAuthLinked)
-                      ? Colors.orange
-                      : (isConnected
-                            ? DiscordConnectionSelector._discordGreen
-                            : Colors.orange),
+                  border: Border.all(
+                    color: DiscordConnectionSelector._discordBlurple,
+                    width: 1.5,
+                  ),
+                ),
+                child: ClipOval(
+                  child: avatarUrl != null && avatarUrl.isNotEmpty
+                      ? SmartImage(
+                          imageUrl: avatarUrl,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const AppProgressIndicator(
+                            type: AppProgressType.circular,
+                            strokeWidth: 2,
+                          ),
+                          errorWidget: (_, __, ___) =>
+                              const Icon(Icons.person, size: 18),
+                        )
+                      : const Icon(Icons.person, size: 18),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  (!state.isDiscordAppInstalled && !state.isOAuthLinked)
-                      ? 'Installed · Link OAuth or install Discord'
-                      : (isConnected ? 'Ready & connected' : 'Module ready') +
-                            (runtime.sizeBytes != null
-                                ? ' (${formatSize(runtime.sizeBytes)})'
-                                : ''),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: isConnected
-                        ? DiscordConnectionSelector._discordGreen
-                        : cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                tooltip: 'Refresh status',
-                visualDensity: VisualDensity.compact,
-                onPressed: onRefresh,
-              ),
-              if (!runtime.isBundled)
-                IconButton(
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 18,
-                    color: cs.error,
-                  ),
-                  tooltip: 'Remove module',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onDelete,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  state.isOAuthLinked
-                      ? 'OAuth linked${state.linkedUser != null ? ' · @${state.linkedUser!.username}' : ''}'
-                      : 'Optional: link account to work without the Discord app.',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
-                    color: state.authError != null
-                        ? cs.error
-                        : cs.onSurfaceVariant,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user?.displayName ?? 'Discord Account',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isConnected
+                                ? DiscordConnectionSelector._discordGreen
+                                : Colors.orange,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            user != null && user.username.isNotEmpty
+                                ? '@${user.username}'
+                                : (isConnected ? 'Connected' : 'Reconnecting…'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
               AppButton(
-                label: state.isAuthenticating
-                    ? 'Linking…'
-                    : (state.isOAuthLinked ? 'Unlink' : 'Link OAuth'),
-                variant: state.isOAuthLinked
-                    ? AppButtonVariant.tonal
-                    : AppButtonVariant.primary,
+                label: 'Sign out',
+                variant: AppButtonVariant.tonal,
                 size: AppButtonSize.small,
-                onPressed: state.isAuthenticating
-                    ? null
-                    : (state.isOAuthLinked ? onUnlinkOAuth : onLinkOAuth),
+                onPressed: onSignOut,
               ),
             ],
           ),
-          if (state.authError != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              state.authError!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-                color: cs.error,
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _signedOutStatus(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: state.authError != null
+                      ? cs.error
+                      : cs.onSurfaceVariant,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
+            AppButton(
+              label: state.isAuthenticating ? 'Signing in…' : 'Sign in',
+              variant: state.capability.isOfficialRpcAvailable
+                  ? AppButtonVariant.tonal
+                  : AppButtonVariant.primary,
+              size: AppButtonSize.small,
+              onPressed: state.isAuthenticating ? null : onSignIn,
+            ),
           ],
+        ),
+        if (state.authError != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            state.authError!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 11,
+              color: cs.error,
+            ),
+          ),
         ],
-      ),
-    };
+      ],
+    );
   }
 }

@@ -20,12 +20,14 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
+import 'addon_configure_sheet.dart';
 import 'extension_badge.dart';
 import 'extension_icon.dart';
 import 'extension_source_helpers.dart';
 import 'install_method_sheet.dart';
 
 import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 
 class SourceSettingsButton extends ConsumerWidget {
   final SourceInfo sourceInfo;
@@ -47,10 +49,22 @@ class SourceSettingsButton extends ConsumerWidget {
         ? ref.read(animeSourceProvider(sourceInfo)) as MediaSource
         : ref.read(readingSourceProvider(sourceInfo)) as MediaSource;
 
+    final runtimeSource = ShonenXExtensionService.instance?.findInstalledSource(
+      id: sourceInfo.id,
+      name: sourceInfo.name,
+      engineId: sourceInfo.engineId,
+    );
+    final hasAddonConfig =
+        runtimeSource != null &&
+        (runtimeSource.capabilities.configurable ||
+            runtimeSource.capabilities.playerEvents ||
+            runtimeSource.capabilities.libraryEvents);
+
     return FutureBuilder<List<SourceSetting>>(
       future: sourceImpl.getSettingsSchema(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+        final dynamicSettings = snapshot.data ?? const [];
+        if (dynamicSettings.isEmpty && !hasAddonConfig) {
           return const SizedBox.shrink();
         }
 
@@ -60,14 +74,18 @@ class SourceSettingsButton extends ConsumerWidget {
           tooltip: context.t.extensions.sourceSettings,
           size: iconSize <= 16 ? 30 : 34,
           onPressed: () {
-            AppSheet.showContent(
-              context: context,
-              useRootNavigator: false,
-              builder: (context) => SourceSettingsSheet(
-                source: sourceInfo,
-                schema: snapshot.data!,
-              ),
-            );
+            if (dynamicSettings.isNotEmpty) {
+              AppSheet.showContent(
+                context: context,
+                useRootNavigator: false,
+                builder: (context) => SourceSettingsSheet(
+                  source: sourceInfo,
+                  schema: dynamicSettings,
+                ),
+              );
+            } else if (runtimeSource != null) {
+              AddonConfigureSheet.show(context, runtimeSource);
+            }
           },
         );
       },

@@ -58,12 +58,17 @@ class SelectionResolver {
       );
     }
 
-    VideoStream activeStream = streams.first;
-    List<VideoStream> preferredTypeStreams = streams;
+    final playable = streams
+        .where((s) => s.isPlayableDirectly && s.url.isNotEmpty)
+        .toList();
+    final candidates = playable.isNotEmpty ? playable : streams;
+
+    VideoStream activeStream = candidates.first;
+    List<VideoStream> preferredTypeStreams = candidates;
 
     // Step 1: filter by sub/dub preference
     if (preferredServerType != null) {
-      final matching = _filterByServerType(streams, preferredServerType!);
+      final matching = _filterByServerType(candidates, preferredServerType!);
       if (matching.isNotEmpty) {
         preferredTypeStreams = matching;
         activeStream = matching.first;
@@ -74,7 +79,7 @@ class SelectionResolver {
     if (preferredQuality != null && preferredQuality != 'Auto') {
       final match =
           resolveBestQuality(preferredTypeStreams, preferredQuality!) ??
-          resolveBestQuality(streams, preferredQuality!);
+          resolveBestQuality(candidates, preferredQuality!);
       if (match != null) activeStream = match;
     }
 

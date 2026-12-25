@@ -4,9 +4,12 @@ import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/episode_metadata/services/tvmaze_metadata_client.dart';
 import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
+import 'package:shonenx/features/player/providers/selection_resolver.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 void main() {
   group('TvMazeEpisodeMetadataClient.parseEpisodesJson', () {
@@ -196,6 +199,41 @@ void main() {
       SnackbarUtils.dismissCurrent();
       // Calling dismissCurrent again after entry is unmounted must not throw.
       expect(SnackbarUtils.dismissCurrent, returnsNormally);
+    });
+  });
+
+  group('SelectionResolver.resolveStream', () {
+    test('skips external promo/donation links and selects playable stream', () {
+      final resolver = SelectionResolver();
+      final selected = resolver.resolveStream(const [
+        VideoStream(
+          url: 'https://example.org/donate',
+          quality: 'Promo',
+          kind: fw.StreamKind.external,
+        ),
+        VideoStream(
+          url: 'https://example.org/play/video.m3u8',
+          quality: '1080p',
+          kind: fw.StreamKind.hls,
+        ),
+      ]);
+      expect(selected.url, 'https://example.org/play/video.m3u8');
+    });
+  });
+
+  group('Stremio URL normalization', () {
+    test('preserves percent-encoded JSON config path segments', () {
+      const url =
+          'https://example.org/%7B%22auth_token%22%3A%22sample%22%7D/manifest.json';
+      expect(fw.normalizeAddonManifestUri(url).toString(), url);
+      expect(
+        fw
+            .normalizeAddonManifestUri(
+              'stremio://example.org/%7B%22auth_token%22%3A%22sample%22%7D/manifest.json',
+            )
+            .toString(),
+        url,
+      );
     });
   });
 }

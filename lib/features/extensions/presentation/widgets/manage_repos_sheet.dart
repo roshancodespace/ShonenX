@@ -2,6 +2,7 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
@@ -147,6 +148,38 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
 
     final url = _controller.text.trim();
     if (url.isEmpty) return;
+
+    if (engine.id == 'stremio' || engine.id == 'nuvio') {
+      setState(() => _isLoading = true);
+      try {
+        final result = await adapter.addAddonUrl(
+          url,
+          preferredEngineId: engine.id,
+          http: ref.read(httpClientProvider),
+        );
+        if (!mounted) return;
+        _controller.clear();
+        ref.invalidate(activeExtReposProvider);
+        ref.invalidateAllSources();
+        final message = result.installed
+            ? 'Installed ${result.displayName} (${ExtensionAdapter.engineDisplayName(result.engineId)}).'
+            : 'Added ${result.displayName} repo (${result.sourceCount} plugin${result.sourceCount == 1 ? '' : 's'}).';
+        _showSnackBar(message, isSuccess: true);
+      } catch (e) {
+        var message = e.toString();
+        if (message.startsWith('Exception: ')) {
+          message = message.substring('Exception: '.length);
+        } else if (message.startsWith('FormatException: ')) {
+          message = message.substring('FormatException: '.length);
+        }
+        if (mounted) {
+          _showSnackBar('Failed to add: $message', isError: true);
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+      return;
+    }
 
     final parsedUrl = ExtensionAdapter.normalizeRepoUrl(url, engine.id);
     if (parsedUrl.isEmpty) {

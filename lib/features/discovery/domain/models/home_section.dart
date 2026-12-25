@@ -16,6 +16,7 @@ class HomeSection {
   final TrackerType? targetTracker;
   final MediaType? targetMediaType;
   final TrackerCategory? trackerCategory;
+  final String? addonCatalogRef;
 
   const HomeSection({
     required this.id,
@@ -26,6 +27,7 @@ class HomeSection {
     this.targetTracker,
     this.targetMediaType,
     this.trackerCategory,
+    this.addonCatalogRef,
   });
 
   HomeSection copyWith({
@@ -37,6 +39,7 @@ class HomeSection {
     TrackerType? targetTracker,
     MediaType? targetMediaType,
     TrackerCategory? trackerCategory,
+    String? addonCatalogRef,
     bool clearTargetTracker = false,
     bool clearTrackerCategory = false,
   }) {
@@ -53,6 +56,7 @@ class HomeSection {
       trackerCategory: clearTrackerCategory
           ? null
           : (trackerCategory ?? this.trackerCategory),
+      addonCatalogRef: addonCatalogRef ?? this.addonCatalogRef,
     );
   }
 
@@ -66,6 +70,7 @@ class HomeSection {
       'targetTracker': targetTracker?.id,
       'targetMediaType': targetMediaType?.id,
       'trackerCategory': trackerCategory?.id,
+      if (addonCatalogRef != null) 'addonCatalogRef': addonCatalogRef,
     };
   }
 
@@ -124,6 +129,7 @@ class HomeSection {
           : null,
       targetMediaType: parsedMediaType,
       trackerCategory: parsedCategory,
+      addonCatalogRef: map['addonCatalogRef'] as String?,
     );
   }
 

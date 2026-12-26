@@ -40,7 +40,7 @@ class _PlaybackInfoSheetState extends State<PlaybackInfoSheet> {
       'Status': engine.statusNotifier.value.name,
     };
     if (engine is VideoFrameGeometry) {
-      final size = engine.videoSizeNotifier.value;
+      final size = (engine as VideoFrameGeometry).videoSizeNotifier.value;
       if (!size.isEmpty) {
         info['Resolution'] = '${size.width.round()} × ${size.height.round()}';
       }

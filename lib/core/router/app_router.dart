@@ -33,7 +33,7 @@ import 'package:shonenx/features/reader/novel/novel_reader_screen.dart';
 import 'package:shonenx/features/settings/presentation/addons_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/cache_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/download_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/home_settings_screen.dart';
+import 'package:shonenx/features/settings/presentation/home_sections_screen.dart';
 import 'package:shonenx/features/settings/presentation/permissions_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/player_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/gesture_customization_screen.dart';
@@ -294,7 +294,7 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'home',
-            builder: (context, state) => const HomeSettingsScreen(),
+            builder: (context, state) => const HomeSectionsScreen(),
           ),
           GoRoute(
             path: 'player',

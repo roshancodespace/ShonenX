@@ -3,15 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode_sheet.dart';
-import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
 
 class TvNavBar extends StatelessWidget {
   final int selectedIndex;
@@ -77,31 +76,25 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final isTracker = prefs.mode == MetadataMode.tracker;
+    final sources = ref.watch(selectedDiscoverySourcesProvider);
+    final unique = {
+      for (final source in sources) source.key: source,
+    }.values.toList();
     final cs = ColorScheme.of(context);
     final radius = GlobalUI.uiRoundness;
-
-    final String label;
-    if (isTracker) {
-      final metadataTracker = ref.watch(metadataSourceProvider);
-      final trackerType = metadataTracker.type;
-      label = prefs.metadataTrackerId == null
-          ? 'Auto (${trackerType.displayName})'
-          : trackerType.displayName;
-    } else {
-      label = 'Extensions';
-    }
+    final label = unique.length == 1
+        ? unique.single.name
+        : '${unique.length} sources';
 
     return AppFocusHover(
-      onTap: () => DiscoveryModeSheet.show(context),
+      onTap: () => DiscoverySourcesSheet.show(context),
       builder: (context, isFocused, isHovered) {
         final active = isFocused || isHovered;
         final fgColor = isFocused ? cs.surface : cs.onSurface;
         final iconColor = isFocused ? cs.surface : cs.primary;
 
         return InkWell(
-          onTap: () => DiscoveryModeSheet.show(context),
+          onTap: () => DiscoverySourcesSheet.show(context),
           borderRadius: BorderRadius.circular(radius),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
@@ -127,13 +120,10 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isTracker)
-                  ref
-                      .watch(metadataSourceProvider)
-                      .type
-                      .getIconWidget(size: 16, color: iconColor)
+                if (unique.length == 1)
+                  SourceAvatarIcon(source: unique.single, size: 16)
                 else
-                  Icon(Icons.extension_rounded, size: 16, color: iconColor),
+                  Icon(Icons.layers_outlined, size: 16, color: iconColor),
                 const SizedBox(width: 8),
                 Text(
                   label,

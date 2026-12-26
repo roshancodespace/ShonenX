@@ -126,7 +126,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               SettingsNavTile(
                 icon: Icons.home_outlined,
-                title: t.settings.home,
+                title: t.home.settingsTitle,
                 subtitle: t.settings.homeSubtitle,
                 onTap: () => context.pushSettingsHome(),
               ),

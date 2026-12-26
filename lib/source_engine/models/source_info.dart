@@ -1,7 +1,7 @@
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
-enum SourceType { inbuilt, extension }
+enum SourceType { inbuilt, extension, metadata }
 
 class SourceInfo {
   final String id;
@@ -16,6 +16,24 @@ class SourceInfo {
   final String? engineId;
   final String? sourceGroupId;
   final fw.MediaType? runtimeMediaType;
+  final bool supportsPopular;
+  final bool supportsLatest;
+  final bool canSearch;
+  final bool canBrowse;
+  final bool metadataOnly;
+
+  String get key => '${engineId ?? type.name}:$id';
+
+  bool matchesKey(String value) => value == key || value == id;
+
+  bool supportsType(MediaType type) {
+    if (this.type == SourceType.metadata) return mediaType == type;
+    return mediaType == type ||
+        (runtimeMediaType == fw.MediaType.video &&
+            (type == MediaType.MOVIE ||
+                type == MediaType.TV ||
+                type == MediaType.ANIME));
+  }
 
   const SourceInfo({
     required this.id,
@@ -30,6 +48,11 @@ class SourceInfo {
     this.engineId,
     this.sourceGroupId,
     this.runtimeMediaType,
+    this.supportsPopular = true,
+    this.supportsLatest = false,
+    this.canSearch = true,
+    this.canBrowse = true,
+    this.metadataOnly = false,
   });
 
   factory SourceInfo.fromExtension(
@@ -48,18 +71,28 @@ class SourceInfo {
     engineId: source.engineId,
     sourceGroupId: source.metadata['sourceGroupId']?.toString(),
     runtimeMediaType: source.mediaType,
+    supportsPopular: source.supportsPopular,
+    supportsLatest: source.supportsLatest,
+    canSearch: source.capabilities.search,
+    canBrowse: source.capabilities.catalog,
+    metadataOnly:
+        source.capabilities.metadata &&
+        source.mediaType.isVideo &&
+        !source.capabilities.streams,
   );
 
   fw.ExtensionSource toRuntimeSource() => fw.ExtensionSource(
     id: id,
     name: name,
     engineId: type == SourceType.inbuilt ? 'inbuilt' : engineId ?? '',
-    mediaType: runtimeMediaType ?? (switch (mediaType) {
-      MediaType.ANIME => fw.MediaType.anime,
-      MediaType.MANGA => fw.MediaType.manga,
-      MediaType.NOVEL => fw.MediaType.novel,
-      MediaType.MOVIE || MediaType.TV => fw.MediaType.video,
-    }),
+    mediaType:
+        runtimeMediaType ??
+        (switch (mediaType) {
+          MediaType.ANIME => fw.MediaType.anime,
+          MediaType.MANGA => fw.MediaType.manga,
+          MediaType.NOVEL => fw.MediaType.novel,
+          MediaType.MOVIE || MediaType.TV => fw.MediaType.video,
+        }),
     iconUrl: iconUrl,
     baseUrl: baseUrl,
     lang: lang ?? 'all',
@@ -74,7 +107,11 @@ class SourceInfo {
 
   String get displayLang {
     if (lang != null && lang!.isNotEmpty) return lang!.toUpperCase();
-    return type == SourceType.inbuilt ? 'INBUILT' : 'ALL';
+    return switch (type) {
+      SourceType.inbuilt => 'INBUILT',
+      SourceType.metadata => 'METADATA',
+      SourceType.extension => 'ALL',
+    };
   }
 
   @override
@@ -100,6 +137,11 @@ class SourceInfo {
     'isNsfw': isNsfw,
     'pkgName': pkgName,
     'engineId': engineId,
+    'supportsPopular': supportsPopular,
+    'supportsLatest': supportsLatest,
+    'canSearch': canSearch,
+    'canBrowse': canBrowse,
+    'metadataOnly': metadataOnly,
     if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
     if (runtimeMediaType != null) 'runtimeMediaType': runtimeMediaType!.name,
   };
@@ -119,6 +161,11 @@ class SourceInfo {
       isNsfw: map['isNsfw'] ?? false,
       pkgName: map['pkgName'],
       engineId: map['engineId'],
+      supportsPopular: map['supportsPopular'] ?? true,
+      supportsLatest: map['supportsLatest'] ?? false,
+      canSearch: map['canSearch'] ?? true,
+      canBrowse: map['canBrowse'] ?? true,
+      metadataOnly: map['metadataOnly'] ?? map['type'] == 'metadata',
       sourceGroupId: map['sourceGroupId'],
       runtimeMediaType: fw.MediaType.values
           .where((type) => type.name == map['runtimeMediaType'])

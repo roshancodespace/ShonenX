@@ -2,6 +2,9 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_collapsible_section.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -32,6 +35,7 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
   @override
   Widget build(BuildContext context) {
     final sources = ref.watch(allAvailableSourcesProvider);
+    final metadata = ref.watch(metadataSourcesProvider);
     final activeIds = ref
         .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
         .toSet();
@@ -49,40 +53,66 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
           clearTooltip: 'Clear search',
         ),
         const SizedBox(height: 12),
-        sources.when(
-          data: (sources) {
-            if (sources.isEmpty) {
-              return AppEmptyState(
-                icon: Icons.extension_off_rounded,
-                title: context.t.source.noSources,
-                subtitle:
-                    context.t.discovery.installExtensionsDiscoverContentSources,
-              );
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _searchController,
+          builder: (context, value, _) {
+            final query = value.text.trim();
+            final metadataByKey = <String, List<SourceInfo>>{};
+            for (final info in metadata) {
+              if (!info.name.toLowerCase().contains(query.toLowerCase()))
+                continue;
+              metadataByKey.putIfAbsent(info.key, () => []).add(info);
             }
-
-            return ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _searchController,
-              builder: (context, value, _) => _SourceGroups(
-                sources: sources,
-                query: value.text.trim(),
-                activeIds: activeIds,
-                onToggle: ref
-                    .read(discoveryPrefsProvider.notifier)
-                    .toggleSource,
-              ),
+            final selected = ref.read(discoveryPrefsProvider.notifier);
+            final extensions = sources.value ?? const <SourceInfo>[];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (metadataByKey.isNotEmpty)
+                  SelectionCardGroup(
+                    title: 'Metadata',
+                    children: [
+                      for (final group in metadataByKey.values)
+                        SelectionCardTile(
+                          title: group.first.name,
+                          subtitle: group
+                              .map((s) => s.mediaType.displayName)
+                              .join(' · '),
+                          leading: SourceAvatarIcon(
+                            source: group.first,
+                            size: 30,
+                          ),
+                          isSelected: activeIds.contains(group.first.key),
+                          onTap: () => selected.toggleSource(group.first.key),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 12),
+                if (sources.isLoading)
+                  const Center(
+                    child: AppProgressIndicator(type: AppProgressType.circular),
+                  )
+                else if (extensions.any(isDiscoverySource))
+                  _SourceGroups(
+                    sources: extensions.where(isDiscoverySource).toList(),
+                    query: query,
+                    activeIds: {
+                      for (final s in extensions)
+                        if (activeIds.any(s.matchesKey)) s.key,
+                    },
+                    onToggle: (key) {
+                      final s = extensions.firstWhere((s) => s.key == key);
+                      selected.toggleSource(key, legacyId: s.id);
+                    },
+                  )
+                else if (metadataByKey.isEmpty)
+                  AppEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: context.t.source.noSources,
+                  ),
+              ],
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-              child: AppProgressIndicator(type: AppProgressType.circular),
-            ),
-          ),
-          error: (error, _) => AppEmptyState(
-            icon: Icons.error_outline_rounded,
-            title: context.t.source.failedLoadSources,
-            subtitle: error.toString(),
-          ),
         ),
       ],
     );
@@ -196,7 +226,7 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
     final expanded = widget.forceExpanded || _expanded;
     final sourceGroups = groupSourcesByProvider(widget.entry.sources);
     final activeCount = widget.entry.sources
-        .where((source) => widget.activeIds.contains(source.id))
+        .where((source) => widget.activeIds.contains(source.key))
         .length;
 
     return AppCollapsibleSection(
@@ -217,8 +247,8 @@ class _SourceCategorySectionState extends State<_SourceCategorySection> {
             DiscoverySourceTile(
               key: ValueKey(group.key),
               source: group.sources.first,
-              isSelected: widget.activeIds.contains(group.sources.first.id),
-              onTap: () => widget.onToggle(group.sources.first.id),
+              isSelected: widget.activeIds.contains(group.sources.first.key),
+              onTap: () => widget.onToggle(group.sources.first.key),
             )
           else
             DiscoveryPackageGroupTile(

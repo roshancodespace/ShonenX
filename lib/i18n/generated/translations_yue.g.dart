@@ -206,7 +206,7 @@ class _Translations$home$yue extends Translations$home$en {
 	@override String get goodAfternoon => '午安';
 	@override String get goodEvening => '晚安';
 	@override String get noActiveSections => '冇啟用嘅分區或來源';
-	@override String get settingsTitle => '主頁設定';
+	@override String get settingsTitle => '主頁區段';
 	@override String get sourceModeActive => '來源探索模式已啟用';
 	@override String get sourceModeBannerDesc => '內容擴充功能只支援單一熱門動態。切換至追蹤器探索模式即可解鎖自訂分類（人氣、即將推出、高分）。';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • 繼續進度';

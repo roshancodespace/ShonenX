@@ -2,7 +2,7 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
-import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';

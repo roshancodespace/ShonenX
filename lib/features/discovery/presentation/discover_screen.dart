@@ -14,35 +14,20 @@ import 'package:shonenx/features/discovery/presentation/widgets/discover/discove
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_results_grid.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/advanced_search_sheet.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
+import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
-import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
-
-final _discoverMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
-  ref,
-) {
-  final mode = ref.watch(discoveryPrefsProvider.select((prefs) => prefs.mode));
-  final enabled = ref.watch(
-    contentPrefsProvider.select((p) => p.enabledMediaTypes),
-  );
-  final supported = mode == MetadataMode.source
-      ? MediaType.values
-      : ref.watch(metadataSourceProvider).supportedMediaTypes;
-  return supported.where(enabled.contains).toList();
-});
 
 class DiscoverScreen extends ConsumerStatefulWidget {
   final String? initialQuery;
@@ -135,8 +120,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _searchFocusNode = FocusNode();
     _scrollController = ScrollController()..addListener(_onScroll);
 
-    _supportedMediaTypes = ref.read(_discoverMediaTypesProvider);
-    if (!_supportedMediaTypes.contains(_selectedType) &&
+    _supportedMediaTypes = ref.read(discoveryMediaTypesProvider);
+    if (widget.source == null &&
+        !_supportedMediaTypes.contains(_selectedType) &&
         _supportedMediaTypes.isNotEmpty) {
       _request = _request.copyWith(
         type: _supportedMediaTypes.first,
@@ -352,9 +338,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   Future<void> _loadNextPage({bool isAutomatic = false}) async {
-    final isTrackerMode =
-        ref.read(discoveryPrefsProvider).mode == MetadataMode.tracker;
-    if (!isTrackerMode && _selectedSources.length != 1) return;
+    final targets = discoveryTargets(
+      ref.read(discoverySourcesProvider),
+      ref.read(discoveryPrefsProvider),
+      _selectedType,
+      keys: _selectedSources,
+    );
+    if (targets.length != 1) return;
     final args = _currentSearchArgs;
     if (args == null) return;
     final search = ref.read(searchProvider(args));
@@ -430,7 +420,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : '${source.name} (${source.displayLang})';
     context.pushDiscover(
       query: args.query.isNotEmpty ? args.query : null,
-      source: source.id,
+      source: source.key,
       type: args.type,
       filters: args.filters,
       category: args.category,
@@ -448,12 +438,13 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final supported = ref.watch(_discoverMediaTypesProvider);
-    ref.listen(_discoverMediaTypesProvider, (prev, next) {
+    final supported = ref.watch(discoveryMediaTypesProvider);
+    ref.listen(discoveryMediaTypesProvider, (prev, next) {
       if (!listEquals(prev, next)) {
         setState(() {
           _supportedMediaTypes = next;
-          if (!_supportedMediaTypes.contains(_selectedType) &&
+          if (widget.source == null &&
+              !_supportedMediaTypes.contains(_selectedType) &&
               _supportedMediaTypes.isNotEmpty) {
             _request = _request.copyWith(
               type: _supportedMediaTypes.first,
@@ -467,19 +458,29 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         _syncNavSelectables();
       }
     });
-    if (supported.isEmpty) {
+    if (supported.isEmpty && widget.source == null) {
       return AppScaffold(
         title: context.t.discovery.discovery,
         body: AppEmptyState(
           icon: Icons.search_off_rounded,
           title: context.t.discovery.noSupportedMediaTypes,
           subtitle: context.t.discovery.enableCompatibleMedia,
+          action: AppButton(
+            label: context.t.source.selectSources,
+            onPressed: () => DiscoverySourcesSheet.show(context),
+          ),
         ),
       );
     }
     final prefs = ref.watch(discoveryPrefsProvider);
-    final isTrackerMode = prefs.mode == MetadataMode.tracker;
-    final isMultiSourceView = !isTrackerMode && _selectedSources.length != 1;
+    final targets = discoveryTargets(
+      ref.watch(discoverySourcesProvider),
+      prefs,
+      _selectedType,
+      keys: _selectedSources,
+    );
+    final isMultiSourceView =
+        targets.length != 1 && _selectedSources.length != 1;
     final List<FilterGroup> filterGroups = _hasActiveFilterChips
         ? ref
                   .watch(
@@ -504,20 +505,20 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : null;
     final canPop = Navigator.of(context).canPop();
 
-    ref.listen(
-      discoveryPrefsProvider.select((p) => (p.mode, p.metadataTrackerId)),
-      (prev, next) {
-        if (prev == next) return;
-        _changeRequest(
-          _request.copyWith(
-            clearCategory: true,
-            clearSource: true,
-            sources: const [],
-            filters: const {},
-          ),
-        );
-      },
-    );
+    ref.listen(discoveryPrefsProvider.select((p) => p.activeSources), (
+      prev,
+      next,
+    ) {
+      if (prev == next || widget.source != null) return;
+      _changeRequest(
+        _request.copyWith(
+          clearCategory: true,
+          clearSource: true,
+          sources: const [],
+          filters: const {},
+        ),
+      );
+    });
 
     if (searchArgs != null && !isMultiSourceView) {
       ref.listen(searchProvider(searchArgs), (_, next) {
@@ -579,24 +580,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 margin: EdgeInsets.zero,
               ),
             ),
-            if (!isTrackerMode && _searchController.text.trim().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: SourceFilterBar(
-                  selectedType: _selectedType,
-                  selectedSources: _selectedSources,
-                  onToggleSource: _toggleSource,
-                  onClearSources: () {
-                    _changeRequest(
-                      _request.copyWith(
-                        sources: const [],
-                        clearSource: true,
-                        filters: const {},
-                      ),
-                    );
-                  },
-                ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SourceFilterBar(
+                selectedType: _selectedType,
+                selectedSources: _selectedSources,
+                onToggleSource: _toggleSource,
+                onClearSources: () {
+                  _changeRequest(
+                    _request.copyWith(
+                      sources: const [],
+                      clearSource: true,
+                      clearCategory: true,
+                      filters: const {},
+                    ),
+                  );
+                },
               ),
+            ),
             if (_hasActiveFilterChips)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -625,10 +626,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                           ),
                         );
                       },
-                      onCategoryTap: (cat) {
-                        _changeRequest(_request.copyWith(category: cat.id));
-                      },
-                      onToggleSource: _toggleSource,
                     )
                   : isMultiSourceView
                   ? DiscoverGroupedResults(
@@ -644,37 +641,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         _clearSearch();
                         _clearAllFilters();
                       },
-                    )
-                  : !isTrackerMode &&
-                        _selectedSources.length == 1 &&
-                        (ref
-                                .watch(allAvailableSourcesProvider)
-                                .value
-                                ?.any(
-                                  (s) =>
-                                      s.id == _selectedSources.first &&
-                                      ShonenXExtensionService.instance
-                                              ?.isDirectStreamOnly(
-                                                id: s.id,
-                                                name: s.name,
-                                                engineId: s.engineId,
-                                              ) ==
-                                          true,
-                                ) ==
-                            true)
-                  ? AppEmptyState(
-                      icon: Icons.play_circle_outline_rounded,
-                      title: 'Stream-only source',
-                      subtitle:
-                          'This extension provides playback streams only (no search or catalog). Switch to Tracker mode to find titles and play with it.',
-                      action: AppButton(
-                        label: 'Switch to Tracker',
-                        icon: Icons.cloud_rounded,
-                        size: AppButtonSize.small,
-                        onPressed: () => ref
-                            .read(discoveryPrefsProvider.notifier)
-                            .setMode(MetadataMode.tracker),
-                      ),
                     )
                   : Column(
                       children: [

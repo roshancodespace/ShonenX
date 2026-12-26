@@ -533,10 +533,10 @@ class Translations$home$en {
 	/// en: 'No active sections or sources'
 	String get noActiveSections => 'No active sections or sources';
 
-	/// Title for home settings screen
+	/// Title for home sections screen
 	///
-	/// en: 'Home Settings'
-	String get settingsTitle => 'Home Settings';
+	/// en: 'Home Sections'
+	String get settingsTitle => 'Home Sections';
 
 	/// Banner title when source discovery mode is active
 	///

@@ -1,3 +1,4 @@
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
@@ -7,7 +8,6 @@ import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 
 class _Metadata extends Fake implements RemoteTracker {
@@ -69,40 +69,43 @@ void main() {
     },
   );
 
-  test('local library and history backup preserve origin independently of playback', () {
-    final media = UnifiedMedia(
-      id: '42',
-      type: MediaType.ANIME,
-      origin: mal,
-      externalIds: const MediaExternalIds(anilist: '42', mal: '42'),
-    );
-    final library = LibraryEntry()
-      ..providerId = media.storageKey
-      ..type = 'anime'
-      ..title = 'Title'
-      ..cover = 'cover'
-      ..originJson = mal.encode();
-    final saved = LibraryEntry.fromBackupMap(library.toBackupMap());
-    expect(saved.toUnifiedMedia().id, '42');
-    expect(saved.toUnifiedMedia().detailsRef, mal);
-    expect(saved.toUnifiedMedia().storageKey, media.storageKey);
+  test(
+    'local library and history backup preserve origin independently of playback',
+    () {
+      final media = UnifiedMedia(
+        id: '42',
+        type: MediaType.ANIME,
+        origin: mal,
+        externalIds: const MediaExternalIds(anilist: '42', mal: '42'),
+      );
+      final library = LibraryEntry()
+        ..providerId = media.storageKey
+        ..type = 'anime'
+        ..title = 'Title'
+        ..cover = 'cover'
+        ..originJson = mal.encode();
+      final saved = LibraryEntry.fromBackupMap(library.toBackupMap());
+      expect(saved.toUnifiedMedia().id, '42');
+      expect(saved.toUnifiedMedia().detailsRef, mal);
+      expect(saved.toUnifiedMedia().storageKey, media.storageKey);
 
-    final history = HistoryEntry()
-      ..mediaId = media.storageKey
-      ..mediaType = 'anime'
-      ..mediaTitle = 'Title'
-      ..sourceId = 'different-playback-source'
-      ..providerId = 'playback-url'
-      ..originJson = mal.encode()
-      ..externalIds = media.externalIds;
-    final savedHistory = HistoryEntry.fromBackupMap(history.toBackupMap());
-    final restored = savedHistory.toUnifiedMedia();
-    expect(restored.detailsRef, mal);
-    expect(restored.sourceId, isNull);
-    expect(savedHistory.sourceId, 'different-playback-source');
-    expect(restored.storageKey, media.storageKey);
-    expect(MediaArgs.fromMedia(restored).sourceId, isNull);
-  });
+      final history = HistoryEntry()
+        ..mediaId = media.storageKey
+        ..mediaType = 'anime'
+        ..mediaTitle = 'Title'
+        ..sourceId = 'different-playback-source'
+        ..providerId = 'playback-url'
+        ..originJson = mal.encode()
+        ..externalIds = media.externalIds;
+      final savedHistory = HistoryEntry.fromBackupMap(history.toBackupMap());
+      final restored = savedHistory.toUnifiedMedia();
+      expect(restored.detailsRef, mal);
+      expect(restored.sourceId, isNull);
+      expect(savedHistory.sourceId, 'different-playback-source');
+      expect(restored.storageKey, media.storageKey);
+      expect(MediaArgs.fromMedia(restored).sourceId, isNull);
+    },
+  );
 
   test('legacy ambiguous records remain snapshots rather than guessing', () {
     final entry = HistoryEntry()
@@ -123,7 +126,7 @@ void main() {
       final tracker = _Metadata('myanimelist');
       final container = ProviderContainer(
         overrides: [
-          metadataSourceProvider.overrideWith(
+          discoverySourcesProvider.overrideWith(
             (ref) => throw StateError('Discovery must not be read'),
           ),
           originTrackerProvider(mal).overrideWith((ref) => tracker),
@@ -143,7 +146,7 @@ void main() {
     () async {
       final container = ProviderContainer(
         overrides: [
-          metadataSourceProvider.overrideWith(
+          discoverySourcesProvider.overrideWith(
             (ref) => throw StateError('Discovery must not be read'),
           ),
           availableMangaSourcesProvider.overrideWith(

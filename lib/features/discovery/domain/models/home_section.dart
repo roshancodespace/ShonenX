@@ -17,6 +17,8 @@ class HomeSection {
   final MediaType? targetMediaType;
   final TrackerCategory? trackerCategory;
   final String? addonCatalogRef;
+  final String? sourceKey;
+  final String? catalogId;
 
   const HomeSection({
     required this.id,
@@ -28,6 +30,8 @@ class HomeSection {
     this.targetMediaType,
     this.trackerCategory,
     this.addonCatalogRef,
+    this.sourceKey,
+    this.catalogId,
   });
 
   HomeSection copyWith({
@@ -40,6 +44,8 @@ class HomeSection {
     MediaType? targetMediaType,
     TrackerCategory? trackerCategory,
     String? addonCatalogRef,
+    String? sourceKey,
+    String? catalogId,
     bool clearTargetTracker = false,
     bool clearTrackerCategory = false,
   }) {
@@ -57,6 +63,8 @@ class HomeSection {
           ? null
           : (trackerCategory ?? this.trackerCategory),
       addonCatalogRef: addonCatalogRef ?? this.addonCatalogRef,
+      sourceKey: sourceKey ?? this.sourceKey,
+      catalogId: catalogId ?? this.catalogId,
     );
   }
 
@@ -71,6 +79,8 @@ class HomeSection {
       'targetMediaType': targetMediaType?.id,
       'trackerCategory': trackerCategory?.id,
       if (addonCatalogRef != null) 'addonCatalogRef': addonCatalogRef,
+      if (sourceKey != null) 'sourceKey': sourceKey,
+      if (catalogId != null) 'catalogId': catalogId,
     };
   }
 
@@ -109,7 +119,7 @@ class HomeSection {
       );
     }
 
-    if (parsedType == HomeSectionType.discovery) {
+    if (parsedType == HomeSectionType.discovery && map['catalogId'] == null) {
       parsedCategory ??= TrackerCategory.trending;
     }
 
@@ -130,6 +140,8 @@ class HomeSection {
       targetMediaType: parsedMediaType,
       trackerCategory: parsedCategory,
       addonCatalogRef: map['addonCatalogRef'] as String?,
+      sourceKey: map['sourceKey'] as String?,
+      catalogId: map['catalogId'] as String?,
     );
   }
 

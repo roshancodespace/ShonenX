@@ -10,6 +10,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/discover/discove
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_search_bar.dart';
@@ -37,62 +38,79 @@ class _DelayedMangaSource extends Fake implements MangaSource {
 }
 
 void main() {
-  test('source search retains failures instead of returning an empty page', () async {
-    const source = SourceInfo(
-      id: 'blocked',
-      name: 'Blocked source',
-      type: SourceType.extension,
-      mediaType: MediaType.MANGA,
-      baseUrl: 'https://example.org',
-    );
-    SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
-    final preferences = await SharedPreferences.getInstance();
-    final container = ProviderContainer(
-      retry: (_, _) => null,
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(preferences),
-        availableMangaSourcesProvider.overrideWith((ref) async => [source]),
-        mangaSourceProvider(source).overrideWith(
-          (ref) => _DelayedMangaSource(() async {
-            throw const SourceRequestFailure(
-              SourceRequestFailureKind.verificationRequired,
-            );
-          }),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-    const args = SearchArgs(
-      query: 'example',
-      type: MediaType.MANGA,
-      sources: ['blocked'],
-    );
-    final subscription = container.listen(
-      multiSourceSearchProvider(args),
-      (_, _) {},
-    );
-    addTearDown(subscription.close);
-    for (var i = 0; i < 20; i++) {
-      if (container.read(multiSourceSearchProvider(args)).isDone) break;
-      await Future<void>.delayed(Duration.zero);
-    }
-    final grouped = container.read(multiSourceSearchProvider(args));
-    expect(grouped.isDone, isTrue);
-    expect(grouped.sections.single.items.hasError, isTrue);
-    expect(grouped.failedCount, 1);
+  test(
+    'source search retains failures instead of returning an empty page',
+    () async {
+      const source = SourceInfo(
+        id: 'blocked',
+        name: 'Blocked source',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+        baseUrl: 'https://example.org',
+      );
+      SharedPreferences.setMockInitialValues({
+        'discovery_sources': <String>[
+          'aniyomi:md_en',
+          'aniyomi:md_es',
+          'extension:empty_src',
+          'aniyomi:pururin_all',
+          'aniyomi:pururin_en',
+          'aniyomi:pururin_ja',
+          'aniyomi:h2r',
+        ],
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          metadataSourcesProvider.overrideWithValue(const []),
+          availableMangaSourcesProvider.overrideWith((ref) async => [source]),
+          mangaSourceProvider(source).overrideWith(
+            (ref) => _DelayedMangaSource(() async {
+              throw const SourceRequestFailure(
+                SourceRequestFailureKind.verificationRequired,
+              );
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      const args = SearchArgs(
+        query: 'example',
+        type: MediaType.MANGA,
+        sources: ['blocked'],
+      );
+      final subscription = container.listen(
+        multiSourceSearchProvider(args),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      for (var i = 0; i < 20; i++) {
+        if (container.read(multiSourceSearchProvider(args)).isDone) break;
+        await Future<void>.delayed(Duration.zero);
+      }
+      final grouped = container.read(multiSourceSearchProvider(args));
+      expect(grouped.isDone, isTrue);
+      expect(grouped.sections.single.items.hasError, isTrue);
+      expect(grouped.failedCount, 1);
 
-    final single = container.listen(searchProvider(args), (_, _) {});
-    addTearDown(single.close);
-    await expectLater(
-      container.read(searchProvider(args).future),
-      throwsA(
-        isA<SourceRequestFailure>()
-            .having((error) => error.kind, 'kind',
-                SourceRequestFailureKind.verificationRequired)
-            .having((error) => error.sourceName, 'source', 'Blocked source'),
-      ),
-    );
-  });
+      final single = container.listen(searchProvider(args), (_, _) {});
+      addTearDown(single.close);
+      await expectLater(
+        container.read(searchProvider(args).future),
+        throwsA(
+          isA<SourceRequestFailure>()
+              .having(
+                (error) => error.kind,
+                'kind',
+                SourceRequestFailureKind.verificationRequired,
+              )
+              .having((error) => error.sourceName, 'source', 'Blocked source'),
+        ),
+      );
+    },
+  );
 
   testWidgets(
     'multiSourceSearchProvider streams results progressively and DiscoverGroupedResults shows variant lang and arrow callback',
@@ -129,12 +147,23 @@ void main() {
       final esCompleter = Completer<List<UnifiedMedia>>();
       final emptyCompleter = Completer<List<UnifiedMedia>>();
 
-      SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+      SharedPreferences.setMockInitialValues({
+        'discovery_sources': <String>[
+          'aniyomi:md_en',
+          'aniyomi:md_es',
+          'extension:empty_src',
+          'aniyomi:pururin_all',
+          'aniyomi:pururin_en',
+          'aniyomi:pururin_ja',
+          'aniyomi:h2r',
+        ],
+      });
       final preferences = await SharedPreferences.getInstance();
 
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
+          metadataSourcesProvider.overrideWithValue(const []),
           availableMangaSourcesProvider.overrideWith(
             (ref) async => [sourceEn, sourceEs, sourceEmpty],
           ),
@@ -259,12 +288,23 @@ void main() {
         engineId: 'aniyomi',
       );
 
-      SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+      SharedPreferences.setMockInitialValues({
+        'discovery_sources': <String>[
+          'aniyomi:md_en',
+          'aniyomi:md_es',
+          'extension:empty_src',
+          'aniyomi:pururin_all',
+          'aniyomi:pururin_en',
+          'aniyomi:pururin_ja',
+          'aniyomi:h2r',
+        ],
+      });
       final preferences = await SharedPreferences.getInstance();
 
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
+          metadataSourcesProvider.overrideWithValue(const []),
           availableMangaSourcesProvider.overrideWith(
             (ref) async => [pAll, pEn, pJa, single],
           ),
@@ -293,11 +333,10 @@ void main() {
                     onFilterPressed: () {},
                   ),
                   Expanded(
-                    child: DiscoverLandingView(
+                    child: SourceFilterBar(
                       selectedType: MediaType.MANGA,
                       selectedSources: const [],
-                      onQuickFilterTap: (_, __) {},
-                      onCategoryTap: (_) {},
+                      onClearSources: () {},
                       onToggleSource: (id) => toggledId = id,
                     ),
                   ),
@@ -325,7 +364,7 @@ void main() {
       await tester.tap(find.text('EN'));
       await tester.pumpAndSettle();
 
-      expect(toggledId, 'pururin_en');
+      expect(toggledId, 'aniyomi:pururin_en');
     },
   );
 }

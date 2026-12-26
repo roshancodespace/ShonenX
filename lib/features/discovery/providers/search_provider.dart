@@ -10,7 +10,7 @@ import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/adapters/base_source_adapter.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -115,37 +115,34 @@ Future<List<SourceInfo>> _resolveTargetSources(
   SearchArgs arg,
   DiscoveryPrefs prefs,
 ) async {
-  final allSources = await ref.read(arg.type.availableSourcesProvider.future);
+  final keys = arg.sources.isNotEmpty
+      ? arg.sources
+      : arg.source != null
+      ? [arg.source!]
+      : prefs.activeSources;
+  if (keys.isEmpty) return const [];
+  final metadata = keys.any((key) => key.startsWith('metadata:'))
+      ? ref.read(metadataSourcesProvider)
+      : const <SourceInfo>[];
+  final extensions = keys.any((key) => !key.startsWith('metadata:'))
+      ? await ref.read(arg.type.availableSourcesProvider.future)
+      : const <SourceInfo>[];
   if (!ref.mounted) return const [];
-
-  final service = ShonenXExtensionService.instance;
-  bool isSearchable(SourceInfo s) =>
-      service?.isDirectStreamOnly(
-        id: s.id,
-        name: s.name,
-        engineId: s.engineId,
-      ) !=
-      true;
-
-  if (arg.sources.isNotEmpty) {
-    return allSources
-        .where((s) => arg.sources.contains(s.id) && isSearchable(s))
-        .toList();
-  }
-  if (arg.source != null) {
-    return allSources
-        .where((s) => s.id == arg.source && isSearchable(s))
-        .toList();
-  }
-  final active = allSources
-      .where((s) => prefs.activeSources.contains(s.id) && isSearchable(s))
+  return discoveryTargets(
+        [...metadata, ...extensions.where(isDiscoverySource)],
+        prefs,
+        arg.type,
+        keys: keys,
+      )
+      .where(
+        (s) => arg.category != null
+            ? s.canBrowse
+            : s.canSearch || arg.query.isEmpty,
+      )
       .toList();
-  return active.isNotEmpty
-      ? active
-      : allSources.where(isSearchable).toList();
 }
 
-Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchFromSource(
+Future<({List<UnifiedMedia> items, bool hasNextPage})> fetchSourcePage(
   Ref ref,
   SearchArgs arg,
   SourceInfo info,
@@ -171,6 +168,12 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
   SourceInfo info,
   int page,
 ) async {
+  if (info.type == SourceType.metadata) {
+    final tracker = ref.read(discoveryTrackerProvider(info.id));
+    final adultMode = ref.read(contentPrefsProvider).adultContentMode;
+    final result = await fetchTrackerSearchPage(tracker, arg, page, adultMode);
+    return (items: result.items, hasNextPage: result.hasNextPage);
+  }
   final source = arg.type.usesAnimeSources
       ? ref.read(animeSourceProvider(info))
       : ref.read(readingSourceProvider(info));
@@ -188,6 +191,7 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
         genres: genres,
         tags: tags,
         filterSelections: arg.filters,
+        forceRefresh: ref.isRefresh,
       );
     }
     final items = await source.search(
@@ -196,6 +200,7 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
       page: page,
       genres: genres,
       tags: tags,
+      forceRefresh: ref.isRefresh,
     );
     return (items: items, hasNextPage: items.length >= 8);
   }
@@ -217,6 +222,30 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
     return search('');
   }
 
+  final catalog = arg.category;
+  if (source is BaseSourceAdapter &&
+      catalog != null &&
+      (catalog == 'popular' ||
+          catalog == 'latest' ||
+          catalog.startsWith('catalog:'))) {
+    final result = await source.getCatalogPage(catalog, arg.type, page: page);
+    final items = arg.query.isEmpty
+        ? result.items
+        : result.items
+              .where(
+                (item) => item.title.getPreferedTitle.toLowerCase().contains(
+                  arg.query.toLowerCase(),
+                ),
+              )
+              .toList();
+    return (
+      items: _applySourceFilters(arg, items),
+      hasNextPage: result.hasNextPage,
+    );
+  }
+
+  if (catalog == 'popular' && arg.query.isEmpty && arg.filters.isEmpty)
+    return trending();
   final category = arg.category;
   final isSourceCategory = category == '${info.name} (${arg.type.displayName})';
   final term = arg.query.isNotEmpty
@@ -442,7 +471,7 @@ class MultiSourceSearchNotifier extends Notifier<MultiSourceSearchState> {
     ) async {
       if (!buildRef.mounted || runId != _runId) return;
       try {
-        final res = await _fetchFromSource(buildRef, arg, info, 1);
+        final res = await fetchSourcePage(buildRef, arg, info, 1);
         if (!buildRef.mounted || runId != _runId) return;
         statuses[info] = AsyncData(res.items);
         if (res.items.isNotEmpty) {
@@ -487,8 +516,6 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
 
   int _revision = 0;
   late DiscoveryPrefs _prefs;
-  RemoteTracker? _tracker;
-  AdultContentMode? _adultMode;
 
   @override
   Future<SearchResult?> build() async {
@@ -497,12 +524,6 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
     _currentPage = 1;
     _exhaustedSources = {};
     _prefs = ref.watch(discoveryPrefsProvider);
-    if (_prefs.mode == MetadataMode.tracker) {
-      _tracker = ref.watch(metadataSourceProvider);
-      _adultMode = ref.watch(contentPrefsProvider).adultContentMode;
-    } else {
-      _tracker = null;
-    }
     if (arg.isEmpty) return null;
     final result = await _fetchPage(requestRef, 1);
     return SearchResult(items: result.items, hasNextPage: result.hasNextPage);
@@ -512,32 +533,7 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
     Ref requestRef,
     int page,
   ) async {
-    final tracker = _tracker;
-    if (tracker != null) {
-      return fetchTrackerSearchPage(tracker, arg, page, _adultMode!);
-    }
-    final prefs = _prefs;
-    final category = arg.category;
-    if (category != null &&
-        category.isNotEmpty &&
-        arg.source == null &&
-        arg.sources.isEmpty) {
-      final sources = await _resolveTargetSources(requestRef, arg, prefs);
-      if (!requestRef.mounted) {
-        return const PaginatedResult(items: [], hasNextPage: false);
-      }
-      final source = sources.firstWhereOrNull(
-        (s) => '${s.name} (${arg.type.displayName})' == category,
-      );
-      if (source != null) {
-        final result = await _fetchFromSource(requestRef, arg, source, page);
-        return PaginatedResult(
-          items: result.items,
-          hasNextPage: result.hasNextPage,
-        );
-      }
-    }
-    return _fetchSourceSearchPage(requestRef, page, prefs);
+    return _fetchSourceSearchPage(requestRef, page, _prefs);
   }
 
   Future<PaginatedResult<UnifiedMedia>> _fetchSourceSearchPage(
@@ -567,7 +563,7 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
       (info) async {
         if (!requestRef.mounted) return <UnifiedMedia>[];
         try {
-          final res = await _fetchFromSource(requestRef, arg, info, page);
+          final res = await fetchSourcePage(requestRef, arg, info, page);
           if (!requestRef.mounted) return <UnifiedMedia>[];
           successfulCount++;
           if (res.hasNextPage) {

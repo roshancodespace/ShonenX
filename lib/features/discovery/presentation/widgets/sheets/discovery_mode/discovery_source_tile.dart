@@ -5,16 +5,9 @@ import 'package:shonenx/features/extensions/providers/extension_service_provider
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
-bool _isStreamOnly(SourceInfo source) =>
-    ShonenXExtensionService.instance?.isDirectStreamOnly(
-      id: source.id,
-      name: source.name,
-      engineId: source.engineId,
-    ) ==
-    true;
+bool _isStreamOnly(SourceInfo source) => !source.canBrowse && !source.canSearch;
 
 String _sourceEngineLabel(SourceInfo source) {
   if (source.type == SourceType.inbuilt) return 'Built-in';
@@ -89,8 +82,8 @@ class DiscoverySourceTile extends StatelessWidget {
     final subtitle = source.type == SourceType.inbuilt
         ? 'Built-in source'
         : streamOnly
-            ? '${_sourceEngineLabel(source)} • ${source.displayLang} • Playback only'
-            : '${_sourceEngineLabel(source)} • ${source.displayLang}';
+        ? '${_sourceEngineLabel(source)} • ${source.displayLang} • Playback only'
+        : '${_sourceEngineLabel(source)} • ${source.displayLang}${source.metadataOnly ? ' • Metadata only' : ''}';
 
     return AppCardSurface(
       color: bgColor,
@@ -190,7 +183,9 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final first = variants.first;
-    final activeInGroup = variants.where((s) => activeIds.contains(s.id)).length;
+    final activeInGroup = variants
+        .where((s) => activeIds.contains(s.key))
+        .length;
     final hasNsfw = variants.any((s) => s.isNsfw);
     final allStreamOnly = variants.every(_isStreamOnly);
     final engineLabel = _sourceEngineLabel(first);
@@ -264,8 +259,8 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
         for (final variant in variants)
           _DiscoveryVariantRow(
             variant: variant,
-            isSelected: activeIds.contains(variant.id),
-            onTap: () => onToggle(variant.id),
+            isSelected: activeIds.contains(variant.key),
+            onTap: () => onToggle(variant.key),
           ),
       ],
     );

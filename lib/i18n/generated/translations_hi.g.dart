@@ -206,7 +206,7 @@ class _Translations$home$hi extends Translations$home$en {
 	@override String get goodAfternoon => 'शुभ दोपहर';
 	@override String get goodEvening => 'शुभ संध्या';
 	@override String get noActiveSections => 'कोई सक्रिय अनुभाग या स्रोत नहीं';
-	@override String get settingsTitle => 'होम सेटिंग्स';
+	@override String get settingsTitle => 'होम सेक्शन';
 	@override String get sourceModeActive => 'स्रोत खोज मोड सक्रिय है';
 	@override String get sourceModeBannerDesc => 'सामग्री एक्सटेंशन केवल एक ट्रेंडिंग फ़ीड का समर्थन करते हैं। कस्टम श्रेणियां अनलॉक करने के लिए ट्रैकर खोज मोड पर स्विच करें।';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • प्रगति जारी रखें';

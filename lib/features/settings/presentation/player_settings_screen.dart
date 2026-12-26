@@ -76,35 +76,42 @@ class PlayerSettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: strings.player.videoEngineSection,
             children: [
-              SettingsSelectionTile(
-                title: strings.player.mediaKitTitle,
-                subtitle: strings.player.mediaKitSubtitle,
-                isSelected: playerPrefs.playerType == PlayerType.mediakit,
-                onSelect: () => prefsNotifier.changePlayer(PlayerType.mediakit),
-                customizeLabel: strings.settings.advancedSettings,
-                customizeIcon: Icons.settings_outlined,
-                onCustomize: () {
-                  AppSheet.show(
-                    context: context,
-                    title: strings.player.mediaKitTitle,
-                    titleIcon: Icons.tune_rounded,
-                    child: const MediaKitAdvancedSettings(),
-                  );
-                },
-              ),
               if (Platform.isAndroid)
-                SettingsSelectionTile(
-                  title: strings.player.betterPlayerTitle,
-                  subtitle: strings.player.betterPlayerSubtitle,
-                  isSelected: playerPrefs.playerType == PlayerType.betterPlayer,
-                  onSelect: () =>
-                      prefsNotifier.changePlayer(PlayerType.betterPlayer),
-                  customizeLabel: strings.settings.advancedSettings,
-                  customizeIcon: Icons.settings_outlined,
-                  onCustomize: () => AppSheet.show(
+                SettingsDropdownTile<PlayerType>(
+                  icon: Icons.play_circle_outline,
+                  title: strings.player.videoEngineSection,
+                  value: playerPrefs.playerType,
+                  items: const [
+                    DropdownMenuItem(
+                      value: PlayerType.mediakit,
+                      child: Text('MPV (MediaKit)'),
+                    ),
+                    DropdownMenuItem(
+                      value: PlayerType.betterPlayer,
+                      child: Text('Native (ExoPlayer)'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) prefsNotifier.changePlayer(value);
+                  },
+                ),
+              if (!Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit)
+                SettingsActionTile(
+                  icon: Icons.tune_rounded,
+                  title: 'MPV configuration',
+                  onTap: () => AppSheet.show(
+                    context: context,
+                    title: 'MPV configuration',
+                    child: const MediaKitAdvancedSettings(),
+                  ),
+                )
+              else
+                SettingsActionTile(
+                  icon: Icons.tune_rounded,
+                  title: strings.settings.advancedSettings,
+                  onTap: () => AppSheet.show(
                     context: context,
                     title: strings.player.betterPlayerTitle,
-                    titleIcon: Icons.tune_rounded,
                     child: const SingleChildScrollView(
                       child: BetterPlayerSettingsContent(),
                     ),

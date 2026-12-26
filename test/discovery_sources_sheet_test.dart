@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Anime sources'), findsNothing);
     expect(find.text('Video sources'), findsOneWidget);
-    await tester.tap(find.byTooltip('Close'));
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverySourcesSheet), findsNothing);
   });

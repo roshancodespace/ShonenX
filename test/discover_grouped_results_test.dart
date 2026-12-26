@@ -467,7 +467,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Tag 19');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tag 19'));
+    final result = find.widgetWithText(ListTile, 'Tag 19');
+    expect(result, findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Tag 18'), findsNothing);
+    await tester.tap(result);
     await tester.pumpAndSettle();
     expect(applied, (tracker.key, 'tag', 'tag19'));
   });

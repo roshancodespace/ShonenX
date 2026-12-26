@@ -106,7 +106,7 @@
     "goodAfternoon": "Buenas tardes",
     "goodEvening": "Buenas noches",
     "noActiveSections": "No hay secciones ni fuentes activas",
-    "settingsTitle": "Ajustes de inicio",
+    "settingsTitle": "Secciones de inicio",
     "sourceModeActive": "Modo de descubrimiento por fuente activo",
     "sourceModeBannerDesc": "Las extensiones solo admiten un feed de Tendencias. Cambia al modo de rastreador para desbloquear categorías personalizadas.",
     "continueProgressSubtitle": "{mediaType: String} • Continuar progreso",

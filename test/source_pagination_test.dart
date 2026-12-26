@@ -59,7 +59,9 @@ void main() {
     );
     final short = _Source(1);
     final long = _Source(8);
-    SharedPreferences.setMockInitialValues({'discovery_mode': 'source'});
+    SharedPreferences.setMockInitialValues({
+      'discovery_sources': ['inbuilt:short', 'inbuilt:long'],
+    });
     final preferences = await SharedPreferences.getInstance();
     final container = ProviderContainer.test(
       overrides: [

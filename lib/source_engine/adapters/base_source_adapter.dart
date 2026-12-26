@@ -85,7 +85,9 @@ abstract class BaseSourceAdapter implements MediaSource {
                 type: SettingType.multiSelect,
                 defaultValue: pref.value is List
                     ? pref.value
-                    : (pref.defaultValue is List ? pref.defaultValue : const []),
+                    : (pref.defaultValue is List
+                          ? pref.defaultValue
+                          : const []),
                 options: options,
               ),
             );
@@ -96,7 +98,8 @@ abstract class BaseSourceAdapter implements MediaSource {
                 name: pref.title.isNotEmpty ? pref.title : pref.key,
                 description: pref.summary ?? '',
                 type: SettingType.text,
-                defaultValue: (pref.value ?? pref.defaultValue)?.toString() ?? '',
+                defaultValue:
+                    (pref.value ?? pref.defaultValue)?.toString() ?? '',
               ),
             );
           default:
@@ -237,7 +240,7 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
   }
 
-  UnifiedMedia _toUnifiedMedia(fw.MediaItem e) {
+  UnifiedMedia _toUnifiedMedia(fw.MediaItem e, {MediaType? type}) {
     return UnifiedMedia(
       id: '${e.url}|${e.title}',
       origin: MediaRef.extension(
@@ -245,8 +248,8 @@ abstract class BaseSourceAdapter implements MediaSource {
         '${e.url}|${e.title}',
         engineId: sourceInfo.engineId,
       ),
-      type: mediaType,
-      needsTypeSelection: _needsTypeSelection,
+      type: type ?? mediaType,
+      needsTypeSelection: type == null && _needsTypeSelection,
       sourceId: sourceInfo.id,
       sourceName: sourceInfo.name,
       providerId: e.url,
@@ -382,6 +385,40 @@ abstract class BaseSourceAdapter implements MediaSource {
           .e('Trending failed, falling back to search', e, st);
     }
     return searchPage('', mediaType, page: page);
+  }
+
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> getCatalogPage(
+    String id,
+    MediaType type, {
+    int page = 1,
+  }) async {
+    final fw.MediaPage result;
+    if (id == 'popular') {
+      result = await session.getPopular(page);
+    } else if (id == 'latest') {
+      result = await session.getLatest(page);
+    } else {
+      final catalogs = await session.getCatalogs();
+      final catalog = catalogs
+          .where((c) => 'catalog:${c.type}:${c.id}' == id)
+          .firstOrNull;
+      final extras = catalog?.defaultBrowseExtras();
+      if (catalog == null || extras == null) {
+        throw StateError('Catalog is unavailable');
+      }
+      result = await session.getCatalog(catalog, page: page, extras: extras);
+    }
+    return (
+      items: result.items
+          .map(
+            (item) => _toUnifiedMedia(
+              item,
+              type: id.startsWith('catalog:') ? type : null,
+            ),
+          )
+          .toList(),
+      hasNextPage: result.hasNextPage,
+    );
   }
 
   Future<fw.MediaDetail> getRawDetail(String providerId) async {

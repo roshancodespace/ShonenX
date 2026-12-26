@@ -1,4 +1,5 @@
 import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -126,15 +127,10 @@ class _HomeSectionRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final feedAsync = ref.watch(homeSectionFeedProvider(section));
     final source = section.sourceInfo;
-    void retrySource() {
-      if (source != null) {
-        ref.invalidate(singleSourceFeedProvider((source, section.mediaType)));
-      }
-      ref.invalidate(homeSectionFeedProvider(section));
-    }
+    void retrySource() => ref.invalidate(homeSectionFeedProvider(section));
 
     void searchSource() => context.pushDiscover(
-      source: source?.id,
+      source: source?.key,
       type: section.mediaType,
       title: source?.name,
     );
@@ -156,7 +152,29 @@ class _HomeSectionRow extends ConsumerWidget {
               onRetry: retrySource,
               onSearch: searchSource,
             ),
-      title: section.title,
+      titleWidget: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(section.title, style: Theme.of(context).textTheme.titleLarge),
+          if (source != null)
+            Row(
+              children: [
+                SourceAvatarIcon(source: source),
+                const SizedBox(width: 5),
+                Text(
+                  source.name,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ],
+            ),
+        ],
+      ),
+      onMoreTap: () => context.pushDiscover(
+        source: source?.key,
+        category: section.homeSection?.catalogId,
+        type: section.mediaType,
+        title: section.title,
+      ),
       itemBuilder: (context, item) {
         return TvMediaCard(
           title: item.title.getPreferedTitle,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 
@@ -10,6 +11,10 @@ class SourceAvatarIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (source.type == SourceType.metadata) {
+      final tracker = TrackerType.tryFromId(source.id);
+      if (tracker != null) return tracker.getIconWidget(size: size);
+    }
     final fallbackIcon = source.type == SourceType.inbuilt
         ? Icons.home_rounded
         : Icons.extension_rounded;

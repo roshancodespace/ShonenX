@@ -206,7 +206,7 @@ class _Translations$home$ar extends Translations$home$en {
 	@override String get goodAfternoon => 'طاب مساؤك';
 	@override String get goodEvening => 'مساء الخير';
 	@override String get noActiveSections => 'لا توجد أقسام أو مصادر نشطة';
-	@override String get settingsTitle => 'إعدادات الرئيسية';
+	@override String get settingsTitle => 'أقسام الصفحة الرئيسية';
 	@override String get sourceModeActive => 'وضع استكشاف المصادر نشط';
 	@override String get sourceModeBannerDesc => 'تدعم إضافات المحتوى خلاصة رائجة واحدة فقط. بدّل إلى وضع استكشاف المتتبع لفتح الفئات المخصصة.';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • متابعة التقدم';

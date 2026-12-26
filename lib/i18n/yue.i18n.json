@@ -106,7 +106,7 @@
     "goodAfternoon": "午安",
     "goodEvening": "晚安",
     "noActiveSections": "冇啟用嘅分區或來源",
-    "settingsTitle": "主頁設定",
+    "settingsTitle": "主頁區段",
     "sourceModeActive": "來源探索模式已啟用",
     "sourceModeBannerDesc": "內容擴充功能只支援單一熱門動態。切換至追蹤器探索模式即可解鎖自訂分類（人氣、即將推出、高分）。",
     "continueProgressSubtitle": "{mediaType: String} • 繼續進度",

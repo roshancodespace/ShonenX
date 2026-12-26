@@ -1,569 +1,156 @@
-import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
-import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_catalogs_provider.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
-import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
-import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
-import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
-import 'package:shonenx/shared/widgets/app_sidebar.dart';
+import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
+import 'package:shonenx/source_engine/models/source_info.dart';
 
-class DiscoverLandingView extends ConsumerStatefulWidget {
+class DiscoverLandingView extends ConsumerWidget {
   final MediaType selectedType;
   final List<String> selectedSources;
   final void Function(String groupId, String optionId) onQuickFilterTap;
-  final ValueChanged<TrackerCategory> onCategoryTap;
-  final ValueChanged<String> onToggleSource;
 
   const DiscoverLandingView({
     super.key,
     required this.selectedType,
     required this.selectedSources,
     required this.onQuickFilterTap,
-    required this.onCategoryTap,
-    required this.onToggleSource,
-  });
-
-  @override
-  ConsumerState<DiscoverLandingView> createState() =>
-      _DiscoverLandingViewState();
-}
-
-class _DiscoverLandingViewState extends ConsumerState<DiscoverLandingView> {
-  String? _activeQuickGroupId;
-
-  IconData _categoryIcon(String id) {
-    final lower = id.toLowerCase();
-    if (lower.contains('trend')) return Icons.trending_up_rounded;
-    if (lower.contains('popular')) return Icons.whatshot_rounded;
-    if (lower.contains('upcoming') || lower.contains('soon')) {
-      return Icons.upcoming_rounded;
-    }
-    if (lower.contains('top') || lower.contains('rat')) {
-      return Icons.star_rounded;
-    }
-    if (lower.contains('airing') || lower.contains('current')) {
-      return Icons.live_tv_rounded;
-    }
-    return Icons.explore_rounded;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final isTrackerMode = prefs.mode == MetadataMode.tracker;
-    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    if (!isTrackerMode) {
-      return _SourceLandingView(
-        selectedType: widget.selectedType,
-        prefs: prefs,
-        selectedSources: widget.selectedSources,
-        onToggleSource: widget.onToggleSource,
-      );
-    }
-
-    final tracker = ref.watch(metadataSourceProvider);
-    final filtersAsync = ref.watch(
-      discoveryFiltersProvider((type: widget.selectedType, sourceId: null)),
-    );
-
-    return filtersAsync.when(
-      loading: () => _buildSkeleton(context),
-      error: (_, __) => AppEmptyState(
-        icon: Icons.category_outlined,
-        title: 'Failed to load filters from ${tracker.type.displayName}',
-        subtitle: context.t.discovery.checkYourConnectionOrTryAgain,
-        action: AppButton(
-          label: context.t.common.retry,
-          icon: Icons.refresh_rounded,
-          variant: AppButtonVariant.outlined,
-          size: AppButtonSize.small,
-          onPressed: () => ref.invalidate(
-            discoveryFiltersProvider((
-              type: widget.selectedType,
-              sourceId: null,
-            )),
-          ),
-        ),
-      ),
-      data: (filterState) {
-        final quickGroups = filterState.quickBrowseGroups;
-        final categories = tracker.supportedCategories;
-
-        if (quickGroups.isEmpty && categories.isEmpty) {
-          return AppEmptyState(
-            icon: Icons.category_outlined,
-            title: 'No browse filters for ${tracker.type.displayName}',
-            subtitle: context.t.discovery.useSearchBarAboveFind,
-          );
-        }
-
-        final activeGroup = quickGroups.isEmpty
-            ? null
-            : quickGroups.firstWhere(
-                (g) => g.id == _activeQuickGroupId,
-                orElse: () => quickGroups.first,
-              );
-
-        if (isWideScreen && categories.isNotEmpty) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 280,
-                child: AppSidebar(
-                  child: AppSidebarSection.items(
-                    title: 'CATEGORIES',
-                    items: [
-                      for (final category in categories)
-                        AppSidebarTile(
-                          title: category.id,
-                          icon: _categoryIcon(category.id),
-                          onTap: () => widget.onCategoryTap(category),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppPageInsets.paneGap),
-              Expanded(
-                child: activeGroup == null
-                    ? const SizedBox.shrink()
-                    : CustomScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: AppPageInsets.horizontal,
-                                top: AppPageInsets.top,
-                                bottom: 12,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    activeGroup.label,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '${activeGroup.options.length}',
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                  const Spacer(),
-                                  if (quickGroups.length > 1)
-                                    AppButtonGroup<String>(
-                                      height: 34,
-                                      selected: {activeGroup.id},
-                                      segments: quickGroups
-                                          .map(
-                                            (g) => ButtonSegment(
-                                              value: g.id,
-                                              label: Text(g.label),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onSelectionChanged: (sel) {
-                                        if (sel.isNotEmpty) {
-                                          setState(
-                                            () =>
-                                                _activeQuickGroupId = sel.first,
-                                          );
-                                        }
-                                      },
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: AppPageInsets.scroll(
-                              context,
-                              top: 0,
-                              besideSidebar: true,
-                            ),
-                            sliver: SliverToBoxAdapter(
-                              child: AppChipGroup(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: activeGroup.options
-                                    .map(
-                                      (opt) => AppChip(
-                                        showBorder: false,
-                                        label: activeGroup.id == 'tag'
-                                            ? '#${opt.label}'
-                                            : opt.label,
-                                        onTap: () => widget.onQuickFilterTap(
-                                          activeGroup.id,
-                                          opt.id,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ],
-          );
-        }
-
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            if (categories.isNotEmpty)
-              SliverPadding(
-                padding: AppPageInsets.sides.copyWith(top: 4, bottom: 12),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.t.discovery.categories,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.9,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (categories.length <= 4)
-                        AppCardGroup(
-                          direction: Axis.horizontal,
-                          padding: EdgeInsets.zero,
-                          gap: 3,
-                          outerRadius: 16,
-                          innerRadius: 6,
-                          children: [
-                            for (final cat in categories)
-                              AppCardSurface(
-                                enableHaptics: true,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 10,
-                                ),
-                                onTap: () => widget.onCategoryTap(cat),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      _categoryIcon(cat.id),
-                                      size: 18,
-                                      color: cs.primary,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      cat.id,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: cs.onSurface,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        )
-                      else
-                        AppChipGroup(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: categories
-                              .map(
-                                (cat) => AppChip(
-                                  showBorder: false,
-                                  label: cat.id,
-                                  icon: _categoryIcon(cat.id),
-                                  onTap: () => widget.onCategoryTap(cat),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            if (activeGroup != null) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: AppPageInsets.sides.copyWith(top: 4, bottom: 12),
-                  child: Row(
-                    children: [
-                      Text(
-                        activeGroup.label,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 8),
-                      AppChip(
-                        showBorder: false,
-                        label: '${activeGroup.options.length}',
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (quickGroups.length > 1)
-                        AppButtonGroup<String>(
-                          height: 34,
-                          selected: {activeGroup.id},
-                          segments: quickGroups
-                              .map(
-                                (g) => ButtonSegment(
-                                  value: g.id,
-                                  label: Text(g.label),
-                                ),
-                              )
-                              .toList(),
-                          onSelectionChanged: (sel) {
-                            if (sel.isNotEmpty) {
-                              setState(() => _activeQuickGroupId = sel.first);
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: AppPageInsets.scroll(context, top: 0),
-                sliver: SliverToBoxAdapter(
-                  child: AppChipGroup(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: activeGroup.options
-                        .map(
-                          (opt) => AppChip(
-                            showBorder: false,
-                            label: activeGroup.id == 'tag'
-                                ? '#${opt.label}'
-                                : opt.label,
-                            onTap: () =>
-                                widget.onQuickFilterTap(activeGroup.id, opt.id),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildSkeleton(BuildContext context) {
-    const dummy = [
-      'Action',
-      'Adventure',
-      'Comedy',
-      'Drama',
-      'Fantasy',
-      'Horror',
-      'Romance',
-      'Sci-Fi',
-      'Slice of Life',
-      'Supernatural',
-      'Mystery',
-      'Sports',
-    ];
-    return Skeletonizer(
-      enabled: true,
-      child: Padding(
-        padding: AppPageInsets.scroll(context, top: 12),
-        child: AppChipGroup(
-          title: context.t.discovery.genres,
-          children: dummy.map((e) => AppChip(label: e)).toList(),
-        ),
-      ),
-    );
-  }
-}
-
-class _SourceLandingView extends ConsumerWidget {
-  final MediaType selectedType;
-  final DiscoveryPrefs prefs;
-  final List<String> selectedSources;
-  final ValueChanged<String> onToggleSource;
-
-  const _SourceLandingView({
-    required this.selectedType,
-    required this.prefs,
-    required this.selectedSources,
-    required this.onToggleSource,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sourcesAsync = ref.watch(selectedType.availableSourcesProvider);
-
-    return sourcesAsync.when(
-      loading: () => const Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: AppProgressIndicator(
-            type: AppProgressType.circular,
-            strokeWidth: 2.5,
-          ),
+    final prefs = ref.watch(discoveryPrefsProvider);
+    final sources = discoveryTargets(
+      ref.watch(discoverySourcesProvider),
+      prefs,
+      selectedType,
+      keys: selectedSources,
+    );
+    if (sources.isEmpty) {
+      return AppEmptyState(
+        icon: Icons.explore_off_rounded,
+        title: context.t.discovery.noDiscoverySourcesSelected,
+        action: AppButton(
+          label: context.t.source.selectSources,
+          onPressed: () => DiscoverySourcesSheet.show(context),
         ),
-      ),
-      error: (e, _) => AppEmptyState(
-        icon: Icons.error_outline_rounded,
-        title: context.t.source.failedLoadSources,
-        subtitle: e.toString(),
-      ),
-      data: (allSources) {
-        final active = allSources
-            .where((s) => prefs.activeSources.contains(s.id))
-            .toList();
-        final sources = active.isNotEmpty ? active : allSources;
+      );
+    }
 
-        if (sources.isEmpty) {
-          return AppEmptyState(
-            icon: Icons.extension_off_rounded,
-            title: context.t.source.noSources,
-            subtitle:
-                context.t.discovery.installExtensionsDiscoverContentDirectly,
-            action: AppButton(
-              label: context.t.extensions.manageExtensions,
-              icon: Icons.extension_rounded,
-              size: AppButtonSize.small,
-              onPressed: () => context.pushSettingsExtensions(),
-            ),
-          );
-        }
-
-        final service = ShonenXExtensionService.instance;
-        final searchableSources = sources
-            .where(
-              (s) =>
-                  service?.isDirectStreamOnly(
-                    id: s.id,
-                    name: s.name,
-                    engineId: s.engineId,
-                  ) !=
-                  true,
-            )
-            .toList();
-        final streamOnlySources = sources
-            .where(
-              (s) =>
-                  service?.isDirectStreamOnly(
-                    id: s.id,
-                    name: s.name,
-                    engineId: s.engineId,
-                  ) ==
-                  true,
-            )
-            .toList();
-
-        if (searchableSources.isEmpty && streamOnlySources.isNotEmpty) {
-          final names = streamOnlySources
-              .map((s) => s.name)
-              .take(3)
-              .join(', ');
-          final suffix = streamOnlySources.length > 3
-              ? ' +${streamOnlySources.length - 3} more'
-              : '';
-          return AppEmptyState(
-            icon: Icons.play_circle_outline_rounded,
-            title: 'Stream-only sources',
-            subtitle:
-                '$names$suffix provide playback streams only (no search or catalog). Switch to Tracker mode to find titles and play with them.',
-            action: AppButton(
-              label: 'Switch to Tracker',
-              icon: Icons.cloud_rounded,
-              size: AppButtonSize.small,
-              onPressed: () => ref
-                  .read(discoveryPrefsProvider.notifier)
-                  .setMode(MetadataMode.tracker),
-            ),
-          );
-        }
-
-        final packageGroups = groupSourcesByProvider(searchableSources)
-            .map((group) => group.sources)
-            .toList();
-        final duplicateNames = _findDuplicatePackageNames(packageGroups);
-
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverPadding(
-              padding: AppPageInsets.scroll(context),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppChipGroup(
-                      title: context.t.extensions.sourcesTitle,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final variants in packageGroups)
-                          _SourcePackageChip(
-                            variants: variants,
-                            duplicateNames: duplicateNames,
-                            selectedSources: selectedSources,
-                            onToggleSource: onToggleSource,
-                          ),
-                      ],
-                    ),
-                    if (streamOnlySources.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        'Stream-only (${streamOnlySources.map((s) => s.name).take(3).join(', ')}'
-                        '${streamOnlySources.length > 3 ? ' +${streamOnlySources.length - 3} more' : ''}) — '
-                        'no search or catalog. Switch to Tracker mode to browse and play with them.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+    final filters = sources.length == 1
+        ? ref
+              .watch(
+                discoveryFiltersProvider((
+                  type: selectedType,
+                  sourceId: sources.single.key,
+                )),
+              )
+              .value
+        : null;
+    return ListView(
+      padding: AppPageInsets.scroll(context),
+      children: [
+        for (final source in sources)
+          _CatalogGroup(source: source, mediaType: selectedType),
+        if (filters != null)
+          for (final group in filters.quickBrowseGroups) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                group.label,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in group.options)
+                  AppChip(
+                    label: option.label,
+                    onTap: () => onQuickFilterTap(group.id, option.id),
+                  ),
+              ],
+            ),
           ],
-        );
-      },
+      ],
+    );
+  }
+}
+
+class _CatalogGroup extends ConsumerWidget {
+  const _CatalogGroup({required this.source, required this.mediaType});
+
+  final SourceInfo source;
+  final MediaType mediaType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalogs = ref.watch(sourceCatalogsProvider(source));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCardGroup(
+        children: [
+          ListTile(
+            leading: SourceAvatarIcon(source: source, size: 28),
+            title: Text(source.name),
+            trailing: const Icon(Icons.search_rounded),
+            onTap: () => context.pushDiscover(
+              source: source.key,
+              type: mediaType,
+              title: source.name,
+            ),
+          ),
+          catalogs.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(
+                child: AppProgressIndicator(type: AppProgressType.circular),
+              ),
+            ),
+            error: (error, _) => ListTile(
+              title: Text(context.t.common.retry),
+              onTap: () => ref.invalidate(sourceCatalogsProvider(source)),
+            ),
+            data: (items) => Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final catalog in items.where(
+                    (c) => c.mediaType == mediaType,
+                  ))
+                    AppChip(
+                      label: catalog.title,
+                      onTap: () => context.pushDiscover(
+                        source: source.key,
+                        category: catalog.id,
+                        type: catalog.mediaType,
+                        title: catalog.title,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -584,100 +171,46 @@ class SourceFilterBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(discoveryPrefsProvider);
-    final sourcesAsync = ref.watch(selectedType.availableSourcesProvider);
-
-    return sourcesAsync.when(
-      loading: () => const SizedBox(
-        height: 36,
-        child: Center(
-          child: SizedBox(
-            width: 16,
-            height: 16,
-            child: AppProgressIndicator(
-              type: AppProgressType.circular,
-              strokeWidth: 2,
-            ),
-          ),
-        ),
-      ),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (allSources) {
-        final service = ShonenXExtensionService.instance;
-        final active = allSources
-            .where((s) => prefs.activeSources.contains(s.id))
-            .toList();
-        final baseSources = active.isNotEmpty ? active : allSources;
-        final sources = baseSources
-            .where(
-              (s) =>
-                  service?.isDirectStreamOnly(
-                    id: s.id,
-                    name: s.name,
-                    engineId: s.engineId,
-                  ) !=
-                  true,
-            )
-            .toList();
-
-        if (sources.isEmpty) {
-          return Padding(
-            padding: AppPageInsets.sides,
-            child: Align(
-              alignment: Alignment.centerLeft,
+    final sources = ref
+        .watch(selectedDiscoverySourcesProvider)
+        .where((s) => s.supportsType(selectedType) && s.canSearch)
+        .toList();
+    if (sources.length < 2 && selectedSources.isEmpty)
+      return const SizedBox.shrink();
+    final packageGroups = [
+      for (final source in sources.where((s) => s.type == SourceType.metadata))
+        [source],
+      ...groupSourcesByProvider(
+        sources.where((s) => s.type != SourceType.metadata).toList(),
+      ).map((g) => g.sources),
+    ];
+    final duplicates = _findDuplicatePackageNames(packageGroups);
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: AppPageInsets.sides,
+        children: [
+          if (selectedSources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
               child: AppChip(
-                showBorder: false,
-                label: context.t.extensions.manageExtensions,
-                icon: Icons.extension_rounded,
-                onTap: () => context.pushSettingsExtensions(),
+                label: context.t.common.resetAll,
+                onTap: onClearSources,
               ),
             ),
-          );
-        }
-
-        final packageGroups = groupSourcesByProvider(sources)
-            .map((group) => group.sources)
-            .toList();
-        final duplicateNames = _findDuplicatePackageNames(packageGroups);
-
-        return SizedBox(
-          height: 38,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: AppPageInsets.sides,
-            physics: const BouncingScrollPhysics(),
-            children: [
-              if (selectedSources.isNotEmpty) ...[
-                Center(
-                  child: AppChip(
-                    showBorder: false,
-                    label: 'Clear (${selectedSources.length})',
-                    icon: Icons.close_rounded,
-                    selected: true,
-                    showCheckmark: false,
-                    onTap: onClearSources,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              for (final variants in packageGroups) ...[
-                Center(
-                  child: _SourcePackageChip(
-                    variants: variants,
-                    duplicateNames: duplicateNames,
-                    selectedSources: selectedSources,
-                    onToggleSource: onToggleSource,
-                    avatarSize: 15,
-                    hideAvatarWhenSelected: true,
-                    showCheckmark: true,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        );
-      },
+          for (final variants in packageGroups)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _SourcePackageChip(
+                variants: variants,
+                duplicateNames: duplicates,
+                selectedSources: selectedSources,
+                onToggleSource: onToggleSource,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -707,18 +240,12 @@ class _SourcePackageChip extends StatelessWidget {
   final Set<String> duplicateNames;
   final List<String> selectedSources;
   final ValueChanged<String> onToggleSource;
-  final double avatarSize;
-  final bool hideAvatarWhenSelected;
-  final bool showCheckmark;
 
   const _SourcePackageChip({
     required this.variants,
     required this.duplicateNames,
     required this.selectedSources,
     required this.onToggleSource,
-    this.avatarSize = 16,
-    this.hideAvatarWhenSelected = false,
-    this.showCheckmark = false,
   });
 
   String _baseLabel(SourceInfo source) {
@@ -739,21 +266,19 @@ class _SourcePackageChip extends StatelessWidget {
     final base = _baseLabel(first);
 
     if (variants.length == 1) {
-      final isSelected = selectedSources.contains(first.id);
+      final isSelected = selectedSources.any(first.matchesKey);
       return AppChip(
         showBorder: false,
         label: base,
         selected: isSelected,
-        showCheckmark: showCheckmark,
-        avatar: (hideAvatarWhenSelected && isSelected)
-            ? null
-            : SourceAvatarIcon(source: first, size: avatarSize),
-        onSelected: (_) => onToggleSource(first.id),
+        showCheckmark: true,
+        avatar: SourceAvatarIcon(source: first),
+        onSelected: (_) => onToggleSource(first.key),
       );
     }
 
     final selectedInGroup = variants
-        .where((s) => selectedSources.contains(s.id))
+        .where((s) => selectedSources.any(s.matchesKey))
         .toList();
     final isSelected = selectedInGroup.isNotEmpty;
     final label = switch (selectedInGroup.length) {
@@ -766,10 +291,8 @@ class _SourcePackageChip extends StatelessWidget {
       showBorder: false,
       label: label,
       selected: isSelected,
-      showCheckmark: showCheckmark && isSelected,
-      avatar: (hideAvatarWhenSelected && isSelected)
-          ? null
-          : SourceAvatarIcon(source: first, size: avatarSize),
+      showCheckmark: isSelected,
+      avatar: SourceAvatarIcon(source: first),
       onSelected: (_) {
         final cs = Theme.of(context).colorScheme;
         AppSheet.showSelector<SourceInfo>(
@@ -784,10 +307,10 @@ class _SourcePackageChip extends StatelessWidget {
               : v.displayLang,
           subtitleBuilder: _formatVariantHost,
           leadingBuilder: (v, _) => SourceAvatarIcon(source: v, size: 22),
-          trailingBuilder: (v, _) => selectedSources.contains(v.id)
+          trailingBuilder: (v, _) => selectedSources.any(v.matchesKey)
               ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
               : null,
-          onChanged: (v) => onToggleSource(v.id),
+          onChanged: (v) => onToggleSource(v.key),
         );
       },
     );

@@ -206,7 +206,7 @@ class _Translations$home$fr extends Translations$home$en {
 	@override String get goodAfternoon => 'Bon après-midi';
 	@override String get goodEvening => 'Bonsoir';
 	@override String get noActiveSections => 'Aucune section ou source active';
-	@override String get settingsTitle => 'Paramètres d\'accueil';
+	@override String get settingsTitle => 'Sections d’accueil';
 	@override String get sourceModeActive => 'Mode découverte par source actif';
 	@override String get sourceModeBannerDesc => 'Les extensions ne prennent en charge qu\'un seul flux Tendances. Passez en mode Tracker pour débloquer les catégories personnalisées.';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • Reprendre la progression';

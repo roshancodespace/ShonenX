@@ -3,12 +3,10 @@ import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
-class SubtitleProviderAggregator {
+class AddonSubtitles {
   final Duration perSourceTimeout;
 
-  const SubtitleProviderAggregator({
-    this.perSourceTimeout = const Duration(seconds: 12),
-  });
+  const AddonSubtitles({this.perSourceTimeout = const Duration(seconds: 12)});
 
   Future<List<SubtitleTrack>> fetchSubtitles(
     fw.MediaIdentity identity, {
@@ -34,7 +32,6 @@ class SubtitleProviderAggregator {
   }
 }
 
-final subtitleProviderAggregatorProvider =
-    Provider.autoDispose<SubtitleProviderAggregator>(
-      (ref) => const SubtitleProviderAggregator(),
-    );
+final addonSubtitlesProvider = Provider.autoDispose<AddonSubtitles>(
+  (ref) => const AddonSubtitles(),
+);

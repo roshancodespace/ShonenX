@@ -7,6 +7,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/rows/source_feed
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
+import 'package:shonenx/features/discovery/domain/models/home_section.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
@@ -15,15 +16,10 @@ import 'package:shonenx/source_engine/source_engine_provider.dart';
 class _FeedSource extends Fake implements AnimeSource {
   final Object? feedError;
   final Object? searchError;
-  final List<UnifiedMedia> searchResults;
   int searchCalls = 0;
   final refreshRequests = <bool>[];
 
-  _FeedSource({
-    this.feedError,
-    this.searchError,
-    this.searchResults = const [],
-  });
+  _FeedSource({this.feedError, this.searchError});
 
   @override
   Future<List<UnifiedMedia>> getTrending({int page = 1}) async {
@@ -45,7 +41,7 @@ class _FeedSource extends Fake implements AnimeSource {
     searchCalls++;
     refreshRequests.add(forceRefresh);
     if (searchError != null) throw searchError!;
-    return searchResults;
+    return const [];
   }
 }
 
@@ -60,35 +56,66 @@ const _source = SourceInfo(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('verification failure is preserved instead of retrying as an empty feed', () async {
-    final source = _FeedSource(
-      feedError: const SourceRequestFailure(
-        SourceRequestFailureKind.verificationRequired,
-      ),
-    );
-    final container = ProviderContainer.test(
-      overrides: [animeSourceProvider(_source).overrideWithValue(source)],
-    );
-    final provider = singleSourceFeedProvider((_source, MediaType.ANIME));
-    final subscription = container.listen(provider, (_, _) {});
-    addTearDown(subscription.close);
-    await expectLater(
-      container.read(provider.future),
-      throwsA(
-        isA<SourceRequestFailure>()
-            .having((e) => e.kind, 'kind', SourceRequestFailureKind.verificationRequired)
-            .having((e) => e.sourceName, 'source', _source.name),
-      ),
-    );
-    expect(source.searchCalls, 0);
-  });
+  test(
+    'verification failure is preserved instead of retrying as an empty feed',
+    () async {
+      final source = _FeedSource(
+        feedError: const SourceRequestFailure(
+          SourceRequestFailureKind.verificationRequired,
+        ),
+      );
+      final container = ProviderContainer.test(
+        overrides: [animeSourceProvider(_source).overrideWithValue(source)],
+      );
+      final provider = homeSectionFeedProvider(
+        const HomeFeedSection(
+          id: 'feed',
+          title: 'Feed',
+          sourceInfo: _source,
+          homeSection: HomeSection(
+            id: 'feed',
+            title: 'Feed',
+            type: HomeSectionType.discovery,
+            catalogId: 'popular',
+          ),
+        ),
+      );
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+      await expectLater(
+        container.read(provider.future),
+        throwsA(
+          isA<SourceRequestFailure>()
+              .having(
+                (e) => e.kind,
+                'kind',
+                SourceRequestFailureKind.verificationRequired,
+              )
+              .having((e) => e.sourceName, 'source', _source.name),
+        ),
+      );
+      expect(source.searchCalls, 0);
+    },
+  );
 
   test('a genuine empty feed remains empty after search fallback', () async {
     final source = _FeedSource();
     final container = ProviderContainer.test(
       overrides: [animeSourceProvider(_source).overrideWithValue(source)],
     );
-    final provider = singleSourceFeedProvider((_source, MediaType.ANIME));
+    final provider = homeSectionFeedProvider(
+      const HomeFeedSection(
+        id: 'feed',
+        title: 'Feed',
+        sourceInfo: _source,
+        homeSection: HomeSection(
+          id: 'feed',
+          title: 'Feed',
+          type: HomeSectionType.discovery,
+          catalogId: 'popular',
+        ),
+      ),
+    );
     final subscription = container.listen(provider, (_, _) {});
     addTearDown(subscription.close);
     expect(await container.read(provider.future), isEmpty);
@@ -104,7 +131,19 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [animeSourceProvider(_source).overrideWithValue(source)],
     );
-    final provider = singleSourceFeedProvider((_source, MediaType.ANIME));
+    final provider = homeSectionFeedProvider(
+      const HomeFeedSection(
+        id: 'feed',
+        title: 'Feed',
+        sourceInfo: _source,
+        homeSection: HomeSection(
+          id: 'feed',
+          title: 'Feed',
+          type: HomeSectionType.discovery,
+          catalogId: 'popular',
+        ),
+      ),
+    );
     final subscription = container.listen(provider, (_, _) {});
     addTearDown(subscription.close);
     await expectLater(
@@ -147,15 +186,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(searches, 1);
 
-    await mount(SourceRequestFailure.from(
-      const SourceRequestFailure(SourceRequestFailureKind.verificationRequired),
-      baseUrl: _source.baseUrl,
-    ));
+    await mount(
+      SourceRequestFailure.from(
+        const SourceRequestFailure(
+          SourceRequestFailureKind.verificationRequired,
+        ),
+        baseUrl: _source.baseUrl,
+      ),
+    );
     expect(find.text('Website verification required.'), findsOneWidget);
     expect(find.text('Verify website'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(retries, 1);
   });
-
 }

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_playlist.dart';
 import 'package:shonenx/features/player/engine/media_kit/media_kit_engine.dart';
-import 'package:shonenx/features/player/providers/selection_resolver.dart';
+import 'package:shonenx/features/player/providers/playback_selection.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 
 void main() {
@@ -36,9 +36,9 @@ void main() {
     });
   });
 
-  group('SelectionResolver audio track guards', () {
+  group('PlaybackSelection audio track guards', () {
     test('resolveAudioTrack ignores sentinel auto and off tracks', () {
-      final resolver = SelectionResolver(preferredAudioLang: 'no');
+      final resolver = PlaybackSelection(preferredAudioLang: 'no');
       final tracks = [
         AudioTrack.auto,
         AudioTrack.none,
@@ -51,7 +51,7 @@ void main() {
     test('shouldAutoSelectAudioTrack never overrides external audio', () {
       const jp = AudioTrack(id: '1', label: 'Japanese (jpn)', language: 'jpn');
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: true,
           activeTrack: jp,
           matchedTrack: AudioTrack.auto,
@@ -59,7 +59,7 @@ void main() {
         isFalse,
       );
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: true,
           activeTrack: null,
           matchedTrack: jp,
@@ -73,7 +73,7 @@ void main() {
       const en = AudioTrack(id: '2', label: 'English (eng)', language: 'eng');
 
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: false,
           activeTrack: jp,
           matchedTrack: AudioTrack.none,
@@ -81,7 +81,7 @@ void main() {
         isFalse,
       );
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: false,
           activeTrack: jp,
           matchedTrack: AudioTrack.auto,
@@ -89,7 +89,7 @@ void main() {
         isFalse,
       );
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: false,
           activeTrack: AudioTrack.none,
           matchedTrack: AudioTrack.auto,
@@ -97,7 +97,7 @@ void main() {
         isTrue,
       );
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: false,
           activeTrack: jp,
           matchedTrack: jp,
@@ -105,7 +105,7 @@ void main() {
         isFalse,
       );
       expect(
-        SelectionResolver.shouldAutoSelectAudioTrack(
+        PlaybackSelection.shouldAutoSelectAudioTrack(
           hasExternalAudio: false,
           activeTrack: jp,
           matchedTrack: en,

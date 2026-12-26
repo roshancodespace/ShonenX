@@ -5,14 +5,14 @@ import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/core/utils/subtitle_extractor.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 
-class SelectionResolver {
+class PlaybackSelection {
   String? preferredServerId;
   ServerType? preferredServerType;
   String? preferredQuality;
   String? preferredSubtitleLang;
   String? preferredAudioLang;
 
-  SelectionResolver({
+  PlaybackSelection({
     this.preferredServerId,
     this.preferredServerType,
     this.preferredQuality,
@@ -110,10 +110,9 @@ class SelectionResolver {
     // Try to parse individual qualities from the HLS manifest
     if (activeStream.url.toLowerCase().contains('.m3u8')) {
       try {
-        final parsed = await httpClient.splitM3U8(
-          activeStream.url,
-          headers: activeStream.headers,
-        ).timeout(const Duration(seconds: 15));
+        final parsed = await httpClient
+            .splitM3U8(activeStream.url, headers: activeStream.headers)
+            .timeout(const Duration(seconds: 15));
         if (parsed.isNotEmpty) {
           qualitiesList.add(activeStream.copyWith(quality: 'Auto'));
           for (final q in parsed) {

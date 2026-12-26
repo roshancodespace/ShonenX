@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/providers/media_source.dart';
 
-class MediaMatchService {
+class MediaMatcher {
   final MediaSource _mediaSource;
   final MediaType _type;
 
@@ -12,7 +12,7 @@ class MediaMatchService {
   static final _stripPunctAndSpace = RegExp(r'[\p{P}\p{S}\s]+', unicode: true);
   static final _whitespace = RegExp(r'\s+');
 
-  MediaMatchService(this._mediaSource, this._type);
+  MediaMatcher(this._mediaSource, this._type);
 
   Future<UnifiedMedia?> findBestMatch(MediaTitle mediaTitle) async {
     final queries = _uniqueNonEmpty([

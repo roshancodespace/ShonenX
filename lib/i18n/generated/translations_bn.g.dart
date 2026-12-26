@@ -206,7 +206,7 @@ class _Translations$home$bn extends Translations$home$en {
 	@override String get goodAfternoon => 'শুভ অপরাহ্ন';
 	@override String get goodEvening => 'শুভ সন্ধ্যা';
 	@override String get noActiveSections => 'কোনো সক্রিয় বিভাগ বা উৎস নেই';
-	@override String get settingsTitle => 'হোম সেটিংস';
+	@override String get settingsTitle => 'হোম বিভাগ';
 	@override String get sourceModeActive => 'সোর্স ডিসকভারি মোড সক্রিয়';
 	@override String get sourceModeBannerDesc => 'কন্টেন্ট এক্সটেনশন শুধুমাত্র একটি ট্রেন্ডিং ফিড সমর্থন করে। কাস্টম বিভাগ আনলক করতে ট্র্যাকার ডিসকভারি মোডে স্যুইচ করুন।';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • অগ্রগতি চালিয়ে যান';

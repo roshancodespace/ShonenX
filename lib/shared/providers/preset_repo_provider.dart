@@ -214,6 +214,7 @@ class PresetRepoNotifier extends Notifier<PresetRepoState> {
     }
 
     return preset.copyWith(
+      id: entry.id.isNotEmpty ? entry.id : preset.id,
       formFactor: entry.formFactor,
       previewImageUrl: entry.previewImageUrl ?? preset.previewImageUrl,
     );

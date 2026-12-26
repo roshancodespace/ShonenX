@@ -235,9 +235,27 @@ class SelectionResolver {
 
     return tracks.firstWhereOrNull(
       (t) =>
-          matchesLanguage(t.language ?? '', preferredAudioLang!) ||
-          matchesLanguage(t.label, preferredAudioLang!),
+          t.id != 'auto' &&
+          t.id != 'no' &&
+          (matchesLanguage(t.language ?? '', preferredAudioLang!) ||
+              matchesLanguage(t.label, preferredAudioLang!)),
     );
+  }
+
+  /// Avoids overriding extension-provided external audio, muting playback,
+  /// or forcing `Auto` when an audio track is already active.
+  static bool shouldAutoSelectAudioTrack({
+    required bool hasExternalAudio,
+    required AudioTrack? activeTrack,
+    required AudioTrack? matchedTrack,
+  }) {
+    if (hasExternalAudio || matchedTrack == null || matchedTrack.id == 'no') {
+      return false;
+    }
+    if (matchedTrack == AudioTrack.auto) {
+      return activeTrack == null || activeTrack.id == 'no';
+    }
+    return activeTrack != matchedTrack;
   }
 
   bool matchesQuality(String candidate, String target) {

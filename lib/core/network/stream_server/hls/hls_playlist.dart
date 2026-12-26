@@ -31,82 +31,12 @@ class HlsPlaylist {
         suppressLogs: true,
       );
 
-      final body = res.body;
-      final lines = LineSplitter.split(body).toList();
-      final rewrittenLines = <String>[];
-
-      final baseUri = Uri.parse(upstreamUrl);
-
-      String? currentKeyUrl;
-      String? currentIvStr;
-      int mediaSequence = 0;
-
-      for (var line in lines) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) {
-          rewrittenLines.add(line);
-          continue;
-        }
-
-        if (trimmed.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
-          rewrittenLines.add(line);
-          final match = RegExp(
-            r'#EXT-X-MEDIA-SEQUENCE:(\d+)',
-          ).firstMatch(trimmed);
-          if (match != null) {
-            mediaSequence = int.parse(match.group(1)!);
-          }
-        } else if (trimmed.startsWith('#EXT-X-KEY:')) {
-          final methodMatch = RegExp(r'METHOD=([^,]+)').firstMatch(trimmed);
-          if (methodMatch != null) {
-            final method = methodMatch.group(1);
-            if (method == 'NONE') {
-              currentKeyUrl = null;
-              currentIvStr = null;
-            } else if (method == 'AES-128') {
-              final uriMatch = RegExp(r'URI="([^"]+)"').firstMatch(trimmed);
-              if (uriMatch != null) {
-                currentKeyUrl = _resolveUrl(baseUri, uriMatch.group(1)!);
-              }
-              final ivMatch = RegExp(r'IV=([^,]+)').firstMatch(trimmed);
-              if (ivMatch != null) {
-                currentIvStr = ivMatch.group(1);
-              }
-            }
-          }
-          // Do NOT add #EXT-X-KEY to the rewritten playlist
-        } else if (trimmed.startsWith('#') &&
-            !trimmed.startsWith('#EXT-X-STREAM-INF')) {
-          rewrittenLines.add(line);
-        } else if (trimmed.startsWith('#EXT-X-STREAM-INF')) {
-          rewrittenLines.add(line);
-        } else {
-          // It's a URI
-          final absoluteUrl = _resolveUrl(baseUri, trimmed);
-          final encodedUrl = base64Url.encode(utf8.encode(absoluteUrl));
-
-          if (absoluteUrl.toLowerCase().contains('.m3u8') ||
-              absoluteUrl.toLowerCase().contains('.m3u')) {
-            rewrittenLines.add(
-              'http://127.0.0.1:$serverPort/stream/${stream.id}/playlist.m3u8?url=$encodedUrl',
-            );
-          } else {
-            var localSegmentUrl =
-                'http://127.0.0.1:$serverPort/stream/${stream.id}/segment?url=$encodedUrl';
-            if (currentKeyUrl != null) {
-              final encodedKeyUrl = base64Url.encode(
-                utf8.encode(currentKeyUrl),
-              );
-              final ivToPass = currentIvStr ?? mediaSequence.toString();
-              localSegmentUrl += '&key=$encodedKeyUrl&iv=$ivToPass';
-            }
-            rewrittenLines.add(localSegmentUrl);
-            mediaSequence++;
-          }
-        }
-      }
-
-      final rewrittenBody = rewrittenLines.join('\n');
+      final rewrittenBody = rewritePlaylist(
+        res.body,
+        Uri.parse(upstreamUrl),
+        stream.id,
+        serverPort,
+      );
       response.headers.contentType = ContentType.parse(
         'application/vnd.apple.mpegurl',
       );
@@ -120,6 +50,109 @@ class HlsPlaylist {
         await response.close();
       } catch (_) {}
     }
+  }
+
+  static final RegExp _uriAttrRegex = RegExp(r'URI="([^"]+)"');
+  static final RegExp _avMediaTypeRegex = RegExp(
+    r'\bTYPE\s*=\s*"?(AUDIO|VIDEO)"?\b',
+    caseSensitive: false,
+  );
+
+  static String rewritePlaylist(
+    String body,
+    Uri baseUri,
+    String streamId,
+    int serverPort,
+  ) {
+    final lines = LineSplitter.split(body).toList();
+    final rewrittenLines = <String>[];
+
+    String? currentKeyUrl;
+    String? currentIvStr;
+    int mediaSequence = 0;
+
+    String proxySegmentUrl(String absoluteUrl) {
+      final encodedUrl = base64Url.encode(utf8.encode(absoluteUrl));
+      var localSegmentUrl =
+          'http://127.0.0.1:$serverPort/stream/$streamId/segment?url=$encodedUrl';
+      if (currentKeyUrl != null) {
+        final encodedKeyUrl = base64Url.encode(utf8.encode(currentKeyUrl));
+        final ivToPass = currentIvStr ?? mediaSequence.toString();
+        localSegmentUrl += '&key=$encodedKeyUrl&iv=$ivToPass';
+      }
+      return localSegmentUrl;
+    }
+
+    String proxyPlaylistUrl(String absoluteUrl) {
+      final encodedUrl = base64Url.encode(utf8.encode(absoluteUrl));
+      return 'http://127.0.0.1:$serverPort/stream/$streamId/playlist.m3u8?url=$encodedUrl';
+    }
+
+    for (var line in lines) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) {
+        rewrittenLines.add(line);
+        continue;
+      }
+
+      if (trimmed.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+        rewrittenLines.add(line);
+        final match = RegExp(
+          r'#EXT-X-MEDIA-SEQUENCE:(\d+)',
+        ).firstMatch(trimmed);
+        if (match != null) {
+          mediaSequence = int.parse(match.group(1)!);
+        }
+      } else if (trimmed.startsWith('#EXT-X-KEY:')) {
+        final methodMatch = RegExp(r'METHOD=([^,]+)').firstMatch(trimmed);
+        if (methodMatch != null) {
+          final method = methodMatch.group(1);
+          if (method == 'NONE') {
+            currentKeyUrl = null;
+            currentIvStr = null;
+          } else if (method == 'AES-128') {
+            final uriMatch = _uriAttrRegex.firstMatch(trimmed);
+            if (uriMatch != null) {
+              currentKeyUrl = _resolveUrl(baseUri, uriMatch.group(1)!);
+            }
+            final ivMatch = RegExp(r'IV=([^,]+)').firstMatch(trimmed);
+            if (ivMatch != null) {
+              currentIvStr = ivMatch.group(1);
+            }
+          }
+        }
+        // Do NOT add #EXT-X-KEY to the rewritten playlist
+      } else if (trimmed.startsWith('#EXT-X-MEDIA:') &&
+          _avMediaTypeRegex.hasMatch(trimmed) &&
+          _uriAttrRegex.hasMatch(trimmed)) {
+        final rewritten = line.replaceFirstMapped(_uriAttrRegex, (match) {
+          final absoluteUrl = _resolveUrl(baseUri, match.group(1)!);
+          return 'URI="${proxyPlaylistUrl(absoluteUrl)}"';
+        });
+        rewrittenLines.add(rewritten);
+      } else if (trimmed.startsWith('#EXT-X-MAP:') &&
+          _uriAttrRegex.hasMatch(trimmed)) {
+        final rewritten = line.replaceFirstMapped(_uriAttrRegex, (match) {
+          final absoluteUrl = _resolveUrl(baseUri, match.group(1)!);
+          return 'URI="${proxySegmentUrl(absoluteUrl)}"';
+        });
+        rewrittenLines.add(rewritten);
+      } else if (trimmed.startsWith('#')) {
+        rewrittenLines.add(line);
+      } else {
+        // It's a URI
+        final absoluteUrl = _resolveUrl(baseUri, trimmed);
+        if (absoluteUrl.toLowerCase().contains('.m3u8') ||
+            absoluteUrl.toLowerCase().contains('.m3u')) {
+          rewrittenLines.add(proxyPlaylistUrl(absoluteUrl));
+        } else {
+          rewrittenLines.add(proxySegmentUrl(absoluteUrl));
+          mediaSequence++;
+        }
+      }
+    }
+
+    return rewrittenLines.join('\n');
   }
 
   static String _resolveUrl(Uri baseUri, String url) {

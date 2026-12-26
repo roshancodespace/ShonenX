@@ -167,6 +167,12 @@ class BetterPlayerEngine
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${stream.url}');
+    if (stream.externalAudio.isNotEmpty) {
+      _log.w(
+        'BetterPlayerEngine does not support extension-provided external audio '
+        '(${stream.externalAudio.length} track(s)); playback may be muted.',
+      );
+    }
     _disposeController();
     _lastFit = null;
     _controllerVersion.value++;

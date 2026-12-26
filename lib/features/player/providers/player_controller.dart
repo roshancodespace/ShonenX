@@ -445,11 +445,16 @@ class PlayerController extends Notifier<PlayerState> {
     _engine.audioTracksNotifier.addListener(() {
       if (_isDisposed) return;
       final tracks = _engine.audioTracksNotifier.value;
-      if (tracks.isNotEmpty) {
-        final match = _resolver.resolveAudioTrack(tracks);
-        if (match != null) {
-          _engine.setAudioTrack(match);
-        }
+      if (tracks.isEmpty) return;
+      final currentStream = state.activeQuality ?? state.activeStream;
+      final hasExternalAudio = currentStream?.externalAudio.isNotEmpty ?? false;
+      final match = _resolver.resolveAudioTrack(tracks);
+      if (SelectionResolver.shouldAutoSelectAudioTrack(
+        hasExternalAudio: hasExternalAudio,
+        activeTrack: _engine.activeAudioNotifier.value,
+        matchedTrack: match,
+      )) {
+        _engine.setAudioTrack(match!);
       }
     });
 

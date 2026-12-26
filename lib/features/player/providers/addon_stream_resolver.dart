@@ -130,7 +130,14 @@ class AddonStreamResolver {
       externalUrl: e.externalUrl,
       externalAudio: e.audios
           .where((a) => a.url.isNotEmpty)
-          .map((a) => ExternalAudioTrack(url: a.url, label: a.label))
+          .map(
+            (a) => ExternalAudioTrack(
+              url: a.url,
+              label: a.label,
+              language: a.lang,
+              headers: a.headers.isEmpty ? null : a.headers,
+            ),
+          )
           .toList(),
       subtitles: e.subtitles
           .map(

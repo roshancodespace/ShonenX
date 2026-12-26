@@ -317,6 +317,7 @@ class BackupService {
     'player_prefs',
     'download_prefs',
     'discovery_sources',
+    'discovery_auto_tracker',
     'home_sections',
     'discovery_metadata_tracker_id',
     'discovery_mode',

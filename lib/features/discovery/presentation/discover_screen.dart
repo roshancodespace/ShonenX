@@ -505,11 +505,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : null;
     final canPop = Navigator.of(context).canPop();
 
-    ref.listen(discoveryPrefsProvider.select((p) => p.activeSources), (
+    ref.listen(discoveryPrefsProvider.select((p) => p.keysFor(_selectedType)), (
       prev,
       next,
     ) {
-      if (prev == next || widget.source != null) return;
+      if (listEquals(prev, next) || widget.source != null) return;
       _changeRequest(
         _request.copyWith(
           clearCategory: true,

@@ -66,14 +66,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             const GithubStarBanner.sliver(),
 
-            if (activeSections.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: Text(context.t.home.noActiveSections)),
-                ),
-              )
-            else ...[
+            if (activeSections.isNotEmpty) ...[
               SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -100,7 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ],
 
-            if (!activeSections.any((s) => s.isDiscovery))
+            if (activeSections.isEmpty)
               SliverToBoxAdapter(
                 child: AppEmptyState(
                   icon: Icons.explore_off_rounded,
@@ -169,9 +162,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               Text(
                 localizedTitle,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               if (source != null)
                 Row(

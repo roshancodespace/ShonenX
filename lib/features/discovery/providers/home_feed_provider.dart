@@ -36,6 +36,7 @@ class HomeFeedSection {
 
   String getLocalizedTitle(BuildContext context) {
     final tr = context.t;
+    if (homeSection?.customTitle == true) return title;
     if (isContinueMedia) {
       if (mediaType == MediaType.NOVEL) return 'Continue Reading Novels';
       if (mediaType == MediaType.TV || mediaType == MediaType.MOVIE) {

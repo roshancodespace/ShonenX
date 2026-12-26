@@ -90,6 +90,8 @@ class MediaKitPrefs {
   final MediaKitAudioNormalizePreset audioNormalizePreset;
   final MediaKitColorPreset colorPreset;
   final String rawConfiguration;
+  final List<String> shaders;
+  final List<String> disabledShaders;
   final bool libassEnabled;
   final int brightness;
   final int contrast;
@@ -109,6 +111,8 @@ class MediaKitPrefs {
     this.audioNormalizePreset = MediaKitAudioNormalizePreset.none,
     this.colorPreset = MediaKitColorPreset.default_,
     this.rawConfiguration = '',
+    this.shaders = const [],
+    this.disabledShaders = const [],
     this.libassEnabled = false,
     this.brightness = 0,
     this.contrast = 0,
@@ -129,6 +133,8 @@ class MediaKitPrefs {
     MediaKitAudioNormalizePreset? audioNormalizePreset,
     MediaKitColorPreset? colorPreset,
     String? rawConfiguration,
+    List<String>? shaders,
+    List<String>? disabledShaders,
     bool? libassEnabled,
     int? brightness,
     int? contrast,
@@ -149,6 +155,8 @@ class MediaKitPrefs {
       audioNormalizePreset: audioNormalizePreset ?? this.audioNormalizePreset,
       colorPreset: colorPreset ?? this.colorPreset,
       rawConfiguration: rawConfiguration ?? this.rawConfiguration,
+      shaders: shaders ?? this.shaders,
+      disabledShaders: disabledShaders ?? this.disabledShaders,
       libassEnabled: libassEnabled ?? this.libassEnabled,
       brightness: brightness ?? this.brightness,
       contrast: contrast ?? this.contrast,
@@ -173,6 +181,8 @@ class MediaKitPrefs {
             other.audioNormalizePreset == audioNormalizePreset &&
             other.colorPreset == colorPreset &&
             other.rawConfiguration == rawConfiguration &&
+            listEquals(other.shaders, shaders) &&
+            listEquals(other.disabledShaders, disabledShaders) &&
             other.libassEnabled == libassEnabled &&
             other.brightness == brightness &&
             other.contrast == contrast &&
@@ -194,6 +204,8 @@ class MediaKitPrefs {
     audioNormalizePreset,
     colorPreset,
     rawConfiguration,
+    Object.hashAll(shaders),
+    Object.hashAll(disabledShaders),
     libassEnabled,
     brightness,
     contrast,
@@ -318,6 +330,8 @@ class MediaKitPrefs {
         map['colorPreset'] as String?,
       ),
       rawConfiguration: map['rawConfiguration'] as String? ?? '',
+      shaders: List<String>.from(map['shaders'] as List? ?? const []),
+      disabledShaders: List<String>.from(map['disabledShaders'] as List? ?? const []),
       libassEnabled: map['libassEnabled'] as bool? ?? false,
       brightness: map['brightness'] as int? ?? 0,
       contrast: map['contrast'] as int? ?? 0,
@@ -340,6 +354,8 @@ class MediaKitPrefs {
       'audioNormalizePreset': audioNormalizePreset.value,
       'colorPreset': colorPreset.value,
       'rawConfiguration': rawConfiguration,
+      'shaders': shaders,
+      'disabledShaders': disabledShaders,
       'libassEnabled': libassEnabled,
       'brightness': brightness,
       'contrast': contrast,

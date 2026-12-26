@@ -21,6 +21,7 @@ import 'package:shonenx/shared/widgets/app_page_insets.dart';
 class DiscoverGroupedResults extends ConsumerWidget {
   final MultiSourceSearchState state;
   final String query;
+  final MediaType? mediaType;
   final bool hasActiveFilters;
   final ScrollController scrollController;
   final void Function(SourceInfo source) onOpenSource;
@@ -31,6 +32,7 @@ class DiscoverGroupedResults extends ConsumerWidget {
     super.key,
     required this.state,
     required this.query,
+    this.mediaType,
     required this.hasActiveFilters,
     required this.scrollController,
     required this.onOpenSource,
@@ -71,7 +73,8 @@ class DiscoverGroupedResults extends ConsumerWidget {
         subtitle: context.t.discovery.installOrEnableSourcesToSearch,
         action: AppButton(
           label: context.t.source.selectSources,
-          onPressed: () => DiscoverySourcesSheet.show(context),
+          onPressed: () =>
+              DiscoverySourcesSheet.show(context, mediaType: mediaType),
         ),
       );
     }

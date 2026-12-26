@@ -82,3 +82,17 @@ List<SourceInfo> discoveryTargets(
           (keys.isEmpty ? prefs.includes(source) : keys.any(source.matchesKey)),
     )
     .toList();
+
+SourceInfo? discoveryDisplaySource(
+  List<SourceInfo> sources, {
+  String? primaryTrackerId,
+}) {
+  final metadata = sources.where(
+    (source) => source.type == SourceType.metadata,
+  );
+  return metadata
+          .where((source) => source.id == primaryTrackerId)
+          .firstOrNull ??
+      metadata.firstOrNull ??
+      (sources.length == 1 ? sources.single : null);
+}

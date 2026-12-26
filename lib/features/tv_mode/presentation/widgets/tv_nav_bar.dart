@@ -9,6 +9,7 @@ import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_ic
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
@@ -77,14 +78,17 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sources = ref.watch(selectedDiscoverySourcesProvider);
-    final unique = {
-      for (final source in sources) source.key: source,
-    }.values.toList();
+    final unique = {for (final source in sources) source.key: source}.values
+        .toList();
     final cs = ColorScheme.of(context);
     final radius = GlobalUI.uiRoundness;
-    final label = unique.length == 1
-        ? unique.single.name
-        : '${unique.length} sources';
+    final display = discoveryDisplaySource(
+      unique,
+      primaryTrackerId: ref.watch(
+        trackingPrefsProvider.select((p) => p.primaryTracker.id),
+      ),
+    );
+    final label = display?.name ?? context.t.extensions.sourcesTitle;
 
     return AppFocusHover(
       onTap: () => DiscoverySourcesSheet.show(context),
@@ -120,14 +124,14 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (unique.length == 1)
-                  SourceAvatarIcon(
-                    source: unique.single,
+                if (display != null)
+                  SourceAvatarIcon(source: display, size: 16, color: iconColor)
+                else
+                  Icon(
+                    Icons.travel_explore_rounded,
                     size: 16,
                     color: iconColor,
-                  )
-                else
-                  Icon(Icons.layers_outlined, size: 16, color: iconColor),
+                  ),
                 const SizedBox(width: 8),
                 Text(
                   label,

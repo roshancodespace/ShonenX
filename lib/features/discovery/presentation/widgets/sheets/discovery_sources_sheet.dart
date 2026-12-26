@@ -1,57 +1,41 @@
 import 'package:shonenx/i18n/generated/translations.g.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_mode/discovery_sources_tab.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 
-class DiscoverySourcesSheet extends ConsumerWidget {
-  const DiscoverySourcesSheet({super.key});
+class DiscoverySourcesSheet extends StatelessWidget {
+  final MediaType? mediaType;
 
-  static Future<T?> show<T>(BuildContext context) {
+  const DiscoverySourcesSheet({super.key, this.mediaType});
+
+  static Future<T?> show<T>(BuildContext context, {MediaType? mediaType}) {
     return AppSheet.showContent<T>(
       context: context,
-      builder: (_) => const DiscoverySourcesSheet(),
+      builder: (_) => DiscoverySourcesSheet(mediaType: mediaType),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return AppSheet(
-      title: context.t.source.selectSources,
-      footer: Row(
-        children: [
-          ...[
-            Expanded(
-              child: AppButton(
-                label: context.t.common.manage,
-                icon: Icons.extension_rounded,
-                variant: AppButtonVariant.tonal,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  context.pushSettingsExtensions();
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: AppButton(
-              label: context.t.common.done,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ],
+      title: context.t.extensions.sourcesTitle,
+      footer: AppButton(
+        label: context.t.extensions.manageExtensions,
+        icon: Icons.extension_outlined,
+        variant: AppButtonVariant.text,
+        isExpanded: true,
+        onPressed: () {
+          Navigator.of(context).pop();
+          context.pushSettingsExtensions();
+        },
       ),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [const DiscoverySourcesTab()],
-        ),
+        child: DiscoverySourcesTab(mediaType: mediaType),
       ),
     );
   }

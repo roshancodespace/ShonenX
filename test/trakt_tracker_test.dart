@@ -145,7 +145,7 @@ void main() {
     final watchedReq = http.requests.firstWhere(
       (r) => r.url.endsWith('/sync/watched/shows'),
     );
-    expect(watchedReq.query?['extended'], 'full');
+    expect(watchedReq.query?['extended'], 'full,progress');
   });
 
   test('fetchUserListItem propagates errors instead of returning null', () async {

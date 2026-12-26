@@ -121,7 +121,11 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (unique.length == 1)
-                  SourceAvatarIcon(source: unique.single, size: 16)
+                  SourceAvatarIcon(
+                    source: unique.single,
+                    size: 16,
+                    color: iconColor,
+                  )
                 else
                   Icon(Icons.layers_outlined, size: 16, color: iconColor),
                 const SizedBox(width: 8),

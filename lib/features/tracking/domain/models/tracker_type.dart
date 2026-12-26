@@ -46,6 +46,16 @@ extension TrackerTypeX on TrackerType {
       TrackerRegistry.createTracker(this, ref);
 
   Widget getIconWidget({double size = 24, Color? color}) {
+    if (color != null) return _buildIcon(size, color);
+    return Builder(
+      builder: (context) => _buildIcon(
+        size,
+        IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurface,
+      ),
+    );
+  }
+
+  Widget _buildIcon(double size, Color color) {
     if (this == TrackerType.mangabaka) {
       return Icon(Icons.menu_book_rounded, size: size, color: color);
     }
@@ -58,9 +68,7 @@ extension TrackerTypeX on TrackerType {
         source,
         width: size,
         height: size,
-        colorFilter: color != null
-            ? ColorFilter.mode(color, BlendMode.srcIn)
-            : null,
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
       );
     } else if (source.startsWith('http://') || source.startsWith('https://')) {
       return SmartImage(

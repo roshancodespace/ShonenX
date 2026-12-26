@@ -6,19 +6,30 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 class SourceAvatarIcon extends StatelessWidget {
   final SourceInfo source;
   final double size;
+  final Color? color;
 
-  const SourceAvatarIcon({super.key, required this.source, this.size = 16});
+  const SourceAvatarIcon({
+    super.key,
+    required this.source,
+    this.size = 16,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final tint =
+        color ??
+        IconTheme.of(context).color ??
+        Theme.of(context).colorScheme.onSurface;
     if (source.type == SourceType.metadata) {
       final tracker = TrackerType.tryFromId(source.id);
-      if (tracker != null) return tracker.getIconWidget(size: size);
+      if (tracker != null) {
+        return tracker.getIconWidget(size: size, color: tint);
+      }
     }
     final fallbackIcon = source.type == SourceType.inbuilt
         ? Icons.home_rounded
         : Icons.extension_rounded;
-    final color = Theme.of(context).colorScheme.primary;
 
     if (source.iconUrl != null && source.iconUrl!.isNotEmpty) {
       return ClipRRect(
@@ -29,10 +40,10 @@ class SourceAvatarIcon extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           errorWidget: (_, __, ___) =>
-              Icon(fallbackIcon, size: size, color: color),
+              Icon(fallbackIcon, size: size, color: tint),
         ),
       );
     }
-    return Icon(fallbackIcon, size: size, color: color);
+    return Icon(fallbackIcon, size: size, color: tint);
   }
 }

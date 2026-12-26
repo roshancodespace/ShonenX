@@ -642,10 +642,14 @@ List<ShellActionSpec> _buildShellActions(
       tooltip: context.t.source.selectSources,
       menuLabel: discoveryLabel,
       icon: unique.length == 1
-          ? SourceAvatarIcon(source: unique.single, size: 20)
+          ? SourceAvatarIcon(
+              source: unique.single,
+              size: 20,
+              color: shellTheme.inactiveFg,
+            )
           : Icon(Icons.layers_outlined, size: 20, color: shellTheme.inactiveFg),
       menuIcon: unique.length == 1
-          ? SourceAvatarIcon(source: unique.single, size: 18)
+          ? SourceAvatarIcon(source: unique.single, size: 18, color: cs.primary)
           : Icon(Icons.layers_outlined, size: 18, color: cs.primary),
       onTap: () => DiscoverySourcesSheet.show(context),
     ),

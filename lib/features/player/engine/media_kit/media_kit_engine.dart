@@ -90,6 +90,35 @@ class MediaKitEngine
     return idle && positionAfter <= positionBefore && !ended;
   }
 
+  /// Merges stream and external audio HTTP headers, preferring [audioHeaders]
+  /// when keys collide case-insensitively.
+  @visibleForTesting
+  static Map<String, String> mergeAudioHeaders(
+    Map<String, String>? streamHeaders,
+    Map<String, String>? audioHeaders,
+  ) {
+    final merged = <String, String>{};
+    final keyByLower = <String, String>{};
+    void putAll(Map<String, String>? source) {
+      if (source == null) return;
+      for (final entry in source.entries) {
+        final key = entry.key.trim();
+        if (key.isEmpty) continue;
+        final lower = key.toLowerCase();
+        final previous = keyByLower[lower];
+        if (previous != null && previous != key) {
+          merged.remove(previous);
+        }
+        keyByLower[lower] = key;
+        merged[key] = entry.value;
+      }
+    }
+
+    putAll(streamHeaders);
+    putAll(audioHeaders);
+    return merged;
+  }
+
   @override
   final ValueNotifier<Size> videoSizeNotifier = ValueNotifier(Size.zero);
   @override
@@ -408,8 +437,28 @@ class MediaKitEngine
     if (videoStream.externalAudio.isNotEmpty) {
       final audio = videoStream.externalAudio.first;
       try {
+        final native = player.platform;
+        final audioHeaders = mergeAudioHeaders(
+          videoStream.headers,
+          audio.headers,
+        );
+        if (native is NativePlayer && audioHeaders.isNotEmpty) {
+          await native.command(['change-list', 'http-header-fields', 'clr', '']);
+          for (final entry in audioHeaders.entries) {
+            await native.command([
+              'change-list',
+              'http-header-fields',
+              'append',
+              '${entry.key}: ${entry.value}',
+            ]);
+          }
+        }
         await player.setAudioTrack(
-          AudioTrack.uri(audio.url, title: audio.label),
+          AudioTrack.uri(
+            audio.url,
+            title: audio.label,
+            language: audio.language,
+          ),
         );
         _log.d('Selected extension-provided external audio');
       } catch (e) {

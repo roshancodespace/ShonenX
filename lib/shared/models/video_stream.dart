@@ -109,8 +109,15 @@ class VideoStream {
 class ExternalAudioTrack {
   final String url;
   final String label;
+  final String? language;
+  final Map<String, String>? headers;
 
-  const ExternalAudioTrack({required this.url, required this.label});
+  const ExternalAudioTrack({
+    required this.url,
+    required this.label,
+    this.language,
+    this.headers,
+  });
 }
 
 class SubtitleTrack {

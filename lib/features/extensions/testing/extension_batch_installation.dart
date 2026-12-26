@@ -17,7 +17,7 @@ bool sameBatchInstallUnit(ExtensionSource a, ExtensionSource b) {
 
 /// Records only installation units absent before a workbench install attempt.
 /// Cleanup must also re-check the installed version and repository.
-class BatchInstallLedger {
+class TestInstalls {
   final _temporary = <ExtensionSource>[];
   List<ExtensionSource> get temporary => List.unmodifiable(_temporary);
 

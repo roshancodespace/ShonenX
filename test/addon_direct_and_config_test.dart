@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/episode_metadata/services/tvmaze_metadata_client.dart';
-import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
-import 'package:shonenx/features/player/providers/selection_resolver.dart';
+import 'package:shonenx/features/player/providers/addon_streams.dart';
+import 'package:shonenx/features/player/providers/playback_selection.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
@@ -13,8 +13,10 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 void main() {
   group('TvMazeEpisodeMetadataClient.parseEpisodesJson', () {
-    test('parses multi-season regular episodes, strips HTML, and skips specials', () {
-      const jsonBody = '''
+    test(
+      'parses multi-season regular episodes, strips HTML, and skips specials',
+      () {
+        const jsonBody = '''
 [
   {
     "season": 2,
@@ -45,24 +47,30 @@ void main() {
 ]
 ''';
 
-      final episodes = TvMazeEpisodeMetadataClient.parseEpisodesJson(jsonBody);
-      expect(episodes.length, 2);
+        final episodes = TvMazeEpisodeMetadataClient.parseEpisodesJson(
+          jsonBody,
+        );
+        expect(episodes.length, 2);
 
-      expect(episodes[0].season, 1);
-      expect(episodes[0].number, 1.0);
-      expect(episodes[0].title, 'Dexter');
-      expect(episodes[0].description, 'Pilot episode.');
-      expect(episodes[0].thumbnailUrl, 'https://img/p.jpg');
-      expect(episodes[0].airDate, '2006-10-01');
-      expect(episodes[0].score, 8.9);
+        expect(episodes[0].season, 1);
+        expect(episodes[0].number, 1.0);
+        expect(episodes[0].title, 'Dexter');
+        expect(episodes[0].description, 'Pilot episode.');
+        expect(episodes[0].thumbnailUrl, 'https://img/p.jpg');
+        expect(episodes[0].airDate, '2006-10-01');
+        expect(episodes[0].score, 8.9);
 
-      expect(episodes[1].season, 2);
-      expect(episodes[1].number, 1.0);
-      expect(episodes[1].title, "It's Alive!");
-      expect(episodes[1].description, 'Dexter deals with aftermath & stress.');
-      expect(episodes[1].thumbnailUrl, 'https://img/o.jpg');
-      expect(episodes[1].score, 8.6);
-    });
+        expect(episodes[1].season, 2);
+        expect(episodes[1].number, 1.0);
+        expect(episodes[1].title, "It's Alive!");
+        expect(
+          episodes[1].description,
+          'Dexter deals with aftermath & stress.',
+        );
+        expect(episodes[1].thumbnailUrl, 'https://img/o.jpg');
+        expect(episodes[1].score, 8.6);
+      },
+    );
 
     test('returns empty list for non-list JSON', () {
       expect(TvMazeEpisodeMetadataClient.parseEpisodesJson('{}'), isEmpty);
@@ -89,7 +97,7 @@ void main() {
     });
   });
 
-  group('AddonStreamResolver.isDirectEpisode', () {
+  group('AddonStreams.isDirectEpisode', () {
     test('detects legacy and season-aware direct episode IDs', () {
       const source = SourceInfo(
         id: 'vidsrc',
@@ -101,21 +109,21 @@ void main() {
       );
 
       expect(
-        AddonStreamResolver.isDirectEpisode(
+        AddonStreams.isDirectEpisode(
           const UnifiedEpisode(id: 'direct:ep:1', number: 1),
           source,
         ),
         isTrue,
       );
       expect(
-        AddonStreamResolver.isDirectEpisode(
+        AddonStreams.isDirectEpisode(
           const UnifiedEpisode(id: 'direct:s2e5', number: 5, season: 2),
           source,
         ),
         isTrue,
       );
       expect(
-        AddonStreamResolver.isDirectEpisode(
+        AddonStreams.isDirectEpisode(
           const UnifiedEpisode(id: 'normal-ep-id', number: 1),
           source,
         ),
@@ -125,27 +133,28 @@ void main() {
   });
 
   group('SnackbarUtils', () {
-    testWidgets('show does not throw with NavigatorState context above Overlay', (
-      tester,
-    ) async {
-      final navKey = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(
-        MaterialApp(
-          navigatorKey: navKey,
-          home: const Scaffold(body: SizedBox.shrink()),
-        ),
-      );
+    testWidgets(
+      'show does not throw with NavigatorState context above Overlay',
+      (tester) async {
+        final navKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        );
 
-      expect(
-        () => SnackbarUtils.show(
-          navKey.currentContext!,
-          'Updated addon',
-          isSuccess: true,
-        ),
-        returnsNormally,
-      );
-      await tester.pumpAndSettle();
-    });
+        expect(
+          () => SnackbarUtils.show(
+            navKey.currentContext!,
+            'Updated addon',
+            isSuccess: true,
+          ),
+          returnsNormally,
+        );
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets('showWithOverlay displays message after popping a route', (
       tester,
@@ -202,9 +211,9 @@ void main() {
     });
   });
 
-  group('SelectionResolver.resolveStream', () {
+  group('PlaybackSelection.resolveStream', () {
     test('skips external promo/donation links and selects playable stream', () {
-      final resolver = SelectionResolver();
+      final resolver = PlaybackSelection();
       final selected = resolver.resolveStream(const [
         VideoStream(
           url: 'https://example.org/donate',

@@ -21,11 +21,11 @@ class AddonStreamBatch {
   bool get hasError => error != null;
 }
 
-class AddonStreamResolver {
+class AddonStreams {
   final int maxConcurrency;
   final Duration perSourceTimeout;
 
-  const AddonStreamResolver({
+  const AddonStreams({
     this.maxConcurrency = 4,
     this.perSourceTimeout = const Duration(seconds: 45),
   });
@@ -153,6 +153,6 @@ class AddonStreamResolver {
   }
 }
 
-final addonStreamResolverProvider = Provider.autoDispose<AddonStreamResolver>(
-  (ref) => const AddonStreamResolver(),
+final addonStreamsProvider = Provider.autoDispose<AddonStreams>(
+  (ref) => const AddonStreams(),
 );

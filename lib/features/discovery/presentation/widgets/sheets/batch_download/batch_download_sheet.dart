@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
@@ -18,7 +17,7 @@ import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
 import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
-import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
+import 'package:shonenx/features/player/providers/addon_streams.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
@@ -274,7 +273,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
       for (final ep in sortedSelected) {
         try {
-          final servers = AddonStreamResolver.isDirectEpisode(ep, widget.source)
+          final servers = AddonStreams.isDirectEpisode(ep, widget.source)
               ? [VideoServer(id: 'auto', name: widget.source.name)]
               : await sourceImpl.getServers(ep.id);
           if (servers.isNotEmpty) {
@@ -324,7 +323,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
     });
     try {
       final sourceImpl = ref.read(animeSourceProvider(widget.source));
-      final isDirect = AddonStreamResolver.isDirectEpisode(ep, widget.source);
+      final isDirect = AddonStreams.isDirectEpisode(ep, widget.source);
       final serverKey = '${server.id}_${server.name}_${server.type.name}';
 
       List<VideoStream> splitStreamsList;
@@ -333,7 +332,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       } else {
         final streams = isDirect
             ? await ref
-                  .read(addonStreamResolverProvider)
+                  .read(addonStreamsProvider)
                   .resolveEpisodeStreams(
                     idResolver: ref.read(externalIdResolverProvider),
                     media: widget.media,
@@ -445,7 +444,8 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             permission: permission,
             title: context.t.discovery.storagePermission,
             description: context.t.discovery.downloadEpisodesShonenxNeedsAccess,
-            rationale: 'Used only to save downloaded video files to your chosen folder.',
+            rationale:
+                'Used only to save downloaded video files to your chosen folder.',
           );
           if (!granted) return;
         }
@@ -460,7 +460,8 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             title: context.t.discovery.backgroundDownloadPermission,
             description:
                 context.t.discovery.keepDownloadsRunningShonenxBackground,
-            rationale: 'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
+            rationale:
+                'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
           );
         }
       }
@@ -509,7 +510,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       });
 
       try {
-        final isDirect = AddonStreamResolver.isDirectEpisode(ep, widget.source);
+        final isDirect = AddonStreams.isDirectEpisode(ep, widget.source);
         final servers = isDirect
             ? [VideoServer(id: 'auto', name: widget.source.name)]
             : await sourceImpl.getServers(ep.id);
@@ -542,7 +543,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
         final streams = isDirect
             ? await ref
-                  .read(addonStreamResolverProvider)
+                  .read(addonStreamsProvider)
                   .resolveEpisodeStreams(
                     idResolver: ref.read(externalIdResolverProvider),
                     media: widget.media,
@@ -817,9 +818,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
   bool _matchesSubtitle(SubtitleTrack sub, Set<String> selected) {
     if (selected.isEmpty) return false;
-    final subDisplay = SubtitleExtractor.formatDisplayTitle(sub)
-        .toLowerCase()
-        .trim();
+    final subDisplay = SubtitleExtractor.formatDisplayTitle(
+      sub,
+    ).toLowerCase().trim();
 
     for (final sel in selected) {
       if (sel.toLowerCase().trim() == subDisplay) return true;
@@ -856,9 +857,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       // Find candidates that match this target's language or exact display title
       final langMatches = candidates.where((c) {
         if (usedUrls.contains(c.url) || c.url.isEmpty) return false;
-        final cDisplay = SubtitleExtractor.formatDisplayTitle(c)
-            .toLowerCase()
-            .trim();
+        final cDisplay = SubtitleExtractor.formatDisplayTitle(
+          c,
+        ).toLowerCase().trim();
         if (cDisplay == sel.toLowerCase().trim()) return true;
         return SubtitleExtractor.matchesLanguage(c.language, targetLang);
       }).toList();
@@ -871,9 +872,9 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
 
       for (final candidate in langMatches) {
         int score = 10; // base score for language match
-        final cDisplay = SubtitleExtractor.formatDisplayTitle(candidate)
-            .toLowerCase()
-            .trim();
+        final cDisplay = SubtitleExtractor.formatDisplayTitle(
+          candidate,
+        ).toLowerCase().trim();
         if (cDisplay == sel.toLowerCase().trim()) {
           score += 100; // exact display title match
         }

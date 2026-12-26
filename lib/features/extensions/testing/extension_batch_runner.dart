@@ -2,25 +2,17 @@ import 'dart:async';
 
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 
-enum ProbeStatus {
-  running,
-  passed,
-  empty,
-  failed,
-  timedOut,
-  cancelled,
-  skipped,
-}
+enum TestStatus { running, passed, empty, failed, timedOut, cancelled, skipped }
 
-class ProbeEvent {
+class TestEvent {
   final String target;
   final String operation;
-  final ProbeStatus status;
+  final TestStatus status;
   final DateTime timestamp;
   final Duration? elapsed;
   final String? detail;
 
-  ProbeEvent(
+  TestEvent(
     this.target,
     this.operation,
     this.status, {
@@ -58,7 +50,7 @@ class BatchOptions {
 /// One run owns its sessions, cancellation tokens and worker queue.
 class ExtensionBatchRunner {
   final BatchOptions options;
-  final void Function(ProbeEvent) onEvent;
+  final void Function(TestEvent) onEvent;
   final Set<CancellationToken> _tokens = {};
   bool _stopped = false;
   int _nextToken = 0;
@@ -77,10 +69,10 @@ class ExtensionBatchRunner {
       await token.cancel();
     } catch (error, stack) {
       onEvent(
-        ProbeEvent(
+        TestEvent(
           'Runtime',
           'Cancel',
-          ProbeStatus.failed,
+          TestStatus.failed,
           detail: '$error\n$stack',
         ),
       );
@@ -100,15 +92,15 @@ class ExtensionBatchRunner {
     );
     _tokens.add(token);
     final watch = Stopwatch()..start();
-    onEvent(ProbeEvent(target, operation, ProbeStatus.running));
+    onEvent(TestEvent(target, operation, TestStatus.running));
     var expired = false;
     final timer = Timer(options.timeout, () {
       expired = true;
       onEvent(
-        ProbeEvent(
+        TestEvent(
           target,
           operation,
-          ProbeStatus.timedOut,
+          TestStatus.timedOut,
           elapsed: watch.elapsed,
           detail: 'Deadline exceeded; waiting for the runtime to settle.',
         ),
@@ -120,10 +112,10 @@ class ExtensionBatchRunner {
       final value = await action(token);
       if (expired || stopped) return null;
       onEvent(
-        ProbeEvent(
+        TestEvent(
           target,
           operation,
-          empty?.call(value) == true ? ProbeStatus.empty : ProbeStatus.passed,
+          empty?.call(value) == true ? TestStatus.empty : TestStatus.passed,
           elapsed: watch.elapsed,
           detail: describe?.call(value),
         ),
@@ -132,10 +124,10 @@ class ExtensionBatchRunner {
     } catch (error, stack) {
       if (!expired && !stopped) {
         onEvent(
-          ProbeEvent(
+          TestEvent(
             target,
             operation,
-            ProbeStatus.failed,
+            TestStatus.failed,
             elapsed: watch.elapsed,
             detail: '$error\n$stack',
           ),
@@ -147,10 +139,10 @@ class ExtensionBatchRunner {
       _tokens.remove(token);
       if (stopped && !expired) {
         onEvent(
-          ProbeEvent(
+          TestEvent(
             target,
             operation,
-            ProbeStatus.cancelled,
+            TestStatus.cancelled,
             elapsed: watch.elapsed,
           ),
         );
@@ -192,10 +184,10 @@ class ExtensionBatchRunner {
     await Future.wait(List.generate(options.concurrency, (_) => worker()));
     for (final (source, rounds) in jobs.skip(next)) {
       onEvent(
-        ProbeEvent(
+        TestEvent(
           '${source.name} · ${source.lang} · ${source.uniqueKey}',
           'Rounds ${rounds.join(', ')}',
-          ProbeStatus.skipped,
+          TestStatus.skipped,
           detail: 'Run stopped before this source started.',
         ),
       );
@@ -279,20 +271,20 @@ class ExtensionBatchRunner {
               }
             } else if (!stopped) {
               onEvent(
-                ProbeEvent(
+                TestEvent(
                   target,
                   '$step / Content',
-                  ProbeStatus.skipped,
+                  TestStatus.skipped,
                   detail: 'No episode or chapter available.',
                 ),
               );
             }
           } else if (!stopped) {
             onEvent(
-              ProbeEvent(
+              TestEvent(
                 target,
                 '$step / Details and content',
-                ProbeStatus.skipped,
+                TestStatus.skipped,
                 detail: 'No search result available.',
               ),
             );
@@ -343,14 +335,14 @@ class ExtensionBatchRunner {
         try {
           await session.dispose();
           onEvent(
-            ProbeEvent(target, '$prefix / Dispose session', ProbeStatus.passed),
+            TestEvent(target, '$prefix / Dispose session', TestStatus.passed),
           );
         } catch (error, stack) {
           onEvent(
-            ProbeEvent(
+            TestEvent(
               target,
               '$prefix / Dispose session',
-              ProbeStatus.failed,
+              TestStatus.failed,
               detail: '$error\n$stack',
             ),
           );

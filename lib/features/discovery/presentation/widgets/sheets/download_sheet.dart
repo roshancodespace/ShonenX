@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
@@ -19,7 +18,7 @@ import 'package:shonenx/features/downloads/providers/download_prefs_provider.dar
 import 'package:shonenx/features/downloads/providers/download_provider.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
 import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
-import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
+import 'package:shonenx/features/player/providers/addon_streams.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/models/video_server.dart';
@@ -91,7 +90,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
   }
 
   bool get _isDirect =>
-      AddonStreamResolver.isDirectEpisode(widget.episode, widget.source);
+      AddonStreams.isDirectEpisode(widget.episode, widget.source);
 
   Future<void> _loadServers() async {
     try {
@@ -125,7 +124,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
     try {
       final streams = _isDirect
           ? await ref
-                .read(addonStreamResolverProvider)
+                .read(addonStreamsProvider)
                 .resolveEpisodeStreams(
                   idResolver: ref.read(externalIdResolverProvider),
                   media: widget.media,
@@ -404,7 +403,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
             try {
               return _isDirect
                   ? await ref
-                        .read(addonStreamResolverProvider)
+                        .read(addonStreamsProvider)
                         .resolveEpisodeStreams(
                           idResolver: ref.read(externalIdResolverProvider),
                           media: widget.media,
@@ -492,7 +491,8 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
           title: context.t.discovery.backgroundDownloadPermission,
           description:
               context.t.discovery.keepDownloadsRunningShonenxBackground,
-          rationale: 'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
+          rationale:
+              'Android restricts background network and processor tasks to save battery. Disabling optimization ensures downloads are not paused when switching apps.',
         );
       }
     }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -47,6 +48,7 @@ import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
@@ -512,7 +514,7 @@ class PlayerController extends Notifier<PlayerState> {
             state.activeSubtitle == null) {
           final newActive = _resolver.resolveSubtitle(currentSubs);
           if (newActive != SubtitleTrack.none) {
-            changeSubtitle(newActive);
+            changeSubtitle(newActive, remember: false);
           }
         }
       }
@@ -568,6 +570,45 @@ class PlayerController extends Notifier<PlayerState> {
         skipEpisode();
       }
     }
+  }
+
+  String? get _mediaPreferenceKey {
+    final media = _media;
+    if (media == null || media.detailsRef == null ||
+        !ref.read(playerPrefsProvider).rememberPerMedia) return null;
+    return 'playback_preferences:${media.storageKey}';
+  }
+
+  Map<String, dynamic> _readMediaPreferences(String key) {
+    final storage = ref.read(sharedPreferencesProvider);
+    try {
+      return jsonDecode(storage.getString(key) ?? '{}') as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  bool _rememberMediaPreference(String field, Object value) {
+    final key = _mediaPreferenceKey;
+    if (key == null) return false;
+    final preferences = _readMediaPreferences(key)..[field] = value;
+    unawaited(ref.read(sharedPreferencesProvider).setString(key, jsonEncode(preferences)));
+    return true;
+  }
+
+  double _restoreMediaPreferences() {
+    final defaults = ref.read(playerPrefsProvider);
+    final key = _mediaPreferenceKey;
+    final saved = key == null ? <String, dynamic>{} : _readMediaPreferences(key);
+    _resolver.preferredQuality = (saved['quality'] is String ? saved['quality'] as String : null) ?? defaults.defaultQuality;
+    _resolver.preferredAudioLang = (saved['audio'] is String ? saved['audio'] as String : null) ?? defaults.defaultAudioLang;
+    _resolver.preferredSubtitleLang = (saved['subtitle'] is String ? saved['subtitle'] as String : null) ?? defaults.defaultSubtitleLang;
+    _resolver.preferredServerId = null;
+    _resolver.preferredServerType = defaults.defaultServerType == ServerType.unknown
+        ? null
+        : defaults.defaultServerType;
+    final speed = saved['speed'];
+    return speed is num && speed.isFinite ? speed.toDouble().clamp(0.25, 2.0) : 1;
   }
 
   Future<void> initialize(
@@ -630,7 +671,7 @@ class PlayerController extends Notifier<PlayerState> {
         ? int.tryParse(mode.media.externalIds.mal ?? '') ??
               int.tryParse(mode.media.idMal ?? '')
         : null;
-    state = PlayerState(malId: immediateMalId);
+    state = PlayerState(malId: immediateMalId, playbackSpeed: _restoreMediaPreferences());
     if (mode is PlayerModeOnline && immediateMalId == null) {
       unawaited(_resolveMalId(mode.media));
     }
@@ -1288,7 +1329,9 @@ class PlayerController extends Notifier<PlayerState> {
     _stopTorrentPolling();
     final cleanQuality = newQuality.resolution;
     _resolver.preferredQuality = cleanQuality;
-    ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
+    if (!_rememberMediaPreference('quality', cleanQuality)) {
+      ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
+    }
 
     final currentPos = _engine.currentPosition;
     _retryPosition = currentPos;
@@ -1436,7 +1479,7 @@ class PlayerController extends Notifier<PlayerState> {
         startAt: startAt,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request) && state.playbackSpeed != 1) {
+      if (_isCurrent(request)) {
         try {
           await _engine.setSpeed(state.playbackSpeed);
         } catch (error) {
@@ -1454,18 +1497,23 @@ class PlayerController extends Notifier<PlayerState> {
     return operation;
   }
 
-  Future<void> changeSubtitle(SubtitleTrack? newSubtitle) async {
+  Future<void> changeSubtitle(SubtitleTrack? newSubtitle, {bool remember = true}) async {
     ++_subtitleSelection;
     final request = _playbackRequest;
     if (newSubtitle != null && newSubtitle.url.isNotEmpty) {
-      _resolver.preferredSubtitleLang = newSubtitle.language;
-      ref
-          .read(playerPrefsProvider.notifier)
-          .setDefaultSubtitleLang(newSubtitle.language);
+      if (remember && newSubtitle.label != 'Local Files') {
+        _resolver.preferredSubtitleLang = newSubtitle.language;
+      }
+      if (remember && newSubtitle.label != 'Local Files' &&
+          !_rememberMediaPreference('subtitle', newSubtitle.language)) {
+        ref.read(playerPrefsProvider.notifier).setDefaultSubtitleLang(newSubtitle.language);
+      }
       ref.read(runtimeSubtitleTranslationProvider.notifier).resetForNewStream();
     } else if (newSubtitle != null) {
       _resolver.preferredSubtitleLang = 'Off';
-      ref.read(playerPrefsProvider.notifier).setDefaultSubtitleLang('Off');
+      if (remember && !_rememberMediaPreference('subtitle', 'Off')) {
+        ref.read(playerPrefsProvider.notifier).setDefaultSubtitleLang('Off');
+      }
       ref
           .read(runtimeSubtitleTranslationProvider.notifier)
           .disableTranslation();
@@ -1509,15 +1557,19 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> changeAudioTrack(AudioTrack track) async {
     if (track.language != null && track.language!.isNotEmpty) {
       _resolver.preferredAudioLang = track.language;
-      ref
-          .read(playerPrefsProvider.notifier)
-          .setDefaultAudioLang(track.language!);
+      if (!_rememberMediaPreference('audio', track.language!)) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.language!);
+      }
     } else if (track.id != 'auto' && track.id != 'no') {
       _resolver.preferredAudioLang = track.label;
-      ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.label);
+      if (!_rememberMediaPreference('audio', track.label)) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.label);
+      }
     } else if (track.id == 'auto') {
       _resolver.preferredAudioLang = 'Auto';
-      ref.read(playerPrefsProvider.notifier).setDefaultAudioLang('Auto');
+      if (!_rememberMediaPreference('audio', 'Auto')) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang('Auto');
+      }
     }
     await _engine.setAudioTrack(track);
   }
@@ -1591,6 +1643,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> changeSpeed(double speed) async {
     state = state.copyWith(playbackSpeed: speed);
+    _rememberMediaPreference('speed', speed);
     await _engine.setSpeed(speed);
   }
 

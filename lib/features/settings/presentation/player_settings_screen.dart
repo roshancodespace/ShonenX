@@ -116,6 +116,13 @@ class PlayerSettingsScreen extends ConsumerWidget {
           SettingsSection(
             title: strings.player.playbackDefaultsSection,
             children: [
+              SettingsSwitchTile(
+                icon: Icons.bookmark_outline,
+                title: 'Remember per series',
+                subtitle: 'Keep track languages, quality and speed separate',
+                value: playerPrefs.rememberPerMedia,
+                onChanged: prefsNotifier.setRememberPerMedia,
+              ),
               SettingsDropdownTile<ServerType>(
                 icon: Icons.translate_rounded,
                 title: strings.player.defaultServerType,

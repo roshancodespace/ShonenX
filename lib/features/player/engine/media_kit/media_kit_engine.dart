@@ -145,6 +145,28 @@ class MediaKitEngine
     null,
   );
 
+  Future<Map<String, String>> playbackDetails() async {
+    final player = _player.platform;
+    if (player is! NativePlayer || _disposed) return {};
+    final details = <String, String>{};
+    for (final (label, property) in const [
+      ('Video codec', 'video-codec'),
+      ('Audio codec', 'audio-codec-name'),
+      ('Frame rate', 'estimated-vf-fps'),
+      ('Hardware decoder', 'hwdec-current'),
+      ('Dropped frames', 'frame-drop-count'),
+      ('Container', 'file-format'),
+      ('Audio channels', 'audio-params/channel-count'),
+    ]) {
+      if (_disposed || !identical(player, _player.platform)) break;
+      try {
+        final value = await player.getProperty(property);
+        if (value.isNotEmpty && value != 'unavailable') details[label] = value;
+      } catch (_) {}
+    }
+    return details;
+  }
+
   Future<void> updatePrefs(MediaKitPrefs newPrefs) async {
     final changes = prefs.diff(newPrefs);
     if (changes.isNotEmpty) {

@@ -30,6 +30,7 @@ class PlayerPrefsState {
   final GesturePrefs gesturePrefs;
   final bool showShortcutsSheetOnStart;
   final String defaultQuality;
+  final bool rememberPerMedia;
   final String defaultAudioLang;
   final String defaultSubtitleLang;
   final ServerType defaultServerType;
@@ -47,6 +48,7 @@ class PlayerPrefsState {
     this.gesturePrefs = const GesturePrefs(),
     this.showShortcutsSheetOnStart = true,
     this.defaultQuality = '1080p',
+    this.rememberPerMedia = false,
     this.defaultAudioLang = 'eng',
     this.defaultSubtitleLang = 'eng',
     this.defaultServerType = ServerType.sub,
@@ -66,6 +68,7 @@ class PlayerPrefsState {
     GesturePrefs? gesturePrefs,
     bool? showShortcutsSheetOnStart,
     String? defaultQuality,
+    bool? rememberPerMedia,
     String? defaultAudioLang,
     String? defaultSubtitleLang,
     ServerType? defaultServerType,
@@ -84,6 +87,7 @@ class PlayerPrefsState {
       showShortcutsSheetOnStart:
           showShortcutsSheetOnStart ?? this.showShortcutsSheetOnStart,
       defaultQuality: defaultQuality ?? this.defaultQuality,
+      rememberPerMedia: rememberPerMedia ?? this.rememberPerMedia,
       defaultAudioLang: defaultAudioLang ?? this.defaultAudioLang,
       defaultSubtitleLang: defaultSubtitleLang ?? this.defaultSubtitleLang,
       defaultServerType: defaultServerType ?? this.defaultServerType,
@@ -106,6 +110,7 @@ class PlayerPrefsState {
           : const GesturePrefs(),
       showShortcutsSheetOnStart: map['showShortcutsSheetOnStart'] ?? true,
       defaultQuality: map['defaultQuality'] ?? '1080p',
+      rememberPerMedia: map['rememberPerMedia'] == true,
       defaultAudioLang: map['defaultAudioLang'] ?? 'eng',
       defaultSubtitleLang: map['defaultSubtitleLang'] ?? 'eng',
       defaultServerType: map['defaultServerType'] != null
@@ -141,6 +146,7 @@ class PlayerPrefsState {
       'gesturePrefs': gesturePrefs.toMap(),
       'showShortcutsSheetOnStart': showShortcutsSheetOnStart,
       'defaultQuality': defaultQuality,
+      'rememberPerMedia': rememberPerMedia,
       'defaultAudioLang': defaultAudioLang,
       'defaultSubtitleLang': defaultSubtitleLang,
       'defaultServerType': defaultServerType.name,
@@ -209,6 +215,11 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
 
   void toggleShowShortcutsSheetOnStart(bool value) {
     state = state.copyWith(showShortcutsSheetOnStart: value);
+    _saveDb();
+  }
+
+  void setRememberPerMedia(bool value) {
+    state = state.copyWith(rememberPerMedia: value);
     _saveDb();
   }
 

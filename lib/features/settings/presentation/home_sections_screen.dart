@@ -444,7 +444,7 @@ class _EditSectionSheetState extends ConsumerState<_EditSectionSheet> {
                         libraryStatus: _status,
                         targetTracker: _tracker,
                       )
-                    : section!.copyWith(
+                    : section.copyWith(
                         title: title.isEmpty ? defaultTitle : title,
                         customTitle: title.isNotEmpty,
                       );

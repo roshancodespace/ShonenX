@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/localization/app_translation_scope.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
 import 'package:shonenx/features/discovery/providers/home_feed_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_catalogs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -87,6 +88,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(preferences.getStringList('discovery_sources'), [video.key]);
 
+    final feed = container.listen(homeFeedSectionsProvider, (_, _) {});
+    addTearDown(feed.close);
+    await container.read(sourceCatalogsProvider(video).future);
+    await tester.pumpAndSettle();
     final section = container
         .read(homeFeedSectionsProvider)
         .singleWhere((section) => section.sourceInfo == video);

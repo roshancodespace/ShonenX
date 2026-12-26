@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
@@ -11,9 +13,26 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 class DiscoveryPrefs {
   final List<String> activeSources;
 
-  const DiscoveryPrefs({this.activeSources = const []});
+  final bool autoTracker;
+  final Map<MediaType, String> automaticMetadata;
 
-  bool includes(SourceInfo source) => activeSources.any(source.matchesKey);
+  const DiscoveryPrefs({
+    this.activeSources = const [],
+    this.autoTracker = false,
+    this.automaticMetadata = const {},
+  });
+
+  List<String> keysFor(MediaType type) => autoTracker
+      ? [
+          ...activeSources.where((key) => !key.startsWith('metadata:')),
+          if (automaticMetadata[type] case final key?) key,
+        ]
+      : activeSources;
+
+  bool includes(SourceInfo source) =>
+      autoTracker && source.type == SourceType.metadata
+      ? automaticMetadata[source.mediaType] == source.key
+      : activeSources.any(source.matchesKey);
 }
 
 final legacyDiscoveryTrackerProvider = Provider.autoDispose<String>((ref) {
@@ -33,14 +52,59 @@ final legacyDiscoveryTrackerProvider = Provider.autoDispose<String>((ref) {
 
 class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
   static const storageKey = 'discovery_sources';
+  static const autoTrackerKey = 'discovery_auto_tracker';
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
   DiscoveryPrefs build() {
     final saved = _storage.getStringList(storageKey);
-    if (saved != null) return DiscoveryPrefs(activeSources: saved);
-    final legacy = _storage.getStringList('discovery_active_sources') ?? [];
     final sourceMode = _storage.getString('discovery_mode') == 'source';
+    final explicitLegacy = _storage.getString('discovery_metadata_tracker_id');
+    final legacyAuto =
+        !sourceMode &&
+        explicitLegacy == null &&
+        (saved == null ||
+            (_storage.getString('discovery_mode') == 'tracker' &&
+                saved.where((key) => key.startsWith('metadata:')).length == 1));
+    final auto = _storage.getBool(autoTrackerKey) ?? legacyAuto;
+    if (!_storage.containsKey(autoTrackerKey)) {
+      _storage.setBool(autoTrackerKey, auto);
+    }
+    final keys = saved ?? _migrateSources(sourceMode);
+    if (!auto) return DiscoveryPrefs(activeSources: keys);
+
+    final primary = ref.watch(
+      trackingPrefsProvider.select((prefs) => prefs.primaryTracker),
+    );
+    final connected = ref.watch(trackerProfileProvider).keys;
+    final metadata = ref.watch(metadataSourcesProvider);
+    final preference = [
+      if (primary != TrackerType.local) primary.id,
+      ...TrackerType.values.where(connected.contains).map((type) => type.id),
+      TrackerType.anilist.id,
+      TrackerType.simkl.id,
+      ...TrackerType.values.map((type) => type.id),
+    ];
+    final automatic = <MediaType, String>{};
+    for (final type in MediaType.values) {
+      for (final id in preference) {
+        final source = metadata
+            .where((source) => source.id == id && source.supportsType(type))
+            .firstOrNull;
+        if (source == null) continue;
+        automatic[type] = source.key;
+        break;
+      }
+    }
+    return DiscoveryPrefs(
+      activeSources: keys,
+      autoTracker: true,
+      automaticMetadata: automatic,
+    );
+  }
+
+  List<String> _migrateSources(bool sourceMode) {
+    final legacy = _storage.getStringList('discovery_active_sources') ?? [];
     final legacyTracker = sourceMode
         ? 'anilist'
         : ref.read(legacyDiscoveryTrackerProvider);
@@ -60,17 +124,29 @@ class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
     }
     final keys = selected.toSet().toList();
     _storage.setStringList(storageKey, keys);
-    return DiscoveryPrefs(activeSources: keys);
+    return keys;
+  }
+
+  void setAutoTracker(bool enabled) {
+    if (enabled == state.autoTracker) return;
+    _storage.setBool(autoTrackerKey, enabled);
+    ref.invalidateSelf();
   }
 
   void setActiveSources(List<String> sources) {
     final keys = sources.toSet().toList();
     _storage.setStringList(storageKey, keys);
-    state = DiscoveryPrefs(activeSources: keys);
+    ref.invalidateSelf();
   }
 
   void toggleSource(String key, {String? legacyId}) {
     final sources = [...state.activeSources];
+    if (state.autoTracker && key.startsWith('metadata:')) {
+      _storage.setBool(autoTrackerKey, false);
+      sources.removeWhere((key) => key.startsWith('metadata:'));
+      setActiveSources([...sources, key]);
+      return;
+    }
     final removed = sources.remove(key);
     final removedLegacy = legacyId != null && sources.remove(legacyId);
     if (!removed && !removedLegacy) sources.add(key);

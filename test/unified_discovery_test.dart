@@ -10,6 +10,8 @@ import 'package:shonenx/features/discovery/providers/home_sections_provider.dart
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/features/discovery/providers/source_catalogs_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
@@ -84,6 +86,150 @@ class _Extension extends Fake implements AnimeSource {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'automatic discovery follows tracker capabilities and keeps extensions',
+    () async {
+      const manga = SourceInfo(
+        id: 'mangabaka',
+        name: 'MangaBaka',
+        type: SourceType.metadata,
+        mediaType: MediaType.MANGA,
+      );
+      const mal = SourceInfo(
+        id: 'myanimelist',
+        name: 'MyAnimeList',
+        type: SourceType.metadata,
+        mediaType: MediaType.ANIME,
+      );
+      const movies = SourceInfo(
+        id: 'simkl',
+        name: 'Simkl',
+        type: SourceType.metadata,
+        mediaType: MediaType.MOVIE,
+      );
+      SharedPreferences.setMockInitialValues({
+        'discovery_auto_tracker': true,
+        'discovery_sources': [metadata.key, extension.key],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer.test(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          metadataSourcesProvider.overrideWithValue([
+            metadata,
+            manga,
+            mal,
+            movies,
+          ]),
+          discoverySourcesProvider.overrideWithValue([
+            metadata,
+            manga,
+            mal,
+            movies,
+            extension,
+          ]),
+          for (final source in [metadata, manga, mal, movies, extension])
+            sourceCatalogsProvider(source).overrideWith(
+              (ref) async => [
+                SourceCatalog('popular', 'Popular', source.mediaType),
+              ],
+            ),
+        ],
+      );
+      final subscription = container.listen(
+        homeFeedSectionsProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final tracker = container.read(trackingPrefsProvider.notifier);
+      final discovery = container.read(discoveryPrefsProvider.notifier);
+      expect(container.read(discoveryPrefsProvider).keysFor(MediaType.ANIME), [
+        extension.key,
+        metadata.key,
+      ]);
+      tracker.setPrimaryTracker(TrackerType.myanimelist);
+      await container.read(sourceCatalogsProvider(mal).future);
+      await container.pump();
+      expect(container.read(discoveryPrefsProvider).keysFor(MediaType.ANIME), [
+        extension.key,
+        mal.key,
+      ]);
+      expect(
+        container
+            .read(discoveryPrefsProvider)
+            .automaticMetadata[MediaType.MANGA],
+        manga.key,
+      );
+      expect(
+        container
+            .read(discoveryPrefsProvider)
+            .automaticMetadata[MediaType.MOVIE],
+        movies.key,
+      );
+      expect(
+        container.read(homeFeedSectionsProvider).map((row) => row.sourceInfo),
+        containsAll([mal, extension]),
+      );
+      expect(
+        container.read(homeFeedSectionsProvider).map((row) => row.sourceInfo),
+        isNot(contains(metadata)),
+      );
+      discovery.setAutoTracker(false);
+      expect(container.read(discoveryPrefsProvider).activeSources, [
+        metadata.key,
+        extension.key,
+      ]);
+      tracker.setPrimaryTracker(TrackerType.mangabaka);
+      expect(container.read(discoveryPrefsProvider).keysFor(MediaType.ANIME), [
+        metadata.key,
+        extension.key,
+      ]);
+      discovery.setAutoTracker(true);
+      expect(
+        container
+            .read(discoveryPrefsProvider)
+            .automaticMetadata[MediaType.MANGA],
+        manga.key,
+      );
+      discovery.toggleSource(mal.key);
+      expect(container.read(discoveryPrefsProvider).autoTracker, isFalse);
+      expect(container.read(discoveryPrefsProvider).activeSources, [
+        extension.key,
+        mal.key,
+      ]);
+    },
+  );
+
+  test('reordering visible home sections keeps hidden rows in place', () async {
+    final first = continueSection(MediaType.ANIME);
+    final hidden = continueSection(MediaType.NOVEL);
+    final last = continueSection(MediaType.MANGA);
+    SharedPreferences.setMockInitialValues({
+      'discovery_sources': <String>[],
+      'home_sections': [first.toJson(), hidden.toJson(), last.toJson()],
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer.test(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        discoverySourcesProvider.overrideWithValue([]),
+      ],
+    );
+    final subscription = container.listen(homeSectionsProvider, (_, _) {});
+    addTearDown(subscription.close);
+    final layout = container.read(homeSectionsProvider.notifier);
+    layout.reorderVisible([first.id, last.id], 0, 2);
+    expect(container.read(homeSectionsProvider).map((row) => row.id), [
+      last.id,
+      hidden.id,
+      first.id,
+    ]);
+    final renamed = first.copyWith(title: 'My queue', customTitle: true);
+    layout.updateSection(renamed);
+    expect(HomeSection.fromJson(renamed.toJson()).customTitle, isTrue);
+    expect(container.read(homeSectionsProvider).last.title, 'My queue');
+  });
 
   test('metadata and extension can coexist in one search', () async {
     SharedPreferences.setMockInitialValues({

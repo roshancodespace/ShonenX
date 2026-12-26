@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
 import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
@@ -175,6 +178,17 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final padding = context.tvPadding;
     final sources = ref.watch(selectedDiscoverySourcesProvider);
     final types = ref.watch(discoveryMediaTypesProvider);
+    ref.listen(discoveryPrefsProvider.select((p) => p.keysFor(_selectedType)), (
+      previous,
+      next,
+    ) {
+      if (listEquals(previous, next)) return;
+      setState(() {
+        _selectedGenre = null;
+        _selectedTag = null;
+        _selectedSource = null;
+      });
+    });
     if (types.isEmpty) {
       return Scaffold(
         body: AppEmptyState(

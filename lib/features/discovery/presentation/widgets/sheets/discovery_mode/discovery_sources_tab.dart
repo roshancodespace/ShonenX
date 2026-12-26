@@ -6,6 +6,7 @@ import 'package:shonenx/features/discovery/providers/discovery_sources_provider.
 import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_collapsible_section.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -36,9 +37,20 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
   Widget build(BuildContext context) {
     final sources = ref.watch(allAvailableSourcesProvider);
     final metadata = ref.watch(metadataSourcesProvider);
-    final activeIds = ref
-        .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
-        .toSet();
+    final prefs = ref.watch(discoveryPrefsProvider);
+    final activeIds = prefs.activeSources.toSet();
+    final enabledTypes = ref.watch(
+      contentPrefsProvider.select((p) => p.enabledMediaTypes),
+    );
+    final autoNames = metadata
+        .where(
+          (source) =>
+              enabledTypes.contains(source.mediaType) &&
+              prefs.automaticMetadata[source.mediaType] == source.key,
+        )
+        .map((source) => source.name)
+        .toSet()
+        .join(' · ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,19 +84,39 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                   SelectionCardGroup(
                     title: 'Metadata',
                     children: [
-                      for (final group in metadataByKey.values)
+                      if (query.isEmpty)
                         SelectionCardTile(
-                          title: group.first.name,
-                          subtitle: group
-                              .map((s) => s.mediaType.displayName)
-                              .join(' · '),
-                          leading: SourceAvatarIcon(
-                            source: group.first,
-                            size: 30,
-                          ),
-                          isSelected: activeIds.contains(group.first.key),
-                          onTap: () => selected.toggleSource(group.first.key),
+                          title: 'Follow primary tracker',
+                          subtitle: prefs.autoTracker && autoNames.isNotEmpty
+                              ? autoNames
+                              : null,
+                          leading: const Icon(Icons.sync_rounded),
+                          isSelected: prefs.autoTracker,
+                          onTap: () => selected.setAutoTracker(true),
                         ),
+                      if (query.isEmpty && prefs.autoTracker)
+                        SelectionCardTile(
+                          title: 'Choose manually',
+                          leading: const Icon(Icons.tune_rounded),
+                          isSelected: false,
+                          onTap: () => selected.setAutoTracker(false),
+                        ),
+                      if (!prefs.autoTracker || query.isNotEmpty)
+                        for (final group in metadataByKey.values)
+                          SelectionCardTile(
+                            title: group.first.name,
+                            subtitle: group
+                                .map((s) => s.mediaType.displayName)
+                                .join(' · '),
+                            leading: SourceAvatarIcon(
+                              source: group.first,
+                              size: 30,
+                            ),
+                            isSelected:
+                                !prefs.autoTracker &&
+                                activeIds.contains(group.first.key),
+                            onTap: () => selected.toggleSource(group.first.key),
+                          ),
                     ],
                   ),
                 const SizedBox(height: 12),

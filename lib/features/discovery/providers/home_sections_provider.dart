@@ -28,6 +28,15 @@ HomeSection catalogSection(
   disabled: disabled,
 );
 
+HomeSection continueSection(MediaType type) => HomeSection(
+  id: 'continue_${type.id}',
+  title: type == MediaType.NOVEL || type == MediaType.MANGA
+      ? 'Continue Reading ${type.pluralDisplayName}'
+      : 'Continue Watching ${type.pluralDisplayName}',
+  type: HomeSectionType.continueMedia,
+  targetMediaType: type,
+);
+
 HomeSection migrateHomeSection(HomeSection section, String trackerId) {
   if (section.type != HomeSectionType.discovery || section.sourceKey != null)
     return section;
@@ -72,15 +81,7 @@ class HomeSectionsNotifier extends Notifier<List<HomeSection>> {
   }
 
   static List<HomeSection> _activity() => [
-    for (final type in MediaType.values)
-      HomeSection(
-        id: 'continue_${type.id}',
-        title: type == MediaType.NOVEL || type == MediaType.MANGA
-            ? 'Continue Reading ${type.pluralDisplayName}'
-            : 'Continue Watching ${type.pluralDisplayName}',
-        type: HomeSectionType.continueMedia,
-        targetMediaType: type,
-      ),
+    for (final type in MediaType.values) continueSection(type),
   ];
 
   @override
@@ -172,8 +173,41 @@ class HomeSectionsNotifier extends Notifier<List<HomeSection>> {
     setSections(list);
   }
 
-  void addSection(HomeSection section) =>
-      setSections([...state.where((s) => s.id != section.id), section]);
+  void addSection(HomeSection section) {
+    if (state.any((s) => s.id == section.id)) {
+      updateSection(section);
+    } else {
+      setSections([...state, section]);
+    }
+  }
+
+  void reorderVisible(List<String> ids, int oldIndex, int newIndex) {
+    final order = [...ids];
+    final moved = order.removeAt(oldIndex);
+    if (newIndex > oldIndex) newIndex--;
+    order.insert(newIndex, moved);
+    final byId = {for (final section in state) section.id: section};
+    final reordered = order
+        .map((id) => byId[id])
+        .whereType<HomeSection>()
+        .iterator;
+    final visible = ids.toSet();
+    setSections([
+      for (final section in state)
+        if (visible.contains(section.id) && reordered.moveNext())
+          reordered.current
+        else
+          section,
+    ]);
+  }
+
+  void replaceSection(String oldId, HomeSection updated) => setSections([
+    for (final section in state)
+      if (section.id == oldId)
+        updated
+      else if (section.id != updated.id)
+        section,
+  ]);
 
   void removeSection(String id) {
     final row = state.where((s) => s.id == id).firstOrNull;

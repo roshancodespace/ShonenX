@@ -119,7 +119,7 @@ Future<List<SourceInfo>> _resolveTargetSources(
       ? arg.sources
       : arg.source != null
       ? [arg.source!]
-      : prefs.activeSources;
+      : prefs.keysFor(arg.type);
   if (keys.isEmpty) return const [];
   final metadata = keys.any((key) => key.startsWith('metadata:'))
       ? ref.read(metadataSourcesProvider)
@@ -523,7 +523,9 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
     _revision++;
     _currentPage = 1;
     _exhaustedSources = {};
-    _prefs = ref.watch(discoveryPrefsProvider);
+    _prefs = arg.sources.isEmpty && arg.source == null
+        ? ref.watch(discoveryPrefsProvider)
+        : ref.read(discoveryPrefsProvider);
     if (arg.isEmpty) return null;
     final result = await _fetchPage(requestRef, 1);
     return SearchResult(items: result.items, hasNextPage: result.hasNextPage);

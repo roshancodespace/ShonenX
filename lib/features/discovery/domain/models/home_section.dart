@@ -12,6 +12,7 @@ class HomeSection {
   final String title;
   final HomeSectionType type;
   final bool disabled;
+  final bool customTitle;
   final TrackedStatus? libraryStatus;
   final TrackerType? targetTracker;
   final MediaType? targetMediaType;
@@ -25,6 +26,7 @@ class HomeSection {
     required this.title,
     required this.type,
     this.disabled = false,
+    this.customTitle = false,
     this.libraryStatus,
     this.targetTracker,
     this.targetMediaType,
@@ -39,6 +41,7 @@ class HomeSection {
     String? title,
     HomeSectionType? type,
     bool? disabled,
+    bool? customTitle,
     TrackedStatus? libraryStatus,
     TrackerType? targetTracker,
     MediaType? targetMediaType,
@@ -54,6 +57,7 @@ class HomeSection {
       title: title ?? this.title,
       type: type ?? this.type,
       disabled: disabled ?? this.disabled,
+      customTitle: customTitle ?? this.customTitle,
       libraryStatus: libraryStatus ?? this.libraryStatus,
       targetTracker: clearTargetTracker
           ? null
@@ -74,6 +78,7 @@ class HomeSection {
       'title': title,
       'type': type.name,
       'disabled': disabled,
+      if (customTitle) 'customTitle': true,
       'libraryStatus': libraryStatus?.name,
       'targetTracker': targetTracker?.id,
       'targetMediaType': targetMediaType?.id,
@@ -123,17 +128,24 @@ class HomeSection {
       parsedCategory ??= TrackerCategory.trending;
     }
 
+    final status = TrackedStatus.values
+        .where((status) => status.name == map['libraryStatus'])
+        .firstOrNull;
+    final title = map['title'] as String;
+    final legacyCustomTitle =
+        parsedType == HomeSectionType.libraryStatus &&
+        status != null &&
+        title != status.getLabelForMedia(parsedMediaType);
+
     return HomeSection(
       id: map['id'] as String,
-      title: map['title'] as String,
+      title: title,
       type: parsedType,
       disabled: map['disabled'] ?? false,
-      libraryStatus: map['libraryStatus'] != null
-          ? TrackedStatus.values.firstWhere(
-              (e) => e.name == map['libraryStatus'],
-              orElse: () => TrackedStatus.unknown,
-            )
-          : null,
+      customTitle: map['customTitle'] as bool? ?? legacyCustomTitle,
+      libraryStatus:
+          status ??
+          (map['libraryStatus'] != null ? TrackedStatus.unknown : null),
       targetTracker: map['targetTracker'] != null
           ? TrackerType.tryFromId(map['targetTracker'])
           : null,

@@ -313,7 +313,7 @@ class TraktTracker extends BaseTracker
         'watched_shows',
         'https://api.trakt.tv/sync/watched/shows',
         token,
-        queryParameters: const {'extended': 'full'},
+        queryParameters: const {'extended': 'full,progress'},
       );
       final coords = <(int, int)>{};
       for (final item in watched.whereType<Map>()) {
@@ -405,6 +405,7 @@ class TraktTracker extends BaseTracker
     final watched = await _authedGet(
       'https://api.trakt.tv/sync/watched/shows',
       token: token,
+      queryParameters: const {'extended': 'full,progress'},
       forceRefresh: true,
     );
     for (final show in _parseListResponse(watched).whereType<Map>()) {
@@ -631,7 +632,9 @@ class TraktTracker extends BaseTracker
         'watched_$bucket',
         'https://api.trakt.tv/sync/watched/$bucket',
         token,
-        queryParameters: const {'extended': 'full'},
+        queryParameters: bucket == 'shows'
+            ? const {'extended': 'full,progress'}
+            : const {'extended': 'full'},
       );
       final watchlist = await _getCachedSyncList(
         'watchlist_$bucket',
@@ -736,7 +739,9 @@ class TraktTracker extends BaseTracker
         final res = await _authedGet(
           'https://api.trakt.tv/sync/watched/$bucket',
           token: token,
-          queryParameters: const {'extended': 'full'},
+          queryParameters: bucket == 'shows'
+              ? const {'extended': 'full,progress'}
+              : const {'extended': 'full'},
         );
         final list = _parseListResponse(res);
         return _mapLibraryEntries(

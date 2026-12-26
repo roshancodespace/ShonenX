@@ -1,0 +1,45 @@
+name: Feature Request
+description: Suggest a new feature or improvement for ShonenX.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to improve **ShonenX**? Share the details below! *(For theme/shell presets, please use the [shonenx-presets](https://github.com/roshancodespace/shonenx-presets/issues/new?template=submit_preset.yml) repo instead.)*
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What problem does this solve, or why would this be useful?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you'd like this feature to work.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Platforms Affected
+      options:
+        - All platforms
+        - Mobile (Android / iOS)
+        - Desktop (Windows / Linux / macOS)
+        - Specific platform (mention in details)
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / References
+      description: Optional mockups, screenshots, or examples from other apps.
+    validations:
+      required: false

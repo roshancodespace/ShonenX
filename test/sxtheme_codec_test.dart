@@ -51,22 +51,25 @@ void main() {
     },
   );
 
-  test('PresetRepo.normalizeUrl handles owner/repo, GitHub URLs, and raw URLs', () {
-    expect(
-      PresetRepo.normalizeUrl('roshancodespace/shonenx-presets'),
-      'https://raw.githubusercontent.com/roshancodespace/shonenx-presets/main/index.json',
-    );
-    expect(
-      PresetRepo.normalizeUrl(
-        'https://github.com/roshancodespace/shonenx-presets',
-      ),
-      'https://raw.githubusercontent.com/roshancodespace/shonenx-presets/main/index.json',
-    );
-    expect(
-      PresetRepo.normalizeUrl('https://example.com/custom/index.json'),
-      'https://example.com/custom/index.json',
-    );
-  });
+  test(
+    'PresetRepo.normalizeUrl handles owner/repo, GitHub URLs, and raw URLs',
+    () {
+      expect(
+        PresetRepo.normalizeUrl('roshancodespace/shonenx-presets'),
+        'https://raw.githubusercontent.com/roshancodespace/shonenx-presets/main/index.json',
+      );
+      expect(
+        PresetRepo.normalizeUrl(
+          'https://github.com/roshancodespace/shonenx-presets',
+        ),
+        'https://raw.githubusercontent.com/roshancodespace/shonenx-presets/main/index.json',
+      );
+      expect(
+        PresetRepo.normalizeUrl('https://example.com/custom/index.json'),
+        'https://example.com/custom/index.json',
+      );
+    },
+  );
 
   test('RemotePresetEntry parses 0xFF and # hex previewColors', () {
     final entry = RemotePresetEntry.fromMap(
@@ -80,5 +83,35 @@ void main() {
       repoIndexUrl: PresetRepo.officialUrl,
     );
     expect(entry.previewColors, [0xFFB794F6, 0xFFFF6EC7, 0xFF140E24]);
+    expect(entry.hasWallpaper, isFalse);
   });
+
+  test(
+    'RemotePresetEntry honors explicit hasWallpaper and wallpaperUrl fallback',
+    () {
+      final embedded = RemotePresetEntry.fromMap(
+        {
+          'id': 'embedded_wp',
+          'name': 'Embedded Wallpaper',
+          'hasWallpaper': true,
+          'presetUrl': 'presets/embedded.sxtheme',
+        },
+        repoId: 'official',
+        repoIndexUrl: PresetRepo.officialUrl,
+      );
+      expect(embedded.hasWallpaper, isTrue);
+
+      final linked = RemotePresetEntry.fromMap(
+        {
+          'id': 'linked_wp',
+          'name': 'Linked Wallpaper',
+          'wallpaperUrl': 'https://example.com/bg.png',
+          'presetUrl': 'presets/linked.json',
+        },
+        repoId: 'official',
+        repoIndexUrl: PresetRepo.officialUrl,
+      );
+      expect(linked.hasWallpaper, isTrue);
+    },
+  );
 }

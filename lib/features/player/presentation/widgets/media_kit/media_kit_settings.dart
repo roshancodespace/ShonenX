@@ -2,6 +2,10 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
+import 'package:shonenx/features/player/presentation/widgets/media_kit/mpv_shader_settings.dart';
+import 'package:shonenx/shared/utils/text_file_picker.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/raw_config_override_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -207,25 +211,90 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           SettingsSection(
-            title: 'Raw',
-            child: SettingsActionTile(
-              icon: Icons.code_rounded,
-              title: context.t.player.mpvConfigurationOverrides,
-              subtitle: prefs.rawConfiguration.isEmpty
-                  ? 'Inject raw MPV options'
-                  : '${prefs.rawConfiguration.split("\n").length} overrides active',
-              onTap: () {
-                RawConfigOverrideSheet.show(
+            title: 'MPV configuration',
+            subtitle: 'Runtime options only. Named profiles and startup-only options are not applied.',
+            children: [
+              SettingsActionTile(
+                icon: Icons.code_rounded,
+                title: 'Edit mpv.conf',
+                subtitle: prefs.rawConfiguration.isEmpty
+                    ? 'No custom options'
+                    : 'Custom options enabled',
+                onTap: () {
+                  RawConfigOverrideSheet.show(
+                    context: context,
+                    title: context.t.player.mpvRawConfiguration,
+                    initialValue: prefs.rawConfiguration,
+                    hintText: 'demuxer-max-bytes=100M\ncache=yes',
+                    onSave: (val) => notifier.updatePrefs(
+                      prefs.copyWith(rawConfiguration: val),
+                    ),
+                  );
+                },
+              ),
+              SettingsActionTile(
+                icon: Icons.file_download_outlined,
+                title: 'Import mpv.conf',
+                onTap: () async {
+                  try {
+                    final content = await TextFilePicker.read(['conf']);
+                    if (context.mounted && content != null) {
+                      await AppSheet.showSelector<bool>(
+                        context: context,
+                        title: 'Replace custom configuration?',
+                        items: const [true, false],
+                        selectedValue: false,
+                        itemLabel: (value) => value ? 'Replace' : 'Cancel',
+                        onChanged: (value) {
+                          if (value) notifier.updatePrefs(
+                            ref.read(mediaKitPrefsProvider).copyWith(rawConfiguration: content),
+                          );
+                        },
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) AppSnackbar.error(context, 'Could not import configuration');
+                  }
+                },
+              ),
+              SettingsActionTile(
+                icon: Icons.file_upload_outlined,
+                title: 'Export mpv.conf',
+                onTap: () async {
+                  try {
+                    await TextFilePicker.write('mpv.conf', 'conf', prefs.rawConfiguration);
+                  } catch (_) {
+                    if (context.mounted) AppSnackbar.error(context, 'Could not export configuration');
+                  }
+                },
+              ),
+              SettingsActionTile(
+                icon: Icons.layers_outlined,
+                title: 'Shaders',
+                subtitle: '${prefs.shaders.length - prefs.shaders.where(prefs.disabledShaders.contains).length} enabled',
+                onTap: () => MpvShaderSettings.show(context),
+              ),
+              SettingsActionTile(
+                icon: Icons.restart_alt,
+                title: 'Clear custom configuration',
+                onTap: () => AppSheet.showSelector<bool>(
                   context: context,
-                  title: context.t.player.mpvRawConfiguration,
-                  initialValue: prefs.rawConfiguration,
-                  hintText: 'e.g.\ndemuxer-max-bytes=100M\ncache=yes',
-                  onSave: (val) => notifier.updatePrefs(
-                    prefs.copyWith(rawConfiguration: val),
-                  ),
-                );
-              },
-            ),
+                  title: 'Clear custom configuration?',
+                  items: const [true, false],
+                  selectedValue: false,
+                  itemLabel: (value) => value ? 'Clear' : 'Cancel',
+                  onChanged: (value) {
+                    if (value) notifier.updatePrefs(
+                      ref.read(mediaKitPrefsProvider).copyWith(
+                        rawConfiguration: '',
+                        shaders: const [],
+                        disabledShaders: const [],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
         ],

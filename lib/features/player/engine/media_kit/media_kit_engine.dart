@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
+import 'package:shonenx/features/player/domain/mpv_config.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
@@ -158,11 +159,13 @@ class MediaKitEngine
             newPrefs.enableHardwareAcceleration ||
         prefs.vo != newPrefs.vo ||
         prefs.rawConfiguration != newPrefs.rawConfiguration ||
+        !listEquals(prefs.shaders, newPrefs.shaders) ||
+        !listEquals(prefs.disabledShaders, newPrefs.disabledShaders) ||
         prefs.libassEnabled != newPrefs.libassEnabled;
 
     prefs = newPrefs;
 
-    if (requiresReinit) {
+    if (requiresReinit && _currentStream != null) {
       _log.i('Preferences require player reinitialization');
       await refresh();
       return;
@@ -218,19 +221,14 @@ class MediaKitEngine
     await setPropSafe('gamma', prefs.gamma.toString());
     await setPropSafe('hue', prefs.hue.toString());
 
-    if (prefs.rawConfiguration.isNotEmpty) {
-      for (final line in prefs.rawConfiguration.split('\n')) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
-        final index = trimmed.indexOf('=');
-
-        if (index != -1) {
-          final key = trimmed.substring(0, index).trim();
-          final value = trimmed.substring(index + 1).trim();
-
-          await setPropSafe(key, value);
-        }
-      }
+    if (prefs.shaders.isNotEmpty) {
+      final shaders = prefs.shaders.where(
+        (path) => !prefs.disabledShaders.contains(path) && File(path).existsSync(),
+      );
+      await setPropSafe('glsl-shaders', shaders.join(Platform.isWindows ? ';' : ':'));
+    }
+    for (final entry in parseMpvConfig(prefs.rawConfiguration).entries) {
+      await setPropSafe(entry.key, entry.value);
     }
   }
 

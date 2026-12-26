@@ -8,8 +8,9 @@ import 'package:shonenx/shared/widgets/app_slider.dart';
 class ProgressBar extends StatefulWidget {
   final List<AniSkipStamp> aniSkips;
   final VideoEngine engine;
+  final double trackHeight;
 
-  const ProgressBar({super.key, required this.aniSkips, required this.engine});
+  const ProgressBar({super.key, required this.aniSkips, required this.engine, this.trackHeight = 8});
 
   @override
   State<ProgressBar> createState() => _ProgressBarState();
@@ -128,7 +129,7 @@ class _ProgressBarState extends State<ProgressBar> {
               secondaryTrackValue: bfr,
               min: 0.0,
               max: safeMax,
-              trackHeight: 8.0,
+              trackHeight: widget.trackHeight,
               trackGap: 6.0,
               thumbHeight: 24.0,
               activeTrackColor: cs.primaryContainer,

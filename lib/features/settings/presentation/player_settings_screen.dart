@@ -10,6 +10,8 @@ import 'package:shonenx/features/player/presentation/widgets/media_kit/media_kit
 import 'package:shonenx/features/player/providers/aniskip_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/player_layout_provider.dart';
+import 'package:shonenx/features/player/presentation/widgets/player_layout_editor.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -48,6 +50,15 @@ class PlayerSettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
+          SettingsSection(
+            title: 'Appearance',
+            child: SettingsActionTile(
+              icon: Icons.dashboard_customize_outlined,
+              title: 'Player layout',
+              subtitle: ref.watch(playerLayoutProvider.select((layout) => layout.name)),
+              onTap: () => PlayerLayoutEditor.show(context),
+            ),
+          ),
           SettingsSection(
             title: 'Aniskip',
             children: SkipType.values

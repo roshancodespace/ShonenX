@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/domain/player_layout.dart';
+import 'package:shonenx/features/player/providers/player_layout_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -42,6 +44,7 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
+    final layout = ref.watch(playerLayoutProvider);
 
     final media = widget.controller.media;
     if (media != null && widget.controller.canSwitchToOnline) {
@@ -125,22 +128,29 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      PlayerEpisodeNavButton(
-                        isNext: false,
-                        isEnabled: !isFirst,
-                        onTap: () =>
-                            widget.controller.skipEpisode(forward: false),
-                      ),
-                      PlayerPlayPauseButton(
-                        isPlaying: playback.playWhenReady,
-                        onToggle: widget.controller.togglePlayback,
-                      ),
-                      PlayerEpisodeNavButton(
-                        isNext: true,
-                        isEnabled: !isLast,
-                        onTap: () =>
-                            widget.controller.skipEpisode(forward: true),
-                      ),
+                      for (final control in layout.center)
+                        switch (control) {
+                          PlayerControl.previous => PlayerEpisodeNavButton(
+                            isNext: false,
+                            isEnabled: !isFirst,
+                            scale: layout.centerScale,
+                            onTap: () =>
+                                widget.controller.skipEpisode(forward: false),
+                          ),
+                          PlayerControl.playPause => PlayerPlayPauseButton(
+                            isPlaying: playback.playWhenReady,
+                            scale: layout.centerScale,
+                            onToggle: widget.controller.togglePlayback,
+                          ),
+                          PlayerControl.next => PlayerEpisodeNavButton(
+                            isNext: true,
+                            isEnabled: !isLast,
+                            scale: layout.centerScale,
+                            onTap: () =>
+                                widget.controller.skipEpisode(forward: true),
+                          ),
+                          _ => const SizedBox.shrink(),
+                        },
                     ],
                   ),
                 ),

@@ -52,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.resolve.outputs.tag_name }}
+      release_version: ${{ steps.resolve.outputs.release_version }}
       is_prerelease: ${{ steps.resolve.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v4
@@ -87,16 +88,18 @@ jobs:
           if [ "${{ github.event_name }}" = "push" ]; then
             resolved="$GITHUB_REF_NAME"
           elif [ -z "$requested" ] || [ "$requested" = "auto" ]; then
-            version="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | cut -d+ -f1)"
-            if [ -z "$version" ]; then
-              echo "Could not read version from pubspec.yaml" >&2
+            raw_version="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+            version="${raw_version%%+*}"
+            base_version="${version%%-*}"
+            if ! [[ "$base_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Could not read valid MAJOR.MINOR.PATCH version from pubspec.yaml (got '$raw_version')" >&2
               exit 1
             fi
 
-            base_tag="v$version"
+            base_tag="v$base_version"
             if tag_exists_or_released "$base_tag"; then
-              major_minor="${version%.*}"
-              patch="${version##*.}"
+              major_minor="${base_version%.*}"
+              patch="${base_version##*.}"
               next_patch=$((patch + 1))
               alpha_base="v${major_minor}.${next_patch}"
               last_alpha="$(latest_alpha_for_base "$alpha_base")"
@@ -109,16 +112,32 @@ jobs:
               resolved="$base_tag"
             fi
           else
+            if [[ "$requested" == *"+"* ]]; then
+              echo "::warning::Ignoring build number suffix in '$requested' to preserve pubspec.yaml build number."
+              requested="${requested%%+*}"
+            fi
             resolved="$requested"
+          fi
+
+          # Extract semver release version without leading 'v' or '+build' suffix.
+          candidate_ver="${resolved#v}"
+          candidate_ver="${candidate_ver%%+*}"
+          if [[ "$candidate_ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            release_version="$candidate_ver"
+          else
+            release_version=""
           fi
 
           prerelease="$INPUT_IS_PRERELEASE"
           case "$resolved" in
-            v*-*) prerelease="true" ;;
+            *-*) prerelease="true" ;;
           esac
 
           echo "Resolved release tag: $resolved"
+          echo "Resolved release version: ${release_version:-<non-semver>}"
+          echo "Is prerelease: $prerelease"
           echo "tag_name=$resolved" >> "$GITHUB_OUTPUT"
+          echo "release_version=$release_version" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
   build-android:
@@ -137,17 +156,26 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          CLEAN_VER="${{ needs.resolve-release-tag.outputs.tag_name }}"
-          CLEAN_VER="${CLEAN_VER#v}" 
-
-          EXISTING_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          if [[ "$EXISTING_VER" == *"+"* ]] && [[ "$CLEAN_VER" != *"+"* ]]; then
-            BUILD_NUM="+${EXISTING_VER#*+}"
-            CLEAN_VER="${CLEAN_VER}${BUILD_NUM}"
+          set -euo pipefail
+          CLEAN_VER="${{ needs.resolve-release-tag.outputs.release_version }}"
+          if [ -z "$CLEAN_VER" ]; then
+            echo "No valid semver release_version; leaving pubspec.yaml untouched."
+            exit 0
           fi
 
-          echo "Overriding pubspec.yaml version to: $CLEAN_VER"
-          sed -i -e "s/^version: .*/version: $CLEAN_VER/g" pubspec.yaml
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            FINAL_VER="${CLEAN_VER}+${EXISTING_VER#*+}"
+          else
+            FINAL_VER="${CLEAN_VER}"
+          fi
+
+          echo "Overriding pubspec.yaml version: $EXISTING_VER -> $FINAL_VER"
+          awk -v repl="version: ${FINAL_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - uses: actions/setup-java@v4
         with:
@@ -340,17 +368,26 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          CLEAN_VER="${{ needs.resolve-release-tag.outputs.tag_name }}"
-          CLEAN_VER="${CLEAN_VER#v}"
-
-          EXISTING_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          if [[ "$EXISTING_VER" == *"+"* ]] && [[ "$CLEAN_VER" != *"+"* ]]; then
-            BUILD_NUM="+${EXISTING_VER#*+}"
-            CLEAN_VER="${CLEAN_VER}${BUILD_NUM}"
+          set -euo pipefail
+          CLEAN_VER="${{ needs.resolve-release-tag.outputs.release_version }}"
+          if [ -z "$CLEAN_VER" ]; then
+            echo "No valid semver release_version; leaving pubspec.yaml untouched."
+            exit 0
           fi
 
-          echo "Overriding pubspec.yaml version to: $CLEAN_VER"
-          sed -i -e "s/^version: .*/version: $CLEAN_VER/g" pubspec.yaml
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            FINAL_VER="${CLEAN_VER}+${EXISTING_VER#*+}"
+          else
+            FINAL_VER="${CLEAN_VER}"
+          fi
+
+          echo "Overriding pubspec.yaml version: $EXISTING_VER -> $FINAL_VER"
+          awk -v repl="version: ${FINAL_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - uses: subosito/flutter-action@v2
         with:
@@ -658,17 +695,26 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          CLEAN_VER="${{ needs.resolve-release-tag.outputs.tag_name }}"
-          CLEAN_VER="${CLEAN_VER#v}"
-
-          EXISTING_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          if [[ "$EXISTING_VER" == *"+"* ]] && [[ "$CLEAN_VER" != *"+"* ]]; then
-            BUILD_NUM="+${EXISTING_VER#*+}"
-            CLEAN_VER="${CLEAN_VER}${BUILD_NUM}"
+          set -euo pipefail
+          CLEAN_VER="${{ needs.resolve-release-tag.outputs.release_version }}"
+          if [ -z "$CLEAN_VER" ]; then
+            echo "No valid semver release_version; leaving pubspec.yaml untouched."
+            exit 0
           fi
 
-          echo "Overriding pubspec.yaml version to: $CLEAN_VER"
-          sed -i -e "s/^version: .*/version: $CLEAN_VER/g" pubspec.yaml
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            FINAL_VER="${CLEAN_VER}+${EXISTING_VER#*+}"
+          else
+            FINAL_VER="${CLEAN_VER}"
+          fi
+
+          echo "Overriding pubspec.yaml version: $EXISTING_VER -> $FINAL_VER"
+          awk -v repl="version: ${FINAL_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Rust toolchain (Windows)
         uses: dtolnay/rust-toolchain@stable
@@ -788,17 +834,26 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          CLEAN_VER="${{ needs.resolve-release-tag.outputs.tag_name }}"
-          CLEAN_VER="${CLEAN_VER#v}"
-
-          EXISTING_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          if [[ "$EXISTING_VER" == *"+"* ]] && [[ "$CLEAN_VER" != *"+"* ]]; then
-            BUILD_NUM="+${EXISTING_VER#*+}"
-            CLEAN_VER="${CLEAN_VER}${BUILD_NUM}"
+          set -euo pipefail
+          CLEAN_VER="${{ needs.resolve-release-tag.outputs.release_version }}"
+          if [ -z "$CLEAN_VER" ]; then
+            echo "No valid semver release_version; leaving pubspec.yaml untouched."
+            exit 0
           fi
 
-          echo "Overriding pubspec.yaml version to: $CLEAN_VER"
-          sed -i '' -e "s/^version: .*/version: $CLEAN_VER/g" pubspec.yaml
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            FINAL_VER="${CLEAN_VER}+${EXISTING_VER#*+}"
+          else
+            FINAL_VER="${CLEAN_VER}"
+          fi
+
+          echo "Overriding pubspec.yaml version: $EXISTING_VER -> $FINAL_VER"
+          awk -v repl="version: ${FINAL_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Rust toolchain (macOS)
         uses: dtolnay/rust-toolchain@stable
@@ -897,17 +952,26 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          CLEAN_VER="${{ needs.resolve-release-tag.outputs.tag_name }}"
-          CLEAN_VER="${CLEAN_VER#v}"
-
-          EXISTING_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          if [[ "$EXISTING_VER" == *"+"* ]] && [[ "$CLEAN_VER" != *"+"* ]]; then
-            BUILD_NUM="+${EXISTING_VER#*+}"
-            CLEAN_VER="${CLEAN_VER}${BUILD_NUM}"
+          set -euo pipefail
+          CLEAN_VER="${{ needs.resolve-release-tag.outputs.release_version }}"
+          if [ -z "$CLEAN_VER" ]; then
+            echo "No valid semver release_version; leaving pubspec.yaml untouched."
+            exit 0
           fi
 
-          echo "Overriding pubspec.yaml version to: $CLEAN_VER"
-          sed -i '' -e "s/^version: .*/version: $CLEAN_VER/g" pubspec.yaml
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            FINAL_VER="${CLEAN_VER}+${EXISTING_VER#*+}"
+          else
+            FINAL_VER="${CLEAN_VER}"
+          fi
+
+          echo "Overriding pubspec.yaml version: $EXISTING_VER -> $FINAL_VER"
+          awk -v repl="version: ${FINAL_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Rust toolchain (iOS)
         uses: dtolnay/rust-toolchain@stable
@@ -1201,4 +1265,109 @@ jobs:
           if [ "$HTTP_CODE" -ge 400 ]; then
             cat /tmp/discord_resp.txt
             exit 1
+          fi
+
+  bump-version-pr:
+    needs: [resolve-release-tag, create-release]
+    if: >-
+      success() &&
+      needs.resolve-release-tag.outputs.is_prerelease != 'true' &&
+      needs.resolve-release-tag.outputs.release_version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bump pubspec.yaml version (preserve build number)
+        id: bump
+        env:
+          NEW_VER: ${{ needs.resolve-release-tag.outputs.release_version }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$NEW_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Skipping pubspec.yaml bump for non-stable version: $NEW_VER"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          EXISTING_VER="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r')"
+          if [ -z "$EXISTING_VER" ]; then
+            echo "::error::Could not read version from pubspec.yaml"
+            exit 1
+          fi
+
+          if [[ "$EXISTING_VER" == *"+"* ]]; then
+            TARGET_VER="${NEW_VER}+${EXISTING_VER#*+}"
+          else
+            TARGET_VER="${NEW_VER}"
+          fi
+
+          if [ "$EXISTING_VER" = "$TARGET_VER" ]; then
+            echo "pubspec.yaml already at $TARGET_VER; no PR needed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Bumping pubspec.yaml version: $EXISTING_VER -> $TARGET_VER (build number preserved)"
+          awk -v repl="version: ${TARGET_VER}" '
+            !done && /^version:[[:space:]]*/ { print repl; done=1; next }
+            { print }
+          ' pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
+
+          echo "old_ver=$EXISTING_VER" >> "$GITHUB_OUTPUT"
+          echo "new_ver=$TARGET_VER" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update version bump PR
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ needs.resolve-release-tag.outputs.tag_name }}
+          RELEASE_VER: ${{ needs.resolve-release-tag.outputs.release_version }}
+          OLD_VER: ${{ steps.bump.outputs.old_ver }}
+          NEW_VER: ${{ steps.bump.outputs.new_ver }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/bump-version-${RELEASE_VER}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+          fi
+
+          git checkout -B "$BRANCH"
+          git add pubspec.yaml
+          git commit -m "chore(release): bump version to ${NEW_VER}"
+          git push --force-with-lease origin "HEAD:refs/heads/${BRANCH}"
+
+          EXISTING_PR="$(gh pr list --base "$BASE_BRANCH" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          BODY="Automated version bump after releasing \`${TAG}\`.
+
+          - \`pubspec.yaml\`: \`${OLD_VER}\` -> \`${NEW_VER}\`
+          - Build number preserved untouched for downgrade compatibility.
+
+          > **Note:** PRs opened by \`GITHUB_TOKEN\` do not automatically trigger \`pull_request\` checks (GitHub loop-prevention policy)."
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updating existing PR #${EXISTING_PR}"
+            gh pr edit "$EXISTING_PR" --title "chore(release): bump version to ${NEW_VER}" --body "$BODY"
+          else
+            if ! gh pr create \
+              --base "$BASE_BRANCH" \
+              --head "$BRANCH" \
+              --title "chore(release): bump version to ${NEW_VER}" \
+              --body "$BODY"; then
+              echo "::error::Failed to create PR. Ensure 'Allow GitHub Actions to create and approve pull requests' is enabled in Settings -> Actions -> General -> Workflow permissions."
+              exit 1
+            fi
           fi

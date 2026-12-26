@@ -10,6 +10,10 @@ import 'package:shonenx/features/discovery/presentation/widgets/discover/discove
 import 'package:shonenx/features/discovery/presentation/widgets/discover/discover_landing_view.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/rows/horizontal_section.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_catalogs_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
+import 'package:shonenx/features/discovery/domain/models/search_filter_options.dart';
+import 'package:shonenx/source_engine/models/source_catalog.dart';
 import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
@@ -249,7 +253,7 @@ void main() {
   );
 
   testWidgets(
-    'DiscoverLandingView groups multi-variant packages into one chip with variant selector and AppSearchBar renders filterBadge text',
+    'Compact source filter preserves variant selection and search filter badge',
     (tester) async {
       const pAll = SourceInfo(
         id: 'pururin_all',
@@ -305,6 +309,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
           metadataSourcesProvider.overrideWithValue(const []),
+          availableVideoSourcesProvider.overrideWith((ref) async => []),
+          availableNovelSourcesProvider.overrideWith((ref) async => []),
           availableMangaSourcesProvider.overrideWith(
             (ref) async => [pAll, pEn, pJa, single],
           ),
@@ -350,21 +356,122 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('2'), findsOneWidget);
-      expect(find.text('Pururin (3)'), findsOneWidget);
-      expect(find.text('Hentai2Read'), findsOneWidget);
+      expect(find.text('4 sources enabled'), findsOneWidget);
+      expect(find.text('Hentai2Read'), findsNothing);
       expect(find.text('Pururin'), findsNothing);
 
-      await tester.tap(find.text('Pururin (3)'));
+      await tester.tap(find.byTooltip('Search sources...'));
       await tester.pumpAndSettle();
 
-      expect(find.text('3 variants'), findsOneWidget);
-      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('Pururin'), findsNWidgets(3));
+      expect(find.text('All sources'), findsOneWidget);
       expect(find.text('JA'), findsOneWidget);
 
-      await tester.tap(find.text('EN'));
+      await tester.tap(find.text('EN').first);
       await tester.pumpAndSettle();
 
       expect(toggledId, 'aniyomi:pururin_en');
     },
   );
+
+  testWidgets('Discovery previews filters and keeps the full list searchable', (
+    tester,
+  ) async {
+    const tracker = SourceInfo(
+      id: 'anilist',
+      name: 'AniList',
+      type: SourceType.metadata,
+      mediaType: MediaType.MANGA,
+    );
+    const extension = SourceInfo(
+      id: 'other',
+      name: 'Other source',
+      type: SourceType.extension,
+      mediaType: MediaType.MANGA,
+    );
+    SharedPreferences.setMockInitialValues({
+      'discovery_sources': [tracker.key, extension.key],
+      'discovery_auto_tracker': false,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        discoverySourcesProvider.overrideWithValue([tracker, extension]),
+        sourceCatalogsProvider(tracker).overrideWith(
+          (ref) async => [
+            const SourceCatalog('Trending', 'Trending manga', MediaType.MANGA),
+            const SourceCatalog('Popular', 'Popular manga', MediaType.MANGA),
+            const SourceCatalog(
+              'Top Rated',
+              'Top rated manga',
+              MediaType.MANGA,
+            ),
+            const SourceCatalog('Upcoming', 'Upcoming manga', MediaType.MANGA),
+          ],
+        ),
+        discoveryFiltersProvider((type: MediaType.MANGA, sourceId: tracker.key))
+            .overrideWith(
+              (ref) async => SourceFilters(
+                groups: [
+                  FilterGroup(
+                    id: 'genre',
+                    label: 'Genres',
+                    type: FilterControlType.multiSelect,
+                    showInQuickBrowse: true,
+                    options: List.generate(
+                      8,
+                      (i) => FilterOption(id: 'genre$i', label: 'Genre $i'),
+                    ),
+                  ),
+                  FilterGroup(
+                    id: 'tag',
+                    label: 'Tags',
+                    type: FilterControlType.searchableMultiSelect,
+                    showInQuickBrowse: true,
+                    options: List.generate(
+                      20,
+                      (i) => FilterOption(id: 'tag$i', label: 'Tag $i'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+    addTearDown(container.dispose);
+    (String, String, String)? applied;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          builder: (context, child) => AppTranslationScope(child: child!),
+          home: Scaffold(
+            body: DiscoverLandingView(
+              selectedType: MediaType.MANGA,
+              selectedSources: const [],
+              onQuickFilterTap: (source, group, option) =>
+                  applied = (source, group, option),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Trending'), findsOneWidget);
+    expect(find.text('Genre 5'), findsOneWidget);
+    expect(find.text('Genre 7'), findsNothing);
+    expect(find.text('Tag 19'), findsNothing);
+    await tester.ensureVisible(find.text('Explore tags'));
+    await tester.tap(find.text('Explore tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Tag 19');
+    await tester.pumpAndSettle();
+    final result = find.widgetWithText(ListTile, 'Tag 19');
+    expect(result, findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Tag 18'), findsNothing);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(applied, (tracker.key, 'tag', 'tag19'));
+  });
 }

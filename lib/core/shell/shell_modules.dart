@@ -14,6 +14,7 @@ import 'package:shonenx/features/notifications/providers/notification_center_pro
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_pill_nav.dart';
@@ -626,31 +627,38 @@ List<ShellActionSpec> _buildShellActions(
 }) {
   final cs = Theme.of(context).colorScheme;
   final sources = ref.watch(selectedDiscoverySourcesProvider);
-  final unique = {
-    for (final source in sources) source.key: source,
-  }.values.toList();
+  final unique = {for (final source in sources) source.key: source}.values
+      .toList();
   final unreadNotifs = previewMode
       ? 0
       : ref.watch(unreadNotificationsCountProvider);
-  final discoveryLabel = unique.length == 1
-      ? unique.single.name
-      : '${unique.length} sources';
+  final display = discoveryDisplaySource(
+    unique,
+    primaryTrackerId: ref.watch(
+      trackingPrefsProvider.select((p) => p.primaryTracker.id),
+    ),
+  );
+  final discoveryLabel = display?.name ?? context.t.extensions.sourcesTitle;
 
   return [
     ShellActionSpec(
       id: 0,
       tooltip: context.t.source.selectSources,
       menuLabel: discoveryLabel,
-      icon: unique.length == 1
+      icon: display != null
           ? SourceAvatarIcon(
-              source: unique.single,
+              source: display,
               size: 20,
               color: shellTheme.inactiveFg,
             )
-          : Icon(Icons.layers_outlined, size: 20, color: shellTheme.inactiveFg),
-      menuIcon: unique.length == 1
-          ? SourceAvatarIcon(source: unique.single, size: 18, color: cs.primary)
-          : Icon(Icons.layers_outlined, size: 18, color: cs.primary),
+          : Icon(
+              Icons.travel_explore_rounded,
+              size: 20,
+              color: shellTheme.inactiveFg,
+            ),
+      menuIcon: display != null
+          ? SourceAvatarIcon(source: display, size: 18, color: cs.primary)
+          : Icon(Icons.travel_explore_rounded, size: 18, color: cs.primary),
       onTap: () => DiscoverySourcesSheet.show(context),
     ),
     ShellActionSpec(

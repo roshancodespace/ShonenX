@@ -266,7 +266,14 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   bool get _hasLocalChanges =>
       _request != _initialRequest.copyWith(type: _selectedType);
 
-  SearchArgs? get _currentSearchArgs => _request.isEmpty ? null : _request;
+  SearchArgs? get _currentSearchArgs {
+    final sourceLanding =
+        widget.source != null &&
+        _selectedSources.length == 1 &&
+        _selectedSources.first == widget.source &&
+        _request.copyWith(sources: const [], clearSource: true).isEmpty;
+    return _request.isEmpty || sourceLanding ? null : _request;
+  }
 
   void _onSearchInputChanged() {
     final text = _searchController.text.trim();
@@ -617,9 +624,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ? DiscoverLandingView(
                       selectedType: _selectedType,
                       selectedSources: _selectedSources,
-                      onQuickFilterTap: (groupId, optionId) {
+                      onQuickFilterTap: (sourceKey, groupId, optionId) {
                         _changeRequest(
                           _request.copyWith(
+                            sources: [sourceKey],
+                            clearSource: true,
                             filters: _cloneFilters({
                               groupId: [optionId],
                             }),
@@ -629,6 +638,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     )
                   : isMultiSourceView
                   ? DiscoverGroupedResults(
+                      mediaType: _selectedType,
                       state: multiSourceState!,
                       query: _query,
                       hasActiveFilters: _hasActiveFilters,

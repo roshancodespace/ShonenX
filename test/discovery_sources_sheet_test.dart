@@ -1,4 +1,9 @@
 import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
+import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Video sources'), findsOneWidget);
-    expect(find.text(video.name), findsNothing);
+    expect(find.text(video.name), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '  cloudstream  ');
     await tester.pumpAndSettle();
@@ -103,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Anime sources'), findsNothing);
     expect(find.text('Video sources'), findsOneWidget);
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverySourcesSheet), findsNothing);
   });
@@ -172,7 +177,7 @@ void main() {
     await tester.tap(find.text('Open discovery mode'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Video sources'));
+    await tester.tap(find.text('View All'));
     await tester.pumpAndSettle();
 
     for (final source in sources) {
@@ -245,9 +250,6 @@ void main() {
       await tester.tap(find.text('Open discovery mode'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Manga sources'));
-      await tester.pumpAndSettle();
-
       expect(find.text('Manga18fx'), findsOneWidget);
       expect(find.text('Aniyomi • 2 languages'), findsOneWidget);
 
@@ -262,7 +264,115 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(preferences.getStringList('discovery_sources'), ['aniyomi:fx_en']);
-      expect(find.text('1/2'), findsNWidgets(2));
+      expect(find.text('1/2'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Manga source sheet follows the primary tracker and excludes video sources',
+    (tester) async {
+      const anilist = SourceInfo(
+        id: 'anilist',
+        name: 'AniList',
+        type: SourceType.metadata,
+        mediaType: MediaType.MANGA,
+      );
+      const mal = SourceInfo(
+        id: 'myanimelist',
+        name: 'MyAnimeList',
+        type: SourceType.metadata,
+        mediaType: MediaType.MANGA,
+      );
+      const manga = SourceInfo(
+        id: 'manga',
+        name: 'Manga Test',
+        type: SourceType.extension,
+        mediaType: MediaType.MANGA,
+      );
+      const video = SourceInfo(
+        id: 'video',
+        name: 'Video Test',
+        type: SourceType.extension,
+        mediaType: MediaType.ANIME,
+      );
+      SharedPreferences.setMockInitialValues({
+        'discovery_sources': [anilist.key, manga.key],
+        'discovery_auto_tracker': true,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          metadataSourcesProvider.overrideWithValue([anilist, mal]),
+          allAvailableSourcesProvider.overrideWith(
+            (ref) async => [manga, video],
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(trackingPrefsProvider, (_, _) {});
+      addTearDown(subscription.close);
+      container
+          .read(trackingPrefsProvider.notifier)
+          .setPrimaryTracker(TrackerType.anilist);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            builder: (context, child) => AppTranslationScope(child: child!),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => DiscoverySourcesSheet.show(
+                    context,
+                    mediaType: MediaType.MANGA,
+                  ),
+                  child: const Text('Open sources'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open sources'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AniList'), findsOneWidget);
+      expect(find.text('Primary tracker'), findsOneWidget);
+      expect(find.byIcon(Icons.sync_rounded), findsNothing);
+      expect(
+        tester.widget<SourceAvatarIcon>(find.byType(SourceAvatarIcon)).source,
+        anilist,
+      );
+      expect(find.text('MyAnimeList'), findsNothing);
+      expect(find.text('Manga Test'), findsOneWidget);
+      expect(find.text('Video Test'), findsNothing);
+      expect(find.text('Done'), findsNothing);
+
+      container
+          .read(trackingPrefsProvider.notifier)
+          .setPrimaryTracker(TrackerType.myanimelist);
+      await tester.pumpAndSettle();
+      expect(find.text('MyAnimeList'), findsOneWidget);
+      expect(find.text('AniList'), findsNothing);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('AniList'), findsOneWidget);
+      expect(find.text('MyAnimeList'), findsOneWidget);
+      expect(container.read(discoveryPrefsProvider).autoTracker, isFalse);
+      expect(
+        tester
+            .widget<SelectionCardTile>(
+              find.ancestor(
+                of: find.text('AniList'),
+                matching: find.byType(SelectionCardTile),
+              ),
+            )
+            .isSelected,
+        isTrue,
+      );
     },
   );
 }

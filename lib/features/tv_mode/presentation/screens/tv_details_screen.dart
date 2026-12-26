@@ -1,7 +1,6 @@
 
-import 'dart:ui';
-
 import 'package:shonenx/i18n/generated/translations.g.dart';
+import 'package:shonenx/shared/widgets/cached_blurred_image.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_md/flutter_md.dart';
@@ -224,18 +223,13 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
                     },
                     blendMode: BlendMode.dstIn,
                     child: ClipRect(
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(
-                          sigmaX: 8,
-                          sigmaY: 8,
-                          tileMode: TileMode.decal,
-                        ),
-                        child: SmartImage(
-                          imageUrl: backdropImage,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                        ),
+                      child: CachedBlurredImage(
+                        imageUrl: backdropImage,
+                        sigma: 8,
+                        cacheWidth: 240,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        fallback: const SizedBox.shrink(),
                       ),
                     ),
                   ),

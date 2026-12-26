@@ -4,7 +4,7 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/shell/shell_models.dart';
 import 'package:shonenx/core/shell/shell_theme.dart';
-import 'package:shonenx/shared/widgets/static_noise_overlay.dart';
+import 'package:shonenx/shared/widgets/frosted_surface.dart';
 
 class ShellIsland extends StatelessWidget {
   final Widget child;
@@ -111,33 +111,13 @@ class ShellIsland extends StatelessWidget {
                   fit: StackFit.passthrough,
                   children: [
                     const Positioned.fill(
-                      child: IgnorePointer(
-                        child: StaticNoiseOverlay(
-                          color: Colors.white,
-                          opacity: 0.04,
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.white.withValues(
-                                  alpha: isDark ? 0.11 : 0.34,
-                                ),
-                                Colors.transparent,
-                                Colors.white.withValues(
-                                  alpha: isDark ? 0.03 : 0.12,
-                                ),
-                              ],
-                              stops: const [0.0, 0.5, 1.0],
-                            ),
-                          ),
-                        ),
+                      child: FrostedSheenOverlay(
+                        noiseOpacity: 0.04,
+                        darkTopLeftAlpha: 0.11,
+                        lightTopLeftAlpha: 0.34,
+                        darkBottomRightAlpha: 0.03,
+                        lightBottomRightAlpha: 0.12,
+                        midStop: 0.5,
                       ),
                     ),
                     inner,

@@ -1,9 +1,7 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/theme/ui_visual_values.dart';
-import 'package:shonenx/shared/widgets/static_noise_overlay.dart';
+import 'package:shonenx/shared/widgets/frosted_surface.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../card_content.dart';
@@ -15,8 +13,6 @@ class FrostedCard extends StatelessWidget {
   const FrostedCard({super.key, required this.content});
 
   final CardContent content;
-
-  static final _frostBlur = ImageFilter.blur(sigmaX: 24, sigmaY: 24);
 
   @override
   Widget build(BuildContext context) {
@@ -105,42 +101,16 @@ class FrostedCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (Skeletonizer.maybeOf(context)?.enabled != true) ...[
-              ImageFiltered(
-                imageFilter: _frostBlur,
-                child: Transform.scale(
-                  scale: 1.15,
-                  child: CardThumbnail(
-                    imageUrl: artwork,
-                    width: content.width,
-                    height: content.height,
-                    borderRadius: BorderRadius.zero,
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: dark ? 0.56 : 0.66),
-                ),
-              ),
-              const IgnorePointer(
-                child: StaticNoiseOverlay(color: Colors.white, opacity: 0.045),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: dark ? 0.14 : 0.36),
-                      Colors.transparent,
-                      Colors.white.withValues(alpha: dark ? 0.04 : 0.14),
-                    ],
-                    stops: const [0.0, 0.48, 1.0],
-                  ),
-                ),
-              ),
-            ] else
+            if (Skeletonizer.maybeOf(context)?.enabled != true)
+              FrostedImageBackdrop(
+                imageUrl: artwork,
+                width: content.width,
+                height: content.height,
+                sigma: 24,
+                cacheWidth: 96,
+                referenceWidth: content.width,
+              )
+            else
               DecoratedBox(
                 decoration: BoxDecoration(color: cs.surfaceContainerLow),
               ),

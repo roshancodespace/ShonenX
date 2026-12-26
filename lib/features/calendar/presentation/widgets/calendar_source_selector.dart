@@ -32,7 +32,6 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(calendarPrefsProvider);
-    final cs = Theme.of(context).colorScheme;
     final sources = CalendarSource.values;
 
     return SingleChildScrollView(
@@ -43,7 +42,8 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
         children: [
           SelectionCardGroup(
             title: 'Schedule Source',
-            subtitle: 'Select the provider for weekly airing schedules and release timetables.',
+            subtitle:
+                'Select the provider for weekly airing schedules and release timetables.',
             children: sources.asMap().entries.map((entry) {
               final idx = entry.key;
               final source = entry.value;
@@ -51,12 +51,7 @@ class CalendarSourceSelectorSheet extends ConsumerWidget {
               final isSelected = prefs.source == source;
 
               return SelectionCardTile(
-                leading: source.trackerType.getIconWidget(
-                  size: 24,
-                  color: isSelected
-                      ? cs.primary
-                      : cs.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
+                leading: source.trackerType.getIconWidget(size: 24),
                 title: source.displayName,
                 subtitle: source.subtitle,
                 isSelected: isSelected,

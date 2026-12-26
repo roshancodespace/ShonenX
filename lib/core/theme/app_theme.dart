@@ -133,6 +133,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: cs,
+      iconTheme: IconThemeData(color: cs.onSurface),
       textTheme: textTheme,
       scaffoldBackgroundColor: scaffoldBg,
       pageTransitionsTheme: _pageTransitionsTheme,

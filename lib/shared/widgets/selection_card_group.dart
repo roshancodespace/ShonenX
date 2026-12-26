@@ -165,12 +165,23 @@ class SelectionCardTile extends StatelessWidget {
       inner: cardScope?.innerRadius ?? 8,
     );
 
+    final leadingColor = isSelected
+        ? (isClassic ? cs.primary : cs.onPrimaryContainer)
+        : cs.onSurfaceVariant;
+
+    final leadingIcon = leading == null
+        ? null
+        : IconTheme.merge(
+            data: IconThemeData(color: leadingColor),
+            child: leading!,
+          );
+
     final rowContent = Row(
       children: [
         if (isSubItem) const SizedBox(width: 16),
-        if (leading != null) ...[
+        if (leadingIcon != null) ...[
           if (isClassic)
-            SizedBox(width: 28, height: 28, child: Center(child: leading!))
+            SizedBox(width: 28, height: 28, child: Center(child: leadingIcon))
           else
             Container(
               width: 36,
@@ -182,7 +193,7 @@ class SelectionCardTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(11),
               ),
               alignment: Alignment.center,
-              child: leading!,
+              child: leadingIcon,
             ),
           SizedBox(width: isClassic ? 12 : 14),
         ],

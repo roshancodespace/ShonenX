@@ -411,13 +411,11 @@ class _PresetGallerySheetState extends ConsumerState<PresetGallerySheet> {
                 name: entry.name,
                 author: entry.author,
                 description: entry.description,
-                subtitleMeta: entry.wallpaperUrl != null
-                    ? 'With Wallpaper'
-                    : '',
+                subtitleMeta: entry.hasWallpaper ? 'With Wallpaper' : '',
                 previewColors: entry.previewColors,
                 previewImageUrl: entry.previewImageUrl,
                 formFactor: entry.formFactor,
-                hasWallpaper: entry.wallpaperUrl != null,
+                hasWallpaper: entry.hasWallpaper,
                 isLoading: isBusy,
                 onTap: isBusy
                     ? null

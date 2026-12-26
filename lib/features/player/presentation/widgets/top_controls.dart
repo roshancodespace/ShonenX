@@ -10,6 +10,8 @@ import 'package:shonenx/features/player/presentation/widgets/media_kit/video_adj
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/player_layout_provider.dart';
+import 'package:shonenx/features/player/presentation/widgets/player_layout_editor.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
@@ -42,6 +44,7 @@ class TopControls extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ref.watch(playerLayoutProvider);
     final mediaQuery = MediaQuery.of(context);
     final isCompact = mediaQuery.size.width < 600;
 
@@ -227,8 +230,8 @@ class TopControls extends ConsumerWidget {
                       end: Alignment.topCenter,
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: 0.35),
-                        Colors.black.withValues(alpha: 0.85),
+                        Colors.black.withValues(alpha: 0.35 * layout.overlayStrength),
+                        Colors.black.withValues(alpha: 0.85 * layout.overlayStrength),
                       ],
                     ),
                   ),
@@ -253,7 +256,7 @@ class TopControls extends ConsumerWidget {
                     onTap: onBack,
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: titleColumn),
+                  Expanded(child: layout.showTitle ? titleColumn : const SizedBox.shrink()),
                   const SizedBox(width: 12),
                   Row(mainAxisSize: MainAxisSize.min, children: actionButtons),
                 ],
@@ -412,6 +415,15 @@ class TopControls extends ConsumerWidget {
             SettingsSection(
               title: context.t.player.customization,
               children: [
+                SettingsNavTile(
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Player layout',
+                  subtitle: ref.read(playerLayoutProvider).name,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    PlayerLayoutEditor.show(context);
+                  },
+                ),
                 if (hasEngineSettings)
                   SettingsNavTile(
                     icon: Icons.tune_rounded,

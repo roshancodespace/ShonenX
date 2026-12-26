@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
+import 'package:shonenx/features/player/domain/player_layout.dart';
+import 'package:shonenx/features/player/providers/player_layout_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_stream_selector.dart';
@@ -72,6 +74,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
 
   @override
   Widget build(BuildContext context) {
+    final layout = ref.watch(playerLayoutProvider);
     return ListenableBuilder(
       listenable: Listenable.merge([
         widget.engine.durationNotifier,
@@ -106,6 +109,20 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             .where((t) => t.id != 'auto' && t.id != 'no')
             .length;
 
+        final actions = {
+          ..._leftActions(
+            audioTracks: audioTracks,
+            activeAudioTrack: activeAudioTrack,
+            actualAudioCount: actualAudioCount,
+          ),
+          ..._rightActions(isCompact: isCompact),
+        };
+        List<AppActionItem> visible(List<PlayerControl> controls) => [
+          for (final control in controls)
+            if (!layout.hidden.contains(control) && actions.containsKey(control))
+              actions[control]!,
+        ];
+
         return AnimatedPositioned(
           duration: Durations.medium2,
           curve: Curves.fastEaseInToSlowEaseOut,
@@ -126,8 +143,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.3),
-                            Colors.black,
+                            Colors.black.withValues(alpha: 0.3 * layout.overlayStrength),
+                            Colors.black.withValues(alpha: layout.overlayStrength),
                           ],
                         ),
                       ),
@@ -155,11 +172,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                             Expanded(
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: _buildLeftControls(
-                                  audioTracks: audioTracks,
-                                  activeAudioTrack: activeAudioTrack,
-                                  actualAudioCount: actualAudioCount,
-                                ),
+                                child: _actionGroup(visible(layout.left)),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -179,6 +192,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                           widget.playerState.activeQuality?.url,
                         )),
                         aniSkips: aniSkips.value ?? [],
+                        trackHeight: layout.seekHeight,
                         engine: widget.engine,
                       ),
 
@@ -193,7 +207,10 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                             if (!isVeryCompact)
                               PlayerTimeDisplay(engine: widget.engine),
 
-                            _buildRightControls(isCompact: isCompact),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: _buildRightControls(visible(layout.right)),
+                            ),
                           ],
                         ),
                       ),
@@ -208,7 +225,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
     );
   }
 
-  Widget _buildLeftControls({
+  Map<PlayerControl, AppActionItem> _leftActions({
     required List<AudioTrack> audioTracks,
     required AudioTrack? activeAudioTrack,
     required int actualAudioCount,
@@ -218,13 +235,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         widget.playerState.subtitles.isNotEmpty &&
         widget.playerState.activeSubtitle != null;
 
-    return AppActionButtonGroup(
-      outlined: true,
-      height: 36,
-      foregroundColor: Colors.white,
-      borderColor: Colors.white30,
-      items: [
-        AppActionItem(
+    return {
+        PlayerControl.lock: AppActionItem(
           icon: Icons.lock_outline_rounded,
           tooltip: context.t.player.lockControls,
           onTap: () => widget.onToggleLockControls(),
@@ -234,7 +246,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             widget.playerState.activeStream?.url ?? '',
           ),
         ))
-          AppActionItem(
+          PlayerControl.torrent: AppActionItem(
             icon: Icons.network_check_rounded,
             tooltip: context.t.player.torrentStatus,
             onTap: () => showTorrentStatusSheet(
@@ -245,7 +257,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             ),
           ),
         if (widget.playerState.subtitles.isNotEmpty)
-          AppActionItem(
+          PlayerControl.subtitles: AppActionItem(
             icon: hasSub
                 ? Icons.subtitles_outlined
                 : Icons.subtitles_off_outlined,
@@ -255,7 +267,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             onLongPress: () => _showSubtitleSettings(context),
           ),
         if (actualAudioCount > 0)
-          AppActionItem(
+          PlayerControl.audio: AppActionItem(
             icon: activeAudioTrack?.id == 'no'
                 ? Icons.volume_off_outlined
                 : Icons.audiotrack_outlined,
@@ -274,16 +286,15 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           ),
         if (widget.mode is PlayerModeOnline ||
             (widget.controller.offlineEpisodes?.isNotEmpty ?? false))
-          AppActionItem(
+          PlayerControl.episodes: AppActionItem(
             icon: Icons.format_list_bulleted_rounded,
             tooltip: context.t.details.episodes,
             onTap: widget.onShowEpisodePanel,
           ),
-      ],
-    );
+    };
   }
 
-  Widget _buildRightControls({required bool isCompact}) {
+  Map<PlayerControl, AppActionItem> _rightActions({required bool isCompact}) {
     final serverLabel = (() {
       if (widget.playerState.isUsingLocalFile) return 'Offline';
       final server = widget.playerState.activeServer;
@@ -293,17 +304,17 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
       return name.length > 24 ? '${name.substring(0, 21)}...' : name;
     })();
 
-    final items = <AppActionItem>[
+    return {
       if (widget.playerState.availableLocalPath != null ||
           (!isCompact && widget.playerState.servers.length > 1))
-        AppActionItem(
+        PlayerControl.server: AppActionItem(
           icon: Icons.dns_outlined,
           label: serverLabel,
           tooltip: context.t.player.server,
           onTap: () => _showServerSelector(context),
         ),
       if (widget.playerState.streams.length > 1 && !isCompact)
-        AppActionItem(
+        PlayerControl.streams: AppActionItem(
           icon: Icons.hd_outlined,
           label: trimText(
             widget.playerState.activeStream?.displayTitle ?? 'Auto',
@@ -317,7 +328,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           ),
         ),
       if (Platform.isAndroid || Platform.isIOS)
-        AppActionItem(
+        PlayerControl.orientation: AppActionItem(
           icon: _isPortrait
               ? Icons.screen_lock_landscape_outlined
               : Icons.screen_lock_portrait_outlined,
@@ -325,15 +336,25 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           onTap: _toggleOrientation,
         ),
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-        AppActionItem(
+        PlayerControl.fullscreen: AppActionItem(
           icon: widget.isFullScreen
               ? Icons.fullscreen_exit_rounded
               : Icons.fullscreen_rounded,
           tooltip: widget.isFullScreen ? 'Exit fullscreen' : 'Fullscreen',
           onTap: widget.onToggleFullScreen,
         ),
-    ];
+    };
+  }
 
+  Widget _actionGroup(List<AppActionItem> items) => AppActionButtonGroup(
+    outlined: true,
+    height: 36,
+    foregroundColor: Colors.white,
+    borderColor: Colors.white30,
+    items: items,
+  );
+
+  Widget _buildRightControls(List<AppActionItem> items) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -343,13 +364,7 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         ),
         if (items.isNotEmpty) ...[
           const SizedBox(width: 8),
-          AppActionButtonGroup(
-            outlined: true,
-            height: 36,
-            foregroundColor: Colors.white,
-            borderColor: Colors.white30,
-            items: items,
-          ),
+          _actionGroup(items),
         ],
       ],
     );

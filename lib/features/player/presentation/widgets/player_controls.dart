@@ -474,19 +474,21 @@ class PlayerSkipActionArea extends ConsumerWidget {
 
 /// Large centered play/pause button with animated icon rotation and fade transitions.
 class PlayerPlayPauseButton extends StatelessWidget {
+  final double scale;
   final bool isPlaying;
   final VoidCallback onToggle;
 
   const PlayerPlayPauseButton({
     super.key,
     required this.isPlaying,
+    this.scale = 1,
     required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: 20 * scale),
       child: IconButton(
         color: Colors.white,
         onPressed: onToggle,
@@ -509,7 +511,7 @@ class PlayerPlayPauseButton extends StatelessWidget {
           child: Icon(
             isPlaying ? Icons.pause : Icons.play_arrow,
             key: ValueKey(isPlaying),
-            size: 92,
+            size: 92 * scale,
           ),
         ),
       ),
@@ -519,6 +521,7 @@ class PlayerPlayPauseButton extends StatelessWidget {
 
 /// Episode navigation skip button (previous or next episode).
 class PlayerEpisodeNavButton extends StatelessWidget {
+  final double scale;
   final bool isNext;
   final bool isEnabled;
   final VoidCallback? onTap;
@@ -526,6 +529,7 @@ class PlayerEpisodeNavButton extends StatelessWidget {
   const PlayerEpisodeNavButton({
     super.key,
     required this.isNext,
+    this.scale = 1,
     required this.isEnabled,
     this.onTap,
   });
@@ -535,7 +539,7 @@ class PlayerEpisodeNavButton extends StatelessWidget {
     return PlayerIconButton(
       onTap: isEnabled ? onTap : null,
       icon: isNext ? Icons.skip_next_outlined : Icons.skip_previous_outlined,
-      size: 52,
+      size: 52 * scale,
       color: isEnabled ? Colors.white : Colors.grey,
     );
   }

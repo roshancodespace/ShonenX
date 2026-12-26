@@ -5,6 +5,7 @@ import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/engine_settings_x.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_info_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/video_adjustments.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
@@ -306,6 +307,15 @@ class TopControls extends ConsumerWidget {
             SettingsSection(
               title: context.t.player.playback,
               children: [
+                SettingsNavTile(
+                  icon: Icons.info_outline,
+                  title: 'Playback information',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    PlaybackInfoSheet.show(context, engine);
+                  },
+                ),
+
                 SettingsActionTile(
                   icon: Icons.speed_rounded,
                   title: context.t.player.playbackSpeed,

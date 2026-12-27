@@ -78,6 +78,10 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       }
     }
 
+    if (sourceInfo.engineId == 'stremio' || sourceInfo.engineId == 'nuvio') {
+      season = e.season ?? season;
+      episodeNumber = e.number ?? episodeNumber;
+    }
     season ??= _parseSeasonFromScanlator(e.scanlator);
     episodeNumber ??= 0.0;
 

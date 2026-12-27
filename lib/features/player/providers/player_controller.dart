@@ -376,6 +376,9 @@ class PlayerController extends Notifier<PlayerState> {
       () => ProgressContext(
         media: _media,
         activeEpisode: state.isLoading ? null : state.activeEpisode,
+        episodes: _activeMode is PlayerModeOnline
+            ? _getEpisodesList() ?? const []
+            : const [],
         sourceInfo: switch (_activeMode) {
           PlayerModeOnline(:final sourceInfo) => sourceInfo,
           _ => null,

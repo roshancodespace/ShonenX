@@ -78,3 +78,22 @@ class UnifiedEpisode {
     };
   }
 }
+
+int compareEpisodeSeasons(int? a, int? b) {
+  if (a == b) return 0;
+  if (a == 0) return 1;
+  if (b == 0) return -1;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a.compareTo(b);
+}
+
+List<int?> episodeSeasons(Iterable<UnifiedEpisode> episodes) =>
+    episodes.map((episode) => episode.season).toSet().toList()
+      ..sort(compareEpisodeSeasons);
+
+String episodeSeasonLabel(int? season) => switch (season) {
+  0 => 'Specials',
+  null => 'Default Season',
+  _ => 'Season $season',
+};

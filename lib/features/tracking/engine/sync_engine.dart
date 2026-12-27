@@ -71,16 +71,23 @@ class SyncEngine {
     int? season,
     required Duration position,
     required Duration duration,
+    List<UnifiedEpisode> episodes = const [],
   }) async {
     if (duration.inMilliseconds <= 0) return;
     if (position.inMilliseconds / duration.inMilliseconds <
         ref.read(trackingPrefsProvider).syncThreshold) {
       return;
     }
-    await syncEpisodeProgress(
-      media: media,
-      episodeNumber: episodeNumber,
+    final episode = UnifiedEpisode(
+      id: '',
+      number: episodeNumber,
       season: season,
+    );
+    await markEpisodes(
+      media,
+      media.type == MediaType.TV || media.type == MediaType.ANIME
+          ? episodesThrough(episode, episodes)
+          : [episode],
     );
   }
 
@@ -132,14 +139,18 @@ class SyncEngine {
     if (!_recording.add(key)) return;
     try {
       final existing = ref.read(episodeTrackingProvider)[key];
-      final changes = episodes
-          .where((episode) => episode.number.isFinite && episode.number > 0)
-          .toList();
+      final changes =
+          {
+                for (final episode in episodes)
+                  if (episode.number.isFinite && episode.number > 0)
+                    trackingEpisodeKey(episode.number, episode.season): episode,
+              }.values
+              .where(
+                (episode) =>
+                    existing == null || existing.contains(episode) != completed,
+              )
+              .toList();
       if (changes.isEmpty) return;
-      if (existing != null &&
-          changes.every((episode) => existing.contains(episode) == completed)) {
-        return;
-      }
       final current = await _loadProgress(media);
       if (!ref.mounted || _incognito) return;
       final units = {...current.completed};

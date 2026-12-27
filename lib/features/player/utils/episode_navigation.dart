@@ -29,7 +29,7 @@ List<UnifiedEpisode> resolveSeasonEpisodes(
 
   final result = deduped.values.toList()
     ..sort((a, b) {
-      final seasonCmp = (a.season ?? 0).compareTo(b.season ?? 0);
+      final seasonCmp = compareEpisodeSeasons(a.season, b.season);
       if (seasonCmp != 0) return seasonCmp;
       return a.number.compareTo(b.number);
     });

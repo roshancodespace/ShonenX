@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
@@ -28,9 +29,10 @@ import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
+import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/source_selector_list.dart';
-import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
+import 'package:shonenx/shared/widgets/smart_image.dart';
 import 'package:shonenx/shared/widgets/staggered_fade_in.dart';
 import 'package:shonenx/core/widgets/cloudflare_webview.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -86,15 +88,7 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
   ) async {
     if (widget.media.isUpcoming) return;
     final entries =
-        ref
-            .read(
-              currentSessionHistoryProvider((
-                key: trackingMediaKey(widget.media),
-                mediaId: widget.media.storageKey,
-              )),
-            )
-            .value ??
-        [];
+        ref.read(currentSessionHistoryProvider((key: trackingMediaKey(widget.media), mediaId: widget.media.storageKey))).value ?? [];
     final entry = entries
         .where(
           (e) =>
@@ -465,12 +459,10 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
 
     return Column(
       children: [
-        if (!sources.any(
-          (source) =>
-              source.id == widget.media.sourceId &&
-              (widget.media.detailsRef?.engineId == null ||
-                  source.engineId == widget.media.detailsRef?.engineId),
-        )) ...[
+        if (!sources.any((source) =>
+            source.id == widget.media.sourceId &&
+            (widget.media.detailsRef?.engineId == null ||
+                source.engineId == widget.media.detailsRef?.engineId))) ...[
           StaggeredFadeIn(
             index: 0,
             child: _EpisodesHeader(media: widget.media),
@@ -544,104 +536,166 @@ class _EpisodesHeader extends ConsumerWidget {
 
     final activeSourceInfo =
         sourceState?.sourceInfo ?? matchedMediaState.value?.sourceInfo;
-    final direct =
-        activeSourceInfo?.directById == true &&
-        ((matchedMediaState.value?.sourceInfo == activeSourceInfo &&
-                matchedMediaState.value?.matchedMedia?.id.startsWith(
-                      'direct:',
-                    ) ==
-                    true) ||
-            ((media.type == MediaType.MOVIE || media.type == MediaType.TV) &&
-                (media.externalIds.get('imdb') != null ||
-                    media.externalIds.tmdb != null)));
-    final sourceName = direct
-        ? 'All addons'
-        : activeSourceInfo?.name ?? context.t.source.selectSource;
-    final matchingNewSource =
-        matchedMediaState.value?.sourceInfo != activeSourceInfo;
-    final hasError = matchedMediaState.hasError && !matchedMediaState.isLoading;
-    final String? matchedTitle = direct || activeSourceInfo == null
-        ? null
-        : hasError
-        ? 'Failed to match'
-        : matchedMediaState.isLoading ||
-              matchingNewSource ||
-              (matchedMediaState.value?.isLoading ?? false)
-        ? 'Searching...'
-        : matchedMediaState.value?.matchedMedia?.title ?? 'No match found';
+    final direct = matchedMediaState.value?.matchedMedia?.id.startsWith('direct:') == true &&
+        activeSourceInfo?.directById == true;
+    final sourceName = direct ? 'All addons' : activeSourceInfo?.name ?? 'Unknown';
 
-    return Padding(
-      padding: AppPageInsets.sides.copyWith(top: 4, bottom: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: AppCardSurface(
-              color: Colors.transparent,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              onTap: () =>
-                  _showSourceSelector(context, ref, media, activeSourceInfo),
-              child: Row(
-                children: [
-                  if (direct)
-                    Icon(allAddonsIcon, size: 24, color: cs.primary)
-                  else if (activeSourceInfo != null)
-                    SourceAvatarIcon(source: activeSourceInfo, size: 28)
-                  else
-                    Icon(Icons.extension_outlined, color: cs.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          sourceName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (matchedTitle != null)
-                          Text(
-                            matchedTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: hasError ? cs.error : cs.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.expand_more_rounded, size: 20),
-                ],
+    final isMatchingNewSource =
+        sourceState != null &&
+        matchedMediaState.value != null &&
+        matchedMediaState.value!.sourceInfo != sourceState.sourceInfo;
+
+    final bool hasError =
+        matchedMediaState.hasError && !matchedMediaState.isLoading;
+    final String matchedTitle;
+
+    if (hasError) {
+      matchedTitle = 'Failed to match';
+    } else if (matchedMediaState.isLoading ||
+        isMatchingNewSource ||
+        (matchedMediaState.value?.isLoading ?? false)) {
+      matchedTitle = 'Searching...';
+    } else {
+      matchedTitle =
+          matchedMediaState.value?.matchedMedia?.title ?? 'No match found';
+    }
+
+    final String? sourceIconUrl = direct ? null : activeSourceInfo?.iconUrl;
+
+    Widget fallbackIcon(IconData icon, Color color) =>
+        Icon(icon, size: 18, color: color);
+
+    final iconWidget = Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: hasError ? cs.errorContainer : cs.secondaryContainer,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hasError
+          ? fallbackIcon(Icons.error_outline_rounded, cs.onErrorContainer)
+          : (sourceIconUrl != null && sourceIconUrl.isNotEmpty)
+          ? SmartImage(
+              imageUrl: sourceIconUrl,
+              fit: BoxFit.cover,
+              errorWidget: (context, url, error) => fallbackIcon(
+                Icons.auto_awesome_rounded,
+                cs.onSecondaryContainer,
               ),
-            ),
-          ),
-          if (!direct && activeSourceInfo?.baseUrl?.isNotEmpty == true)
-            AppIconButton(
-              size: 40,
-              icon: const Icon(Icons.security_rounded, size: 20),
-              tooltip: 'CF Bypass',
-              onPressed: () =>
-                  CloudflareWebView.open(context, activeSourceInfo!.baseUrl!),
-            ),
-          if (!direct && activeSourceInfo != null)
-            AppIconButton(
-              size: 40,
-              icon: const Icon(Icons.link_rounded, size: 20),
-              tooltip: context.t.source.fixMatch,
-              onPressed: () => AppSheet.showContent(
-                context: context,
-                useRootNavigator: false,
-                builder: (_) => ManualMatchSheet(
-                  mediaTitle: title,
-                  type: media.type,
-                  matchArgs: matchArgs,
+            )
+          : fallbackIcon(Icons.auto_awesome_rounded, cs.onSecondaryContainer),
+    );
+
+    final titleWidget = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: hasError ? 'Error' : direct ? 'All addons' : 'Matched',
+                style: TextStyle(
+                  color: hasError ? cs.error : cs.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
+              if (!direct) TextSpan(
+                text: ' on $sourceName',
+                style: TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.labelMedium,
+        ),
+        if (!direct) Text(
+          matchedTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: hasError ? cs.error : null,
+          ),
+        ),
+      ],
+    );
+
+    final buttonsWidget = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _HeaderButton(
+          icon: Icons.swap_horiz_rounded,
+          label: 'Source',
+          onTap: () =>
+              _showSourceSelector(context, ref, media, sourceState?.sourceInfo),
+        ),
+        const SizedBox(width: 8),
+        if (!direct && activeSourceInfo?.baseUrl?.isNotEmpty == true) ...[
+          _HeaderButton(
+            icon: Icons.security_rounded,
+            label: 'CF Bypass',
+            onTap: () =>
+                CloudflareWebView.open(context, activeSourceInfo!.baseUrl!),
+          ),
+          const SizedBox(width: 8),
         ],
+        if (!direct) _HeaderButton(
+          icon: Icons.help_outline_rounded,
+          label: 'Fix',
+          onTap: () {
+            AppSheet.showContent(
+              context: context,
+              useRootNavigator: false,
+              builder: (_) => ManualMatchSheet(
+                mediaTitle: title,
+                type: media.type,
+                matchArgs: matchArgs,
+              ),
+            );
+          },
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: AppPageInsets.sides.copyWith(top: 10, bottom: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 600) {
+            return Row(
+              children: [
+                iconWidget,
+                const SizedBox(width: 12),
+                Expanded(child: titleWidget),
+                const SizedBox(width: 16),
+                buttonsWidget,
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  iconWidget,
+                  const SizedBox(width: 12),
+                  Expanded(child: titleWidget),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: buttonsWidget,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -660,10 +714,8 @@ class _EpisodesHeader extends ConsumerWidget {
       title: context.t.source.selectSource,
       child: SourceSelectorList(
         availableSources: availableSources,
-        aggregateDirectSources:
-            (media.type == MediaType.MOVIE || media.type == MediaType.TV) &&
-            (media.externalIds.get('imdb') != null ||
-                media.externalIds.tmdb != null),
+        aggregateDirectSources: (media.type == MediaType.MOVIE || media.type == MediaType.TV) &&
+            (media.externalIds.get('imdb') != null || media.externalIds.tmdb != null),
         currentSource: currentSource,
         mediaType: media.type,
         onSourceSelected: (sheetContext, source) {
@@ -686,6 +738,57 @@ class _EpisodesHeader extends ConsumerWidget {
           }
         },
       ),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _HeaderButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return AppFocusHover(
+      onTap: onTap,
+      scaleFactor: 1.05,
+      builder: (context, isFocused, isHovered) {
+        final active = isFocused || isHovered;
+        final foreground = active ? cs.onPrimary : cs.onSurfaceVariant;
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: ShapeDecoration(
+            color: active ? cs.primary : cs.surfaceContainerHighest,
+            shape: const StadiumBorder(),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: foreground),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

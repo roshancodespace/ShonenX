@@ -10,6 +10,7 @@ import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/cached_blurred_image.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 enum EpisodeImageFadeDirection {
   horizontal,
@@ -98,7 +99,7 @@ abstract class BaseEpisodeTile extends StatelessWidget {
 
   double? get clampedProgress => progress?.clamp(0.0, 1.0);
 
-  bool get _isAnime => mediaType == MediaType.ANIME;
+  bool get _isAnime => mediaType.usesAnimeSources;
 
   String get _unitUpper => _isAnime ? 'EPISODE' : 'CHAPTER';
 
@@ -567,7 +568,7 @@ class _ThumbnailFrame extends StatelessWidget {
       color: cs.surfaceContainerHigh,
       child: Center(
         child: Icon(
-          mediaType == MediaType.ANIME
+          mediaType.usesAnimeSources
               ? Icons.movie_outlined
               : Icons.menu_book_rounded,
           color: cs.onSurfaceVariant.withValues(alpha: 0.42),

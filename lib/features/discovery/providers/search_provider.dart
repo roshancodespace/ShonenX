@@ -233,7 +233,13 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
       (catalog == 'popular' ||
           catalog == 'latest' ||
           catalog.startsWith('catalog:'))) {
-    final result = await source.getCatalogPage(catalog, arg.type, page: page);
+    final result = await source.getCatalogPage(
+      catalog,
+      arg.type,
+      page: page,
+      genre: arg.genres.firstOrNull,
+      query: arg.query,
+    );
     final items = arg.query.isEmpty
         ? result.items
         : result.items

@@ -28,6 +28,28 @@ const cinemetaSources = [
 
 fw.ExtensionSource cinemetaRuntimeSource(MediaType mediaType) {
   final type = mediaType == MediaType.MOVIE ? 'movie' : 'series';
+  final genres = [
+    'Action',
+    'Adventure',
+    'Animation',
+    'Biography',
+    'Comedy',
+    'Crime',
+    'Documentary',
+    'Drama',
+    'Family',
+    'Fantasy',
+    'History',
+    'Horror',
+    'Mystery',
+    'Romance',
+    'Sci-Fi',
+    'Sport',
+    'Thriller',
+    'War',
+    'Western',
+    if (type == 'series') ...['Reality-TV', 'Talk-Show', 'Game-Show'],
+  ];
   final manifest = {
     'id': 'com.linvo.cinemeta',
     'name': 'Cinemeta',
@@ -41,6 +63,7 @@ fw.ExtensionSource cinemetaRuntimeSource(MediaType mediaType) {
         'id': 'top',
         'name': 'Popular',
         'extra': [
+          {'name': 'genre', 'options': genres},
           {'name': 'search'},
           {'name': 'skip'},
         ],
@@ -50,6 +73,7 @@ fw.ExtensionSource cinemetaRuntimeSource(MediaType mediaType) {
         'id': 'imdbRating',
         'name': 'Featured',
         'extra': [
+          {'name': 'genre', 'options': genres},
           {'name': 'skip'},
         ],
       },

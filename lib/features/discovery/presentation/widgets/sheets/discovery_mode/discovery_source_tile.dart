@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/extension_badge.dart';
-import 'package:shonenx/features/extensions/presentation/widgets/extension_icon.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:shonenx/shared/widgets/app_expandable.dart';
@@ -45,14 +45,7 @@ class DiscoverySourceTile extends StatelessWidget {
     return SelectionCardTile(
       title: source.name,
       subtitle: subtitle,
-      leading: ExtensionIcon(
-        iconUrl: source.iconUrl,
-        size: 28,
-        radius: 6,
-        fallbackIcon: source.type == SourceType.inbuilt
-            ? Icons.home_rounded
-            : Icons.extension_rounded,
-      ),
+      leading: SourceAvatarIcon(source: source, size: 28),
       trailing: source.isNsfw
           ? ExtensionBadge(
               label: '18+',
@@ -91,14 +84,7 @@ class DiscoveryPackageGroupTile extends StatelessWidget {
     final engineLabel = _sourceEngineLabel(first);
 
     return AppExpandable(
-      leading: ExtensionIcon(
-        iconUrl: first.iconUrl,
-        size: 28,
-        radius: 6,
-        fallbackIcon: first.type == SourceType.inbuilt
-            ? Icons.home_rounded
-            : Icons.extension_rounded,
-      ),
+      leading: SourceAvatarIcon(source: first, size: 28),
       titleWidget: Row(
         children: [
           Flexible(

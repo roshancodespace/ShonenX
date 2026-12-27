@@ -25,11 +25,17 @@ void main() {
       };
     });
 
-    await logPreviousAndroidExit(prefs);
+    var loggerInits = 0;
+    Future<void> initLogger() async {
+      loggerInits++;
+    }
+
+    await logPreviousAndroidExit(prefs, initLogger: initLogger);
     expect(prefs.getInt('last_logged_android_exit'), 1234);
     await prefs.setInt('last_logged_android_exit', 5678);
-    await logPreviousAndroidExit(prefs);
+    await logPreviousAndroidExit(prefs, initLogger: initLogger);
     expect(prefs.getInt('last_logged_android_exit'), 5678);
+    expect(loggerInits, 1);
   });
 
   test('does not record an absent exit', () async {
@@ -37,7 +43,14 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     messenger.setMockMethodCallHandler(channel, (_) async => null);
 
-    await logPreviousAndroidExit(prefs);
+    var loggerInits = 0;
+    await logPreviousAndroidExit(
+      prefs,
+      initLogger: () async {
+        loggerInits++;
+      },
+    );
     expect(prefs.getInt('last_logged_android_exit'), isNull);
+    expect(loggerInits, 0);
   });
 }

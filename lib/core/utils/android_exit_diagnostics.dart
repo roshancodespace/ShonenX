@@ -5,7 +5,10 @@ import 'package:shonenx/core/utils/app_logger.dart';
 const _channel = MethodChannel('com.roshancodespace.shonenx/diagnostics');
 const _lastExitKey = 'last_logged_android_exit';
 
-Future<void> logPreviousAndroidExit(SharedPreferences prefs) async {
+Future<void> logPreviousAndroidExit(
+  SharedPreferences prefs, {
+  Future<void> Function() initLogger = AppLogger.init,
+}) async {
   final log = AppLogger.scope('AndroidExit');
   try {
     final exit = await _channel.invokeMapMethod<String, dynamic>(
@@ -18,7 +21,7 @@ Future<void> logPreviousAndroidExit(SharedPreferences prefs) async {
       return;
     }
 
-    await AppLogger.init();
+    await initLogger();
     log.i(
       'Previous process exit: ${exit['reason']} (${exit['reasonCode']}), '
       'status=${exit['status']}, PSS=${exit['pssKb']} KB, '

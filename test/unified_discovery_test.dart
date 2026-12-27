@@ -102,7 +102,10 @@ class _CatalogSession extends Fake implements fw.ExtensionSession {
   @override
   Future<List<fw.CatalogDescriptor>> getCatalogs() async => [
     for (final catalog in source.metadata['manifest']['catalogs'] as List)
-      fw.CatalogDescriptor.fromJson(Map<String, dynamic>.from(catalog as Map)),
+      fw.CatalogDescriptor.fromJson({
+        ...Map<String, dynamic>.from(catalog as Map),
+        'extras': catalog['extra'],
+      }),
   ];
 
   @override

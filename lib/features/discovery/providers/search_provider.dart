@@ -14,6 +14,7 @@ import 'package:shonenx/features/discovery/providers/discovery_sources_provider.
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 const _maxConcurrentSourceQueries = 4;
@@ -168,11 +169,15 @@ Future<({List<UnifiedMedia> items, bool hasNextPage})> _fetchSourcePage(
   SourceInfo info,
   int page,
 ) async {
-  if (info.type == SourceType.metadata) {
+  if (info.isTrackerSource) {
     final tracker = ref.read(discoveryTrackerProvider(info.id));
     final adultMode = ref.read(contentPrefsProvider).adultContentMode;
     final result = await fetchTrackerSearchPage(tracker, arg, page, adultMode);
     return (items: result.items, hasNextPage: result.hasNextPage);
+  }
+  if (info.type == SourceType.metadata) {
+    await ref.read(shonenXExtensionServiceProvider.future);
+    if (!ref.mounted) return (items: <UnifiedMedia>[], hasNextPage: false);
   }
   final source = arg.type.usesAnimeSources
       ? ref.read(animeSourceProvider(info))

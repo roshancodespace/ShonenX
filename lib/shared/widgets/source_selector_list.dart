@@ -22,6 +22,7 @@ class SourceSelectorList extends ConsumerWidget {
   final void Function(BuildContext context, SourceInfo source) onSourceSelected;
   final void Function()? onSettingsClosed;
   final bool showDoneButton;
+  final bool aggregateDirectSources;
 
   const SourceSelectorList({
     super.key,
@@ -31,6 +32,7 @@ class SourceSelectorList extends ConsumerWidget {
     required this.onSourceSelected,
     this.onSettingsClosed,
     this.showDoneButton = false,
+    this.aggregateDirectSources = false,
   });
 
   @override
@@ -50,7 +52,12 @@ class SourceSelectorList extends ConsumerWidget {
       );
     }
 
-    final groupedList = groupSourcesByProvider(availableSources);
+    final directSources = aggregateDirectSources
+        ? availableSources.where((source) => source.directById).toList()
+        : const <SourceInfo>[];
+    final groupedList = groupSourcesByProvider(
+      availableSources.where((source) => !directSources.contains(source)).toList(),
+    );
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -85,6 +92,16 @@ class SourceSelectorList extends ConsumerWidget {
               ),
             ),
             children: [
+              if (directSources.isNotEmpty)
+                SelectionCardTile(
+                  title: 'All addons',
+                  leading: const Icon(Icons.layers_outlined, size: 24),
+                  isSelected: currentSource?.directById == true,
+                  onTap: () => onSourceSelected(
+                    context,
+                    directSources.where((s) => s == currentSource).firstOrNull ?? directSources.first,
+                  ),
+                ),
               for (final (index, group) in groupedList.indexed)
                 _SourceGroupCardTile(
                   key: ValueKey(group.key),

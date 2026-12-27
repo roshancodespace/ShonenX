@@ -19,6 +19,7 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_catalog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
@@ -121,15 +122,17 @@ void main() {
             manga,
             mal,
             movies,
+            ...cinemetaSources,
           ]),
           discoverySourcesProvider.overrideWithValue([
             metadata,
             manga,
             mal,
             movies,
+            ...cinemetaSources,
             extension,
           ]),
-          for (final source in [metadata, manga, mal, movies, extension])
+          for (final source in [metadata, manga, mal, movies, ...cinemetaSources, extension])
             sourceCatalogsProvider(source).overrideWith(
               (ref) async => [
                 SourceCatalog('popular', 'Popular', source.mediaType),
@@ -165,7 +168,7 @@ void main() {
         container
             .read(discoveryPrefsProvider)
             .automaticMetadata[MediaType.MOVIE],
-        movies.key,
+        cinemetaSources.first.key,
       );
       expect(
         container.read(homeFeedSectionsProvider).map((row) => row.sourceInfo),

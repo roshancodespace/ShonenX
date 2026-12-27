@@ -9,6 +9,7 @@ import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dar
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 
 class DiscoveryPrefs {
   final List<String> activeSources;
@@ -81,6 +82,7 @@ class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
     final preference = [
       if (primary != TrackerType.local) primary.id,
       ...TrackerType.values.where(connected.contains).map((type) => type.id),
+      cinemetaId,
       TrackerType.anilist.id,
       TrackerType.simkl.id,
       ...TrackerType.values.map((type) => type.id),

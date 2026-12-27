@@ -5,12 +5,13 @@ import 'package:shonenx/source_engine/adapters/base_source_adapter.dart';
 import 'package:shonenx/source_engine/models/source_catalog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 final sourceCatalogsProvider = FutureProvider.autoDispose
     .family<List<SourceCatalog>, SourceInfo>((ref, info) async {
       if (!info.canBrowse) return const [];
-      if (info.type == SourceType.metadata) {
+      if (info.isTrackerSource) {
         final tracker = ref.watch(discoveryTrackerProvider(info.id));
         return [
           for (final category in tracker.supportedCategories)
@@ -22,6 +23,10 @@ final sourceCatalogsProvider = FutureProvider.autoDispose
         ];
       }
 
+      if (info.type == SourceType.metadata) {
+        await ref.watch(shonenXExtensionServiceProvider.future);
+        if (!ref.mounted) return const [];
+      }
       final source = info.mediaType.usesAnimeSources
           ? ref.watch(animeSourceProvider(info))
           : ref.watch(readingSourceProvider(info));

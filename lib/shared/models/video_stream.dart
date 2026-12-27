@@ -21,6 +21,8 @@ class VideoStream {
   final int? fileIdx;
   final String? clearKeys;
   final String? externalUrl;
+  final String? providerKey;
+  final String? providerName;
 
   const VideoStream({
     required this.url,
@@ -40,6 +42,8 @@ class VideoStream {
     this.fileIdx,
     this.clearKeys,
     this.externalUrl,
+    this.providerKey,
+    this.providerName,
   });
 
   bool get isPlayableDirectly =>
@@ -83,6 +87,8 @@ class VideoStream {
     int? fileIdx,
     String? clearKeys,
     String? externalUrl,
+    String? providerKey,
+    String? providerName,
   }) {
     return VideoStream(
       url: url ?? this.url,
@@ -102,6 +108,8 @@ class VideoStream {
       fileIdx: fileIdx ?? this.fileIdx,
       clearKeys: clearKeys ?? this.clearKeys,
       externalUrl: externalUrl ?? this.externalUrl,
+      providerKey: providerKey ?? this.providerKey,
+      providerName: providerName ?? this.providerName,
     );
   }
 }

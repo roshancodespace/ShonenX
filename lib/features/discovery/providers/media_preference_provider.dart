@@ -7,6 +7,9 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
@@ -145,7 +148,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     final buildRef = ref;
     try {
       final availableSources = await buildRef.watch(
-        args.type.availableSourcesProvider.future,
+        args.type.playbackSourcesProvider.future,
       );
       if (!buildRef.mounted) throw StateError('Preference request superseded');
       final rawPref = await _isar.mediaPreferences.getByMediaTitle(
@@ -162,7 +165,28 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
         throw StateError('no-sources');
       }
 
-      final defaultSource = availableSources.first;
+      final hasVideoIdentity = args.externalIds?.get('imdb') != null ||
+          args.externalIds?.tmdb != null;
+      final directSource = hasVideoIdentity &&
+              (args.type == MediaType.MOVIE || args.type == MediaType.TV)
+          ? availableSources.where((source) {
+              if (!source.directById) return false;
+              final caps = ShonenXExtensionService.instance?.capabilitiesFor(
+                id: source.id,
+                name: source.name,
+                engineId: source.engineId,
+              );
+              return caps == null || caps.supportsIdentity(
+                'stream',
+                fw.MediaIdentity(
+                  type: args.type == MediaType.MOVIE ? 'movie' : 'series',
+                  imdbId: args.externalIds?.get('imdb'),
+                  tmdbId: args.externalIds?.tmdb,
+                ),
+              );
+            }).firstOrNull
+          : null;
+      final defaultSource = directSource ?? availableSources.first;
 
       final preferredName = savedPreference?.preferredSourceName;
       final preferredId = savedPreference?.preferredSourceId;
@@ -174,16 +198,15 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
               (type) => type.name == preferredType,
             );
 
+      final originSource = availableSources.firstWhereOrNull(
+        (source) =>
+            source.id == args.sourceId &&
+            (args.origin?.engineId == null ||
+                source.engineId == args.origin?.engineId),
+      );
       final SourceInfo resolvedSource;
-      if (args.sourceId != null) {
-        resolvedSource =
-            availableSources.firstWhereOrNull(
-              (source) =>
-                  source.id == args.sourceId &&
-                  (args.origin?.engineId == null ||
-                      source.engineId == args.origin?.engineId),
-            ) ??
-            defaultSource;
+      if (originSource != null) {
+        resolvedSource = originSource;
       } else if (sourceType != null && preferredId != null) {
         resolvedSource =
             availableSources.firstWhereOrNull(

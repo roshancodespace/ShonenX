@@ -39,7 +39,13 @@ void main() {
       await tester.pumpAndSettle();
     }
     await mount(editing: false);
-    await tester.tap(find.byTooltip(PlayerControl.playPause.label));
+    final playbackControl = find.byWidgetPredicate(
+      (widget) => widget is AppActionButtonGroup &&
+          widget.items.length == 1 &&
+          widget.items.single.tooltip == PlayerControl.playPause.label,
+    );
+    expect(playbackControl, findsOneWidget);
+    await tester.tap(playbackControl);
     expect(taps, 1);
     await mount(editing: true);
     final control = find.byKey(const ValueKey(PlayerControl.playPause));

@@ -8,7 +8,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class ExternalIdResolver {
-  final AniZipEpisodeMetadataClient _anizip;
+  final AniZipEpisodeMetadataClient? _anizip;
 
   final Future<MediaExternalIds?> Function(MediaExternalIds, MediaType)?
       lookupVideoIds;
@@ -16,7 +16,7 @@ class ExternalIdResolver {
   ExternalIdResolver({
     AniZipEpisodeMetadataClient? anizip,
     this.lookupVideoIds,
-  }) : _anizip = anizip ?? AniZipEpisodeMetadataClient();
+  }) : _anizip = anizip;
 
   String _protocolType(MediaType type) => switch (type) {
     MediaType.MOVIE => 'movie',
@@ -45,7 +45,8 @@ class ExternalIdResolver {
     if (allowAniZipLookup &&
         needsMapping &&
         media.type == MediaType.ANIME) {
-      final mappings = await _anizip.resolveMappings(media: media);
+      final mappings = await (_anizip ?? AniZipEpisodeMetadataClient())
+          .resolveMappings(media: media);
       imdbId ??= mappings['imdb_id'];
       tmdbId ??= mappings['themoviedb_id'];
       tvdbId ??= mappings['thetvdb_id'];

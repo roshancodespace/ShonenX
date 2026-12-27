@@ -12,10 +12,62 @@ enum PlayerControl {
   server('Server'),
   streams('Streams'),
   orientation('Orientation'),
-  fullscreen('Fullscreen');
+  fullscreen('Fullscreen'),
+  back('Back'), title('Title'), quality('Quality'), comments('Comments'),
+  fit('Aspect ratio'), screenshot('Screenshot'), pip('Picture-in-picture'),
+  settings('Settings'), rewind('Rewind 10s'), forward('Forward 10s'),
+  time('Time'), subDub('Sub / Dub'), skip('Skip actions');
 
   const PlayerControl(this.label);
   final String label;
+}
+
+enum PlayerRegion {
+  topStart('Top left'), topEnd('Top right'), center('Center'),
+  aboveStart('Above timeline · left'), aboveEnd('Above timeline · right'),
+  bottomStart('Bottom left'), bottomEnd('Bottom right');
+
+  const PlayerRegion(this.label);
+  final String label;
+}
+
+enum PlayerControlShape { flat, circle, rounded, outline }
+enum PlayerGroupStyle { separate, pill, outline }
+
+class PlayerControlStyle {
+  final double size;
+  final PlayerControlShape shape;
+  final bool label;
+  final int? color;
+
+  const PlayerControlStyle({
+    this.size = 24,
+    this.shape = PlayerControlShape.flat,
+    this.label = false,
+    this.color,
+  });
+
+  PlayerControlStyle copyWith({
+    double? size, PlayerControlShape? shape, bool? label, int? color,
+  }) => PlayerControlStyle(size: size ?? this.size, shape: shape ?? this.shape,
+      label: label ?? this.label, color: color ?? this.color);
+
+  Map<String, dynamic> toJson() => {
+    'size': size, 'shape': shape.name, 'label': label,
+    if (color != null) 'color': color,
+  };
+
+  factory PlayerControlStyle.fromJson(Map<String, dynamic> json) {
+    final size = json['size'];
+    final color = json['color'];
+    return PlayerControlStyle(
+      size: size is num && size.isFinite ? size.toDouble().clamp(16, 48) : 24,
+      shape: PlayerControlShape.values.firstWhere(
+        (s) => s.name == json['shape'], orElse: () => PlayerControlShape.flat),
+      label: json['label'] == true,
+      color: color is int && color >= 0xff000000 && color <= 0xffffffff ? color : null,
+    );
+  }
 }
 
 class PlayerLayout {
@@ -40,27 +92,120 @@ class PlayerLayout {
 
   static const original = PlayerLayout();
   static const cinema = PlayerLayout(
-    name: 'Cinema',
-    centerScale: 0.9,
-    seekHeight: 4,
-    overlayStrength: 0.85,
-    left: [
-      PlayerControl.lock,
-      PlayerControl.torrent,
-      PlayerControl.episodes,
-      PlayerControl.audio,
-      PlayerControl.subtitles,
-    ],
+    name: 'Cinema', seekHeight: 3, accent: 0xffe6b9ff,
+    regions: {
+      PlayerRegion.topStart: [PlayerControl.back],
+      PlayerRegion.topEnd: [PlayerControl.comments, PlayerControl.screenshot, PlayerControl.fit, PlayerControl.torrent, PlayerControl.pip, PlayerControl.lock, PlayerControl.settings],
+      PlayerRegion.center: [PlayerControl.rewind, PlayerControl.playPause, PlayerControl.forward],
+      PlayerRegion.aboveStart: [PlayerControl.title],
+      PlayerRegion.aboveEnd: [PlayerControl.skip, PlayerControl.time],
+      PlayerRegion.bottomStart: [PlayerControl.previous, PlayerControl.next, PlayerControl.episodes],
+      PlayerRegion.bottomEnd: [PlayerControl.server, PlayerControl.streams, PlayerControl.quality, PlayerControl.subDub, PlayerControl.audio, PlayerControl.subtitles, PlayerControl.orientation, PlayerControl.fullscreen],
+    },
+    styles: {
+      PlayerControl.playPause: PlayerControlStyle(size: 48),
+      PlayerControl.rewind: PlayerControlStyle(size: 34),
+      PlayerControl.forward: PlayerControlStyle(size: 34),
+      PlayerControl.episodes: PlayerControlStyle(label: true),
+      PlayerControl.audio: PlayerControlStyle(label: true),
+      PlayerControl.subtitles: PlayerControlStyle(label: true),
+    },
   );
-  static const compact = PlayerLayout(
-    name: 'Compact',
-    center: [PlayerControl.playPause],
-    centerScale: 0.75,
-    seekHeight: 4,
-    overlayStrength: 0.7,
-    showTitle: false,
+  static const anime = PlayerLayout(
+    name: 'Anime', seekHeight: 7, accent: 0xffffc477, expressiveTimeline: true,
+    regions: {
+      PlayerRegion.topStart: [PlayerControl.back, PlayerControl.title],
+      PlayerRegion.topEnd: [PlayerControl.comments, PlayerControl.screenshot, PlayerControl.fit, PlayerControl.pip, PlayerControl.quality, PlayerControl.settings],
+      PlayerRegion.center: [PlayerControl.previous, PlayerControl.rewind, PlayerControl.playPause, PlayerControl.forward, PlayerControl.next],
+      PlayerRegion.aboveStart: [PlayerControl.episodes, PlayerControl.subDub, PlayerControl.audio, PlayerControl.subtitles],
+      PlayerRegion.aboveEnd: [PlayerControl.skip],
+      PlayerRegion.bottomStart: [PlayerControl.time, PlayerControl.lock, PlayerControl.torrent],
+      PlayerRegion.bottomEnd: [PlayerControl.server, PlayerControl.streams, PlayerControl.orientation, PlayerControl.fullscreen],
+    },
+    styles: {
+      PlayerControl.playPause: PlayerControlStyle(size: 42, shape: PlayerControlShape.circle),
+      PlayerControl.rewind: PlayerControlStyle(shape: PlayerControlShape.circle),
+      PlayerControl.forward: PlayerControlStyle(shape: PlayerControlShape.circle),
+      PlayerControl.episodes: PlayerControlStyle(label: true),
+    },
+    groups: {PlayerRegion.aboveStart: PlayerGroupStyle.pill,
+      PlayerRegion.bottomEnd: PlayerGroupStyle.outline},
   );
-  static const presets = [original, cinema, compact];
+  static const studio = PlayerLayout(
+    name: 'Studio', seekHeight: 4, accent: 0xff79dfd1,
+    regions: {
+      PlayerRegion.topStart: [PlayerControl.back, PlayerControl.title],
+      PlayerRegion.topEnd: [PlayerControl.lock, PlayerControl.pip, PlayerControl.comments, PlayerControl.screenshot],
+      PlayerRegion.aboveStart: [PlayerControl.episodes, PlayerControl.subDub, PlayerControl.torrent],
+      PlayerRegion.aboveEnd: [PlayerControl.skip, PlayerControl.server, PlayerControl.streams],
+      PlayerRegion.bottomStart: [PlayerControl.playPause, PlayerControl.previous, PlayerControl.next, PlayerControl.rewind, PlayerControl.forward, PlayerControl.time],
+      PlayerRegion.bottomEnd: [PlayerControl.fit, PlayerControl.quality, PlayerControl.audio, PlayerControl.subtitles, PlayerControl.settings, PlayerControl.orientation, PlayerControl.fullscreen],
+    },
+    styles: {PlayerControl.playPause: PlayerControlStyle(size: 32)},
+    groups: {PlayerRegion.bottomEnd: PlayerGroupStyle.pill},
+  );
+  static const compact = PlayerLayout(name: 'Compact',
+    center: [PlayerControl.playPause], centerScale: 0.75,
+    seekHeight: 4, overlayStrength: 0.7, showTitle: false);
+  static const presets = [original, cinema, anime, studio, compact];
+
+  static const requiredControls = {
+    PlayerControl.back, PlayerControl.settings, PlayerControl.playPause,
+    PlayerControl.lock, PlayerControl.orientation, PlayerControl.fullscreen,
+  };
+  final Map<PlayerRegion, List<PlayerControl>>? regions;
+  final Map<PlayerControl, PlayerControlStyle> styles;
+  final Map<PlayerRegion, PlayerGroupStyle> groups;
+  final int? accent;
+  final bool expressiveTimeline;
+
+  PlayerControlStyle styleFor(PlayerControl control) =>
+      styles[control] ?? const PlayerControlStyle();
+  List<PlayerControl> inRegion(PlayerRegion region) =>
+      regions?[region] ?? const [];
+  PlayerRegion? regionOf(PlayerControl control) {
+    for (final region in PlayerRegion.values) {
+      if (inRegion(region).contains(control)) return region;
+    }
+    return null;
+  }
+
+  PlayerLayout editable() => regions != null ? this : copyWith(
+    regions: {
+      PlayerRegion.topStart: [PlayerControl.back, if (showTitle) PlayerControl.title],
+      PlayerRegion.topEnd: [PlayerControl.quality, PlayerControl.comments, PlayerControl.fit, PlayerControl.screenshot, PlayerControl.pip, PlayerControl.settings],
+      PlayerRegion.center: center,
+      PlayerRegion.aboveStart: left.where((c) => !hidden.contains(c)).toList(),
+      PlayerRegion.aboveEnd: [PlayerControl.skip],
+      PlayerRegion.bottomStart: [PlayerControl.time],
+      PlayerRegion.bottomEnd: [PlayerControl.subDub, ...right.where((c) => !hidden.contains(c))],
+    },
+    expressiveTimeline: true,
+    styles: {for (final c in center)
+      c: PlayerControlStyle(size: (c == PlayerControl.playPause ? 42 : 30) * centerScale,
+        shape: PlayerControlShape.circle)},
+    groups: {PlayerRegion.topEnd: PlayerGroupStyle.outline,
+      PlayerRegion.aboveStart: PlayerGroupStyle.outline,
+      PlayerRegion.bottomEnd: PlayerGroupStyle.outline},
+  );
+
+  PlayerLayout move(PlayerControl control, PlayerRegion region, {PlayerControl? before}) {
+    final layout = editable();
+    if (control == before) return layout;
+    final next = {for (final r in PlayerRegion.values)
+      r: layout.inRegion(r).where((c) => c != control).toList()};
+    final target = next[region]!;
+    final index = before == null ? -1 : target.indexOf(before);
+    target.insert(index < 0 ? target.length : index, control);
+    return layout.copyWith(regions: next);
+  }
+
+  PlayerLayout remove(PlayerControl control) {
+    if (requiredControls.contains(control)) return this;
+    final layout = editable();
+    return layout.copyWith(regions: {for (final r in PlayerRegion.values)
+      r: layout.inRegion(r).where((c) => c != control).toList()});
+  }
 
   final String name;
   final List<PlayerControl> center;
@@ -74,6 +219,8 @@ class PlayerLayout {
 
   const PlayerLayout({
     this.name = 'Original',
+    this.regions, this.styles = const {}, this.groups = const {},
+    this.accent, this.expressiveTimeline = false,
     this.center = centerControls,
     this.left = leftControls,
     this.right = rightControls,
@@ -86,6 +233,10 @@ class PlayerLayout {
 
   PlayerLayout copyWith({
     String? name,
+    Map<PlayerRegion, List<PlayerControl>>? regions,
+    Map<PlayerControl, PlayerControlStyle>? styles,
+    Map<PlayerRegion, PlayerGroupStyle>? groups,
+    int? accent, bool? expressiveTimeline,
     List<PlayerControl>? center,
     List<PlayerControl>? left,
     List<PlayerControl>? right,
@@ -96,6 +247,9 @@ class PlayerLayout {
     double? overlayStrength,
   }) => PlayerLayout(
     name: name ?? this.name,
+    regions: regions ?? this.regions, styles: styles ?? this.styles,
+    groups: groups ?? this.groups, accent: accent ?? this.accent,
+    expressiveTimeline: expressiveTimeline ?? this.expressiveTimeline,
     center: center ?? this.center,
     left: left ?? this.left,
     right: right ?? this.right,
@@ -107,7 +261,13 @@ class PlayerLayout {
   );
 
   Map<String, dynamic> toJson() => {
-    'version': 1,
+    'version': regions == null ? 1 : 2,
+    if (regions != null) ...{
+      'regions': {for (final r in PlayerRegion.values) r.name: inRegion(r).map((c) => c.name).toList()},
+      'styles': {for (final e in styles.entries) e.key.name: e.value.toJson()},
+      'groups': {for (final e in groups.entries) e.key.name: e.value.name},
+      'accent': accent, 'expressiveTimeline': expressiveTimeline,
+    },
     'name': name,
     'center': center.map((c) => c.name).toList(),
     'left': left.map((c) => c.name).toList(),
@@ -120,7 +280,7 @@ class PlayerLayout {
   };
 
   factory PlayerLayout.fromJson(Map<String, dynamic> json) {
-    if (json['version'] != 1) {
+    if (json['version'] != 1 && json['version'] != 2) {
       throw const FormatException('Unsupported layout version');
     }
     List<PlayerControl> controls(
@@ -160,7 +320,52 @@ class PlayerLayout {
       }
     }
 
+    Map<PlayerRegion, List<PlayerControl>>? regions;
+    final styles = <PlayerControl, PlayerControlStyle>{};
+    final groups = <PlayerRegion, PlayerGroupStyle>{};
+    if (json['version'] == 2) {
+      final raw = json['regions'];
+      if (raw is! Map) throw const FormatException('Invalid regions');
+      final seen = <PlayerControl>{};
+      regions = {for (final r in PlayerRegion.values) r: <PlayerControl>[]};
+      for (final r in PlayerRegion.values) {
+        final items = raw[r.name];
+        if (items != null && items is! List) throw const FormatException('Invalid region');
+        if (items is List) {
+          for (final item in items) {
+            for (final c in PlayerControl.values) {
+              if (c.name == item && seen.add(c)) regions[r]!.add(c);
+            }
+          }
+        }
+      }
+      for (final c in requiredControls) {
+        if (seen.add(c)) {
+          final r = original.editable().regionOf(c) ?? PlayerRegion.bottomEnd;
+          regions[r]!.add(c);
+        }
+      }
+      final rawStyles = json['styles'];
+      if (rawStyles is Map) {
+        for (final c in PlayerControl.values) {
+          final value = rawStyles[c.name];
+          if (value is Map<String, dynamic>) styles[c] = PlayerControlStyle.fromJson(value);
+        }
+      }
+      final rawGroups = json['groups'];
+      if (rawGroups is Map) {
+        for (final r in PlayerRegion.values) {
+          for (final g in PlayerGroupStyle.values) {
+            if (rawGroups[r.name] == g.name) groups[r] = g;
+          }
+        }
+      }
+    }
+    final accent = json['accent'];
     return PlayerLayout(
+      regions: regions, styles: styles, groups: groups,
+      accent: accent is int && accent >= 0xff000000 && accent <= 0xffffffff ? accent : null,
+      expressiveTimeline: json['expressiveTimeline'] == true,
       name: name.isEmpty ? 'Custom' : name.substring(0, name.length > 40 ? 40 : name.length),
       center: List.unmodifiable(center),
       left: List.unmodifiable(left),

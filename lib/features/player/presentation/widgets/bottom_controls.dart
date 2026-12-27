@@ -43,6 +43,8 @@ class BottomControls extends ConsumerStatefulWidget {
   final VoidCallback onToggleFullScreen;
   final VoidCallback onShowEpisodePanel;
 
+  final Widget Function(Map<PlayerControl, AppActionItem>, Map<PlayerControl, Widget>, Widget)? customBuilder;
+
   const BottomControls({
     super.key,
     required this.showControls,
@@ -54,6 +56,7 @@ class BottomControls extends ConsumerStatefulWidget {
     required this.isFullScreen,
     required this.onToggleFullScreen,
     required this.onShowEpisodePanel,
+    this.customBuilder,
   });
 
   @override
@@ -115,13 +118,25 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             activeAudioTrack: activeAudioTrack,
             actualAudioCount: actualAudioCount,
           ),
-          ..._rightActions(isCompact: isCompact),
+          ..._rightActions(isCompact: isCompact && widget.customBuilder == null),
         };
         List<AppActionItem> visible(List<PlayerControl> controls) => [
           for (final control in controls)
             if (!layout.hidden.contains(control) && actions.containsKey(control))
               actions[control]!,
         ];
+
+        if (widget.customBuilder != null) {
+          return widget.customBuilder!(actions, {
+            PlayerControl.time: PlayerTimeDisplay(engine: widget.engine),
+            PlayerControl.subDub: PlayerSubDubToggle(playerState: widget.playerState, controller: widget.controller),
+            PlayerControl.skip: PlayerSkipActionArea(aniSkips: aniSkips, engine: widget.engine, controller: widget.controller, playerState: widget.playerState),
+          }, ProgressBar(
+            key: ValueKey((activeEpisode?.id, widget.playerState.activeQuality?.url)),
+            aniSkips: aniSkips.value ?? [], engine: widget.engine,
+            trackHeight: layout.seekHeight, layout: layout,
+          ));
+        }
 
         return AnimatedPositioned(
           duration: Durations.medium2,

@@ -24,6 +24,8 @@ class CenterControls extends ConsumerStatefulWidget {
   final String mediaTitle;
   final VideoEngine engine;
 
+  final bool showPlaybackButtons;
+
   const CenterControls({
     super.key,
     required this.showControls,
@@ -31,6 +33,7 @@ class CenterControls extends ConsumerStatefulWidget {
     required this.controller,
     required this.mediaTitle,
     required this.engine,
+    this.showPlaybackButtons = true,
   });
 
   @override
@@ -118,7 +121,7 @@ class _CenterControlsState extends ConsumerState<CenterControls> {
                 ),
               ),
             ),
-            IgnorePointer(
+            if (widget.showPlaybackButtons) IgnorePointer(
               ignoring: !widget.showControls || loading,
               child: AnimatedOpacity(
                 curve: Curves.easeInOut,

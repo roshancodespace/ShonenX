@@ -669,7 +669,6 @@ class PlayerTimeDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -680,7 +679,72 @@ class PlayerTimeDisplay extends StatelessWidget {
         final position = engine.positionNotifier.value;
         final duration = engine.durationNotifier.value;
 
-        return RichText(
+        return PlayerTimeText(position: position, duration: duration);
+      },
+    );
+  }
+}
+
+
+class PlayerTitle extends StatelessWidget {
+  const PlayerTitle({super.key, required this.title, required this.subtitle});
+  final String title, subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+            shadows: [
+              Shadow(
+                offset: Offset(0, 1),
+                blurRadius: 4.0,
+                color: Colors.black87,
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.75),
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            shadows: const [
+              Shadow(
+                offset: Offset(0, 1),
+                blurRadius: 4.0,
+                color: Colors.black87,
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+}
+
+class PlayerTimeText extends StatelessWidget {
+  const PlayerTimeText({super.key, required this.position, required this.duration});
+  final Duration position, duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return RichText(
           text: TextSpan(
             children: [
               TextSpan(
@@ -703,7 +767,5 @@ class PlayerTimeDisplay extends StatelessWidget {
             ],
           ),
         );
-      },
-    );
   }
 }

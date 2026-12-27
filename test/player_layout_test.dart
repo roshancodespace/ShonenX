@@ -33,7 +33,52 @@ void main() {
     expect(layout.hidden, [PlayerControl.audio]);
     expect(layout.seekHeight, 12);
     expect(layout.centerScale, 0.65);
-    expect(() => PlayerLayout.fromJson({'version': 2}), throwsFormatException);
+    expect(() => PlayerLayout.fromJson({'version': 3}), throwsFormatException);
+  });
+
+  test('v2 presets differ by placement and survive round trip', () {
+    expect(PlayerLayout.cinema.regionOf(PlayerControl.title), PlayerRegion.aboveStart);
+    expect(PlayerLayout.anime.regionOf(PlayerControl.title), PlayerRegion.topStart);
+    expect(PlayerLayout.studio.regionOf(PlayerControl.playPause), PlayerRegion.bottomStart);
+    for (final preset in [PlayerLayout.cinema, PlayerLayout.anime, PlayerLayout.studio]) {
+      final decoded = PlayerLayout.decode(preset.encode());
+      expect(decoded.toJson(), preset.toJson());
+      expect(decoded.regions!.values.expand((v) => v).toSet(), containsAll(PlayerLayout.requiredControls));
+    }
+  });
+
+  test('moving, styling and removing preserve unique controls and required actions', () {
+    final layout = PlayerLayout.original.editable()
+        .move(PlayerControl.playPause, PlayerRegion.bottomStart, before: PlayerControl.time)
+        .move(PlayerControl.rewind, PlayerRegion.center)
+        .remove(PlayerControl.audio)
+        .remove(PlayerControl.lock)
+        .copyWith(styles: {PlayerControl.playPause: const PlayerControlStyle(
+          size: 36, shape: PlayerControlShape.circle, label: true, color: 0xff80bfff)});
+    final decoded = PlayerLayout.decode(layout.encode());
+    final controls = decoded.regions!.values.expand((v) => v).toList();
+    expect(controls.length, controls.toSet().length);
+    expect(decoded.inRegion(PlayerRegion.bottomStart).first, PlayerControl.playPause);
+    expect(decoded.regionOf(PlayerControl.rewind), PlayerRegion.center);
+    expect(decoded.regionOf(PlayerControl.audio), isNull);
+    expect(decoded.regionOf(PlayerControl.lock), isNotNull);
+    expect(decoded.styleFor(PlayerControl.playPause).toJson(), layout.styleFor(PlayerControl.playPause).toJson());
+  });
+
+  test('v2 import ignores unknown controls, deduplicates and restores required actions', () {
+    final decoded = PlayerLayout.fromJson({
+      'version': 2, 'regions': {
+        'center': ['playPause', 'unknown', 'playPause'],
+        'topStart': ['playPause'],
+      },
+      'styles': {'playPause': {'size': 999, 'shape': 'unknown', 'color': -1}},
+    });
+    expect(decoded.inRegion(PlayerRegion.center), isEmpty);
+    expect(decoded.inRegion(PlayerRegion.topStart), contains(PlayerControl.playPause));
+    expect(decoded.regions!.values.expand((v) => v), containsAll(PlayerLayout.requiredControls));
+    expect(decoded.styleFor(PlayerControl.playPause).size, 48);
+    expect(decoded.styleFor(PlayerControl.playPause).color, isNull);
+    expect(PlayerLayout.decode(PlayerLayout.original.encode()).regions, isNull);
   });
 
   test('saved layouts and active layout survive provider recreation', () async {

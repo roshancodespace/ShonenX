@@ -187,6 +187,40 @@ mixin TraktMetadata on BaseTracker implements RemoteTracker {
     });
   }
 
+  Future<MediaExternalIds?> resolveExternalIds(
+    MediaExternalIds ids,
+    MediaType type,
+  ) async {
+    final imdb = ids.get('imdb');
+    final tmdb = ids.tmdb;
+    final service = imdb != null && imdb.isNotEmpty ? 'imdb' : 'tmdb';
+    final id = service == 'imdb' ? imdb : tmdb;
+    if (id == null || id.isEmpty || clientId.isEmpty) return null;
+    final searchType = _searchTypeFor(type);
+    final response = await http.get(
+      '$_baseUrl/search/$service/${Uri.encodeComponent(id)}',
+      queryParameters: {'type': searchType},
+      headers: traktHeaders,
+      cacheDuration: const Duration(days: 7),
+    );
+    final results = response.json;
+    if (results is! List) return null;
+    for (final result in results.whereType<Map>()) {
+      final media = result[searchType];
+      if (media is! Map || media['ids'] is! Map) continue;
+      final found = media['ids'] as Map;
+      if (found[service]?.toString() != id) continue;
+      return MediaExternalIds(
+        tmdb: found['tmdb']?.toString(),
+        extra: {
+          if (found['imdb'] != null) 'imdb': found['imdb'].toString(),
+          if (found['tvdb'] != null) 'tvdb': found['tvdb'].toString(),
+        },
+      );
+    }
+    return null;
+  }
+
   @override
   Future<UnifiedMedia> getDetails(String providerId, MediaType type) {
     final endpoint = _endpointFor(type);

@@ -27,9 +27,11 @@ class SourceAvatarIcon extends StatelessWidget {
         return tracker.getIconWidget(size: size, color: tint);
       }
     }
-    final fallbackIcon = source.type == SourceType.inbuilt
-        ? Icons.home_rounded
-        : Icons.extension_rounded;
+    final fallbackIcon = switch (source.type) {
+      SourceType.inbuilt => Icons.home_rounded,
+      SourceType.metadata => Icons.movie_outlined,
+      SourceType.extension => Icons.extension_rounded,
+    };
 
     if (source.iconUrl != null && source.iconUrl!.isNotEmpty) {
       return ClipRRect(

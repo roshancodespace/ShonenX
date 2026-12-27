@@ -21,8 +21,15 @@ class SourceInfo {
   final bool canSearch;
   final bool canBrowse;
   final bool metadataOnly;
+  final bool supportsPlayback;
+  final bool directById;
 
-  String get key => '${engineId ?? type.name}:$id';
+  bool get isTrackerSource => type == SourceType.metadata && engineId == null;
+  bool get canPlay =>
+      type != SourceType.metadata && !metadataOnly && supportsPlayback;
+
+  String get key =>
+      '${type == SourceType.metadata ? type.name : engineId ?? type.name}:$id';
 
   bool matchesKey(String value) => value == key || value == id;
 
@@ -53,6 +60,8 @@ class SourceInfo {
     this.canSearch = true,
     this.canBrowse = true,
     this.metadataOnly = false,
+    this.supportsPlayback = true,
+    this.directById = false,
   });
 
   factory SourceInfo.fromExtension(
@@ -75,6 +84,8 @@ class SourceInfo {
     supportsLatest: source.supportsLatest,
     canSearch: source.capabilities.search,
     canBrowse: source.capabilities.catalog,
+    supportsPlayback: !source.mediaType.isVideo || source.capabilities.streams,
+    directById: source.capabilities.directById && source.capabilities.streams,
     metadataOnly:
         source.capabilities.metadata &&
         source.mediaType.isVideo &&
@@ -142,6 +153,8 @@ class SourceInfo {
     'canSearch': canSearch,
     'canBrowse': canBrowse,
     'metadataOnly': metadataOnly,
+    'supportsPlayback': supportsPlayback,
+    'directById': directById,
     if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
     if (runtimeMediaType != null) 'runtimeMediaType': runtimeMediaType!.name,
   };
@@ -166,6 +179,8 @@ class SourceInfo {
       canSearch: map['canSearch'] ?? true,
       canBrowse: map['canBrowse'] ?? true,
       metadataOnly: map['metadataOnly'] ?? map['type'] == 'metadata',
+      supportsPlayback: map['supportsPlayback'] ?? true,
+      directById: map['directById'] ?? false,
       sourceGroupId: map['sourceGroupId'],
       runtimeMediaType: fw.MediaType.values
           .where((type) => type.name == map['runtimeMediaType'])

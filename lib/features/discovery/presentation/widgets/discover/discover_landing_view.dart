@@ -149,7 +149,7 @@ class _CatalogGroup extends ConsumerWidget {
   final MediaType mediaType;
 
   String _label(SourceCatalog catalog) {
-    if (source.type == SourceType.metadata) return catalog.id;
+    if (source.isTrackerSource) return catalog.id;
     return switch (catalog.id) {
       'popular' => 'Popular',
       'latest' => 'Latest',

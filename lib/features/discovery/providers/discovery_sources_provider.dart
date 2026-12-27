@@ -5,6 +5,7 @@ import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
 
 final metadataSourcesProvider = Provider.autoDispose<List<SourceInfo>>((ref) {
@@ -14,6 +15,7 @@ final metadataSourcesProvider = Provider.autoDispose<List<SourceInfo>>((ref) {
         ref.watch(discoveryTrackerProvider(type.id)),
   ];
   return [
+    ...cinemetaSources,
     for (final tracker in trackers)
       for (final type in tracker.supportedMediaTypes)
         SourceInfo(

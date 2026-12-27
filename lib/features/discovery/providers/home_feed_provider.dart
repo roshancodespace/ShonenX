@@ -53,7 +53,7 @@ class HomeFeedSection {
       );
     }
 
-    final category = sourceInfo?.type == SourceType.metadata
+    final category = sourceInfo?.isTrackerSource == true
         ? TrackerCategory.tryFromId(homeSection?.catalogId)
         : null;
     if (category != null) {

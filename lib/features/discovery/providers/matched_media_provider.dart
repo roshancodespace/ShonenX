@@ -87,7 +87,7 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
 
     if (args.sourceId != null && args.providerId != null) {
       final availableSources = await buildRef.read(
-        args.type.availableSourcesProvider.future,
+        args.type.playbackSourcesProvider.future,
       );
 
       if (!buildRef.mounted) throw StateError('Match request superseded');
@@ -151,7 +151,11 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       MediaType.ANIME => 'anime',
       _ => args.type.id,
     };
-    if (ShonenXExtensionService.instance?.shouldUseDirectIdentity(
+    final hasVideoIdentity = args.externalIds?.get('imdb') != null ||
+        args.externalIds?.tmdb != null;
+    if ((prefs.sourceInfo.directById && hasVideoIdentity &&
+            (args.type == MediaType.MOVIE || args.type == MediaType.TV)) ||
+        ShonenXExtensionService.instance?.shouldUseDirectIdentity(
           id: prefs.sourceInfo.id,
           name: prefs.sourceInfo.name,
           engineId: prefs.sourceInfo.engineId,

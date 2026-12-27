@@ -240,7 +240,33 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
   }
 
+  MediaType? _protocolMediaType(fw.MediaItem item) => switch (item.metadata['type']) {
+    'movie' => MediaType.MOVIE,
+    'series' || 'tv' => MediaType.TV,
+    'anime' => MediaType.ANIME,
+    'manga' => MediaType.MANGA,
+    'novel' => MediaType.NOVEL,
+    _ => null,
+  };
+
+  MediaExternalIds _externalIds(fw.MediaItem item) {
+    final embedded = item.toMediaInfo();
+    final imdb = item.metadata['imdbId']?.toString() ?? embedded?.imdbId;
+    return MediaExternalIds(
+      tmdb: item.metadata['tmdbId']?.toString() ?? embedded?.tmdbId?.toString(),
+      anilist: embedded?.anilistId?.toString(),
+      mal: embedded?.malId?.toString(),
+      kitsu: embedded?.kitsuId?.toString(),
+      extra: {if (imdb != null && imdb.isNotEmpty) 'imdb': imdb},
+    );
+  }
+
+  int? _releaseYear(fw.MediaItem item) => int.tryParse(
+    RegExp(r'\b\d{4}\b').firstMatch(item.metadata['releaseInfo']?.toString() ?? '')?.group(0) ?? '',
+  );
+
   UnifiedMedia _toUnifiedMedia(fw.MediaItem e, {MediaType? type}) {
+    final resolvedType = type ?? _protocolMediaType(e);
     return UnifiedMedia(
       id: '${e.url}|${e.title}',
       origin: MediaRef.extension(
@@ -248,9 +274,14 @@ abstract class BaseSourceAdapter implements MediaSource {
         '${e.url}|${e.title}',
         engineId: sourceInfo.engineId,
       ),
-      type: type ?? mediaType,
-      needsTypeSelection: type == null && _needsTypeSelection,
-      sourceId: sourceInfo.id,
+      type: resolvedType ?? mediaType,
+      needsTypeSelection: resolvedType == null && _needsTypeSelection,
+      sourceId: sourceInfo.metadataOnly ? null : sourceInfo.id,
+      externalIds: _externalIds(e),
+      year: _releaseYear(e),
+      banner: e.metadata['background']?.toString(),
+      score: double.tryParse(e.metadata['imdbRating']?.toString() ?? ''),
+      genres: e.genres,
       sourceName: sourceInfo.name,
       providerId: e.url,
       url: e.url,
@@ -433,7 +464,7 @@ abstract class BaseSourceAdapter implements MediaSource {
     final methodLog = log.child('getDetails');
     try {
       final detail = await getRawDetail(providerId);
-      final extraInfo = detail.item.toMediaInfo();
+      final resolvedType = _protocolMediaType(detail.item);
       final parts = providerId.split('|');
       return UnifiedMedia(
         id: providerId,
@@ -442,10 +473,14 @@ abstract class BaseSourceAdapter implements MediaSource {
           providerId,
           engineId: sourceInfo.engineId,
         ),
-        type: mediaType,
-        needsTypeSelection: _needsTypeSelection,
-        idMal: extraInfo?.malId?.toString(),
-        sourceId: sourceInfo.id,
+        type: resolvedType ?? type,
+        needsTypeSelection: resolvedType == null && _needsTypeSelection,
+        externalIds: _externalIds(detail.item),
+        sourceId: sourceInfo.metadataOnly ? null : sourceInfo.id,
+        year: _releaseYear(detail.item),
+        banner: detail.item.metadata['background']?.toString(),
+        score: double.tryParse(detail.item.metadata['imdbRating']?.toString() ?? ''),
+        episodes: detail.episodes.isEmpty ? null : detail.episodes.length,
         sourceName: sourceInfo.name,
         providerId: parts[0],
         url: parts[0],

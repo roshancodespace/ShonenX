@@ -859,7 +859,6 @@ class PlayerController extends Notifier<PlayerState> {
         await _loadDirectAddonStreams(
           request,
           episodeRequest,
-          mode,
           episode,
           startPosition: startPosition,
           autoPlay: autoPlay,
@@ -945,7 +944,6 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> _loadDirectAddonStreams(
     int request,
     int episodeRequest,
-    PlayerModeOnline mode,
     UnifiedEpisode episode, {
     Duration? startPosition,
     required bool autoPlay,
@@ -955,7 +953,7 @@ class PlayerController extends Notifier<PlayerState> {
       throw const PlaybackFailure(PlaybackFailureKind.noStreams);
     }
 
-    final defaultServer = VideoServer(id: 'auto', name: mode.sourceInfo.name);
+    final defaultServer = VideoServer(id: 'auto', name: 'All addons');
     state = state.copyWith(
       servers: [defaultServer],
       activeServer: defaultServer,
@@ -964,19 +962,13 @@ class PlayerController extends Notifier<PlayerState> {
 
     final identity = await ref
         .read(externalIdResolverProvider)
-        .resolve(media, episode: episode);
+        .resolve(media, episode: episode, allowVideoIdLookup: true);
     if (!_isCurrent(request)) return;
 
-    final service = ShonenXExtensionService.instance;
-    final primary = service?.findInstalledSource(
-      id: mode.sourceInfo.id,
-      name: mode.sourceInfo.name,
-      engineId: mode.sourceInfo.engineId,
-    );
     final token = fw.CancellationToken();
     _addonStreamToken = token;
 
-    final seenUrls = <String>{};
+    final seenUrls = <(String?, String)>{};
     final collected = <VideoStream>[];
     final seenSubUrls = <String>{};
     final collectedSubs = <SubtitleTrack>[SubtitleTrack.none];
@@ -984,22 +976,25 @@ class PlayerController extends Notifier<PlayerState> {
     Object? lastError;
 
     final completer = Completer<void>();
+    token.onCancel(() {
+      if (!completer.isCompleted) completer.complete();
+    });
     _addonStreamSub = ref
         .read(addonStreamsProvider)
         .resolveProgressive(
           identity,
           cancellationToken: token,
-          sourcesOverride: primary == null ? null : [primary],
         )
         .listen(
           (batch) async {
-            if (!_isCurrent(request)) return;
+            if (!_isCurrentEpisode(episodeRequest) || token.isCancelled) return;
             if (batch.hasError) {
               lastError ??= batch.error;
               return;
             }
             final newStreams = batch.streams
-                .where((s) => s.url.isNotEmpty && seenUrls.add(s.url))
+                .where((s) => s.isPlayableDirectly && s.url.isNotEmpty &&
+                    seenUrls.add((s.providerKey, s.url)))
                 .toList();
             if (newStreams.isEmpty) return;
             collected.addAll(newStreams);
@@ -1013,7 +1008,7 @@ class PlayerController extends Notifier<PlayerState> {
             if (opened) {
               state = state.copyWith(
                 streams: List<VideoStream>.from(collected),
-                subtitles: List<SubtitleTrack>.from(collectedSubs),
+                subtitles: {...state.subtitles, ...collectedSubs}.toList(),
               );
               return;
             }

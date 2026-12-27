@@ -9,6 +9,7 @@ import 'package:shonenx/source_engine/adapters/novel_source_adapter.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/source_engine/providers/manga_source.dart';
 import 'package:shonenx/source_engine/providers/novel_source.dart';
@@ -29,19 +30,21 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
     throw StateError('ExtensionFramework is not initialized');
   }
 
-  final ext =
-      service.findInstalledSource(
-        id: info.id,
-        name: info.name,
-        engineId: info.engineId,
-        mediaType: fw.MediaType.anime,
-      ) ??
-      service.findInstalledSource(
-        id: info.id,
-        name: info.name,
-        engineId: info.engineId,
-        mediaType: fw.MediaType.video,
-      );
+  final isCinemeta = info.type == SourceType.metadata && info.id == cinemetaId;
+  final ext = isCinemeta
+      ? cinemetaRuntimeSource(info.mediaType)
+      : service.findInstalledSource(
+            id: info.id,
+            name: info.name,
+            engineId: info.engineId,
+            mediaType: fw.MediaType.anime,
+          ) ??
+          service.findInstalledSource(
+            id: info.id,
+            name: info.name,
+            engineId: info.engineId,
+            mediaType: fw.MediaType.video,
+          );
   if (ext == null) {
     throw StateError('Extension "${info.name}" not found');
   }
@@ -49,7 +52,7 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
   final session = service.framework.openSession(ext);
   ref.onDispose(() => unawaited(session.dispose()));
   return AnimeSourceAdapter(
-    sourceInfo: SourceInfo.fromExtension(ext, MediaType.ANIME),
+    sourceInfo: isCinemeta ? info : SourceInfo.fromExtension(ext, info.mediaType),
     source: ext,
     session: session,
   );

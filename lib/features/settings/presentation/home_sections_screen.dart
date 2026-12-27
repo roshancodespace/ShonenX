@@ -14,13 +14,13 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
-import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_text_field.dart';
+import 'package:shonenx/shared/widgets/selection_card_group.dart';
 
 class HomeSectionsScreen extends ConsumerStatefulWidget {
   const HomeSectionsScreen({super.key});
@@ -31,65 +31,6 @@ class HomeSectionsScreen extends ConsumerStatefulWidget {
 
 class _HomeSectionsScreenState extends ConsumerState<HomeSectionsScreen> {
   MediaType? _filter;
-
-  Future<void> _addSection(List<MediaType> types, MediaType? filter) async {
-    final type =
-        filter ??
-        (types.length == 1
-            ? types.single
-            : await AppSheet.showSelector<MediaType>(
-                context: context,
-                title: context.t.home.mediaType,
-                items: types,
-                itemLabel: (type) => type.displayName,
-                onChanged: (_) {},
-              ));
-    if (!mounted || type == null) return;
-    final existing = ref.read(homeSectionsProvider);
-    final progress = continueSection(type);
-    final kind = await AppSheet.showSelector<HomeSectionType>(
-      context: context,
-      title: context.t.home.addSection,
-      items: [
-        HomeSectionType.discovery,
-        HomeSectionType.libraryStatus,
-        if (!existing.any(
-          (row) =>
-              row.type == HomeSectionType.continueMedia &&
-              row.targetMediaType == type &&
-              !row.disabled,
-        ))
-          HomeSectionType.continueMedia,
-      ],
-      itemLabel: (kind) => switch (kind) {
-        HomeSectionType.discovery => context.t.home.discoveryFeed,
-        HomeSectionType.libraryStatus => context.t.home.libraryList,
-        HomeSectionType.continueMedia => context.t.home.continueProgress,
-      },
-      leadingBuilder: (kind, _) => Icon(_sectionIcon(kind)),
-      onChanged: (_) {},
-    );
-    if (!mounted || kind == null) return;
-    switch (kind) {
-      case HomeSectionType.discovery:
-        await AppSheet.showContent(
-          context: context,
-          builder: (_) => _AddCatalogSheet(type: type),
-        );
-      case HomeSectionType.libraryStatus:
-        await AppSheet.showContent(
-          context: context,
-          builder: (_) => _EditSectionSheet(type: type),
-        );
-      case HomeSectionType.continueMedia:
-        final previous = existing
-            .where((row) => row.id == progress.id)
-            .firstOrNull;
-        ref
-            .read(homeSectionsProvider.notifier)
-            .addSection((previous ?? progress).copyWith(disabled: false));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -137,9 +78,14 @@ class _HomeSectionsScreenState extends ConsumerState<HomeSectionsScreen> {
             ),
           Expanded(
             child: sections.isEmpty
-                ? Center(child: Text(context.t.home.noActiveSections))
+                ? Center(
+                    child: AppEmptyState(
+                      icon: Icons.view_agenda_outlined,
+                      title: context.t.home.noActiveSections,
+                    ),
+                  )
                 : ReorderableListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.only(bottom: 16),
                     buildDefaultDragHandles: false,
                     itemCount: sections.length,
                     onReorder: (oldIndex, newIndex) => notifier.reorderVisible(
@@ -158,43 +104,29 @@ class _HomeSectionsScreenState extends ConsumerState<HomeSectionsScreen> {
                           row.targetTracker?.displayName ??
                               context.t.home.autoDefault,
                       ].join(' · ');
-                      return Padding(
+                      return SettingsGroupItem(
                         key: ValueKey(section.id),
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: AppCardSurface(
-                          padding: EdgeInsets.zero,
-                          child: ListTile(
-                            leading: source == null
-                                ? Icon(_sectionIcon(section.type))
-                                : SourceAvatarIcon(source: source, size: 24),
-                            title: Text(section.getLocalizedTitle(context)),
-                            subtitle: subtitle.isEmpty ? null : Text(subtitle),
-                            onTap: () => AppSheet.showContent(
-                              context: context,
-                              builder: (_) => _EditSectionSheet(
-                                type: section.mediaType,
-                                section: row,
-                              ),
+                        index: index,
+                        count: sections.length,
+                        child: SettingsActionTile(
+                          icon: _sectionIcon(section.type),
+                          leading: source == null
+                              ? null
+                              : SourceAvatarIcon(source: source, size: 24),
+                          title: section.getLocalizedTitle(context),
+                          subtitle: subtitle.isEmpty ? null : subtitle,
+                          onTap: () => AppSheet.showContent(
+                            context: context,
+                            builder: (_) => _EditSectionSheet(
+                              type: section.mediaType,
+                              section: row,
                             ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: context.t.common.remove,
-                                  onPressed: () =>
-                                      notifier.removeSection(row.id),
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline_rounded,
-                                  ),
-                                ),
-                                ReorderableDragStartListener(
-                                  index: index,
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(6),
-                                    child: Icon(Icons.drag_indicator_rounded),
-                                  ),
-                                ),
-                              ],
+                          ),
+                          trailing: ReorderableDragStartListener(
+                            index: index,
+                            child: const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: Icon(Icons.drag_indicator_rounded),
                             ),
                           ),
                         ),
@@ -207,9 +139,16 @@ class _HomeSectionsScreenState extends ConsumerState<HomeSectionsScreen> {
             child: AppButton(
               label: context.t.home.addSection,
               icon: Icons.add_rounded,
+              isExpanded: true,
               onPressed: types.isEmpty
                   ? null
-                  : () => _addSection(types, filter),
+                  : () => AppSheet.showContent(
+                      context: context,
+                      builder: (_) => _AddSectionsSheet(
+                        types: types,
+                        initialType: filter ?? types.first,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -224,26 +163,43 @@ IconData _sectionIcon(HomeSectionType type) => switch (type) {
   HomeSectionType.continueMedia => Icons.history_rounded,
 };
 
-class _AddCatalogSheet extends ConsumerWidget {
-  const _AddCatalogSheet({required this.type});
-  final MediaType type;
+class _AddSectionsSheet extends ConsumerStatefulWidget {
+  const _AddSectionsSheet({required this.types, required this.initialType});
+
+  final List<MediaType> types;
+  final MediaType initialType;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AddSectionsSheet> createState() => _AddSectionsSheetState();
+}
+
+class _AddSectionsSheetState extends ConsumerState<_AddSectionsSheet> {
+  late MediaType _type = widget.initialType;
+
+  void _toggle(HomeSection section, HomeSection? saved) {
+    final notifier = ref.read(homeSectionsProvider.notifier);
+    if (saved?.disabled == false) {
+      notifier.removeSection(section.id);
+    } else {
+      notifier.addSection((saved ?? section).copyWith(disabled: false));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final sources = {
       for (final source in ref.watch(selectedDiscoverySourcesProvider))
-        if (source.supportsType(type) && source.canBrowse) source.key: source,
+        if (source.supportsType(_type) && source.canBrowse) source.key: source,
     }.values.toList();
     final saved = {
       for (final section in ref.watch(homeSectionsProvider))
         section.id: section,
     };
-    final available = {
+    final catalogs = {
       for (final section in ref.watch(homeCatalogSectionsProvider))
-        if (section.targetMediaType == type &&
-            saved[section.id]?.disabled != false)
-          section.id: section,
+        if (section.targetMediaType == _type) section.id: section,
     }.values.toList();
+    final progress = continueSection(_type);
     final loading = sources.any(
       (source) => ref.watch(sourceCatalogsProvider(source)).isLoading,
     );
@@ -252,37 +208,72 @@ class _AddCatalogSheet extends ConsumerWidget {
         .toList();
 
     return AppSheet(
-      title: context.t.home.discoveryFeed,
-      subtitle: type.displayName,
+      title: context.t.home.addSection,
       child: SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.types.length > 1) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final type in widget.types)
+                    AppChip(
+                      label: type.displayName,
+                      selected: type == _type,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _type = type),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+            SettingsGroup(
+              padding: EdgeInsets.zero,
+              children: [
+                SettingsActionTile(
+                  title: context.t.home.continueProgress,
+                  icon: _sectionIcon(HomeSectionType.continueMedia),
+                  trailing: Icon(
+                    saved[progress.id]?.disabled == false
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: saved[progress.id]?.disabled == false
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => _toggle(progress, saved[progress.id]),
+                ),
+                SettingsActionTile(
+                  title: context.t.home.libraryList,
+                  icon: _sectionIcon(HomeSectionType.libraryStatus),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => AppSheet.showContent(
+                    context: context,
+                    builder: (_) => _EditSectionSheet(type: _type),
+                  ),
+                ),
+              ],
+            ),
             for (final source in sources)
-              if (available.any((section) => section.sourceKey == source.key))
-                SettingsSection(
+              if (catalogs.any((section) => section.sourceKey == source.key)) ...[
+                const SizedBox(height: 20),
+                SelectionCardGroup(
                   title: source.name,
                   children: [
-                    for (final section in available.where(
+                    for (final section in catalogs.where(
                       (section) => section.sourceKey == source.key,
                     ))
-                      SettingsActionTile(
+                      SelectionCardTile(
                         title: section.title,
-                        leading: SourceAvatarIcon(source: source, size: 20),
-                        trailing: const Icon(Icons.add_rounded),
-                        onTap: () {
-                          ref
-                              .read(homeSectionsProvider.notifier)
-                              .addSection(
-                                (saved[section.id] ?? section).copyWith(
-                                  disabled: false,
-                                ),
-                              );
-                          Navigator.of(context).pop();
-                        },
+                        isSelected: saved[section.id]?.disabled == false,
+                        onTap: () => _toggle(section, saved[section.id]),
                       ),
                   ],
                 ),
+              ],
             if (loading)
               const Center(
                 child: AppProgressIndicator(type: AppProgressType.circular),
@@ -297,13 +288,15 @@ class _AddCatalogSheet extends ConsumerWidget {
                   }
                 },
               ),
-            if (available.isEmpty && !loading && failed.isEmpty)
+            if (catalogs.isEmpty && !loading && failed.isEmpty) ...[
+              const SizedBox(height: 16),
               AppEmptyState(
                 icon: Icons.explore_off_rounded,
                 title: sources.isEmpty
                     ? context.t.discovery.noDiscoverySourcesSelected
-                    : 'No more catalogs',
+                    : context.t.common.noResults,
               ),
+            ],
             AppButton(
               label: context.t.source.selectSources,
               variant: AppButtonVariant.text,
@@ -311,6 +304,11 @@ class _AddCatalogSheet extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+      footer: AppButton(
+        label: context.t.common.done,
+        isExpanded: true,
+        onPressed: () => Navigator.of(context).pop(),
       ),
     );
   }
@@ -367,11 +365,13 @@ class _EditSectionSheetState extends ConsumerState<_EditSectionSheet> {
       title: section == null
           ? context.t.home.addSection
           : context.t.home.editSection,
+      subtitle: type.displayName,
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SettingsGroup(
+              padding: EdgeInsets.zero,
               children: [
                 if (library) ...[
                   SettingsDropdownTile<TrackedStatus>(
@@ -426,52 +426,71 @@ class _EditSectionSheetState extends ConsumerState<_EditSectionSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            AppButton(
-              label: section == null
-                  ? context.t.home.addSection
-                  : context.t.common.save,
-              onPressed: () {
-                final title = _title.text.trim();
-                final layout = ref.read(homeSectionsProvider.notifier);
-                final row = library
-                    ? HomeSection(
-                        id: 'library_${type.id}_${_status.name}_${_tracker?.id ?? 'auto'}',
-                        title: title.isEmpty ? defaultTitle : title,
-                        customTitle: title.isNotEmpty,
-                        type: HomeSectionType.libraryStatus,
-                        targetMediaType: type,
-                        libraryStatus: _status,
-                        targetTracker: _tracker,
-                      )
-                    : section.copyWith(
-                        title: title.isEmpty ? defaultTitle : title,
-                        customTitle: title.isNotEmpty,
-                      );
-                if (section == null) {
-                  final previous = ref
-                      .read(homeSectionsProvider)
-                      .where(
-                        (s) =>
-                            s.type == HomeSectionType.libraryStatus &&
-                            s.libraryStatus == _status &&
-                            s.targetMediaType == type &&
-                            s.targetTracker == _tracker,
-                      )
-                      .firstOrNull;
-                  if (previous == null) {
-                    layout.addSection(row);
-                  } else {
-                    layout.replaceSection(previous.id, row);
-                  }
-                } else {
-                  layout.replaceSection(section.id, row);
-                }
-                Navigator.of(context).pop();
-              },
-            ),
+            if (section != null) ...[
+              const SizedBox(height: 16),
+              SettingsGroup(
+                padding: EdgeInsets.zero,
+                children: [
+                  SettingsActionTile(
+                    title: context.t.common.remove,
+                    icon: Icons.remove_circle_outline_rounded,
+                    isDestructive: true,
+                    onTap: () {
+                      ref
+                          .read(homeSectionsProvider.notifier)
+                          .removeSection(section.id);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
+      ),
+      footer: AppButton(
+        label: section == null
+            ? context.t.home.addSection
+            : context.t.common.save,
+        isExpanded: true,
+        onPressed: () {
+          final title = _title.text.trim();
+          final layout = ref.read(homeSectionsProvider.notifier);
+          final row = library
+              ? HomeSection(
+                  id: 'library_${type.id}_${_status.name}_${_tracker?.id ?? 'auto'}',
+                  title: title.isEmpty ? defaultTitle : title,
+                  customTitle: title.isNotEmpty,
+                  type: HomeSectionType.libraryStatus,
+                  targetMediaType: type,
+                  libraryStatus: _status,
+                  targetTracker: _tracker,
+                )
+              : section.copyWith(
+                  title: title.isEmpty ? defaultTitle : title,
+                  customTitle: title.isNotEmpty,
+                );
+          if (section == null) {
+            final previous = ref
+                .read(homeSectionsProvider)
+                .where(
+                  (s) =>
+                      s.type == HomeSectionType.libraryStatus &&
+                      s.libraryStatus == _status &&
+                      s.targetMediaType == type &&
+                      s.targetTracker == _tracker,
+                )
+                .firstOrNull;
+            if (previous == null) {
+              layout.addSection(row);
+            } else {
+              layout.replaceSection(previous.id, row);
+            }
+          } else {
+            layout.replaceSection(section.id, row);
+          }
+          Navigator.of(context).pop();
+        },
       ),
     );
   }

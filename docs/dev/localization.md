@@ -57,6 +57,5 @@ Call with `context.t.episodes.count(count: 5)`. Keep locale-specific plural form
 ```sh
 dart run slang
 dart scripts/generate_translation_coverage.dart
-flutter test test/locale_fallback_test.dart
 flutter analyze
 ```

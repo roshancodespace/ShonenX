@@ -26,6 +26,7 @@ import 'package:shonenx/core/network/session_manager.dart';
 import 'package:shonenx/core/remote_config/ui/remote_config_listener.dart';
 import 'package:shonenx/core/theme/app_theme.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/core/utils/android_exit_diagnostics.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/security/presentation/security_gate_wrapper.dart';
 import 'package:shonenx/features/tracking/engine/sync_engine.dart';
@@ -109,6 +110,9 @@ void main(List<String> args) async {
     log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
     SessionManager().initWithPrefs(sharedPreference);
+    if (Platform.isAndroid) {
+      unawaited(logPreviousAndroidExit(sharedPreference));
+    }
 
     runApp(
       ProviderScope(

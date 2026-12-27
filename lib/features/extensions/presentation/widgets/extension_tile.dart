@@ -1,3 +1,4 @@
+import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_icon.dart';
 
 import 'dart:io';
 
@@ -278,7 +279,9 @@ class ExtensionTile extends ConsumerWidget {
         children: [
           Opacity(
             opacity: isEnabled ? 1.0 : 0.5,
-            child: ExtensionIcon(iconUrl: source.iconUrl),
+            child: source.sourceInfo != null
+                ? SourceAvatarIcon(source: source.sourceInfo!, size: 40)
+                : ExtensionIcon(iconUrl: source.iconUrl),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -512,7 +515,9 @@ class ExtensionGroupTile extends ConsumerWidget {
       selectedRadius: 4.0,
       leading: Opacity(
         opacity: !isInstalled || enabledCount > 0 ? 1.0 : 0.5,
-        child: ExtensionIcon(iconUrl: groupSources.first.iconUrl),
+        child: groupSources.first.sourceInfo != null
+            ? SourceAvatarIcon(source: groupSources.first.sourceInfo!, size: 40)
+            : ExtensionIcon(iconUrl: groupSources.first.iconUrl),
       ),
       titleWidget: Row(
         children: [

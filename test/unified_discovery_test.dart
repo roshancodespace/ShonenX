@@ -16,6 +16,7 @@ import 'package:shonenx/features/tracking/engine/remote_tracker.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/source_engine/adapters/anime_source_adapter.dart';
 import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/source_engine/models/source_catalog.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
@@ -23,6 +24,7 @@ import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 const metadata = SourceInfo(
   id: 'anilist',
@@ -85,8 +87,80 @@ class _Extension extends Fake implements AnimeSource {
   ];
 }
 
+class _CatalogSession extends Fake implements fw.ExtensionSession {
+  @override
+  final fw.ExtensionSource source;
+  String? catalogId;
+  Map<String, String>? extras;
+  int? page;
+
+  _CatalogSession(this.source);
+
+  @override
+  Future<List<dynamic>> getFilterList() async => [];
+
+  @override
+  Future<List<fw.CatalogDescriptor>> getCatalogs() async => [
+    for (final catalog in source.metadata['manifest']['catalogs'] as List)
+      fw.CatalogDescriptor.fromJson(Map<String, dynamic>.from(catalog as Map)),
+  ];
+
+  @override
+  Future<fw.MediaPage> getCatalog(
+    fw.CatalogDescriptor catalog, {
+    int page = 1,
+    Map<String, String> extras = const {},
+    fw.CancellationToken? cancellationToken,
+  }) async {
+    catalogId = catalog.id;
+    this.extras = extras;
+    this.page = page;
+    return const fw.MediaPage(items: [], hasNextPage: true);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Cinemeta exposes and sends native genre filters', () async {
+    for (final info in cinemetaSources) {
+      final source = cinemetaRuntimeSource(info.mediaType);
+      final session = _CatalogSession(source);
+      final adapter = AnimeSourceAdapter(
+        sourceInfo: info,
+        source: source,
+        session: session,
+      );
+      final genre = (await adapter.getFilterSchema()).single;
+      expect(genre.id, 'genre');
+      expect(genre.options.any((option) => option.id == 'Action'), isTrue);
+      expect(
+        genre.options.any((option) => option.id == 'Reality-TV'),
+        info.mediaType == MediaType.TV,
+      );
+      final result = await adapter.searchPage(
+        '',
+        info.mediaType,
+        page: 2,
+        filterSelections: {
+          'genre': ['Action'],
+        },
+      );
+      expect(session.catalogId, 'top');
+      expect(session.extras, {'genre': 'Action'});
+      expect(session.page, 2);
+      expect(result.hasNextPage, isTrue);
+
+      final protocol = info.mediaType == MediaType.MOVIE ? 'movie' : 'series';
+      await adapter.getCatalogPage(
+        'catalog:$protocol:imdbRating',
+        info.mediaType,
+        genre: 'Comedy',
+      );
+      expect(session.catalogId, 'imdbRating');
+      expect(session.extras, {'genre': 'Comedy'});
+    }
+  });
 
   test(
     'automatic discovery follows tracker capabilities and keeps extensions',
@@ -132,7 +206,14 @@ void main() {
             ...cinemetaSources,
             extension,
           ]),
-          for (final source in [metadata, manga, mal, movies, ...cinemetaSources, extension])
+          for (final source in [
+            metadata,
+            manga,
+            mal,
+            movies,
+            ...cinemetaSources,
+            extension,
+          ])
             sourceCatalogsProvider(source).overrideWith(
               (ref) async => [
                 SourceCatalog('popular', 'Popular', source.mediaType),

@@ -19,6 +19,7 @@ import 'package:shonenx/source_engine/models/source_info.dart';
 class ProgressContext {
   final UnifiedMedia? media;
   final UnifiedEpisode? activeEpisode;
+  final List<UnifiedEpisode> episodes;
   final SourceInfo? sourceInfo;
   final VideoEngine engine;
   final bool canCapture;
@@ -26,6 +27,7 @@ class ProgressContext {
   const ProgressContext({
     this.media,
     this.activeEpisode,
+    this.episodes = const [],
     this.sourceInfo,
     required this.engine,
     this.canCapture = true,
@@ -163,6 +165,7 @@ class ProgressTracker {
           season: activeEpisode.season,
           position: position,
           duration: duration,
+          episodes: context.episodes,
         );
   }
 

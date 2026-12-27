@@ -153,7 +153,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           );
         }).toList()
           ..sort((a, b) {
-            final seasonCmp = (a.season ?? 1).compareTo(b.season ?? 1);
+            final seasonCmp = compareEpisodeSeasons(a.season, b.season);
             return seasonCmp != 0 ? seasonCmp : a.number.compareTo(b.number);
           });
         return EpisodesListState(
@@ -412,7 +412,11 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
       }
 
       if (!buildRef.mounted) throw StateError('Source request superseded');
-      episodes = [...episodes]..sort((a, b) => a.number.compareTo(b.number));
+      episodes = [...episodes]
+        ..sort((a, b) {
+          final seasonCmp = compareEpisodeSeasons(a.season, b.season);
+          return seasonCmp != 0 ? seasonCmp : a.number.compareTo(b.number);
+        });
 
       log.s(
         'Fetched ${episodes.length} episodes/chapters from ${sourceInfo.name}',

@@ -85,6 +85,43 @@ final episodeTrackingForMediaProvider =
       (ref, key) => ref.watch(episodeTrackingProvider.select((s) => s[key])),
     );
 
+List<UnifiedEpisode> episodesThrough(
+  UnifiedEpisode target,
+  List<UnifiedEpisode> episodes,
+) {
+  if (!target.number.isFinite || target.number <= 0 || target.season == 0) {
+    return [target];
+  }
+
+  final knownTarget = episodes.any(
+    (episode) =>
+        episode.season == target.season && episode.number == target.number,
+  );
+  if (knownTarget) {
+    return [
+      for (final episode in episodes)
+        if (episode.number.isFinite &&
+            episode.number > 0 &&
+            episode.season != 0 &&
+            (episode.season == target.season
+                ? episode.number < target.number
+                : target.season != null &&
+                      episode.season != null &&
+                      episode.season! > 0 &&
+                      episode.season! < target.season!))
+          episode,
+      target,
+    ];
+  }
+
+  if (target.number > 10000) return [target];
+  return [
+    for (var number = 1; number < target.number; number++)
+      UnifiedEpisode(id: '', number: number.toDouble(), season: target.season),
+    target,
+  ];
+}
+
 double contiguousTrackingProgress(Set<String> completed, double baseline) {
   var progress = baseline.floorToDouble();
   while (completed.contains(trackingEpisodeKey(progress + 1, null)) ||

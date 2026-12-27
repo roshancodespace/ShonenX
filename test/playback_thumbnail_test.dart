@@ -62,6 +62,7 @@ class _Sync extends Fake implements SyncEngine {
     int? season,
     required Duration position,
     required Duration duration,
+    List<UnifiedEpisode> episodes = const [],
   }) async {}
 }
 

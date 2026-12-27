@@ -1,8 +1,11 @@
 package com.roshancodespace.shonenx
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -37,6 +40,21 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "com.roshancodespace.shonenx/diagnostics"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "previousExit") {
+                result.notImplemented()
+            } else {
+                try {
+                    result.success(previousExit())
+                } catch (e: Exception) {
+                    result.error("EXIT_INFO_FAILED", e.message, null)
+                }
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "com.roshancodespace.shonenx/content_uri"
         ).setMethodCallHandler { call, result ->
             if (call.method == "readBytes") {
@@ -57,6 +75,30 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+    }
+
+    private fun previousExit(): Map<String, Any>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val manager = getSystemService(ActivityManager::class.java) ?: return null
+        val exit = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
+            .firstOrNull { it.processName == packageName } ?: return null
+        val reason = when (exit.reason) {
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+            ApplicationExitInfo.REASON_CRASH -> "Java crash"
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+            ApplicationExitInfo.REASON_ANR -> "ANR"
+            ApplicationExitInfo.REASON_SIGNALED -> "signal"
+            ApplicationExitInfo.REASON_USER_REQUESTED -> "user requested"
+            else -> "other"
+        }
+        return mapOf(
+            "timestamp" to exit.timestamp,
+            "reason" to reason,
+            "reasonCode" to exit.reason,
+            "status" to exit.status,
+            "pssKb" to exit.pss,
+            "rssKb" to exit.rss
+        )
     }
 
     override fun onUserLeaveHint() {

@@ -76,7 +76,7 @@ class ShellBar extends StatelessWidget {
     ShellContainer container, {
     required bool vertical,
   }) {
-    final gap = container.itemSpacing ?? 8.0;
+    final gap = container.itemSpacing ?? 8.0 * config.itemScale;
     final built = <Widget>[];
     ShellItem? prevItem;
     for (final item in container.items) {
@@ -121,6 +121,7 @@ class ShellBar extends StatelessWidget {
           )
         : shellTheme;
 
+    final padding = 6.0 * config.itemScale;
     final island = ShellIsland(
       theme: resolvedTheme,
       layoutMode: layoutMode,
@@ -128,10 +129,13 @@ class ShellBar extends StatelessWidget {
       hugCurveRadius: hugCurveRadius,
       cornerRadiusOverride: container.cornerRadius,
       minHeight: _isHug ? (config.thickness + 8) : 0.0,
-      padding: const EdgeInsets.all(6),
+      padding: EdgeInsets.all(padding),
       child: vertical
           ? SizedBox(
-              width: (config.thickness - 12).clamp(0.0, double.infinity),
+              width: (config.thickness - padding * 2).clamp(
+                0.0,
+                double.infinity,
+              ),
               child: child,
             )
           : child,
@@ -175,7 +179,11 @@ class ShellBar extends StatelessWidget {
 
     final spacedLanes = <Widget>[
       for (var i = 0; i < builtLanes.length; i++) ...[
-        if (i > 0) SizedBox(width: vertical ? 6 : 0, height: vertical ? 0 : 6),
+        if (i > 0)
+          SizedBox(
+            width: vertical ? 6 * config.itemScale : 0,
+            height: vertical ? 0 : 6 * config.itemScale,
+          ),
         Builder(
           builder: (_) {
             final level = reverseEdge ? (builtLanes.length - 1 - i) : i;
@@ -252,7 +260,10 @@ class ShellBar extends StatelessWidget {
     final spacedChildren = <Widget>[
       for (var i = 0; i < islands.length; i++) ...[
         if (i > 0 && config.alignment != ShellBarAlignment.spaceBetween)
-          SizedBox(width: vertical ? 0 : 8, height: vertical ? 8 : 0),
+          SizedBox(
+            width: vertical ? 0 : 8 * config.itemScale,
+            height: vertical ? 8 * config.itemScale : 0,
+          ),
         islands[i],
       ],
     ];

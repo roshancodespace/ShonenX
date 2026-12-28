@@ -18,6 +18,7 @@ class ShellTheme {
   final bool showDotIndicator;
   final double sideRailWidth;
   final double iconSize;
+  final double itemScale;
   final double horizontalItemVPadding;
   final double horizontalNavBarHeight;
   final double floatingEdgeMargin;
@@ -41,6 +42,7 @@ class ShellTheme {
     required this.showDotIndicator,
     required this.sideRailWidth,
     required this.iconSize,
+    this.itemScale = 1.0,
     this.horizontalItemVPadding = 9.0,
     this.horizontalNavBarHeight = 70.0,
     this.floatingEdgeMargin = 8.0,
@@ -316,7 +318,22 @@ class ShellTheme {
     }.copyWith(indicatorStyle: indicatorStyle);
   }
 
-  ShellTheme copyWith({ShellIndicatorStyle? indicatorStyle}) {
+  ShellTheme forBar(ShellBarConfig config) => copyWith(
+    itemScale: config.itemScale,
+    sideRailWidth: config.thickness + 16,
+    iconSize: (iconSize * config.itemScale).clamp(18.0, 28.0),
+    horizontalItemVPadding: ((config.thickness - 30) / 2).clamp(4.0, 16.0),
+    horizontalNavBarHeight: config.thickness + 16,
+  );
+
+  ShellTheme copyWith({
+    ShellIndicatorStyle? indicatorStyle,
+    double? itemScale,
+    double? sideRailWidth,
+    double? iconSize,
+    double? horizontalItemVPadding,
+    double? horizontalNavBarHeight,
+  }) {
     return ShellTheme(
       barColor: barColor,
       blurSigma: blurSigma,
@@ -329,10 +346,13 @@ class ShellTheme {
       useNavigationRail: useNavigationRail,
       compactSideRail: compactSideRail,
       showDotIndicator: showDotIndicator,
-      sideRailWidth: sideRailWidth,
-      iconSize: iconSize,
-      horizontalItemVPadding: horizontalItemVPadding,
-      horizontalNavBarHeight: horizontalNavBarHeight,
+      sideRailWidth: sideRailWidth ?? this.sideRailWidth,
+      iconSize: iconSize ?? this.iconSize,
+      itemScale: itemScale ?? this.itemScale,
+      horizontalItemVPadding:
+          horizontalItemVPadding ?? this.horizontalItemVPadding,
+      horizontalNavBarHeight:
+          horizontalNavBarHeight ?? this.horizontalNavBarHeight,
       floatingEdgeMargin: floatingEdgeMargin,
       navLabelMode: navLabelMode,
       indicatorStyle: indicatorStyle ?? this.indicatorStyle,

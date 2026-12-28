@@ -20,6 +20,11 @@ class InsightsRepository {
 
   bool get enabled => _enabled;
 
+  List<ActivityDebugState> get activeActivity => _recorders
+      .map((recorder) => recorder.debugState)
+      .whereType<ActivityDebugState>()
+      .toList();
+
   void setEnabled(bool enabled) {
     if (_enabled == enabled) return;
     for (final recorder in _recorders) {

@@ -151,6 +151,31 @@ void main() {
     expect(h.rows, isEmpty);
   });
 
+  test('debug state reflects activity, checkpoints and privacy', () {
+    final h = _Harness();
+    expect(h.recorder.debugState, isNull);
+    h.recorder.select(video);
+    h.position(0);
+    h.advance(1000);
+    h.position(2000, speed: 2);
+    final active = h.recorder.debugState!;
+    expect(active.activeDurationMs, 1000);
+    expect(active.contentConsumedMs, 2000);
+    expect(active.pending, isTrue);
+    expect(active.sampling, isTrue);
+    expect(active.checkpointAge, isNull);
+    h.recorder.pause();
+    final paused = h.recorder.debugState!;
+    expect(paused.sampling, isFalse);
+    expect(paused.pending, isFalse);
+    expect(paused.checkpointAge, Duration.zero);
+    h.enabled = false;
+    expect(h.recorder.debugState, isNull);
+    h.enabled = true;
+    h.generation++;
+    expect(h.recorder.debugState, isNull);
+  });
+
   test('clearing activity invalidates unflushed checkpoints', () {
     final h = _Harness();
     h.recorder.select(video);

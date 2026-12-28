@@ -45,6 +45,7 @@ import 'package:shonenx/features/settings/presentation/ui_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/backup_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/import_preview_screen.dart';
 import 'package:shonenx/features/settings/presentation/debug_settings_screen.dart';
+import 'package:shonenx/features/insights/presentation/activity_inspector_screen.dart';
 import 'package:shonenx/features/settings/presentation/extension_framework_debug_screen.dart';
 import "package:shonenx/features/notifications/presentation/notifications_settings_screen.dart";
 import 'package:shonenx/features/settings/presentation/content_settings_screen.dart';
@@ -348,6 +349,10 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
               GoRoute(
                 path: 'subtitles',
                 builder: (context, state) => const SubtitleDebugScreen(),
+              ),
+              GoRoute(
+                path: 'activity',
+                builder: (context, state) => const ActivityInspectorScreen(),
               ),
               GoRoute(
                 path: 'tracker-bio',

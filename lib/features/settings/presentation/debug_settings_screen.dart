@@ -69,8 +69,8 @@ class DebugSettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/settings/debug/activity'),
               ),
               SettingsActionTile(
-                icon: Icons.auto_awesome_rounded,
-                title: 'Insights & Warp preview',
+                icon: Icons.blur_circular_rounded,
+                title: 'Insights & Wrap preview',
                 subtitle: 'Explore an animated recap with sample data',
                 onTap: () => context.push('/settings/debug/insights'),
               ),

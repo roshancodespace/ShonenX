@@ -288,17 +288,35 @@ class InsightsSummary {
   }
 }
 
-enum WarpScene { time, favourites, rhythm, world, finale }
+enum WrapScene {
+  opening(9),
+  time(11),
+  mix(10),
+  favourites(13),
+  rhythm(11),
+  genres(10),
+  constellation(11),
+  closing(8),
+  finale(7);
 
-List<WarpScene> warpScenes(InsightsSummary summary) => [
-  if (summary.durationMs > 0) WarpScene.time,
-  if (summary.period.range != InsightsRange.week &&
-      summary.favoriteTitles.isNotEmpty)
-    WarpScene.favourites,
-  if (summary.daily.isNotEmpty) WarpScene.rhythm,
-  if (summary.period.range != InsightsRange.week &&
-      (summary.breakdown.values.where((v) => v > 0).length > 1 ||
-          summary.favoriteGenres.isNotEmpty))
-    WarpScene.world,
-  WarpScene.finale,
+  const WrapScene(this.seconds);
+  final int seconds;
+}
+
+List<WrapScene> wrapScenes(InsightsSummary summary) => [
+  if (!summary.isEmpty) WrapScene.opening,
+  if (summary.durationMs > 0) WrapScene.time,
+  if (summary.period.range != InsightsRange.week) ...[
+    if (summary.breakdown.values.where((v) => v > 0).length > 1) WrapScene.mix,
+    if (summary.favoriteTitles.isNotEmpty) WrapScene.favourites,
+  ],
+  if (summary.daily.isNotEmpty) WrapScene.rhythm,
+  if (summary.period.range != InsightsRange.week) ...[
+    if (summary.favoriteGenres.isNotEmpty) WrapScene.genres,
+    if (summary.uniqueTitles > 1 ||
+        summary.episodes + summary.movies + summary.chapters > 0)
+      WrapScene.constellation,
+  ],
+  if (!summary.isEmpty) WrapScene.closing,
+  WrapScene.finale,
 ];

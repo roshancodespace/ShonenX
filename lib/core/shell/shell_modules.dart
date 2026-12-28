@@ -85,12 +85,14 @@ class ShellPill extends StatelessWidget {
       iconSize: vertical
           ? shellTheme.iconSize
           : compact
-          ? 18
+          ? 18 * shellTheme.itemScale
           : shellTheme.iconSize - 2,
       horizontalVPadding: compact && !vertical
-          ? 6
+          ? 6 * shellTheme.itemScale
           : shellTheme.horizontalItemVPadding,
-      horizontalHPadding: compact && !vertical ? 8 : null,
+      horizontalHPadding: compact && !vertical
+          ? 8 * shellTheme.itemScale
+          : null,
       showDotIndicator:
           shellTheme.showDotIndicator ||
           shellTheme.indicatorStyle == ShellIndicatorStyle.dot,
@@ -290,7 +292,7 @@ class ShellDestinationsModule extends ConsumerWidget {
     final innerR = (outerR * 0.42).clamp(4.0, 10.0);
     final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
     final inactiveBg = _connectedInactiveBg(shellTheme, cs);
-    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0;
+    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0 * shellTheme.itemScale;
 
     final children = <Widget>[
       for (var i = 0; i < destinations.length; i++) ...[
@@ -403,6 +405,7 @@ class _MaterialNavItemState extends State<_MaterialNavItem> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final scale = widget.shellTheme.itemScale;
     final showLabel = switch (widget.shellTheme.navLabelMode) {
       ShellNavLabelMode.selected => widget.active,
       ShellNavLabelMode.always => true,
@@ -454,18 +457,23 @@ class _MaterialNavItemState extends State<_MaterialNavItem> {
         },
         behavior: HitTestBehavior.opaque,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: 6 * scale,
+            vertical: 4 * scale,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: _morphCurve,
-                width: _pressed ? 52 : 56,
-                height: 32,
+                width: (_pressed ? 52 : 56) * scale,
+                height: 32 * scale,
                 decoration: BoxDecoration(
                   color: indicatorColor,
-                  borderRadius: BorderRadius.circular(_pressed ? 11 : 16),
+                  borderRadius: BorderRadius.circular(
+                    (_pressed ? 11 : 16) * scale,
+                  ),
                   border: _focused
                       ? Border.all(color: cs.primary, width: 2)
                       : null,
@@ -482,12 +490,13 @@ class _MaterialNavItemState extends State<_MaterialNavItem> {
                 ),
               ),
               if (showLabel) ...[
-                const SizedBox(height: 4),
+                SizedBox(height: 4 * scale),
                 Text(
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontSize: 12 * scale,
                     color: fg,
                     fontWeight: widget.active
                         ? FontWeight.w700
@@ -524,7 +533,7 @@ class ShellSelectablesModule extends ConsumerWidget {
     final innerR = (outerR * 0.42).clamp(4.0, 10.0);
     final pressedR = BorderRadius.circular((outerR * 0.55).clamp(8.0, 14.0));
     final inactiveBg = _connectedInactiveBg(shellTheme, cs);
-    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0;
+    final gap = shellTheme.showDotIndicator ? 0.0 : 3.0 * shellTheme.itemScale;
 
     final selectables = ref
         .watch(navBarProvider)
@@ -648,12 +657,12 @@ List<ShellActionSpec> _buildShellActions(
       icon: display != null
           ? SourceAvatarIcon(
               source: display,
-              size: 20,
+              size: 20 * shellTheme.itemScale,
               color: shellTheme.inactiveFg,
             )
           : Icon(
               Icons.travel_explore_rounded,
-              size: 20,
+              size: 20 * shellTheme.itemScale,
               color: shellTheme.inactiveFg,
             ),
       menuIcon: display != null
@@ -672,7 +681,7 @@ List<ShellActionSpec> _buildShellActions(
           unreadNotifs > 0
               ? Icons.notifications_active_outlined
               : Icons.notifications_outlined,
-          size: 20,
+          size: 20 * shellTheme.itemScale,
           color: unreadNotifs > 0 ? shellTheme.activeFg : shellTheme.inactiveFg,
         ),
       ),
@@ -689,7 +698,7 @@ List<ShellActionSpec> _buildShellActions(
       menuLabel: 'Calendar',
       icon: Icon(
         Icons.calendar_month_outlined,
-        size: 20,
+        size: 20 * shellTheme.itemScale,
         color: shellTheme.inactiveFg,
       ),
       menuIcon: const Icon(Icons.calendar_month_outlined, size: 18),
@@ -701,7 +710,7 @@ List<ShellActionSpec> _buildShellActions(
       menuLabel: context.t.settings.title,
       icon: Icon(
         Icons.settings_outlined,
-        size: 20,
+        size: 20 * shellTheme.itemScale,
         color: shellTheme.inactiveFg,
       ),
       menuIcon: const Icon(Icons.settings_outlined, size: 18),
@@ -748,11 +757,13 @@ class ShellActionsModule extends ConsumerWidget {
       previewMode: previewMode,
     );
     final size = MediaQuery.sizeOf(context);
-    final gap = vertical
+    final scale = shellTheme.itemScale;
+    final gap = (vertical
         ? (size.height >= 900 ? 10.0 : (size.height >= 700 ? 6.0 : 2.0))
-        : (size.width >= 1000 ? 8.0 : (size.width >= 600 ? 4.0 : 2.0));
-    final itemExtent = shellTheme.iconSize + 12.0;
-    const menuExtent = 34.0;
+        : (size.width >= 1000 ? 8.0 : (size.width >= 600 ? 4.0 : 2.0))) *
+        scale;
+    final itemExtent = shellTheme.iconSize + 14 * scale;
+    final menuExtent = 34.0 * scale;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -779,6 +790,7 @@ class ShellActionsModule extends ConsumerWidget {
             color: shellTheme.inactiveFg,
             previewMode: previewMode,
             actions: overflow,
+            scale: scale,
           );
         }
 
@@ -788,6 +800,7 @@ class ShellActionsModule extends ConsumerWidget {
               icon: a.icon,
               tooltip: a.tooltip,
               size: shellTheme.iconSize,
+              scale: scale,
               onTap: previewMode ? null : a.onTap,
             ),
           if (overflow.isNotEmpty)
@@ -795,6 +808,7 @@ class ShellActionsModule extends ConsumerWidget {
               color: shellTheme.inactiveFg,
               previewMode: previewMode,
               actions: overflow,
+              scale: scale,
             ),
         ];
 
@@ -818,12 +832,14 @@ class _ShellIconAction extends StatefulWidget {
   final Widget icon;
   final String tooltip;
   final double size;
+  final double scale;
   final VoidCallback? onTap;
 
   const _ShellIconAction({
     required this.icon,
     required this.tooltip,
     this.size = 20,
+    this.scale = 1.0,
     this.onTap,
   });
 
@@ -888,7 +904,7 @@ class _ShellIconActionState extends State<_ShellIconAction> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: _morphCurve,
-            padding: const EdgeInsets.all(7),
+            padding: EdgeInsets.all(7 * widget.scale),
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(_pressed ? 10 : 999),
@@ -914,12 +930,14 @@ class ShellActionsMenuButton extends ConsumerWidget {
   final Color color;
   final bool previewMode;
   final List<ShellActionSpec>? actions;
+  final double scale;
 
   const ShellActionsMenuButton({
     super.key,
     required this.color,
     required this.previewMode,
     this.actions,
+    this.scale = 1.0,
   });
 
   @override
@@ -945,11 +963,11 @@ class ShellActionsMenuButton extends ConsumerWidget {
       value: null,
       isExpanded: false,
       customTrigger: Padding(
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(6 * scale),
         child: Badge(
           isLabelVisible: showBadge,
           label: Text('$unreadNotifs'),
-          child: Icon(Icons.menu_rounded, color: color, size: 22),
+          child: Icon(Icons.menu_rounded, color: color, size: 22 * scale),
         ),
       ),
       onChanged: previewMode
@@ -1051,9 +1069,8 @@ class ShonenxShellModules {
     List<int> navOrder = ShellPrefs.defaultNavOrder,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final effectiveTheme = _effectiveTheme(shellTheme, config);
-
-    final scale = (config.thickness / 56.0).clamp(0.8, 1.35);
+    final effectiveTheme = shellTheme.forBar(config);
+    final scale = effectiveTheme.itemScale;
 
     switch (item) {
       case ShellItem.logo:
@@ -1151,6 +1168,7 @@ class ShonenxShellModules {
         return _ShellIconAction(
           tooltip: context.t.nav.settings,
           size: effectiveTheme.iconSize,
+          scale: scale,
           icon: Icon(
             Icons.settings_outlined,
             size: effectiveTheme.iconSize,
@@ -1274,6 +1292,7 @@ class ShonenxShellModules {
                     child: ShellActionsMenuButton(
                       color: shellTheme.inactiveFg,
                       previewMode: previewMode,
+                      scale: config.itemScale,
                     ),
                   ),
                 ),
@@ -1288,32 +1307,6 @@ class ShonenxShellModules {
             ),
         ],
       ),
-    );
-  }
-
-  static ShellTheme _effectiveTheme(ShellTheme base, ShellBarConfig config) {
-    final scale = (config.thickness / 56.0).clamp(0.8, 1.35);
-    final vPad = ((config.thickness - 30) / 2).clamp(4.0, 16.0);
-    return ShellTheme(
-      barColor: base.barColor,
-      blurSigma: base.blurSigma,
-      activeBg: base.activeBg,
-      activeFg: base.activeFg,
-      inactiveFg: base.inactiveFg,
-      outerRadius: base.outerRadius,
-      innerRadius: base.innerRadius,
-      shadow: base.shadow,
-      useNavigationRail: base.useNavigationRail,
-      compactSideRail: base.compactSideRail,
-      showDotIndicator: base.showDotIndicator,
-      sideRailWidth: config.thickness + 16,
-      iconSize: (base.iconSize * scale).clamp(18.0, 28.0),
-      horizontalItemVPadding: vPad,
-      horizontalNavBarHeight: config.thickness + 16,
-      floatingEdgeMargin: base.floatingEdgeMargin,
-      navLabelMode: base.navLabelMode,
-      indicatorStyle: base.indicatorStyle,
-      useLiquidGlass: base.useLiquidGlass,
     );
   }
 }

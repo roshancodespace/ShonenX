@@ -47,7 +47,7 @@ class _Overview extends ConsumerWidget {
                 .when(
                   data: (metrics) {
                     final rank = TrackerProfileCapabilities.rankForEpisodes(
-                      metrics.streamedSessions,
+                      metrics.completedVideoItems,
                     );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

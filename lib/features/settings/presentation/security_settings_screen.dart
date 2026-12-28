@@ -1,3 +1,5 @@
+import 'package:shonenx/features/insights/insights_repository.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -252,6 +254,51 @@ class SecuritySettingsScreen extends ConsumerWidget {
                   ref
                       .read(securityPrefsProvider.notifier)
                       .setIncognitoMode(val);
+                },
+              ),
+              SettingsSwitchTile(
+                icon: Icons.insights_rounded,
+                title: 'Record activity',
+                subtitle: 'Store watch and reading time on this device. Incognito always pauses recording.',
+                value: prefs.recordActivity,
+                onChanged: (value) => ref
+                    .read(securityPrefsProvider.notifier)
+                    .setRecordActivity(value),
+              ),
+              SettingsActionTile(
+                icon: Icons.delete_outline_rounded,
+                title: 'Clear activity data',
+                subtitle: 'Keeps your history and tracker progress.',
+                isDestructive: true,
+                onTap: () {
+                  final repository = ref.read(insightsRepositoryProvider);
+                  ConfirmationBottomSheet.show(
+                    context,
+                    title: 'Clear activity data?',
+                    message: 'Recorded watch and reading sessions will be deleted permanently.',
+                    confirmText: 'Clear',
+                    isDestructive: true,
+                    onConfirm: () async {
+                      try {
+                        await repository.clear();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Activity data cleared'),
+                            ),
+                          );
+                        }
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Could not clear activity data'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  );
                 },
               ),
             ],

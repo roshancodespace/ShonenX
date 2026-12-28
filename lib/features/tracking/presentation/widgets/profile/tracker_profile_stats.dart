@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_profile.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_capabilities.dart';
-import 'package:shonenx/features/tracking/providers/shonenx_metrics_provider.dart';
+import 'package:shonenx/features/insights/local_metrics_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_grid.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -162,6 +162,10 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
             color: cs.onSurfaceVariant,
           ),
         ),
+        Text(
+          'Activity recorded on this device. Earlier history is not included.',
+          style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+        ),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -192,7 +196,7 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
                   child: _BentoStatTile(
                     icon: Icons.timer_outlined,
                     value: '${metrics.hoursWatched.toStringAsFixed(1)}h',
-                    label: 'Playtime',
+                    label: 'Watch time',
                   ),
                 ),
                 AppCardGridItem(
@@ -203,7 +207,7 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
                   child: _BentoStatTile(
                     icon: Icons.video_library_outlined,
                     value: '${metrics.uniqueSeriesTracked}',
-                    label: 'Series',
+                    label: 'Titles',
                   ),
                 ),
                 AppCardGridItem(
@@ -214,7 +218,7 @@ class TrackerLocalTelemetryCard extends StatelessWidget {
                   child: _BentoStatTile(
                     icon: Icons.menu_book_rounded,
                     value: '${metrics.chaptersRead}',
-                    label: 'Chapters',
+                    label: 'Chapters completed',
                   ),
                 ),
               ],

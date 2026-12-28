@@ -422,7 +422,9 @@ class BetterPlayerEngine
 
   @override
   Future<void> seekTo(Duration position) async {
-    await _controller?.seekTo(position);
+    await activitySeek(() async {
+      await _controller?.seekTo(position);
+    });
   }
 
   @override

@@ -1,3 +1,6 @@
+import 'package:shonenx/features/insights/activity_session.dart';
+import 'package:shonenx/features/insights/insights_repository.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -803,6 +806,11 @@ class _TroubleshootSettingsScreenState
 
   Future<void> _showSelectiveClearDataSheet() async {
     final tr = context.t;
+    final activityCount = await ref
+        .read(databaseProvider)
+        .activitySessions
+        .count();
+    if (!mounted) return;
     final categories = [
       _SelectiveDataCategory(
         key: 'history',
@@ -813,6 +821,14 @@ class _TroubleshootSettingsScreenState
         icon: Icons.history_rounded,
         count: _historyCount,
         isSelected: true,
+      ),
+      _SelectiveDataCategory(
+        key: 'activity',
+        title: 'Activity data',
+        subtitle: 'Recorded watch and reading sessions ($activityCount)',
+        icon: Icons.insights_rounded,
+        count: activityCount,
+        isSelected: false,
       ),
       _SelectiveDataCategory(
         key: 'library',
@@ -1049,6 +1065,11 @@ class _TroubleshootSettingsScreenState
                                       .map((c) => c.key)
                                       .toSet();
 
+                                  if (selectedKeys.contains('activity')) {
+                                    await ref
+                                        .read(insightsRepositoryProvider)
+                                        .clear();
+                                  }
                                   await isar.writeTxn(() async {
                                     if (selectedKeys.contains('history')) {
                                       await isar.historyEntrys.clear();

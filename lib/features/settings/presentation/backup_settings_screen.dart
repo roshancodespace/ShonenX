@@ -24,7 +24,8 @@ class BackupSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
-  final _exportCategories = Set<BackupCategory>.from(BackupCategory.values);
+  final _exportCategories = Set<BackupCategory>.from(BackupCategory.values)
+    ..remove(BackupCategory.activity);
   bool _exporting = false;
   bool _importing = false;
   Map<BackupCategory, int>? _existingCounts;

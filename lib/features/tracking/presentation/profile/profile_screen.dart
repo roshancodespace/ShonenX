@@ -14,7 +14,7 @@ import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_p
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_header.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_stats.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_logout_dialog.dart';
-import 'package:shonenx/features/tracking/providers/shonenx_metrics_provider.dart';
+import 'package:shonenx/features/insights/local_metrics_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';

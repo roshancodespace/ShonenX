@@ -610,12 +610,13 @@ class MediaKitEngine
   }
 
   @override
-  Future<void> seekTo(Duration position) => _player.seek(position);
+  Future<void> seekTo(Duration position) =>
+      activitySeek(() => _player.seek(position));
 
   @override
   Future<void> seekRelative(Duration offset) async {
     final currentPos = _player.state.position;
-    await _player.seek(currentPos + offset);
+    await seekTo(currentPos + offset);
   }
 
   @override

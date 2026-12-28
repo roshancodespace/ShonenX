@@ -625,8 +625,10 @@ class _EpisodesHeader extends ConsumerWidget {
       ],
     );
 
-    final buttonsWidget = Row(
-      mainAxisSize: MainAxisSize.min,
+    final buttonsWidget = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _HeaderButton(
           icon: Icons.swap_horiz_rounded,
@@ -634,68 +636,50 @@ class _EpisodesHeader extends ConsumerWidget {
           onTap: () =>
               _showSourceSelector(context, ref, media, sourceState?.sourceInfo),
         ),
-        const SizedBox(width: 8),
-        if (!direct && activeSourceInfo?.baseUrl?.isNotEmpty == true) ...[
+        if (!direct && activeSourceInfo?.baseUrl?.isNotEmpty == true)
           _HeaderButton(
             icon: Icons.security_rounded,
             label: 'CF Bypass',
             onTap: () =>
                 CloudflareWebView.open(context, activeSourceInfo!.baseUrl!),
           ),
-          const SizedBox(width: 8),
-        ],
-        if (!direct) _HeaderButton(
-          icon: Icons.help_outline_rounded,
-          label: 'Fix',
-          onTap: () {
-            AppSheet.showContent(
-              context: context,
-              useRootNavigator: false,
-              builder: (_) => ManualMatchSheet(
-                mediaTitle: title,
-                type: media.type,
-                matchArgs: matchArgs,
-              ),
-            );
-          },
-        ),
+        if (!direct)
+          _HeaderButton(
+            icon: Icons.help_outline_rounded,
+            label: 'Fix',
+            onTap: () {
+              AppSheet.showContent(
+                context: context,
+                useRootNavigator: false,
+                builder: (_) => ManualMatchSheet(
+                  mediaTitle: title,
+                  type: media.type,
+                  matchArgs: matchArgs,
+                ),
+              );
+            },
+          ),
       ],
     );
 
     return Padding(
       padding: AppPageInsets.sides.copyWith(top: 10, bottom: 10),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= 600) {
-            return Row(
-              children: [
-                iconWidget,
-                const SizedBox(width: 12),
-                Expanded(child: titleWidget),
-                const SizedBox(width: 16),
-                buttonsWidget,
-              ],
-            );
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: 12,
+        overflowSpacing: 8,
+        overflowAlignment: OverflowBarAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  iconWidget,
-                  const SizedBox(width: 12),
-                  Expanded(child: titleWidget),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: buttonsWidget,
-              ),
+              iconWidget,
+              const SizedBox(width: 12),
+              Flexible(child: titleWidget),
             ],
-          );
-        },
+          ),
+          buttonsWidget,
+        ],
       ),
     );
   }

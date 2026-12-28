@@ -63,6 +63,18 @@ class ActivityItem {
   Object get identity => (mediaKey, mediaType, season, itemNumber, itemId);
 }
 
+typedef ActivityDebugState = ({
+  ActivityItem item,
+  String sessionId,
+  int activeDurationMs,
+  int contentConsumedMs,
+  int pagesRead,
+  bool completed,
+  bool sampling,
+  bool pending,
+  Duration? checkpointAge,
+});
+
 class ActivityRecorder {
   ActivityRecorder({
     required this.save,
@@ -92,6 +104,9 @@ class ActivityRecorder {
   int? _lastAdvancing;
   int _lastCheckpoint = 0;
   int _videoConsumed = 0;
+  int _activeDuration = 0;
+  int? _lastActivity;
+  bool _hasCheckpoint = false;
   final List<(int, int)> _coverage = [];
   bool _videoSkipped = false;
   bool _completed = false;
@@ -100,6 +115,35 @@ class ActivityRecorder {
   Set<int> _readingVisible = {};
   bool _readingAtEnd = false;
   bool _newSegment = false;
+
+  ActivityDebugState? get debugState {
+    final item = _item;
+    final sessionId = _sessionId;
+    if (!canRecord() ||
+        _generation != generation() ||
+        item == null ||
+        sessionId == null) {
+      return null;
+    }
+    final elapsed = _elapsedMs();
+    final lastActivity = _lastActivity;
+    return (
+      item: item,
+      sessionId: sessionId,
+      activeDurationMs: _activeDuration,
+      contentConsumedMs: _videoConsumed,
+      pagesRead: item.mediaType == 'manga' ? _observed.length : 0,
+      completed: _completed,
+      sampling:
+          _lastTick != null &&
+          lastActivity != null &&
+          elapsed - lastActivity <= 3000,
+      pending: _dirty,
+      checkpointAge: _hasCheckpoint
+          ? Duration(milliseconds: elapsed - _lastCheckpoint)
+          : null,
+    );
+  }
 
   void select(ActivityItem? item) {
     if (!canRecord()) return;
@@ -258,6 +302,8 @@ class ActivityRecorder {
           : content * part ~/ remaining;
       final row = _rowFor(start);
       row.activeDurationMs += part;
+      _activeDuration += part;
+      _lastActivity = _elapsedMs();
       _dirty = true;
       row.contentConsumedMs += partContent;
       row.endedAt = start.add(Duration(milliseconds: part));
@@ -276,6 +322,7 @@ class ActivityRecorder {
         _generation == generation()) {
       save(ActivitySession.fromBackupMap(row.toBackupMap()), _generation);
       _lastCheckpoint = _elapsedMs();
+      _hasCheckpoint = true;
       _dirty = false;
     }
   }
@@ -284,6 +331,7 @@ class ActivityRecorder {
     flush();
     _lastTick = null;
     _lastPosition = null;
+    _lastActivity = null;
     _readingVisible = {};
     _readingAtEnd = false;
     _newSegment = true;
@@ -304,6 +352,9 @@ class ActivityRecorder {
     _lastAdvancing = null;
     _lastCheckpoint = _elapsedMs();
     _videoConsumed = 0;
+    _activeDuration = 0;
+    _lastActivity = null;
+    _hasCheckpoint = false;
     _coverage.clear();
     _videoSkipped = false;
     _completed = false;

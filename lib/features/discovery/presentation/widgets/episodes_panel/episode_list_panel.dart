@@ -672,81 +672,60 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               index: staggerIndex++,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(
+                child: OverflowBar(
+                  alignment: uniqueSeasons.length > 1 || chunks.length > 1
+                      ? MainAxisAlignment.spaceBetween
+                      : MainAxisAlignment.end,
+                  spacing: 8,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.start,
                   children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (uniqueSeasons.length > 1) ...[
-                              AppDropdown<int>(
-                                value: activeSeason,
-                                compact: true,
-                                leadingIcon: Icons.layers_rounded,
-                                highlighted: activeSeason != null,
-                                items: [
-                                  for (final season in uniqueSeasons)
-                                    DropdownMenuItem(
-                                      value: season,
-                                      child: Text(episodeSeasonLabel(season)),
-                                    ),
-                                ],
-                                onChanged: (season) => setState(() {
-                                  _selectedSeason = season;
-                                  _hasSelectedSeason = true;
-                                  _chunkIndex = 0;
-                                }),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            if (chunks.length > 1) ...[
-                              AppDropdown<int>(
-                                value: safeIdx,
-                                compact: true,
-                                leadingIcon: Icons.tag_rounded,
-                                highlighted: safeIdx > 0,
-                                items: [
-                                  for (final (index, chunk) in chunks.indexed)
-                                    DropdownMenuItem(
-                                      value: index,
-                                      child: Text(chunk.label),
-                                    ),
-                                ],
-                                onChanged: (index) {
-                                  if (index != null) {
-                                    setState(() => _chunkIndex = index);
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Container(
-                              height: 34,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              alignment: Alignment.center,
-                              decoration: ShapeDecoration(
-                                color: cs.surfaceContainer,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                '${finalEpisodes.where((ep) => historyWatchedSet.contains(ep.number) || effectiveWatchedProgress >= ep.number).length}/${finalEpisodes.length}',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
+                    if (uniqueSeasons.length > 1 || chunks.length > 1)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (uniqueSeasons.length > 1)
+                            AppDropdown<int>(
+                              value: activeSeason,
+                              compact: true,
+                              leadingIcon: Icons.layers_rounded,
+                              highlighted: activeSeason != null,
+                              items: [
+                                for (final season in uniqueSeasons)
+                                  DropdownMenuItem(
+                                    value: season,
+                                    child: Text(episodeSeasonLabel(season)),
+                                  ),
+                              ],
+                              onChanged: (season) => setState(() {
+                                _selectedSeason = season;
+                                _hasSelectedSeason = true;
+                                _chunkIndex = 0;
+                              }),
                             ),
-                          ],
-                        ),
+                          if (chunks.length > 1)
+                            AppDropdown<int>(
+                              value: safeIdx,
+                              compact: true,
+                              leadingIcon: Icons.tag_rounded,
+                              highlighted: safeIdx > 0,
+                              items: [
+                                for (final (index, chunk) in chunks.indexed)
+                                  DropdownMenuItem(
+                                    value: index,
+                                    child: Text(chunk.label),
+                                  ),
+                              ],
+                              onChanged: (index) {
+                                if (index != null) {
+                                  setState(() => _chunkIndex = index);
+                                }
+                              },
+                            ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

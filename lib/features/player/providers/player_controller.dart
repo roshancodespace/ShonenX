@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:shonenx/features/insights/activity_recorder.dart';
+import 'package:shonenx/features/insights/insights_repository.dart';
+import 'package:shonenx/features/insights/playback_activity.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,6 +166,8 @@ class PlayerController extends Notifier<PlayerState> {
 
   late final PlaybackSelection _resolver;
   late final ProgressTracker _progressTracker;
+  late final PlaybackActivity _activity;
+  ActivityItem? _activityItem;
 
   late VideoEngine _engine;
   late PlayerPlaybackLifecycle _playbackLifecycle;
@@ -419,6 +424,15 @@ class PlayerController extends Notifier<PlayerState> {
       });
     }
 
+    _activity = PlaybackActivity(
+      repository: ref.read(insightsRepositoryProvider),
+      engine: _engine,
+      item: () => _isDisposed || state.isLoading || state.error != null
+          ? null
+          : _activityItem,
+      speed: () => state.playbackSpeed,
+    );
+
     _playbackLifecycle = PlayerPlaybackLifecycle(
       engine: _engine,
       prefs: prefs,
@@ -444,6 +458,7 @@ class PlayerController extends Notifier<PlayerState> {
       _addonStreamToken = null;
       _playbackLifecycle.dispose();
       _endingSkipCooldownTimer?.cancel();
+      _activity.dispose();
       _progressTracker.cancel();
       unawaited(_engine.dispose());
       unawaited(addonService.stopTorrentStream());
@@ -647,6 +662,8 @@ class PlayerController extends Notifier<PlayerState> {
         mode.filePath,
       ),
     };
+    _activity.finish();
+    _activityItem = null;
     _media = switch (mode) {
       PlayerModeOnline() => mode.media,
       PlayerModeOffline() => mode.media,
@@ -793,6 +810,18 @@ class PlayerController extends Notifier<PlayerState> {
         : source == null
         ? detectedLocal
         : null;
+    final media = _media;
+    final mode = _activeMode;
+    _activityItem = media != null
+        ? ActivityItem.media(media, episode)
+        : mode is PlayerModeOffline
+        ? ActivityItem.local(
+            path: mode.episodeFilePaths?[episode.id] ?? mode.filePath,
+            mediaType: 'video',
+            title: mode.title ?? episode.title ?? 'Local video',
+            episode: episode,
+          )
+        : null;
     final isNewEpisode = state.activeEpisode?.id != episode.id;
     final autoPlay = _openingAutoPlay = isNewEpisode || _shouldAutoPlay;
     final knownServers = !isNewEpisode && !force
@@ -800,6 +829,7 @@ class PlayerController extends Notifier<PlayerState> {
         : const <VideoServer>[];
 
     if (isNewEpisode) {
+      _activity.finish();
       _alreadyAutoSkipped.clear();
       _currentSkips = [];
       _skipRequest = null;
@@ -1764,6 +1794,7 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   Future<void> saveExitProgress({bool captureThumbnail = false}) {
+    _activity.flush();
     if (_isDisposed || state.isLoading || state.error != null)
       return Future.value();
     return _progressTracker.flushProgress(skipCapture: !captureThumbnail);

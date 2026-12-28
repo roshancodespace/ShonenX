@@ -23,6 +23,7 @@ class SecurityPrefs {
   final bool autoPromptBiometrics;
   final LockTimeout lockTimeout;
   final bool incognitoMode;
+  final bool recordActivity;
 
   const SecurityPrefs({
     this.isAppLockEnabled = false,
@@ -31,6 +32,7 @@ class SecurityPrefs {
     this.autoPromptBiometrics = true,
     this.lockTimeout = LockTimeout.immediately,
     this.incognitoMode = false,
+    this.recordActivity = true,
   });
 
   Map<String, dynamic> toJson() {
@@ -40,6 +42,7 @@ class SecurityPrefs {
       'autoPromptBiometrics': autoPromptBiometrics,
       'lockTimeout': lockTimeout.name,
       'incognitoMode': incognitoMode,
+      'recordActivity': recordActivity,
     };
   }
 
@@ -57,6 +60,7 @@ class SecurityPrefs {
         orElse: () => LockTimeout.immediately,
       ),
       incognitoMode: json['incognitoMode'] as bool? ?? false,
+      recordActivity: json['recordActivity'] as bool? ?? true,
     );
   }
 
@@ -67,6 +71,7 @@ class SecurityPrefs {
     bool? autoPromptBiometrics,
     LockTimeout? lockTimeout,
     bool? incognitoMode,
+    bool? recordActivity,
   }) {
     return SecurityPrefs(
       isAppLockEnabled: isAppLockEnabled ?? this.isAppLockEnabled,
@@ -75,6 +80,7 @@ class SecurityPrefs {
       autoPromptBiometrics: autoPromptBiometrics ?? this.autoPromptBiometrics,
       lockTimeout: lockTimeout ?? this.lockTimeout,
       incognitoMode: incognitoMode ?? this.incognitoMode,
+      recordActivity: recordActivity ?? this.recordActivity,
     );
   }
 }
@@ -132,6 +138,10 @@ class SecurityPrefsNotifier extends Notifier<SecurityPrefs> {
 
   Future<void> setIncognitoMode(bool incognito) async {
     await _savePrefs(state.copyWith(incognitoMode: incognito));
+  }
+
+  Future<void> setRecordActivity(bool enabled) async {
+    await _savePrefs(state.copyWith(recordActivity: enabled));
   }
 
   Future<void> refreshPinStatus() async {

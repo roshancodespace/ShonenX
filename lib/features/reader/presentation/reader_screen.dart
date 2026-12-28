@@ -1,3 +1,7 @@
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/features/insights/activity_recorder.dart';
+import 'package:shonenx/features/insights/insights_repository.dart';
+import 'package:shonenx/features/insights/reading_activity.dart';
 
 import 'dart:async';
 
@@ -49,6 +53,48 @@ class ReaderScreen extends ConsumerStatefulWidget {
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   late final FocusNode _focusNode;
+  late final ReadingActivity _activity;
+  ModalRoute<dynamic>? _activityRoute;
+
+  ReadingSample? _readingSample() {
+    final state = ref.read(readerProvider(widget.mode));
+    if (state.pages.isLoading || state.pages.hasError || state.totalPages <= 0)
+      return null;
+    final chapter = state.activeChapter;
+    if (chapter == null || chapter.isLoading || chapter.error != null)
+      return null;
+    final mode = widget.mode;
+    final media = switch (mode) {
+      ReaderModeOnline() => mode.media,
+      ReaderModeOffline() => mode.media,
+    };
+    final episode = state.activeEpisode;
+    final item = media != null && episode != null
+        ? ActivityItem.media(media, episode)
+        : mode is ReaderModeOffline
+        ? ActivityItem.local(
+            path: mode.filePath,
+            mediaType: MediaType.MANGA.id,
+            title: mode.title ?? 'Offline manga',
+            episode: episode,
+          )
+        : null;
+    if (item == null) return null;
+    return (
+      item: item,
+      visible: [state.currentPage],
+      total: state.totalPages,
+      manga: true,
+      atEnd: state.currentPage == state.totalPages - 1,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _activityRoute = ModalRoute.of(context);
+  }
+
   MediaArgs? _matchArgs;
   GlobalKey<WebtoonReaderViewState> _webtoonKey = GlobalKey();
   GlobalKey<PagedReaderViewState> _pageViewKey = GlobalKey();
@@ -65,6 +111,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _activity = ReadingActivity(
+      repository: ref.read(insightsRepositoryProvider),
+      sample: _readingSample,
+      visible: () => mounted && (_activityRoute?.isCurrent ?? false),
+    );
     _appImmersive = ref.read(uiPrefsProvider).immersiveMode;
     _enableImmersiveMode();
     _tryEnableWakelock();
@@ -96,6 +147,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    _activity.dispose();
     _pagedAutoScrollTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _focusNode.dispose();
@@ -435,7 +487,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     ref.listen(
       readerProvider(widget.mode).select((s) => (s.currentPage, s.totalPages)),
       (prev, next) {
-        if (mounted) _updateDiscordRpc(ref.read(readerProvider(widget.mode)));
+        if (mounted) {
+          _activity.observe();
+          _updateDiscordRpc(ref.read(readerProvider(widget.mode)));
+        }
       },
     );
 
@@ -452,19 +507,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             removeBottom: true,
             removeLeft: true,
             removeRight: true,
-            child: KeyboardListener(
-              focusNode: _focusNode,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTapUp: (details) =>
-                    _handleTap(details.globalPosition, prefs, state),
-                child: state.pages.when(
-                  data: (pages) =>
-                      _buildReaderView(pages, prefs, themeInfo, state),
-                  loading: () => const Center(
-                    child: AppProgressIndicator(type: AppProgressType.circular),
+            child: Listener(
+              onPointerDown: (_) => _activity.touch(),
+              onPointerSignal: (_) => _activity.touch(),
+              child: KeyboardListener(
+                focusNode: _focusNode,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTapUp: (details) =>
+                      _handleTap(details.globalPosition, prefs, state),
+                  child: state.pages.when(
+                    data: (pages) =>
+                        _buildReaderView(pages, prefs, themeInfo, state),
+                    loading: () => const Center(
+                      child: AppProgressIndicator(
+                        type: AppProgressType.circular,
+                      ),
+                    ),
+                    error: (err, _) => _buildError(err.toString(), themeInfo),
                   ),
-                  error: (err, _) => _buildError(err.toString(), themeInfo),
                 ),
               ),
             ),

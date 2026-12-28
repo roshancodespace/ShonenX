@@ -1,3 +1,6 @@
+import 'package:shonenx/features/insights/activity_recorder.dart';
+import 'package:shonenx/features/insights/insights_repository.dart';
+import 'package:shonenx/features/insights/reading_activity.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -41,6 +44,45 @@ class NovelReaderScreen extends ConsumerStatefulWidget {
 class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   final _positions = ItemPositionsListener.create();
   int? _savedPosition;
+  late final ReadingActivity _activity;
+  ModalRoute<dynamic>? _activityRoute;
+
+  ReadingSample? _readingSample() {
+    final total = ref.read(novelChapterProvider(mode)).value?.length;
+    if (total == null || total == 0) return null;
+    final visible = _positions.itemPositions.value
+        .where((p) => p.itemTrailingEdge > 0 && p.itemLeadingEdge < 1)
+        .toList();
+    final currentMedia = media;
+    final currentEpisode = episode;
+    final currentOffline = offline;
+    final item = currentMedia != null && currentEpisode != null
+        ? ActivityItem.media(currentMedia, currentEpisode)
+        : currentOffline != null
+        ? ActivityItem.local(
+            path: currentOffline.filePath,
+            mediaType: MediaType.NOVEL.id,
+            title: currentOffline.title ?? 'Offline novel',
+            episode: currentEpisode,
+          )
+        : null;
+    if (item == null || visible.isEmpty) return null;
+    return (
+      item: item,
+      visible: visible.map((p) => p.index),
+      total: total,
+      manga: false,
+      atEnd: visible.any(
+        (p) => p.index == total - 1 && p.itemTrailingEdge <= 1,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _activityRoute = ModalRoute.of(context);
+  }
 
   ReaderMode get mode => widget.mode;
   ReaderModeOnline? get online =>
@@ -56,6 +98,12 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _activity = ReadingActivity(
+      repository: ref.read(insightsRepositoryProvider),
+      sample: _readingSample,
+      visible: () => mounted && (_activityRoute?.isCurrent ?? false),
+    );
+    _positions.itemPositions.addListener(_activity.observe);
     _positions.itemPositions.addListener(_saveInitialProgress);
   }
 
@@ -67,6 +115,8 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
 
   @override
   void dispose() {
+    _positions.itemPositions.removeListener(_activity.observe);
+    _activity.dispose();
     _positions.itemPositions.removeListener(_saveInitialProgress);
     super.dispose();
   }
@@ -250,6 +300,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                             ),
                             child: NotificationListener<ScrollEndNotification>(
                               onNotification: (_) {
+                                _activity.touch();
                                 _saveProgress(paragraphs.length);
                                 return false;
                               },

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:isar_community/isar.dart';
+import 'package:shonenx/features/insights/activity_session.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +134,7 @@ class AppInit {
           WatchHistoryEntrySchema,
           ReadHistoryEntrySchema,
           HistoryEntrySchema,
+          ActivitySessionSchema,
           DownloadTaskSchema,
           NotificationSubscriptionSchema,
           AppNotificationItemSchema,

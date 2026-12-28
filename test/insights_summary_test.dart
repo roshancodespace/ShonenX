@@ -92,16 +92,25 @@ void main() {
       media: InsightsMedia.all,
       sessions: sampleInsightsSessions(),
     );
-    expect(warpScenes(weekly), [
-      WarpScene.time,
-      WarpScene.rhythm,
-      WarpScene.finale,
+    expect(wrapScenes(weekly), [
+      WrapScene.opening,
+      WrapScene.time,
+      WrapScene.rhythm,
+      WrapScene.closing,
+      WrapScene.finale,
     ]);
+    final year = InsightsSummary(
+      period: InsightsPeriod.at(InsightsRange.year, insightsSampleDate),
+      media: InsightsMedia.all,
+      sessions: sampleInsightsSessions(),
+    );
+    expect(wrapScenes(year), WrapScene.values);
+    expect(wrapScenes(year).fold(0, (sum, scene) => sum + scene.seconds), 90);
     final empty = InsightsSummary(
       period: week,
       media: InsightsMedia.all,
       sessions: [],
     );
-    expect(warpScenes(empty), [WarpScene.finale]);
+    expect(wrapScenes(empty), [WrapScene.finale]);
   });
 }

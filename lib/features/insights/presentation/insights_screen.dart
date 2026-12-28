@@ -15,7 +15,7 @@ import '../insights_repository.dart';
 import '../insights_sample.dart';
 import '../insights_summary.dart';
 import 'insights_visuals.dart';
-import 'warp_screen.dart';
+import 'wrap_screen.dart';
 
 final _insightsSessionsProvider =
     StreamProvider.autoDispose<List<ActivitySession>>(
@@ -200,11 +200,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                     else ...[
                       _HeroSummary(summary: summary, now: now),
                       const SizedBox(height: 12),
-                      _WarpEntry(
-                        summary: summary,
-                        preview: widget.preview,
-                        now: now,
-                      ),
+                      _WrapEntry(summary: summary, preview: widget.preview),
                       const SizedBox(height: 24),
                       if (wide)
                         Row(
@@ -257,7 +253,7 @@ class _HeroSummary extends StatelessWidget {
           children: [
             Positioned.fill(
               child: CustomPaint(
-                painter: WarpShapePainter(
+                painter: InsightShapePainter(
                   color: cs.primary.withValues(alpha: .09),
                 ),
               ),
@@ -329,15 +325,10 @@ class _HeroSummary extends StatelessWidget {
   }
 }
 
-class _WarpEntry extends StatelessWidget {
-  const _WarpEntry({
-    required this.summary,
-    required this.preview,
-    required this.now,
-  });
+class _WrapEntry extends StatelessWidget {
+  const _WrapEntry({required this.summary, required this.preview});
   final InsightsSummary summary;
   final bool preview;
-  final DateTime now;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -347,8 +338,7 @@ class _WarpEntry extends StatelessWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
-          builder: (_) =>
-              WarpScreen(summary: summary, preview: preview, now: now),
+          builder: (_) => WrapScreen(summary: summary, preview: preview),
         ),
       ),
       padding: const EdgeInsets.all(18),
@@ -362,7 +352,7 @@ class _WarpEntry extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Icon(
-              Icons.auto_awesome_rounded,
+              Icons.blur_circular_rounded,
               color: cs.onTertiary,
               size: 28,
             ),
@@ -373,14 +363,14 @@ class _WarpEntry extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Warp',
+                  'Wrap',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: cs.onTertiaryContainer,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
-                  'Your ${summary.period.range == InsightsRange.all ? 'journey' : 'recap'} in motion',
+                  'Your ${summary.period.range == InsightsRange.all ? 'journey' : 'recap'}',
                   style: TextStyle(color: cs.onTertiaryContainer),
                 ),
               ],

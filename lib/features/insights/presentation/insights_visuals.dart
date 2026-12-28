@@ -16,9 +16,15 @@ Color mediaColor(ColorScheme cs, InsightsMedia type) => switch (type) {
 };
 
 class InsightCover extends StatelessWidget {
-  const InsightCover({super.key, required this.title, this.radius = 16});
+  const InsightCover({
+    super.key,
+    required this.title,
+    this.radius = 16,
+    this.fadeInDuration = const Duration(milliseconds: 220),
+  });
   final InsightTitle title;
   final double radius;
+  final Duration fadeInDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +74,9 @@ class InsightCover extends StatelessWidget {
               imageUrl: title.session.cover,
               width: double.infinity,
               height: double.infinity,
+              fadeInDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : fadeInDuration,
               placeholder: (_, _) => fallback,
               errorWidget: (_, _, _) => fallback,
             )
@@ -181,8 +190,8 @@ class _CoverArtPainter extends CustomPainter {
       oldDelegate.motif != motif;
 }
 
-class WarpShapePainter extends CustomPainter {
-  const WarpShapePainter({required this.color, this.phase = 0});
+class InsightShapePainter extends CustomPainter {
+  const InsightShapePainter({required this.color, this.phase = 0});
   final Color color;
   final double phase;
 
@@ -215,7 +224,7 @@ class WarpShapePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WarpShapePainter oldDelegate) =>
+  bool shouldRepaint(InsightShapePainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.phase != phase;
 }
 

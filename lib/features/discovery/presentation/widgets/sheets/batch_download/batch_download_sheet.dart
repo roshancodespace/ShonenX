@@ -703,7 +703,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
             ..episodeNumber = ep.number
             ..savePath = '$targetDir/$fileName'
             ..fileName = fileName
-            ..requiresProxy = matchedStream.requiresProxy
+            ..requiresProxy = matchedStream.needsHlsProxy
             ..totalBytes = DownloadUrlHelper.parseSizeToBytes(
               matchedStream.size,
             )

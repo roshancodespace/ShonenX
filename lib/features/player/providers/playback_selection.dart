@@ -93,7 +93,7 @@ class PlaybackSelection {
   ) {
     final isDub = type == ServerType.dub;
     return streams.where((s) {
-      final q = s.quality.toLowerCase();
+      final q = s.displayTitle.toLowerCase();
       final streamIsDub = q.contains('dub') || q.contains('english');
       return isDub ? streamIsDub : !streamIsDub;
     }).toList();
@@ -108,7 +108,8 @@ class PlaybackSelection {
     bool extractedFromM3u8 = false;
 
     // Try to parse individual qualities from the HLS manifest
-    if (activeStream.url.toLowerCase().contains('.m3u8')) {
+    if (!activeStream.nativeAddonStream &&
+        activeStream.url.toLowerCase().contains('.m3u8')) {
       try {
         final parsed = await httpClient
             .splitM3U8(activeStream.url, headers: activeStream.headers)
@@ -150,7 +151,9 @@ class PlaybackSelection {
 
     // 1. Exact or direct string match
     final exactMatch = streams.firstWhereOrNull(
-      (s) => matchesQuality(s.quality, target),
+      (s) =>
+          matchesQuality(s.resolution, target) ||
+          matchesQuality(s.quality, target),
     );
     if (exactMatch != null) return exactMatch;
 
@@ -161,7 +164,7 @@ class PlaybackSelection {
     final candidates = <VideoStream, int>{};
     for (final s in streams) {
       if (s.quality.toLowerCase() == 'auto') continue;
-      final res = parseResolution(s.quality);
+      final res = parseResolution(s.resolution);
       if (res != null) {
         candidates[s] = res;
       }

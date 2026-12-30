@@ -4,43 +4,6 @@ class StreamCleaner {
     caseSensitive: false,
   );
 
-  static final RegExp _domainRegex = RegExp(
-    r'-?[a-zA-Z0-9\-]{2,30}\.(?:com|org|net|tw|site|xyz|info|tv|to|is|ru|me|top|vip|pro|cc|in|co)\b',
-    caseSensitive: false,
-  );
-
-  static final RegExp _extRegex = RegExp(
-    r'\.(mkv|mp4|avi|ts|m3u8|webm|mov|flv)(?=\s*\[|\s*\(|\s|$)',
-    caseSensitive: false,
-  );
-
-  static final RegExp _releaseTagsRegex = RegExp(
-    r'\b(WEB-DL|WEBRip|BluRay|BRRip|HDRip|HDTV|DVDRip|REMUX|PROPER|REPACK|SDR|NF|AMZN|DSNP|HULU|ATVP|MAX|iT)\b',
-    caseSensitive: false,
-  );
-
-  static final RegExp _codecRegex = RegExp(
-    r'\b(H\.?265|HEVC|x265|H\.?264|x264|AV1|10bit|HDR|Dolby\s*Vision|DV)\b',
-    caseSensitive: false,
-  );
-
-  static final RegExp _audioRegex = RegExp(
-    r'\b(DDP\s*5\.1|DD\s*5\.1|Atmos|TrueHD|5\.1|7\.1|Dual[\s\-]Audio|Multi[\s\-]Audio|AAC(?:\s*2\.0)?)\b',
-    caseSensitive: false,
-  );
-
-  /// Checks if a string is a noisy/bloated release filename or link title.
-  static bool isBloated(String raw) {
-    if (raw.length > 50) return true;
-    if (_extRegex.hasMatch(raw)) return true;
-    if (_domainRegex.hasMatch(raw)) return true;
-    if (_releaseTagsRegex.hasMatch(raw)) return true;
-    if (RegExp(r'[a-zA-Z0-9]\.[a-zA-Z0-9]+\.[a-zA-Z0-9]+').hasMatch(raw)) {
-      return true;
-    }
-    return false;
-  }
-
   /// Extracts clean standardized resolution (e.g. '4K', '1440p', '1080p', '720p', '480p', '360p', '240p', or 'Auto').
   static String extractResolution(String? raw) {
     if (raw == null || raw.trim().isEmpty) return 'Auto';
@@ -129,150 +92,19 @@ class StreamCleaner {
     return match?.group(1)?.trim();
   }
 
-  /// Extracts server or host name (e.g. "V-Cloud [FSL Server]" from "V-Cloud[FSL Server]").
-  static String? extractServer(String raw) {
-    final trimmed = raw.trim();
-
-    // 1. Pattern: Provider[Server Name] e.g. V-Cloud[FSL Server] or HubCloud[Server 1]
-    final providerBracketMatch = RegExp(
-      r'^([A-Za-z0-9_\-\s]+)\[([^\]]+)\]',
-    ).firstMatch(trimmed);
-    if (providerBracketMatch != null) {
-      final provider = providerBracketMatch.group(1)!.trim();
-      final inside = providerBracketMatch.group(2)!.trim();
-      if (!_sizeRegex.hasMatch(inside) &&
-          _normalizeResolutionWord(inside) == null) {
-        if (provider.isNotEmpty) {
-          return '$provider [$inside]';
-        }
-        return inside;
-      }
-    }
-
-    // 2. Pattern: Any bracket containing a server/link name (not size and not resolution)
-    final bracketMatches = RegExp(r'\[([^\]]+)\]').allMatches(trimmed);
-    for (final m in bracketMatches) {
-      final inside = m.group(1)!.trim();
-      if (!_sizeRegex.hasMatch(inside) &&
-          _normalizeResolutionWord(inside) == null &&
-          !inside.toLowerCase().contains('vegamovies')) {
-        return inside;
-      }
-    }
-
-    // 3. Pattern: Delimiter prefix (e.g. "Vidcloud - 1080p" or "Server 1 : 1080p")
-    final delimMatch = RegExp(
-      r'^([^–—\-:|]+?)(?:\s+[–—\-]\s+|\s*[:|]\s*)',
-    ).firstMatch(trimmed);
-    if (delimMatch != null) {
-      final prefix = delimMatch.group(1)!.trim();
-      if (_normalizeResolutionWord(prefix) == null &&
-          !prefix.toLowerCase().startsWith('http')) {
-        return prefix;
-      }
-    }
-
-    // 4. Pattern: Known host / server names anywhere in string
-    final hostMatch = RegExp(
-      r'\b(V-?Cloud|HubCloud|Gofile|PixelDrain|GDFlix|DropGalaxy|FastCloud|StreamWish|StreamTape|StreamSB|Vidcloud|UpCloud|MegaCloud|Mp4Upload|FileLions|DoodStream|MixDrop)\b',
-      caseSensitive: false,
-    ).firstMatch(trimmed);
-    if (hostMatch != null) {
-      return hostMatch.group(0)!.trim();
-    }
-
-    // 5. Pattern: Simple server name like "Server 1" or "Mirror 2"
-    final simpleMatch = RegExp(
-      r'\b(Server\s*\d+|Mirror\s*\d+|Host\s*\d+)\b',
-      caseSensitive: false,
-    ).firstMatch(trimmed);
-    if (simpleMatch != null) {
-      return simpleMatch.group(1)!.trim();
-    }
-
-    return null;
-  }
-
-  /// Extracts audio and codec highlights (e.g. "Atmos", "Dual Audio", "H.265").
-  static String? extractAudioCodec(String raw) {
-    final parts = <String>{};
-
-    final audioMatch = _audioRegex.firstMatch(raw);
-    if (audioMatch != null) {
-      final a = audioMatch.group(0)!.trim();
-      parts.add(a.replaceAll('-', ' '));
-    }
-
-    final codecMatch = _codecRegex.firstMatch(raw);
-    if (codecMatch != null) {
-      final c = codecMatch.group(0)!.trim();
-      parts.add(c);
-    }
-
-    if (parts.isEmpty) return null;
-    return parts.join(' ');
-  }
-
-  /// Cleans and formats a stream title for stream/server selection.
-  /// If title is normal/clean (not a bloated raw release filename), returns it intact.
-  /// E.g. "V-Cloud[FSL Server] Spider-Man...[13.13 GB] (4K)" -> "V-Cloud [FSL Server] • 4K (13.13 GB)"
-  /// E.g. "Vidcloud - 1080p" -> "Vidcloud - 1080p"
   static String cleanStreamTitle(String? raw, {String? explicitSize}) {
-    if (raw == null || raw.trim().isEmpty) return 'Auto';
-    final trimmed = raw.trim();
-    if (trimmed.toLowerCase() == 'auto') return 'Auto';
-
-    // If it's not a bloated release filename, keep it intact!
-    if (!isBloated(trimmed)) {
-      if (explicitSize != null &&
-          explicitSize.isNotEmpty &&
-          !trimmed.contains(explicitSize)) {
-        return '$trimmed ($explicitSize)';
-      }
-      return trimmed;
+    final label = raw?.trim() ?? '';
+    final title = label.isEmpty ? 'Auto' : label;
+    if (explicitSize != null &&
+        explicitSize.isNotEmpty &&
+        !title.contains(explicitSize)) {
+      return '$title ($explicitSize)';
     }
-
-    final server = extractServer(trimmed);
-    final resolution = extractResolution(trimmed);
-    final size = explicitSize ?? extractSize(trimmed);
-    final audioCodec = extractAudioCodec(trimmed);
-
-    // If we have a server name, we build a clean title: Server • Resolution (Size) • AudioCodec
-    if (server != null && server.isNotEmpty) {
-      final parts = <String>[server];
-      if (resolution != 'Auto') {
-        if (size != null && size.isNotEmpty) {
-          parts.add('$resolution ($size)');
-        } else {
-          parts.add(resolution);
-        }
-      } else if (size != null && size.isNotEmpty) {
-        parts.add(size);
-      }
-
-      if (audioCodec != null && audioCodec.isNotEmpty) {
-        if (parts.length <= 2) {
-          parts.add(audioCodec);
-        }
-      }
-
-      return parts.join(' • ');
-    }
-
-    // Fallback: strip noise, but DO NOT drop words or collapse to just resolution
-    return _stripNoiseFallback(
-      trimmed,
-      resolution: resolution,
-      size: size,
-      audioCodec: audioCodec,
-    );
+    return title;
   }
 
-  /// Cleans and formats a quality label for the quality selector dropdown/sheet.
-  /// Keeps identifying server, size, and source information intact.
-  static String cleanQualityLabel(String? raw, {String? explicitSize}) {
-    return cleanStreamTitle(raw, explicitSize: explicitSize);
-  }
+  static String cleanQualityLabel(String? raw, {String? explicitSize}) =>
+      cleanStreamTitle(raw, explicitSize: explicitSize);
 
   /// Sanitizes any preference string to guarantee that long filenames or urls
   /// are never stored into the user's default quality setting.
@@ -306,65 +138,5 @@ class StreamCleaner {
     }
 
     return 'Auto';
-  }
-
-  static String _stripNoiseFallback(
-    String raw, {
-    String? resolution,
-    String? size,
-    String? audioCodec,
-  }) {
-    var cleaned = raw
-        .replaceAll(_extRegex, '')
-        .replaceAll(_domainRegex, '')
-        .replaceAll(_releaseTagsRegex, '');
-
-    if (size != null && size.isNotEmpty) {
-      cleaned = cleaned
-          .replaceAll('[$size]', '')
-          .replaceAll('($size)', '')
-          .replaceAll(size, '');
-    }
-
-    // Replace dots and underscores with spaces
-    cleaned = cleaned.replaceAll(RegExp(r'[\._]'), ' ');
-
-    // Normalize multiple spaces
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-    // Avoid duplicate resolution in text if present
-    if (resolution != null && resolution != 'Auto') {
-      cleaned = cleaned
-          .replaceAll(RegExp('\\b$resolution\\b', caseSensitive: false), '')
-          .trim();
-      cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    }
-
-    final parts = <String>[];
-    if (cleaned.isNotEmpty) {
-      if (cleaned.length > 35) {
-        cleaned = '${cleaned.substring(0, 32).trim()}...';
-      }
-      parts.add(cleaned);
-    }
-
-    if (resolution != null && resolution != 'Auto') {
-      if (size != null && size.isNotEmpty) {
-        parts.add('$resolution ($size)');
-      } else {
-        parts.add(resolution);
-      }
-    } else if (size != null && size.isNotEmpty) {
-      parts.add(size);
-    }
-
-    if (audioCodec != null && audioCodec.isNotEmpty) {
-      parts.add(audioCodec);
-    }
-
-    if (parts.isNotEmpty) {
-      return parts.join(' • ');
-    }
-    return resolution != 'Auto' ? (resolution ?? 'Stream') : 'Stream';
   }
 }

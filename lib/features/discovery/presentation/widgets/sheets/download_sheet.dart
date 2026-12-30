@@ -547,7 +547,7 @@ class _DownloadSheetState extends ConsumerState<DownloadSheet> {
       ..episodeNumber = widget.episode.number
       ..savePath = '$targetDir/$fileName'
       ..fileName = fileName
-      ..requiresProxy = stream.requiresProxy
+      ..requiresProxy = stream.needsHlsProxy
       ..totalBytes = DownloadUrlHelper.parseSizeToBytes(sizeStr)
       ..subtitles = selectedSubs
           .map(

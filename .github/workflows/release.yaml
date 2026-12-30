@@ -166,7 +166,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - &release-version
         name: Override pubspec.yaml version
@@ -380,7 +380,7 @@ jobs:
       - &linux-submodules
         name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - *release-version
 
@@ -688,7 +688,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - *release-version
 
@@ -806,7 +806,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - *release-version
 
@@ -903,7 +903,7 @@ jobs:
 
       - name: Init specific submodules
         run: |
-          git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+          git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - *release-version
 

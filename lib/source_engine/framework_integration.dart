@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -53,17 +52,23 @@ class ShonenXExtensionService {
         runtimes: runtimes,
         registerDefaultRuntimes: registerDefaultRuntimes,
         onSolveCloudflare: onSolveCloudflare,
-        logLevel: kDebugMode ? LogLevel.debug : LogLevel.warning,
+        logLevel: LogLevel.debug,
         onLog: (record) {
+          final log = _log.child(record.scope);
           switch (record.level) {
             case LogLevel.debug:
-              _log.d(record.message);
+              log.d(
+                record.message,
+                always: true,
+                error: record.error,
+                stackTrace: record.stackTrace,
+              );
             case LogLevel.info:
-              _log.i(record.message);
+              log.i(record.message, record.error, record.stackTrace);
             case LogLevel.warning:
-              _log.w(record.message);
+              log.w(record.message, record.error, record.stackTrace);
             case LogLevel.error:
-              _log.e(record.message, record.error, record.stackTrace);
+              log.e(record.message, record.error, record.stackTrace);
           }
         },
       ),
@@ -248,7 +253,8 @@ class ShonenXExtensionService {
     required String id,
     String? name,
     String? engineId,
-  }) => findInstalledSource(id: id, name: name, engineId: engineId)?.capabilities;
+  }) =>
+      findInstalledSource(id: id, name: name, engineId: engineId)?.capabilities;
 
   bool isDirectStreamOnly({
     required String id,
@@ -263,8 +269,11 @@ class ShonenXExtensionService {
     String? name,
     String? engineId,
   }) =>
-      capabilitiesFor(id: id, name: name, engineId: engineId)
-          ?.requiresDirectIdentity ==
+      capabilitiesFor(
+        id: id,
+        name: name,
+        engineId: engineId,
+      )?.requiresDirectIdentity ==
       true;
 
   bool isDirectByIdNoMetadata({
@@ -441,4 +450,3 @@ final shonenXExtensionServiceProvider =
     FutureProvider.autoDispose<ShonenXExtensionService>((ref) async {
       return ShonenXExtensionService.ensureInitialized();
     });
-

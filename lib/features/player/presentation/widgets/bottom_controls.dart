@@ -335,7 +335,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             widget.playerState.activeStream?.displayTitle ?? 'Auto',
             maxLength: 24,
           ),
-          tooltip: context.t.player.streamQuality,
+          tooltip: widget.playerState.activeStream?.displayTitle ??
+              context.t.player.streamQuality,
           onTap: () => showPlaybackStreamSelector(
             context,
             widget.playerState,

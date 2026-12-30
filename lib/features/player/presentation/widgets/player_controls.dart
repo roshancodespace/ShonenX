@@ -616,7 +616,7 @@ class PlayerSubDubToggle extends StatelessWidget {
 
     bool isStreamDub(VideoStream? s) {
       if (s == null) return false;
-      final q = s.quality.toLowerCase();
+      final q = s.displayTitle.toLowerCase();
       return q.contains('dub') || q.contains('english');
     }
 

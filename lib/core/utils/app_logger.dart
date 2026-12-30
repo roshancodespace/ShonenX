@@ -32,6 +32,7 @@ class AppLogger {
   static const int maxSessions = 3;
 
   static bool _isRotating = false;
+  static final List<String> _pendingLines = [];
 
   static final RegExp _ansiRegex = RegExp(r'\x1B\[[0-9;]*[mK]');
 
@@ -58,7 +59,7 @@ class AppLogger {
 
     try {
       final dir =
-          ((Platform.isAndroid || Platform.isIOS)
+          (Platform.isAndroid
               ? await pp.getExternalStorageDirectory()
               : null) ??
           await pp.getApplicationDocumentsDirectory();
@@ -93,6 +94,7 @@ class AppLogger {
       _enabled = true;
 
       _writeLine('=== SESSION START: ${DateTime.now()} ===');
+      _flushPending();
 
       debugPrint('$_green✓ Logger ready: $path$_reset');
       completer.complete();
@@ -228,11 +230,8 @@ class AppLogger {
       _console.i('$consoleContext $colorCode$msg$_reset');
     }
 
-    if (_enabled && _logSink != null) {
-      final text = _buildFileMessage(fileContext, msg, error, stackTrace);
-
-      _writeLine('$levelTag $text');
-    }
+    final text = _buildFileMessage(fileContext, msg, error, stackTrace);
+    _writeLine('$levelTag $text');
   }
 
   static void _write(
@@ -242,8 +241,6 @@ class AppLogger {
     Object? e,
     StackTrace? s,
   ]) {
-    if (!_enabled || _logSink == null) return;
-
     final cleanContext = _stripAnsi(context);
     final text = _buildFileMessage(cleanContext, msg, e, s);
 
@@ -283,11 +280,14 @@ class AppLogger {
 
   static void _writeLine(String line) {
     final sink = _logSink;
-    if (sink == null) return;
+    final formatted = '${DateTime.now().toIso8601String()} $line';
+    if (sink == null) {
+      if (_pendingLines.length >= 512) _pendingLines.removeAt(0);
+      _pendingLines.add(formatted);
+      return;
+    }
 
     try {
-      final formatted = '${DateTime.now().toIso8601String()} $line';
-
       sink.writeln(formatted);
       _currentLogBytes += formatted.length + 1;
 
@@ -297,6 +297,16 @@ class AppLogger {
     } catch (e) {
       debugPrint('Log write failed: $e');
     }
+  }
+
+  static void _flushPending() {
+    final sink = _logSink;
+    if (sink == null) return;
+    for (final line in _pendingLines) {
+      sink.writeln(line);
+      _currentLogBytes += line.length + 1;
+    }
+    _pendingLines.clear();
   }
 
   static void _rotateRuntime() {
@@ -322,6 +332,7 @@ class AppLogger {
         _currentLogBytes = 0;
 
         _writeLine('=== LOG ROTATED: ${DateTime.now()} ===');
+        _flushPending();
       } catch (e) {
         debugPrint('Runtime log rotation failed: $e');
       } finally {
@@ -366,10 +377,17 @@ class AppLogger {
       }
 
       if (_logFile == null || !await _logFile!.exists()) {
-        return 'No logs available.';
+        return _pendingLines.isEmpty
+            ? 'No logs available.'
+            : _pendingLines.join('\n');
       }
 
-      final content = await _logFile!.readAsString();
+      final previous = File('${_logFile!.path}.old');
+      final content = [
+        if (await previous.exists()) await previous.readAsString(),
+        await _logFile!.readAsString(),
+        ..._pendingLines,
+      ].join('\n');
 
       return content.trim().isEmpty ? 'No logs available.' : content;
     } catch (e) {
@@ -378,6 +396,7 @@ class AppLogger {
   }
 
   static Future<void> clearLogs() async {
+    _pendingLines.clear();
     try {
       final sink = _logSink;
       _logSink = null;
@@ -420,8 +439,13 @@ class ScopedLogger {
 
   ScopedLogger child(String sub) => ScopedLogger._('$_context.$sub');
 
-  void d(String msg) {
-    if (!kDebugMode) return;
+  void d(
+    String msg, {
+    bool always = false,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    if (!kDebugMode && !always) return;
 
     AppLogger._log(
       levelTag: '[DEBUG]',
@@ -429,16 +453,20 @@ class ScopedLogger {
       fileContext: _fileTag,
       msg: msg,
       colorCode: AppLogger._gray,
-      isVerboseOrDebug: true,
+      error: error,
+      stackTrace: stackTrace,
+      isVerboseOrDebug: !always,
     );
   }
 
-  void i(String msg) => AppLogger._log(
+  void i(String msg, [Object? e, StackTrace? s]) => AppLogger._log(
     levelTag: '[INFO]',
     consoleContext: _consoleTag,
     fileContext: _fileTag,
     msg: msg,
     colorCode: AppLogger._blue,
+    error: e,
+    stackTrace: s,
   );
 
   void w(String msg, [Object? e, StackTrace? s]) => AppLogger._log(

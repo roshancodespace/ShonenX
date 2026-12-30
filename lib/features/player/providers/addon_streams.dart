@@ -56,7 +56,6 @@ class AddonStreams {
       episode: episode,
       allowVideoIdLookup: true,
     );
-    final seenUrls = <(String?, String)>{};
     final collected = <VideoStream>[];
     Object? lastError;
 
@@ -69,8 +68,7 @@ class AddonStreams {
         continue;
       }
       for (final stream in batch.streams) {
-        if (stream.url.isNotEmpty &&
-            seenUrls.add((stream.providerKey, stream.url))) {
+        if (stream.url.isNotEmpty) {
           collected.add(stream);
         }
       }
@@ -120,54 +118,10 @@ class AddonStreams {
         );
   }
 
-  static VideoStream _mapStream(fw.VideoStream e, fw.ExtensionSource source) {
-    final headers = {
-      ...e.headers,
-      if (!e.headers.keys.any((k) => k.toLowerCase() == 'user-agent'))
-        'User-Agent':
-            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    };
-    return VideoStream(
-      url: e.url,
-      quality: e.title ?? e.quality,
-      providerKey: source.uniqueKey,
-      providerName: source.name,
-      headers: headers,
-      size: e.size,
-      requiresProxy: e.requiresProxy,
-      kind: e.kind,
-      bingeGroup: e.bingeGroup,
-      seeders: e.seeders,
-      peers: e.peers,
-      videoHash: e.videoHash,
-      videoSize: e.videoSize,
-      filename: e.filename,
-      fileIdx: e.fileIdx,
-      clearKeys: e.clearKeys,
-      externalUrl: e.externalUrl,
-      externalAudio: e.audios
-          .where((a) => a.url.isNotEmpty)
-          .map(
-            (a) => ExternalAudioTrack(
-              url: a.url,
-              label: a.label,
-              language: a.lang,
-              headers: a.headers.isEmpty ? null : a.headers,
-            ),
-          )
-          .toList(),
-      subtitles: e.subtitles
-          .map(
-            (s) => SubtitleTrack(
-              url: s.url,
-              language: s.lang ?? s.label,
-              label: s.label,
-              headers: s.headers.isEmpty ? null : s.headers,
-            ),
-          )
-          .toList(),
-    );
-  }
+  static VideoStream _mapStream(
+    fw.VideoStream stream,
+    fw.ExtensionSource source,
+  ) => VideoStream.fromRuntime(stream, source: source, showProvider: true);
 }
 
 final addonStreamsProvider = Provider.autoDispose<AddonStreams>(

@@ -17,7 +17,7 @@ class LegacyCleanupService {
 
   static const _tasks = <String, _CleanupTask>{
     'dsl_providers': _cleanupOldDslProviders,
-    'anymex_extension_bridge': _cleanupLegacyAnymexRuntime,
+    'legacy_extension_runtime': _cleanupLegacyRuntime,
   };
 
   static Future<void> run() async {
@@ -43,27 +43,22 @@ class LegacyCleanupService {
     await _deleteDirIfExists(dslDir);
   }
 
-  static Future<void> _cleanupLegacyAnymexRuntime(
+  static Future<void> _cleanupLegacyRuntime(
     Directory docsDir,
     Directory supportDir,
   ) async {
     final baseDir = Platform.isIOS ? supportDir : docsDir;
-    const roots = ['ShonenX', 'AnymeX'];
-    const subdirs = ['Tools', 'Runtime', 'Extensions'];
+    final rootDir = Directory(p.join(baseDir.path, 'ShonenX'));
+    if (!await rootDir.exists()) return;
 
-    for (final root in roots) {
-      final rootDir = Directory(p.join(baseDir.path, root));
-      if (!await rootDir.exists()) continue;
+    for (final sub in ['Tools', 'Runtime', 'Extensions']) {
+      await _deleteDirIfExists(Directory(p.join(rootDir.path, sub)));
+    }
 
-      for (final sub in subdirs) {
-        await _deleteDirIfExists(Directory(p.join(rootDir.path, sub)));
-      }
-
-      await for (final entity in rootDir.list(followLinks: false)) {
-        if (entity is File &&
-            p.basename(entity.path).startsWith('jre_archive')) {
-          await _deleteFileIfExists(entity);
-        }
+    await for (final entity in rootDir.list(followLinks: false)) {
+      if (entity is File &&
+          p.basename(entity.path).startsWith('jre_archive')) {
+        await _deleteFileIfExists(entity);
       }
     }
   }

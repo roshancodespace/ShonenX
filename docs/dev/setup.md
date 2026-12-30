@@ -34,7 +34,6 @@ sudo dnf install -y \
 git clone https://github.com/roshancodespace/ShonenX.git
 cd ShonenX
 git submodule update --init --depth 1 --jobs 4 \
-  packages/anymex_extension_bridge \
   packages/shonenx_extension_runtime \
   packages/flutter_web_auth \
   packages/commentum_client \

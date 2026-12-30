@@ -18,7 +18,6 @@ ShonenX follows a **layered, feature-first** structure with Riverpod for state, 
 | Package | Role |
 | :--- | :--- |
 | `shonenx_extension_runtime` | Orchestration, consent, and runtime layer for extensions and addons. |
-| `anymex_extension_bridge` | Cross-ecosystem extension bridge (Mangayomi, Cloudstream, Aniyomi, etc.). |
 | `byte_me` | Download engine for offline episodes and chapters. |
 | `commentum_client` | Dart client for Commentum v3 comments. |
 | `discord_social_rpc` | Optional Android Discord Social SDK RPC bindings. |

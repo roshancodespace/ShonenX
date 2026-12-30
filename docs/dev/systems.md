@@ -4,7 +4,7 @@ Compact technical reference for ShonenX's main subsystems.
 
 ## Source Engine & Addons
 
-- Lives in `lib/source_engine/` backed by `packages/shonenx_extension_runtime` and `packages/anymex_extension_bridge`.
+- Lives in `lib/source_engine/` backed by `packages/shonenx_extension_runtime`.
 - Supports multi-ecosystem extensions (Mangayomi, Cloudstream, Aniyomi/Tachiyomi/Mihon, Kotatsu, Sora, LNReader) plus **Stremio** and **Nuvio** addons (`addon_service.dart`).
 - `matchmaker/` normalizes titles and caches ID matches in Isar so tracker entries (English/Romaji) map cleanly to provider entries.
 - Multi-source discovery/search bounds concurrent in-flight calls and isolates per-source failures so large repo lists stay responsive on mobile.

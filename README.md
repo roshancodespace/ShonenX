@@ -72,7 +72,7 @@ Created and maintained by [Roshan Kumar](https://github.com/roshancodespace) wit
 - **Parallel Progress Tracking:** Sync watch and read progress across your linked trackers (AniList, MyAnimeList, and Kitsu).
 - **Custom Reader & Player:** Low-latency media playback and reading with customizable flow controls and AMOLED dark mode support.
 - **Offline Availability:** Volume and episode downloading for offline viewing and reading.
-- **External Extensions:** Utilizes the AnymeX Extension Runtime Bridge for Aniyomi and Mangayomi extension support. The client ships bare-bones; all sources are user-managed.
+- **External Extensions:** Uses ShonenX Extension Runtime for supported extension ecosystems. The client ships bare-bones; all sources are user-managed.
 - **Cross-Platform:** Native builds for Android, Windows, and Linux (with experimental macOS and iOS support).
 
 ---

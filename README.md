@@ -238,7 +238,7 @@ implementation work.
 
 A huge thank you to everyone who has contributed to ShonenX!
 
-<a href="https://github.com/roshancodespace/ShonenX/graphs/contributors">
+<a href="https://github.com/roshancodespace/ShonenX/graphs/contributors?all=1">
   <img src="https://contrib.rocks/image?repo=roshancodespace/ShonenX" />
 </a>
 

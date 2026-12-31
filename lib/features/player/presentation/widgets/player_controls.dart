@@ -432,7 +432,9 @@ class PlayerSkipActionArea extends ConsumerWidget {
           );
         }
 
-        final playerPrefs = ref.watch(playerPrefsProvider);
+        final playerPrefs = ref
+            .watch(playerPrefsProvider)
+            .effectiveFor(controller.media?.type);
         final duration = engine.durationNotifier.value;
 
         final autoNextResult = _checkAutoNext(
@@ -669,7 +671,6 @@ class PlayerTimeDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return ListenableBuilder(
       listenable: Listenable.merge([
         engine.positionNotifier,
@@ -684,7 +685,6 @@ class PlayerTimeDisplay extends StatelessWidget {
     );
   }
 }
-
 
 class PlayerTitle extends StatelessWidget {
   const PlayerTitle({super.key, required this.title, required this.subtitle});
@@ -738,34 +738,38 @@ class PlayerTitle extends StatelessWidget {
 }
 
 class PlayerTimeText extends StatelessWidget {
-  const PlayerTimeText({super.key, required this.position, required this.duration});
+  const PlayerTimeText({
+    super.key,
+    required this.position,
+    required this.duration,
+  });
   final Duration position, duration;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: formatDuration(position),
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              TextSpan(
-                text: ' / ${formatDuration(duration)}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
-              ),
-            ],
+      text: TextSpan(
+        children: [
+          TextSpan(
+            text: formatDuration(position),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              letterSpacing: 0.5,
+            ),
           ),
-        );
+          TextSpan(
+            text: ' / ${formatDuration(duration)}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: Colors.white70,
+              fontWeight: FontWeight.w500,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

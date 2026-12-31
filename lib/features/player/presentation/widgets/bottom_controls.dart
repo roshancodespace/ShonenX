@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 
@@ -12,25 +11,17 @@ import 'package:shonenx/features/player/providers/player_layout_provider.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_stream_selector.dart';
+import 'package:shonenx/features/player/presentation/widgets/subtitle_track_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/torrent_status_sheet.dart';
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
-import 'package:shonenx/features/player/presentation/widgets/subtitle_translation_control_card.dart';
 import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
-import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
-import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
 import 'package:shonenx/features/player/utils/player_orientation.dart';
-import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
-import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
-import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
-import 'package:file_picker/file_picker.dart';
-
-enum _SubtitleAction { load, customize }
 
 class BottomControls extends ConsumerStatefulWidget {
   final bool showControls;
@@ -43,7 +34,12 @@ class BottomControls extends ConsumerStatefulWidget {
   final VoidCallback onToggleFullScreen;
   final VoidCallback onShowEpisodePanel;
 
-  final Widget Function(Map<PlayerControl, AppActionItem>, Map<PlayerControl, Widget>, Widget)? customBuilder;
+  final Widget Function(
+    Map<PlayerControl, AppActionItem>,
+    Map<PlayerControl, Widget>,
+    Widget,
+  )?
+  customBuilder;
 
   const BottomControls({
     super.key,
@@ -118,24 +114,44 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             activeAudioTrack: activeAudioTrack,
             actualAudioCount: actualAudioCount,
           ),
-          ..._rightActions(isCompact: isCompact && widget.customBuilder == null),
+          ..._rightActions(
+            isCompact: isCompact && widget.customBuilder == null,
+          ),
         };
         List<AppActionItem> visible(List<PlayerControl> controls) => [
           for (final control in controls)
-            if (!layout.hidden.contains(control) && actions.containsKey(control))
+            if (!layout.hidden.contains(control) &&
+                actions.containsKey(control))
               actions[control]!,
         ];
 
         if (widget.customBuilder != null) {
-          return widget.customBuilder!(actions, {
-            PlayerControl.time: PlayerTimeDisplay(engine: widget.engine),
-            PlayerControl.subDub: PlayerSubDubToggle(playerState: widget.playerState, controller: widget.controller),
-            PlayerControl.skip: PlayerSkipActionArea(aniSkips: aniSkips, engine: widget.engine, controller: widget.controller, playerState: widget.playerState),
-          }, ProgressBar(
-            key: ValueKey((activeEpisode?.id, widget.playerState.activeQuality?.url)),
-            aniSkips: aniSkips.value ?? [], engine: widget.engine,
-            trackHeight: layout.seekHeight, layout: layout,
-          ));
+          return widget.customBuilder!(
+            actions,
+            {
+              PlayerControl.time: PlayerTimeDisplay(engine: widget.engine),
+              PlayerControl.subDub: PlayerSubDubToggle(
+                playerState: widget.playerState,
+                controller: widget.controller,
+              ),
+              PlayerControl.skip: PlayerSkipActionArea(
+                aniSkips: aniSkips,
+                engine: widget.engine,
+                controller: widget.controller,
+                playerState: widget.playerState,
+              ),
+            },
+            ProgressBar(
+              key: ValueKey((
+                activeEpisode?.id,
+                widget.playerState.activeQuality?.url,
+              )),
+              aniSkips: aniSkips.value ?? [],
+              engine: widget.engine,
+              trackHeight: layout.seekHeight,
+              layout: layout,
+            ),
+          );
         }
 
         return AnimatedPositioned(
@@ -158,8 +174,12 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.3 * layout.overlayStrength),
-                            Colors.black.withValues(alpha: layout.overlayStrength),
+                            Colors.black.withValues(
+                              alpha: 0.3 * layout.overlayStrength,
+                            ),
+                            Colors.black.withValues(
+                              alpha: layout.overlayStrength,
+                            ),
                           ],
                         ),
                       ),
@@ -251,61 +271,66 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
         widget.playerState.activeSubtitle != null;
 
     return {
-        PlayerControl.lock: AppActionItem(
-          icon: Icons.lock_outline_rounded,
-          tooltip: context.t.player.lockControls,
-          onTap: () => widget.onToggleLockControls(),
+      PlayerControl.lock: AppActionItem(
+        icon: Icons.lock_outline_rounded,
+        tooltip: context.t.player.lockControls,
+        onTap: () => widget.onToggleLockControls(),
+      ),
+      if (DownloadUrlHelper.isTorrent(
+        DownloadUrlHelper.extractUrl(
+          widget.playerState.activeStream?.url ?? '',
         ),
-        if (DownloadUrlHelper.isTorrent(
-          DownloadUrlHelper.extractUrl(
-            widget.playerState.activeStream?.url ?? '',
+      ))
+        PlayerControl.torrent: AppActionItem(
+          icon: Icons.network_check_rounded,
+          tooltip: context.t.player.torrentStatus,
+          onTap: () => showTorrentStatusSheet(
+            context,
+            stats: widget.controller.torrentStats,
+            streamTitle: widget.playerState.activeStream?.displayTitle,
+            isLive: widget.playerState.error == null,
           ),
-        ))
-          PlayerControl.torrent: AppActionItem(
-            icon: Icons.network_check_rounded,
-            tooltip: context.t.player.torrentStatus,
-            onTap: () => showTorrentStatusSheet(
-              context,
-              stats: widget.controller.torrentStats,
-              streamTitle: widget.playerState.activeStream?.displayTitle,
-              isLive: widget.playerState.error == null,
-            ),
-          ),
-        if (widget.playerState.subtitles.isNotEmpty)
-          PlayerControl.subtitles: AppActionItem(
-            icon: hasSub
-                ? Icons.subtitles_outlined
-                : Icons.subtitles_off_outlined,
-            tooltip: context.t.player.subtitleTrack,
-            badge: subCount > 0 ? '$subCount' : null,
-            onTap: () => _showSubtitleSelector(context),
-            onLongPress: () => _showSubtitleSettings(context),
-          ),
-        if (actualAudioCount > 0)
-          PlayerControl.audio: AppActionItem(
-            icon: activeAudioTrack?.id == 'no'
-                ? Icons.volume_off_outlined
-                : Icons.audiotrack_outlined,
-            tooltip: context.t.common.audio,
-            badge: '$actualAudioCount',
-            onTap: () {
-              AppSheet.showSelector<AudioTrack>(
-                context: context,
-                title: context.t.common.audio,
-                items: audioTracks,
-                selectedValue: activeAudioTrack,
-                itemLabel: (s) => s.label,
-                onChanged: (v) => widget.controller.changeAudioTrack(v),
-              );
-            },
-          ),
-        if (widget.mode is PlayerModeOnline ||
-            (widget.controller.offlineEpisodes?.isNotEmpty ?? false))
-          PlayerControl.episodes: AppActionItem(
-            icon: Icons.format_list_bulleted_rounded,
-            tooltip: context.t.details.episodes,
-            onTap: widget.onShowEpisodePanel,
-          ),
+        ),
+      if (widget.engine.supports(PlayerCapability.subtitles) &&
+          widget.playerState.subtitles.isNotEmpty)
+        PlayerControl.subtitles: AppActionItem(
+          icon: hasSub
+              ? Icons.subtitles_outlined
+              : Icons.subtitles_off_outlined,
+          tooltip: context.t.player.subtitleTrack,
+          badge: subCount > 0 ? '$subCount' : null,
+          onTap: () => SubtitleTrackSheet(
+            widget.playerState,
+            widget.controller,
+          ).show(context),
+          onLongPress: () => showSubtitleSettings(context),
+        ),
+      if (widget.engine.supports(PlayerCapability.audioTracks) &&
+          actualAudioCount > 0)
+        PlayerControl.audio: AppActionItem(
+          icon: activeAudioTrack?.id == 'no'
+              ? Icons.volume_off_outlined
+              : Icons.audiotrack_outlined,
+          tooltip: context.t.common.audio,
+          badge: '$actualAudioCount',
+          onTap: () {
+            AppSheet.showSelector<AudioTrack>(
+              context: context,
+              title: context.t.common.audio,
+              items: audioTracks,
+              selectedValue: activeAudioTrack,
+              itemLabel: (s) => s.label,
+              onChanged: (v) => widget.controller.changeAudioTrack(v),
+            );
+          },
+        ),
+      if (widget.mode is PlayerModeOnline ||
+          (widget.controller.offlineEpisodes?.isNotEmpty ?? false))
+        PlayerControl.episodes: AppActionItem(
+          icon: Icons.format_list_bulleted_rounded,
+          tooltip: context.t.details.episodes,
+          onTap: widget.onShowEpisodePanel,
+        ),
     };
   }
 
@@ -335,7 +360,8 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
             widget.playerState.activeStream?.displayTitle ?? 'Auto',
             maxLength: 24,
           ),
-          tooltip: widget.playerState.activeStream?.displayTitle ??
+          tooltip:
+              widget.playerState.activeStream?.displayTitle ??
               context.t.player.streamQuality,
           onTap: () => showPlaybackStreamSelector(
             context,
@@ -383,225 +409,6 @@ class _BottomControlsState extends ConsumerState<BottomControls> {
           _actionGroup(items),
         ],
       ],
-    );
-  }
-
-  void _showSubtitleSettings(BuildContext context) {
-    AppSheet.showContent(
-      context: context,
-      useRootNavigator: false,
-      maxWidth: double.infinity,
-      builder: (_) => const SubtitleSettingsSheet(),
-    );
-  }
-
-  Future<void> _showSubtitleSelector(BuildContext context) async {
-    final theme = Theme.of(context);
-    final activeSub = widget.playerState.activeSubtitle;
-
-    final offOption = widget.playerState.subtitles.firstWhere(
-      (s) => s.url.isEmpty,
-      orElse: () => SubtitleTrack.none,
-    );
-
-    final groups = <String, List<SubtitleTrack>>{};
-    for (final sub in widget.playerState.subtitles) {
-      if (sub.url.isEmpty) continue;
-      groups.putIfAbsent(sub.language, () => []).add(sub);
-    }
-
-    final action = await AppSheet.show<_SubtitleAction>(
-      context: context,
-      title: context.t.player.subtitleTrack,
-      actions: [
-        Builder(
-          builder: (sheetContext) => AppActionButtonGroup(
-            height: 36,
-            variant: AppActionGroupVariant.surface,
-            items: [
-              AppActionItem(
-                tooltip: context.t.player.loadLocalSubtitle,
-                icon: Icons.folder_open_rounded,
-                onTap: () =>
-                    Navigator.of(sheetContext).pop(_SubtitleAction.load),
-              ),
-              AppActionItem(
-                tooltip: context.t.player.customizeSubtitles,
-                icon: Icons.tune_rounded,
-                onTap: () =>
-                    Navigator.of(sheetContext).pop(_SubtitleAction.customize),
-              ),
-            ],
-          ),
-        ),
-      ],
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Consumer(
-              builder: (context, ref, _) {
-                final translationState = ref.watch(
-                  runtimeSubtitleTranslationProvider,
-                );
-                final translationConfig = ref.watch(
-                  subtitleTranslationPrefsProvider,
-                );
-                final hasActiveSub =
-                    activeSub != null &&
-                    activeSub != SubtitleTrack.none &&
-                    activeSub.url.isNotEmpty;
-
-                return SubtitleTranslationControlCard(
-                  translationState: translationState,
-                  translationConfig: translationConfig,
-                  hasActiveSub: hasActiveSub,
-                  onSelectTargetLanguage: (lang) {
-                    ref
-                        .read(runtimeSubtitleTranslationProvider.notifier)
-                        .translateCurrentSubtitles(targetLang: lang);
-                  },
-                  onDisableTranslation: () {
-                    ref
-                        .read(runtimeSubtitleTranslationProvider.notifier)
-                        .disableTranslation();
-                  },
-                  onOpenSettings: () {
-                    Navigator.of(context).pop();
-                    SubtitleTranslationSettingsSheet.show(context);
-                  },
-                );
-              },
-            ),
-            SelectionCardGroup(
-              children: [
-                _buildSubtitleTile(offOption, activeSub == offOption),
-                for (final entry in groups.entries)
-                  if (entry.value.length == 1)
-                    _buildSubtitleTile(
-                      entry.value.first,
-                      activeSub == entry.value.first,
-                      title: entry.key,
-                      subtitle: _formatSubtitleOrigin(entry.value.first),
-                    ),
-              ],
-            ),
-            for (final entry in groups.entries)
-              if (entry.value.length > 1) ...[
-                const SizedBox(height: 8),
-                AppExpandable(
-                  initiallyExpanded: entry.value.any((sub) => activeSub == sub),
-                  titleWidget: Text(
-                    entry.key,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: entry.value.any((sub) => activeSub == sub)
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  wrapChildrenInGroup: false,
-                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 10, 8),
-                  children: [
-                    SelectionCardGroup(
-                      children: [
-                        for (int i = 0; i < entry.value.length; i++)
-                          _buildSubtitleTile(
-                            entry.value[i],
-                            activeSub == entry.value[i],
-                            title: _resolveSubtitleItemTitle(
-                              entry.value[i],
-                              i,
-                              entry.value,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-          ],
-        ),
-      ),
-    );
-
-    if (!context.mounted || action == null) return;
-    switch (action) {
-      case _SubtitleAction.load:
-        final result = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
-        );
-        final file = result?.files.single;
-        final path = file?.path;
-        if (mounted && file != null && path != null) {
-          widget.controller.loadLocalSubtitle(path, file.name);
-        }
-      case _SubtitleAction.customize:
-        _showSubtitleSettings(context);
-    }
-  }
-
-  String _formatSubtitleOrigin(SubtitleTrack sub) {
-    final origin = sub.url.startsWith('internal:') ? 'Embedded' : 'Online';
-    final label = sub.label?.trim();
-    if (label == null ||
-        label.isEmpty ||
-        label.toLowerCase() == 'auto' ||
-        label.toLowerCase() == 'default') {
-      return origin;
-    }
-    return '$origin · $label';
-  }
-
-  String _resolveSubtitleItemTitle(
-    SubtitleTrack sub,
-    int index,
-    List<SubtitleTrack> group,
-  ) {
-    final origin = sub.url.startsWith('internal:') ? 'Embedded' : 'Online';
-    final label = sub.label?.trim();
-    if (label != null &&
-        label.isNotEmpty &&
-        label.toLowerCase() != 'auto' &&
-        label.toLowerCase() != 'default') {
-      final duplicateCount = group
-          .where((s) => s.label?.trim() == label)
-          .length;
-      if (duplicateCount > 1) {
-        return '$origin · $label (${index + 1})';
-      }
-      return '$origin · $label';
-    }
-    return '$origin · Track ${index + 1}';
-  }
-
-  Widget _buildSubtitleTile(
-    SubtitleTrack item,
-    bool isSelected, {
-    String? title,
-    String? subtitle,
-  }) {
-    final cleanSubtitle =
-        (subtitle != null &&
-            subtitle.trim().isNotEmpty &&
-            subtitle.trim().toLowerCase() != 'auto' &&
-            subtitle.trim().toLowerCase() != 'default' &&
-            (title == null ||
-                subtitle.trim().toLowerCase() != title.trim().toLowerCase()))
-        ? subtitle.trim()
-        : null;
-
-    return SelectionCardTile(
-      title: title ?? item.language,
-      subtitle: cleanSubtitle,
-      isSelected: isSelected,
-      onTap: () {
-        widget.controller.changeSubtitle(item);
-        Navigator.of(context).pop();
-      },
     );
   }
 

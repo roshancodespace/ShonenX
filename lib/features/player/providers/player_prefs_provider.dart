@@ -8,6 +8,7 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/domain/gesture_prefs.dart';
 import 'package:shonenx/shared/models/video_server.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 
 enum PipBehavior { disabled, inAppOnExit, systemOnLeave, both }
 
@@ -25,7 +26,42 @@ enum PlayerType {
   }
 }
 
+class PlaybackProfile {
+  final String? quality;
+  final String? audio;
+  final String? subtitle;
+  final ServerType? serverType;
+  final bool? autoNext;
+
+  const PlaybackProfile({
+    this.quality,
+    this.audio,
+    this.subtitle,
+    this.serverType,
+    this.autoNext,
+  });
+
+  factory PlaybackProfile.fromMap(Map<String, dynamic> map) => PlaybackProfile(
+    quality: map['quality'] is String ? map['quality'] as String : null,
+    audio: map['audio'] is String ? map['audio'] as String : null,
+    subtitle: map['subtitle'] is String ? map['subtitle'] as String : null,
+    serverType: ServerType.values
+        .where((type) => type.name == map['serverType'])
+        .firstOrNull,
+    autoNext: map['autoNext'] is bool ? map['autoNext'] as bool : null,
+  );
+
+  Map<String, dynamic> toMap() => {
+    if (quality != null) 'quality': quality,
+    if (audio != null) 'audio': audio,
+    if (subtitle != null) 'subtitle': subtitle,
+    if (serverType != null) 'serverType': serverType!.name,
+    if (autoNext != null) 'autoNext': autoNext,
+  };
+}
+
 class PlayerPrefsState {
+  final Map<MediaType, PlaybackProfile> profiles;
   final PlayerType playerType;
   final GesturePrefs gesturePrefs;
   final bool showShortcutsSheetOnStart;
@@ -44,6 +80,7 @@ class PlayerPrefsState {
   final double pipSubtitleScale;
 
   const PlayerPrefsState({
+    this.profiles = const {},
     this.playerType = PlayerType.mediakit,
     this.gesturePrefs = const GesturePrefs(),
     this.showShortcutsSheetOnStart = true,
@@ -64,6 +101,7 @@ class PlayerPrefsState {
 
   PlayerPrefsState copyWith({
     AniSkipPrefs? aniSkipPrefs,
+    Map<MediaType, PlaybackProfile>? profiles,
     PlayerType? playerType,
     GesturePrefs? gesturePrefs,
     bool? showShortcutsSheetOnStart,
@@ -82,6 +120,7 @@ class PlayerPrefsState {
     double? pipSubtitleScale,
   }) {
     return PlayerPrefsState(
+      profiles: profiles ?? this.profiles,
       playerType: playerType ?? this.playerType,
       gesturePrefs: gesturePrefs ?? this.gesturePrefs,
       showShortcutsSheetOnStart:
@@ -104,6 +143,12 @@ class PlayerPrefsState {
 
   factory PlayerPrefsState.fromMap(Map<String, dynamic> map) {
     return PlayerPrefsState(
+      profiles: {
+        if (map['profiles'] case final Map profiles)
+          for (final type in [MediaType.ANIME, MediaType.TV, MediaType.MOVIE])
+            if (profiles[type.id] case final Map<String, dynamic> profile)
+              type: PlaybackProfile.fromMap(profile),
+      },
       playerType: PlayerType.fromString(map['playerType']),
       gesturePrefs: map['gesturePrefs'] != null
           ? GesturePrefs.fromMap(map['gesturePrefs'])
@@ -142,6 +187,9 @@ class PlayerPrefsState {
 
   Map<String, dynamic> toMap() {
     return {
+      'profiles': {
+        for (final entry in profiles.entries) entry.key.id: entry.value.toMap(),
+      },
       'playerType': playerType.name,
       'gesturePrefs': gesturePrefs.toMap(),
       'showShortcutsSheetOnStart': showShortcutsSheetOnStart,
@@ -159,6 +207,18 @@ class PlayerPrefsState {
       'pipBehavior': pipBehavior.name,
       'pipSubtitleScale': pipSubtitleScale,
     };
+  }
+
+  PlayerPrefsState effectiveFor(MediaType? type) {
+    final profile = profiles[type];
+    if (profile == null) return this;
+    return copyWith(
+      defaultQuality: profile.quality,
+      defaultAudioLang: profile.audio,
+      defaultSubtitleLang: profile.subtitle,
+      defaultServerType: profile.serverType,
+      autoNext: profile.autoNext,
+    );
   }
 
   factory PlayerPrefsState.fromJson(Map<String, dynamic> json) {
@@ -192,9 +252,7 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
         );
       } catch (_) {}
     }
-    return PlayerPrefsState(
-      playerType: PlayerType.mediakit,
-    );
+    return PlayerPrefsState(playerType: PlayerType.mediakit);
   }
 
   void changePlayer(PlayerType playerType) {
@@ -220,6 +278,20 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
 
   void setRememberPerMedia(bool value) {
     state = state.copyWith(rememberPerMedia: value);
+    _saveDb();
+  }
+
+  void setProfileValue(MediaType type, String key, Object value) {
+    final values = state.profiles[type]?.toMap() ?? <String, dynamic>{};
+    values[key] = value;
+    state = state.copyWith(
+      profiles: {...state.profiles, type: PlaybackProfile.fromMap(values)},
+    );
+    _saveDb();
+  }
+
+  void resetProfile(MediaType type) {
+    state = state.copyWith(profiles: {...state.profiles}..remove(type));
     _saveDb();
   }
 
@@ -284,7 +356,11 @@ class PlayerPrefsNotifier extends Notifier<PlayerPrefsState> {
       BoxFit.cover => BoxFit.fill,
       _ => BoxFit.contain,
     };
-    state = state.copyWith(fit: nextFit);
+    setFit(nextFit);
+  }
+
+  void setFit(BoxFit fit) {
+    state = state.copyWith(fit: fit);
     _saveDb();
   }
 

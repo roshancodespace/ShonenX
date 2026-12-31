@@ -12,6 +12,8 @@ import 'package:shonenx/features/player/providers/mpv_engine_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/player_layout_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_layout_editor.dart';
+import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
@@ -23,12 +25,26 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 
-class PlayerSettingsScreen extends ConsumerWidget {
-  const PlayerSettingsScreen({super.key});
+enum _PlayerSettingsCategory { playback, appearance, subtitles, engine }
+
+class PlayerSettingsScreen extends ConsumerStatefulWidget {
+  const PlayerSettingsScreen({super.key}) : _category = null;
+  const PlayerSettingsScreen._(this._category);
+
+  final _PlayerSettingsCategory? _category;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final playerPrefs = ref.watch(playerPrefsProvider);
+  ConsumerState<PlayerSettingsScreen> createState() =>
+      _PlayerSettingsScreenState();
+}
+
+class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
+  MediaType? _scope;
+
+  @override
+  Widget build(BuildContext context) {
+    final globalPrefs = ref.watch(playerPrefsProvider);
+    final playerPrefs = globalPrefs.effectiveFor(_scope);
     final prefsNotifier = ref.read(playerPrefsProvider.notifier);
 
     final aniskipPrefs = ref.watch(aniskipPrefsProvider);
@@ -37,416 +53,560 @@ class PlayerSettingsScreen extends ConsumerWidget {
     final cleanQuality = StreamCleaner.sanitizeDefaultQuality(
       playerPrefs.defaultQuality,
     );
-    if (cleanQuality != playerPrefs.defaultQuality) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        prefsNotifier.setDefaultQuality(cleanQuality);
-      });
+    final strings = context.t;
+    final category = widget._category;
+    final categories = [
+      (
+        _PlayerSettingsCategory.playback,
+        Icons.play_circle_outline,
+        strings.player.playback,
+        'Defaults, autoplay, skips and PiP',
+      ),
+      (
+        _PlayerSettingsCategory.appearance,
+        Icons.dashboard_customize_outlined,
+        'Appearance & controls',
+        'Layouts, gestures and shortcuts',
+      ),
+      (
+        _PlayerSettingsCategory.subtitles,
+        Icons.subtitles_outlined,
+        'Audio & subtitles',
+        'Subtitle style and translation',
+      ),
+      (
+        _PlayerSettingsCategory.engine,
+        Icons.memory_rounded,
+        strings.player.videoEngineSection,
+        'Decoding and advanced configuration',
+      ),
+    ];
+    if (category == null) {
+      return AppScaffold(
+        title: strings.settings.player,
+        body: ListView(
+          children: [
+            SettingsGroup(
+              children: [
+                for (final item in categories)
+                  SettingsNavTile(
+                    icon: item.$2,
+                    title: item.$3,
+                    subtitle: item.$4,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PlayerSettingsScreen._(item.$1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
     }
 
-    final strings = context.t;
+    void updateProfile(String key, Object value, VoidCallback updateGlobal) {
+      final scope = _scope;
+      if (scope == null) {
+        updateGlobal();
+      } else {
+        prefsNotifier.setProfileValue(scope, key, value);
+      }
+    }
 
     return AppScaffold(
-      title: strings.settings.player,
+      title: categories.firstWhere((item) => item.$1 == category).$3,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
-          SettingsSection(
-            title: 'Appearance',
-            child: SettingsActionTile(
-              icon: Icons.dashboard_customize_outlined,
-              title: 'Player layout',
-              subtitle: ref.watch(playerLayoutProvider.select((layout) => layout.name)),
-              onTap: () => PlayerLayoutEditor.show(context),
+          if (category == _PlayerSettingsCategory.appearance)
+            SettingsSection(
+              title: 'Appearance',
+              children: [
+                SettingsActionTile(
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Player layout',
+                  subtitle: ref.watch(
+                    playerLayoutProvider.select((layout) => layout.name),
+                  ),
+                  onTap: () => PlayerLayoutEditor.show(context),
+                ),
+                SettingsNavTile(
+                  icon: Icons.gesture_rounded,
+                  title: strings.player.gestureArea,
+                  onTap: () => context.pushSettingsPlayerGestures(),
+                ),
+                if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  SettingsNavTile(
+                    icon: Icons.keyboard_alt_outlined,
+                    title: strings.player.keyboardShortcuts,
+                    onTap: () => KeyboardShortcutsSheet.show(context),
+                  ),
+              ],
             ),
-          ),
-          SettingsSection(
-            title: 'Aniskip',
-            children: SkipType.values
-                .map(
-                  (s) => SettingsDropdownTile(
-                    icon: _icon(s),
-                    title: _capitalize(s.name),
-                    value: aniskipPrefs.mode(s),
-                    items: SkipMode.values
-                        .map(
-                          (m) => DropdownMenuItem(
-                            value: m,
-                            child: Text(_capitalize(m.name)),
-                          ),
-                        )
-                        .toList(),
+          if (category == _PlayerSettingsCategory.engine)
+            SettingsSection(
+              title: strings.player.videoEngineSection,
+              children: [
+                if (Platform.isAndroid)
+                  SettingsDropdownTile<PlayerType>(
+                    icon: Icons.play_circle_outline,
+                    title: strings.player.videoEngineSection,
+                    value: playerPrefs.playerType,
+                    items: const [
+                      DropdownMenuItem(
+                        value: PlayerType.mediakit,
+                        child: Text('MPV (MediaKit)'),
+                      ),
+                      DropdownMenuItem(
+                        value: PlayerType.betterPlayer,
+                        child: Text('Native (ExoPlayer)'),
+                      ),
+                    ],
                     onChanged: (value) {
-                      if (value != null) {
-                        aniskipPrefsNotifier.setMode(s, value);
-                      }
+                      if (value != null) prefsNotifier.changePlayer(value);
                     },
                   ),
-                )
-                .toList(),
-          ),
-          SettingsSection(
-            title: strings.player.videoEngineSection,
-            children: [
-              if (Platform.isAndroid)
-                SettingsDropdownTile<PlayerType>(
-                  icon: Icons.play_circle_outline,
-                  title: strings.player.videoEngineSection,
-                  value: playerPrefs.playerType,
-                  items: const [
-                    DropdownMenuItem(
-                      value: PlayerType.mediakit,
-                      child: Text('MPV (MediaKit)'),
+                if (!Platform.isAndroid ||
+                    playerPrefs.playerType == PlayerType.mediakit)
+                  SettingsActionTile(
+                    icon: Icons.tune_rounded,
+                    title: 'MPV configuration',
+                    onTap: () => AppSheet.show(
+                      context: context,
+                      title: 'MPV configuration',
+                      child: const MediaKitAdvancedSettings(),
                     ),
-                    DropdownMenuItem(
-                      value: PlayerType.betterPlayer,
-                      child: Text('Native (ExoPlayer)'),
+                  )
+                else
+                  SettingsActionTile(
+                    icon: Icons.tune_rounded,
+                    title: strings.settings.advancedSettings,
+                    onTap: () => AppSheet.show(
+                      context: context,
+                      title: strings.player.betterPlayerTitle,
+                      child: const SingleChildScrollView(
+                        child: BetterPlayerSettingsContent(),
+                      ),
                     ),
+                  ),
+                if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
+              ],
+            ),
+          if (category == _PlayerSettingsCategory.playback)
+            SettingsSection(
+              title: strings.player.playbackDefaultsSection,
+              children: [
+                SettingsSwitchTile(
+                  icon: Icons.bookmark_outline,
+                  title: 'Remember per series',
+                  subtitle: 'Keep track languages, quality and speed separate',
+                  value: playerPrefs.rememberPerMedia,
+                  onChanged: prefsNotifier.setRememberPerMedia,
+                ),
+                SettingsDropdownTile<String>(
+                  icon: Icons.layers_outlined,
+                  title: 'Apply defaults to',
+                  value: _scope?.id ?? 'global',
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'global',
+                      child: Text('All media'),
+                    ),
+                    for (final type in [
+                      MediaType.ANIME,
+                      MediaType.TV,
+                      MediaType.MOVIE,
+                    ])
+                      DropdownMenuItem(
+                        value: type.id,
+                        child: Text(type.displayName),
+                      ),
                   ],
                   onChanged: (value) {
-                    if (value != null) prefsNotifier.changePlayer(value);
+                    if (value != null)
+                      setState(
+                        () => _scope = value == 'global'
+                            ? null
+                            : MediaType.fromId(value),
+                      );
                   },
                 ),
-              if (!Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit)
-                SettingsActionTile(
-                  icon: Icons.tune_rounded,
-                  title: 'MPV configuration',
-                  onTap: () => AppSheet.show(
-                    context: context,
-                    title: 'MPV configuration',
-                    child: const MediaKitAdvancedSettings(),
+                if (_scope != null)
+                  SettingsActionTile(
+                    icon: Icons.restore,
+                    title: 'Use global defaults',
+                    subtitle: 'Reset overrides for this media type',
+                    onTap: () => prefsNotifier.resetProfile(_scope!),
                   ),
-                )
-              else
-                SettingsActionTile(
-                  icon: Icons.tune_rounded,
-                  title: strings.settings.advancedSettings,
-                  onTap: () => AppSheet.show(
-                    context: context,
-                    title: strings.player.betterPlayerTitle,
-                    child: const SingleChildScrollView(
-                      child: BetterPlayerSettingsContent(),
-                    ),
-                  ),
-                ),
-              if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
-            ],
-          ),
-          SettingsSection(
-            title: strings.player.playbackDefaultsSection,
-            children: [
-              SettingsSwitchTile(
-                icon: Icons.bookmark_outline,
-                title: 'Remember per series',
-                subtitle: 'Keep track languages, quality and speed separate',
-                value: playerPrefs.rememberPerMedia,
-                onChanged: prefsNotifier.setRememberPerMedia,
-              ),
-              SettingsDropdownTile<ServerType>(
-                icon: Icons.translate_rounded,
-                title: strings.player.defaultServerType,
-                value: playerPrefs.defaultServerType,
-                items:
-                    [
-                          ServerType.sub,
-                          ServerType.dub,
-                          ServerType.raw,
-                          ServerType.unknown,
-                        ]
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t,
-                            child: Text(
-                              t == ServerType.unknown
-                                  ? strings.player.serverAny
-                                  : t.displayName,
+
+                SettingsDropdownTile<ServerType>(
+                  icon: Icons.translate_rounded,
+                  title: strings.player.defaultServerType,
+                  value: playerPrefs.defaultServerType,
+                  items:
+                      [
+                            ServerType.sub,
+                            ServerType.dub,
+                            ServerType.raw,
+                            ServerType.unknown,
+                          ]
+                          .map(
+                            (t) => DropdownMenuItem(
+                              value: t,
+                              child: Text(
+                                t == ServerType.unknown
+                                    ? strings.player.serverAny
+                                    : t.displayName,
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (val) {
-                  if (val != null) prefsNotifier.setDefaultServerType(val);
-                },
-              ),
-              SettingsDropdownTile<String>(
-                icon: Icons.high_quality_rounded,
-                title: strings.player.defaultVideoQuality,
-                value: cleanQuality,
-                items: [
-                  ..._kQualityOptions.entries.map(
-                    (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  ),
-                  if (!_kQualityOptions.containsKey(cleanQuality))
-                    DropdownMenuItem(
-                      value: cleanQuality,
-                      child: Text(cleanQuality),
+                          )
+                          .toList(),
+                  onChanged: (val) {
+                    if (val != null)
+                      updateProfile(
+                        'serverType',
+                        val.name,
+                        () => prefsNotifier.setDefaultServerType(val),
+                      );
+                  },
+                ),
+                SettingsDropdownTile<String>(
+                  icon: Icons.high_quality_rounded,
+                  title: strings.player.defaultVideoQuality,
+                  value: cleanQuality,
+                  items: [
+                    ..._kQualityOptions.entries.map(
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
                     ),
-                  DropdownMenuItem(
-                    value: '__custom__',
-                    child: Text(strings.player.customOption),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val == '__custom__') {
-                    _showCustomInputDialog(
-                      context,
-                      title: strings.player.customVideoQualityTitle,
-                      hint: strings.player.customVideoQualityHint,
-                      initialValue: cleanQuality,
-                      onSubmitted: (q) => prefsNotifier.setDefaultQuality(
-                        StreamCleaner.sanitizeDefaultQuality(q),
+                    if (!_kQualityOptions.containsKey(cleanQuality))
+                      DropdownMenuItem(
+                        value: cleanQuality,
+                        child: Text(cleanQuality),
                       ),
-                    );
-                  } else if (val != null) {
-                    prefsNotifier.setDefaultQuality(
-                      StreamCleaner.sanitizeDefaultQuality(val),
-                    );
-                  }
-                },
-              ),
-              SettingsDropdownTile<String>(
-                icon: Icons.audiotrack_rounded,
-                title: strings.player.defaultAudioLang,
-                value: playerPrefs.defaultAudioLang,
-                items: [
-                  ..._kAudioLangOptions.entries.map(
-                    (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  ),
-                  if (!_kAudioLangOptions.containsKey(
-                    playerPrefs.defaultAudioLang,
-                  ))
                     DropdownMenuItem(
-                      value: playerPrefs.defaultAudioLang,
-                      child: Text(playerPrefs.defaultAudioLang.toUpperCase()),
+                      value: '__custom__',
+                      child: Text(strings.player.customOption),
                     ),
-                  DropdownMenuItem(
-                    value: '__custom__',
-                    child: Text(strings.player.customOption),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val == '__custom__') {
-                    _showCustomInputDialog(
-                      context,
-                      title: strings.player.customAudioLangTitle,
-                      hint: strings.player.customAudioLangHint,
-                      initialValue: playerPrefs.defaultAudioLang,
-                      onSubmitted: (l) => prefsNotifier.setDefaultAudioLang(l),
-                    );
-                  } else if (val != null) {
-                    prefsNotifier.setDefaultAudioLang(val);
-                  }
-                },
-              ),
-              SettingsDropdownTile<String>(
-                icon: Icons.subtitles_rounded,
-                title: strings.player.defaultSubtitleLang,
-                value: playerPrefs.defaultSubtitleLang,
-                items: [
-                  ..._kSubtitleLangOptions.entries.map(
-                    (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  ),
-                  if (!_kSubtitleLangOptions.containsKey(
-                    playerPrefs.defaultSubtitleLang,
-                  ))
-                    DropdownMenuItem(
-                      value: playerPrefs.defaultSubtitleLang,
-                      child: Text(
-                        playerPrefs.defaultSubtitleLang.toUpperCase(),
+                  ],
+                  onChanged: (val) {
+                    if (val == '__custom__') {
+                      _showCustomInputDialog(
+                        context,
+                        title: strings.player.customVideoQualityTitle,
+                        hint: strings.player.customVideoQualityHint,
+                        initialValue: cleanQuality,
+                        onSubmitted: (q) {
+                          final quality = StreamCleaner.sanitizeDefaultQuality(
+                            q,
+                          );
+                          updateProfile(
+                            'quality',
+                            quality,
+                            () => prefsNotifier.setDefaultQuality(quality),
+                          );
+                        },
+                      );
+                    } else if (val != null) {
+                      final quality = StreamCleaner.sanitizeDefaultQuality(val);
+                      updateProfile(
+                        'quality',
+                        quality,
+                        () => prefsNotifier.setDefaultQuality(quality),
+                      );
+                    }
+                  },
+                ),
+                SettingsDropdownTile<String>(
+                  icon: Icons.audiotrack_rounded,
+                  title: strings.player.defaultAudioLang,
+                  value: playerPrefs.defaultAudioLang,
+                  items: [
+                    ..._kAudioLangOptions.entries.map(
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    ),
+                    if (!_kAudioLangOptions.containsKey(
+                      playerPrefs.defaultAudioLang,
+                    ))
+                      DropdownMenuItem(
+                        value: playerPrefs.defaultAudioLang,
+                        child: Text(playerPrefs.defaultAudioLang.toUpperCase()),
                       ),
+                    DropdownMenuItem(
+                      value: '__custom__',
+                      child: Text(strings.player.customOption),
                     ),
-                  DropdownMenuItem(
-                    value: '__custom__',
-                    child: Text(strings.player.customOption),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val == '__custom__') {
-                    _showCustomInputDialog(
-                      context,
-                      title: strings.player.customSubtitleLangTitle,
-                      hint: strings.player.customSubtitleLangHint,
-                      initialValue: playerPrefs.defaultSubtitleLang,
-                      onSubmitted: (l) =>
-                          prefsNotifier.setDefaultSubtitleLang(l),
-                    );
-                  } else if (val != null) {
-                    prefsNotifier.setDefaultSubtitleLang(val);
-                  }
-                },
-              ),
-              SettingsSwitchTile(
-                icon: Icons.notifications_paused_rounded,
-                title: strings.player.pauseOnInactive,
-                subtitle: strings.player.pauseOnInactiveSubtitle,
-                value: playerPrefs.pauseOnInactive,
-                onChanged: (val) => prefsNotifier.setPauseOnInactive(val),
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: strings.player.autoNextQuickSkipSection,
-            children: [
-              SettingsSwitchTile(
-                icon: Icons.skip_next_rounded,
-                title: strings.player.autoSwitchNextEpisode,
-                subtitle: strings.player.autoSwitchNextEpisodeSubtitle,
-                value: playerPrefs.autoNext,
-                onChanged: (val) => prefsNotifier.setAutoNext(val),
-              ),
-              SettingsDropdownTile<int>(
-                icon: Icons.timer_outlined,
-                title: strings.player.nextEpisodePromptThreshold,
-                value:
-                    [
-                      30,
-                      45,
-                      60,
-                      85,
-                      90,
-                      120,
-                    ].contains(playerPrefs.nextEpisodeThreshold)
-                    ? playerPrefs.nextEpisodeThreshold
-                    : 85,
-                items: [30, 45, 60, 85, 90, 120]
-                    .map(
-                      (s) => DropdownMenuItem(
-                        value: s,
+                  ],
+                  onChanged: (val) {
+                    if (val == '__custom__') {
+                      _showCustomInputDialog(
+                        context,
+                        title: strings.player.customAudioLangTitle,
+                        hint: strings.player.customAudioLangHint,
+                        initialValue: playerPrefs.defaultAudioLang,
+                        onSubmitted: (l) => updateProfile(
+                          'audio',
+                          l,
+                          () => prefsNotifier.setDefaultAudioLang(l),
+                        ),
+                      );
+                    } else if (val != null) {
+                      updateProfile(
+                        'audio',
+                        val,
+                        () => prefsNotifier.setDefaultAudioLang(val),
+                      );
+                    }
+                  },
+                ),
+                SettingsDropdownTile<String>(
+                  icon: Icons.subtitles_rounded,
+                  title: strings.player.defaultSubtitleLang,
+                  value: playerPrefs.defaultSubtitleLang,
+                  items: [
+                    ..._kSubtitleLangOptions.entries.map(
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    ),
+                    if (!_kSubtitleLangOptions.containsKey(
+                      playerPrefs.defaultSubtitleLang,
+                    ))
+                      DropdownMenuItem(
+                        value: playerPrefs.defaultSubtitleLang,
                         child: Text(
-                          strings.player.secondsBeforeEnd(
-                            seconds: s.toString(),
-                          ),
+                          playerPrefs.defaultSubtitleLang.toUpperCase(),
                         ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) prefsNotifier.setNextEpisodeThreshold(val);
-                },
-              ),
-              SettingsSwitchTile(
-                icon: Icons.fast_forward_rounded,
-                title: strings.player.showQuickSkip,
-                subtitle: strings.player.showQuickSkipSubtitle,
-                value: playerPrefs.showSkipButton,
-                onChanged: (val) => prefsNotifier.setShowSkipButton(val),
-              ),
-              if (playerPrefs.showSkipButton)
+                    DropdownMenuItem(
+                      value: '__custom__',
+                      child: Text(strings.player.customOption),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val == '__custom__') {
+                      _showCustomInputDialog(
+                        context,
+                        title: strings.player.customSubtitleLangTitle,
+                        hint: strings.player.customSubtitleLangHint,
+                        initialValue: playerPrefs.defaultSubtitleLang,
+                        onSubmitted: (l) => updateProfile(
+                          'subtitle',
+                          l,
+                          () => prefsNotifier.setDefaultSubtitleLang(l),
+                        ),
+                      );
+                    } else if (val != null) {
+                      updateProfile(
+                        'subtitle',
+                        val,
+                        () => prefsNotifier.setDefaultSubtitleLang(val),
+                      );
+                    }
+                  },
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.skip_next_rounded,
+                  title: strings.player.autoSwitchNextEpisode,
+                  subtitle: strings.player.autoSwitchNextEpisodeSubtitle,
+                  value: playerPrefs.autoNext,
+                  onChanged: (val) => updateProfile(
+                    'autoNext',
+                    val,
+                    () => prefsNotifier.setAutoNext(val),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  icon: Icons.notifications_paused_rounded,
+                  title: strings.player.pauseOnInactive,
+                  subtitle: strings.player.pauseOnInactiveSubtitle,
+                  value: playerPrefs.pauseOnInactive,
+                  onChanged: (val) => prefsNotifier.setPauseOnInactive(val),
+                ),
+              ],
+            ),
+          if (category == _PlayerSettingsCategory.playback)
+            SettingsSection(
+              title: 'Aniskip',
+              children: SkipType.values
+                  .map(
+                    (s) => SettingsDropdownTile(
+                      icon: _icon(s),
+                      title: _capitalize(s.name),
+                      value: aniskipPrefs.mode(s),
+                      items: SkipMode.values
+                          .map(
+                            (m) => DropdownMenuItem(
+                              value: m,
+                              child: Text(_capitalize(m.name)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          aniskipPrefsNotifier.setMode(s, value);
+                        }
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+          if (category == _PlayerSettingsCategory.playback)
+            SettingsSection(
+              title: strings.player.autoNextQuickSkipSection,
+              children: [
                 SettingsDropdownTile<int>(
-                  icon: Icons.forward_10_rounded,
-                  title: strings.player.quickSkipDuration,
+                  icon: Icons.timer_outlined,
+                  title: strings.player.nextEpisodePromptThreshold,
                   value:
                       [
-                        15,
                         30,
                         45,
                         60,
                         85,
                         90,
                         120,
-                      ].contains(playerPrefs.skipDuration)
-                      ? playerPrefs.skipDuration
+                      ].contains(playerPrefs.nextEpisodeThreshold)
+                      ? playerPrefs.nextEpisodeThreshold
                       : 85,
-                  items: [15, 30, 45, 60, 85, 90, 120]
-                      .map(
-                        (s) =>
-                            DropdownMenuItem(value: s, child: Text('+${s}s')),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) prefsNotifier.setSkipDuration(val);
-                  },
-                ),
-            ],
-          ),
-          SettingsSection(
-            title: context.t.player.pipTitle,
-            children: [
-              SettingsDropdownTile<PipBehavior>(
-                icon: Icons.picture_in_picture_alt_rounded,
-                title: context.t.player.pipBehavior,
-                value: playerPrefs.pipBehavior,
-                items: [
-                  DropdownMenuItem(
-                    value: PipBehavior.both,
-                    child: Text(context.t.settings.inAppOnExitSystemOnLeave),
-                  ),
-                  DropdownMenuItem(
-                    value: PipBehavior.inAppOnExit,
-                    child: Text(context.t.settings.inAppMiniPlayerOnExit),
-                  ),
-                  DropdownMenuItem(
-                    value: PipBehavior.systemOnLeave,
-                    child: Text(context.t.settings.systemPiPOnLeaveAndroid),
-                  ),
-                  DropdownMenuItem(
-                    value: PipBehavior.disabled,
-                    child: Text(context.t.common.disabled),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) prefsNotifier.setPipBehavior(val);
-                },
-              ),
-              if (playerPrefs.pipBehavior != PipBehavior.disabled)
-                SettingsDropdownTile<double>(
-                  icon: Icons.subtitles_outlined,
-                  title: context.t.settings.pipSubtitleScale,
-                  value:
-                      const [
-                        0.5,
-                        0.65,
-                        0.75,
-                        0.85,
-                        1.0,
-                      ].contains(playerPrefs.pipSubtitleScale)
-                      ? playerPrefs.pipSubtitleScale
-                      : 0.65,
-                  items: const [0.5, 0.65, 0.75, 0.85, 1.0]
+                  items: [30, 45, 60, 85, 90, 120]
                       .map(
                         (s) => DropdownMenuItem(
                           value: s,
-                          child: Text('${(s * 100).round()}%'),
+                          child: Text(
+                            strings.player.secondsBeforeEnd(
+                              seconds: s.toString(),
+                            ),
+                          ),
                         ),
                       )
                       .toList(),
                   onChanged: (val) {
-                    if (val != null) prefsNotifier.setPipSubtitleScale(val);
+                    if (val != null) prefsNotifier.setNextEpisodeThreshold(val);
                   },
                 ),
-            ],
-          ),
-          SettingsSection(
-            title: strings.player.subtitlesGesturesSection,
-            children: [
-              SettingsActionTile(
-                icon: Icons.subtitles_rounded,
-                title: strings.player.subtitlePreferences,
-                subtitle: strings.player.subtitlePreferencesSubtitle,
-                onTap: () {
-                  AppSheet.showContent(
-                    context: context,
-                    useRootNavigator: false,
-                    maxWidth: double.infinity,
-                    builder: (context) => const SubtitleSettingsSheet(),
-                  );
-                },
-              ),
-              SettingsActionTile(
-                icon: Icons.translate_rounded,
-                title: strings.player.subtitleTranslation,
-                subtitle: strings.player.subtitleTranslationSubtitle,
-                onTap: () {
-                  SubtitleTranslationSettingsSheet.show(context);
-                },
-              ),
-              SettingsActionTile(
-                icon: Icons.gesture_rounded,
-                title: strings.player.gestureArea,
-                subtitle: strings.player.gestureAreaSubtitle,
-                onTap: () => context.pushSettingsPlayerGestures(),
-              ),
-            ],
-          ),
+                SettingsSwitchTile(
+                  icon: Icons.fast_forward_rounded,
+                  title: strings.player.showQuickSkip,
+                  subtitle: strings.player.showQuickSkipSubtitle,
+                  value: playerPrefs.showSkipButton,
+                  onChanged: (val) => prefsNotifier.setShowSkipButton(val),
+                ),
+                if (playerPrefs.showSkipButton)
+                  SettingsDropdownTile<int>(
+                    icon: Icons.forward_10_rounded,
+                    title: strings.player.quickSkipDuration,
+                    value:
+                        [
+                          15,
+                          30,
+                          45,
+                          60,
+                          85,
+                          90,
+                          120,
+                        ].contains(playerPrefs.skipDuration)
+                        ? playerPrefs.skipDuration
+                        : 85,
+                    items: [15, 30, 45, 60, 85, 90, 120]
+                        .map(
+                          (s) =>
+                              DropdownMenuItem(value: s, child: Text('+${s}s')),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) prefsNotifier.setSkipDuration(val);
+                    },
+                  ),
+              ],
+            ),
+          if (category == _PlayerSettingsCategory.playback)
+            SettingsSection(
+              title: context.t.player.pipTitle,
+              children: [
+                SettingsDropdownTile<PipBehavior>(
+                  icon: Icons.picture_in_picture_alt_rounded,
+                  title: context.t.player.pipBehavior,
+                  value: playerPrefs.pipBehavior,
+                  items: [
+                    DropdownMenuItem(
+                      value: PipBehavior.both,
+                      child: Text(context.t.settings.inAppOnExitSystemOnLeave),
+                    ),
+                    DropdownMenuItem(
+                      value: PipBehavior.inAppOnExit,
+                      child: Text(context.t.settings.inAppMiniPlayerOnExit),
+                    ),
+                    DropdownMenuItem(
+                      value: PipBehavior.systemOnLeave,
+                      child: Text(context.t.settings.systemPiPOnLeaveAndroid),
+                    ),
+                    DropdownMenuItem(
+                      value: PipBehavior.disabled,
+                      child: Text(context.t.common.disabled),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) prefsNotifier.setPipBehavior(val);
+                  },
+                ),
+                if (playerPrefs.pipBehavior != PipBehavior.disabled)
+                  SettingsDropdownTile<double>(
+                    icon: Icons.subtitles_outlined,
+                    title: context.t.settings.pipSubtitleScale,
+                    value:
+                        const [
+                          0.5,
+                          0.65,
+                          0.75,
+                          0.85,
+                          1.0,
+                        ].contains(playerPrefs.pipSubtitleScale)
+                        ? playerPrefs.pipSubtitleScale
+                        : 0.65,
+                    items: const [0.5, 0.65, 0.75, 0.85, 1.0]
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text('${(s * 100).round()}%'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) prefsNotifier.setPipSubtitleScale(val);
+                    },
+                  ),
+              ],
+            ),
+          if (category == _PlayerSettingsCategory.subtitles)
+            SettingsSection(
+              title: strings.player.subtitlePreferences,
+              children: [
+                SettingsActionTile(
+                  icon: Icons.subtitles_rounded,
+                  title: strings.player.subtitlePreferences,
+                  subtitle: strings.player.subtitlePreferencesSubtitle,
+                  onTap: () {
+                    AppSheet.showContent(
+                      context: context,
+                      useRootNavigator: false,
+                      maxWidth: double.infinity,
+                      builder: (context) => const SubtitleSettingsSheet(),
+                    );
+                  },
+                ),
+                SettingsActionTile(
+                  icon: Icons.translate_rounded,
+                  title: strings.player.subtitleTranslation,
+                  subtitle: strings.player.subtitleTranslationSubtitle,
+                  onTap: () {
+                    SubtitleTranslationSettingsSheet.show(context);
+                  },
+                ),
+              ],
+            ),
         ],
       ),
     );

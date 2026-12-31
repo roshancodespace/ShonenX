@@ -2,7 +2,7 @@ name: PR validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "player-stack/**"]
 
 permissions:
   contents: read

@@ -15,6 +15,22 @@ abstract interface class VideoFrameGeometry {
   ValueListenable<Size> get videoSizeNotifier;
 }
 
+enum PlayerCapability { audioTracks, subtitles, colorAdjustments, shaders }
+
+abstract interface class VideoEngineFeatures {
+  String get engineName;
+  Set<PlayerCapability> get capabilities;
+  Future<Map<String, String>> playbackDetails();
+}
+
+extension VideoEngineCapabilities on VideoEngine {
+  bool supports(PlayerCapability capability) {
+    final engine = this;
+    return engine is VideoEngineFeatures &&
+        (engine as VideoEngineFeatures).capabilities.contains(capability);
+  }
+}
+
 abstract class VideoEngine {
   // --- Lifecycle ---
   Future<void> initialize(

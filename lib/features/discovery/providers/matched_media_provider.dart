@@ -91,17 +91,17 @@ class MediaMatchNotifier extends AsyncNotifier<MatchedMediaState> {
       );
 
       if (!buildRef.mounted) throw StateError('Match request superseded');
-      final sourceInfo = availableSources.firstWhereOrNull(
+      final sourceInfo = availableSources.where(
         (s) =>
-            s.id == args.sourceId &&
+            s.matchesKey(args.sourceId!) &&
             (args.origin?.engineId == null ||
                 s.engineId == args.origin?.engineId),
-      );
+      ).singleOrNull;
       if (sourceInfo != null &&
           sourceInfo == prefs.sourceInfo &&
           (prefs.matchedMediaId == null ||
               prefs.matchedMediaId == args.providerId)) {
-        if (prefs.sourceInfo.id != sourceInfo.id ||
+        if (prefs.sourceInfo.key != sourceInfo.key ||
             prefs.matchedMediaId != args.providerId ||
             prefs.matchedMediaTitle != args.mediaTitle) {
           Future.microtask(() {

@@ -187,6 +187,7 @@ class NotificationSubscriptionsNotifier
       return await ref.read(
         upcomingAiringProvider((
           title: sub.title,
+          preferenceKey: null,
           type: sub.type == SubscriptionType.mangaChapter
               ? MediaType.MANGA
               : MediaType.ANIME,

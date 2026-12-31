@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
@@ -202,44 +203,30 @@ Future<List<SourceInfo>> _buildSourcesList(
   required List<SourceInfo> inbuilt,
   required fw.MediaType frameworkType,
   required MediaType appType,
-  required String orderPrefKey,
 }) async {
+  final enabledManagers = ref.watch(enabledExtensionManagersProvider);
+  final List<fw.ExtensionSource> installed;
   try {
-    final enabledManagers = ref.watch(enabledExtensionManagersProvider);
-    final prefs = ref.watch(sharedPreferencesProvider);
-    final order = prefs.getStringList(orderPrefKey) ??
-        (frameworkType == fw.MediaType.video
-            ? prefs.getStringList('source_order_ANIME') ?? []
-            : <String>[]);
-    final installed = await ref.watch(installedExtensionCatalogProvider.future);
-
-    final extensions = installed
-        .where((ext) =>
-            ext.mediaType.sourceCategory == frameworkType && enabledManagers.contains(ext.engineId),
-        )
-        .map((ext) => SourceInfo.fromExtension(ext,
-            ext.mediaType == fw.MediaType.anime ? MediaType.ANIME : appType))
-        .toList();
-
-    final seen = <(String?, String, SourceType)>{};
-    final allSources = [
-      for (final source in [...inbuilt, ...extensions])
-        if (seen.add((source.engineId, source.id, source.type))) source,
-    ];
-    try {
-      if (order.isNotEmpty) {
-        final orderMap = {for (int i = 0; i < order.length; i++) order[i]: i};
-        allSources.sort((a, b) {
-          final indexA = orderMap[a.id] ?? 9999;
-          final indexB = orderMap[b.id] ?? 9999;
-          return indexA.compareTo(indexB);
-        });
-      }
-    } catch (_) {}
-    return allSources;
-  } catch (_) {
+    installed = await ref.watch(installedExtensionCatalogProvider.future);
+  } catch (error, stack) {
+    if (!ref.mounted) rethrow;
+    AppLogger.e('SourceRegistry', 'Unable to load installed extensions', error, stack);
     return inbuilt;
   }
+  if (!ref.mounted) throw StateError('Source catalog request superseded');
+
+  final seen = <String>{};
+  return [
+    for (final source in [
+      ...inbuilt,
+      for (final extension in installed)
+        if (extension.mediaType.sourceCategory == frameworkType &&
+            enabledManagers.contains(extension.engineId))
+          SourceInfo.fromExtension(extension,
+              extension.mediaType == fw.MediaType.anime ? MediaType.ANIME : appType),
+    ])
+      if (seen.add(source.key)) source,
+  ];
 }
 
 List<SourceInfo> _filterEnabled(
@@ -276,7 +263,6 @@ final installedVideoSourcesProvider =
           inbuilt: inbuilt,
           frameworkType: fw.MediaType.video,
           appType: MediaType.MOVIE,
-          orderPrefKey: 'source_order_VIDEO',
         );
       },
       name: 'installedVideoSourcesProvider',
@@ -303,7 +289,6 @@ final installedMangaSourcesProvider =
           inbuilt: inbuilt,
           frameworkType: fw.MediaType.manga,
           appType: MediaType.MANGA,
-          orderPrefKey: 'source_order_MANGA',
         );
       },
       name: 'installedMangaSourcesProvider',
@@ -329,7 +314,6 @@ final installedNovelSourcesProvider =
           inbuilt: const [],
           frameworkType: fw.MediaType.novel,
           appType: MediaType.NOVEL,
-          orderPrefKey: 'source_order_NOVEL',
         );
       },
       name: 'installedNovelSourcesProvider',

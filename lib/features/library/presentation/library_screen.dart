@@ -103,7 +103,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       (_, _) => _syncNavSelectables(),
     );
     final hasRemoteTracker =
-        ref.watch(primaryTrackerProvider).type != TrackerType.local;
+        ref.watch(primaryTrackerProvider(viewState.mediaType)).type != TrackerType.local;
 
     return AppScaffold(
       showBackButton: false,

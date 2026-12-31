@@ -1,9 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
-import 'package:isar_community/isar.dart';
-import 'package:shonenx/features/downloads/domain/models/download_task.dart';
-import 'package:shonenx/features/history/domain/models/history_entry.dart';
-import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -12,7 +8,9 @@ import 'package:shonenx/features/tracking/engine/trackers/mangabaka/mangabaka_tr
 import 'package:shonenx/features/tracking/providers/tracker_link_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/database_provider.dart';
+import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 
 /// Resolves the effective tracking ID for a given tracker type and media.
 ///
@@ -97,6 +95,11 @@ final mediaTrackingProvider = FutureProvider.autoDispose
             .read(availableTrackersProvider)
             .firstWhere((t) => t.type.id == query.trackerType.id);
 
+        if (!tracker.supportsMediaType(query.media.type)) return null;
+        if (tracker.type != TrackerType.local) {
+          ref.watch(trackerProfileProvider.select((profiles) => profiles[tracker.type]?.id));
+          ref.watch(authTokensProvider.select((tokens) => tokens.value?.containsKey(tracker.type)));
+        }
         if (!(await tracker.isAuthenticated) || !ref.mounted) return null;
 
         String? trackingId;
@@ -121,15 +124,13 @@ final mediaTrackingProvider = FutureProvider.autoDispose
       },
     );
 
-/// Auto-links active remote trackers to [media] if [TrackingPrefsState.autoTrackPrimary]
-/// is enabled and matching external IDs can be resolved.
 Future<void> autoLinkTrackers({
   required WidgetRef ref,
   required UnifiedMedia media,
   bool Function()? isMounted,
 }) async {
   final prefs = ref.read(trackingPrefsProvider);
-  if (!prefs.autoTrackPrimary) return;
+  if (!prefs.autoLink || ref.read(securityPrefsProvider).incognitoMode) return;
 
   final allTrackers = ref.read(availableTrackersProvider);
   final linksNotifier = ref.read(
@@ -172,54 +173,9 @@ Future<void> autoLinkTrackers({
 
   if (isMounted != null && !isMounted()) return;
 
-  if (toSave.isNotEmpty) {
+  if (toSave.isNotEmpty &&
+      ref.read(trackingPrefsProvider).autoLink &&
+      !ref.read(securityPrefsProvider).incognitoMode) {
     linksNotifier.saveLinks(toSave);
   }
-}
-
-/// Cleans up auto-linked tracker mappings on screen dispose if the media was
-/// neither watched/read nor added to any tracker or library entry.
-void cleanupUnusedTrackerLinks({
-  required ProviderContainer container,
-  required UnifiedMedia media,
-}) {
-  Future(() {
-    final isar = container.read(databaseProvider);
-
-    // 1: Retain if user has history
-    final hasHistory = isar.historyEntrys
-        .filter()
-        .mediaIdEqualTo(media.storageKey)
-        .isNotEmptySync();
-    if (hasHistory) return;
-
-    // 2: Retain if saved to local library
-    final inLocalLibrary = isar.libraryEntrys
-        .filter()
-        .providerIdEqualTo(media.storageKey)
-        .isNotEmptySync();
-    if (inLocalLibrary) return;
-
-    // 3: Retain if media has active downloads
-    final hasDownloads = isar.downloadTasks
-        .filter()
-        .mediaIdEqualTo(media.id)
-        .isNotEmptySync();
-    if (hasDownloads) return;
-
-    // 4: Retain if any tracker has an active user list entry
-    final trackers = container.read(availableTrackersProvider);
-    for (final tracker in trackers) {
-      final query = TrackingQuery(tracker.type, media);
-      if (container.exists(mediaTrackingProvider(query))) {
-        final trackingState = container.read(mediaTrackingProvider(query));
-        if (trackingState.value != null) return;
-      }
-    }
-
-    // 5: Unused and unadded -> delete auto-linked mapping
-    container
-        .read(trackerLinkProvider(media.storageKey).notifier)
-        .deleteLinks();
-  });
 }

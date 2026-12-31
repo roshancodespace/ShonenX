@@ -59,7 +59,7 @@ class DiscoverLandingView extends ConsumerWidget {
     }
 
     final primaryId = ref.watch(
-      trackingPrefsProvider.select((p) => p.primaryTracker.id),
+      trackingPrefsProvider.select((p) => p.primaryFor(selectedType)?.id),
     );
     final primary =
         discoveryDisplaySource(sources, primaryTrackerId: primaryId) ??
@@ -411,7 +411,7 @@ class SourceFilterBar extends ConsumerWidget {
       keys: selectedSources,
     );
     final primaryId = ref.watch(
-      trackingPrefsProvider.select((p) => p.primaryTracker.id),
+      trackingPrefsProvider.select((p) => p.primaryFor(selectedType)?.id),
     );
     final display = discoveryDisplaySource(
       targets,

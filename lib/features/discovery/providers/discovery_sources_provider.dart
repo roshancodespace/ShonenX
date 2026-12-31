@@ -67,9 +67,9 @@ final discoveryMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
 });
 
 final discoveryTrackerProvider = Provider.autoDispose
-    .family<RemoteTracker, String>((ref, id) {
+    .family<TrackerMetadata, String>((ref, id) {
       final type = TrackerType.fromId(id);
-      return type.getTracker(ref) as RemoteTracker;
+      return type.getTracker(ref) as TrackerMetadata;
     });
 
 List<SourceInfo> discoveryTargets(
@@ -95,6 +95,7 @@ SourceInfo? discoveryDisplaySource(
   return metadata
           .where((source) => source.id == primaryTrackerId)
           .firstOrNull ??
-      metadata.firstOrNull ??
-      (sources.length == 1 ? sources.single : null);
+      (metadata.map((source) => source.key).toSet().length == 1
+          ? metadata.first
+          : sources.length == 1 ? sources.single : null);
 }

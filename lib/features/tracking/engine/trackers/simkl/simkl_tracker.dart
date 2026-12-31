@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
@@ -67,11 +68,7 @@ class SimklTracker extends BaseTracker
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [
-    MediaType.ANIME,
-    MediaType.TV,
-    MediaType.MOVIE,
-  ];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -95,6 +92,7 @@ class SimklTracker extends BaseTracker
         .toList();
   }
 
+  String? _cachedToken;
   final Map<String, DateTime> _lastFetchTime = {};
   final Map<String, List> _cachedSimklItems = {};
 
@@ -104,6 +102,10 @@ class SimklTracker extends BaseTracker
   }
 
   Future<List> _getAllItemsCached(String simklType, String token) async {
+    if (_cachedToken != token) {
+      _invalidateCache();
+      _cachedToken = token;
+    }
     final lastTime = _lastFetchTime[simklType];
     if (lastTime != null &&
         DateTime.now().difference(lastTime) < const Duration(minutes: 5)) {
@@ -119,16 +121,15 @@ class SimklTracker extends BaseTracker
       },
     );
 
+    if (res.statusCode >= 400) throw StateError('SIMKL request failed (${res.statusCode}).');
     final data = res.json;
-    List list = [];
-    if (data is List) {
-      list = data;
-    } else if (data is Map) {
-      list = data[simklType] as List? ?? data['items'] as List? ?? [];
-    }
+    final list = data is Map ? data[simklType] ?? data['items'] : data;
+    if (list is! List) throw const FormatException('Invalid SIMKL library response.');
 
-    _cachedSimklItems[simklType] = list;
-    _lastFetchTime[simklType] = DateTime.now();
+    if (_cachedToken == token) {
+      _cachedSimklItems[simklType] = list;
+      _lastFetchTime[simklType] = DateTime.now();
+    }
     return list;
   }
 
@@ -297,7 +298,7 @@ class SimklTracker extends BaseTracker
     final token = await _getToken();
     if (token == null) return null;
 
-    return executeApi('FETCH_ENTRY', fallback: (_, __) => null, () async {
+    return executeApi('FETCH_ENTRY', () async {
       final simklType = mediaType == MediaType.ANIME
           ? 'anime'
           : (mediaType == MediaType.MOVIE ? 'movies' : 'shows');
@@ -340,16 +341,21 @@ class SimklTracker extends BaseTracker
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
+    if (page > 1) return const PaginatedResult(items: [], hasNextPage: false);
     final token = await _getToken();
-    if (token == null) return [];
+    if (token == null) throw StateError('Reconnect SIMKL in Tracking settings.');
 
     return executeApi('FETCH_LIBRARY', () async {
-      final simklType = mediaType == MediaType.ANIME ? 'anime' : 'shows';
+      final simklType = switch (mediaType) {
+        MediaType.ANIME => 'anime',
+        MediaType.MOVIE => 'movies',
+        _ => 'shows',
+      };
       final simklStatus = _toSimklStatus(status);
 
       final res = await _http.get(
@@ -361,13 +367,11 @@ class SimklTracker extends BaseTracker
         },
       );
 
+      if (res.statusCode >= 400) throw StateError('SIMKL library request failed (${res.statusCode}).');
       final jsonResponse = res.json;
-      List list = [];
-      if (jsonResponse is Map) {
-        list = jsonResponse[simklType] as List? ?? [];
-      } else if (jsonResponse is List) {
-        list = jsonResponse;
-      }
+      final raw = jsonResponse is Map ? jsonResponse[simklType] : jsonResponse;
+      if (raw is! List) throw const FormatException('Invalid SIMKL library response.');
+      final list = raw;
 
       final seenIds = <String>{};
       final entries = <LibraryEntry>[];
@@ -418,7 +422,7 @@ class SimklTracker extends BaseTracker
       }
 
       entries.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return entries;
+      return PaginatedResult(items: entries, hasNextPage: false);
     });
   }
 

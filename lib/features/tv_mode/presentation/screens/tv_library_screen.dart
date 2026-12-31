@@ -5,7 +5,6 @@ import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/library/providers/library_view_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_home_screen.dart';
@@ -59,7 +58,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     final viewState = ref.watch(libraryViewStateProvider);
     final dynamicLibrary = ref.watch(dynamicLibraryProvider);
 
-    final primaryTracker = ref.watch(primaryTrackerProvider);
+    final primaryTracker = ref.watch(primaryTrackerProvider(viewState.mediaType));
     final canToggleCloud = primaryTracker.type != TrackerType.local;
     final supportedMediaTypes = ref.watch(libraryMediaTypesProvider);
 
@@ -287,9 +286,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     final isManga =
         viewState.mediaType == MediaType.MANGA ||
         viewState.mediaType == MediaType.NOVEL;
-    final statuses = TrackedStatus.values
-        .where((s) => s != TrackedStatus.unknown)
-        .toList();
+    final statuses = ref.watch(libraryStatusesProvider);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

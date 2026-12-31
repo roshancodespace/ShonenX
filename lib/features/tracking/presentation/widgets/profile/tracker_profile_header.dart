@@ -85,7 +85,7 @@ class TrackerProfileHeader extends StatelessWidget {
 
     final metaParts = [
       trackerType.displayName,
-      if (isPrimary) 'Primary',
+      if (isPrimary) 'Default profile',
       if (rank != null) rank,
     ];
 

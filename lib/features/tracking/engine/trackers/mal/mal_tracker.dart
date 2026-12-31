@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/features/tracking/engine/reading_library_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
@@ -41,11 +42,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [
-    MediaType.ANIME,
-    MediaType.MANGA,
-    MediaType.NOVEL,
-  ];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -241,9 +238,6 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
 
     return executeApi(
       'FETCH_ENTRY',
-      fallback: (e, st) {
-        return null;
-      },
       () async {
         final endpoint = mediaType == MediaType.ANIME ? 'anime' : 'manga';
 
@@ -256,13 +250,10 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
           },
         );
 
-        if (res.statusCode >= 400) {
-          return null;
-        }
-
+        if (res.statusCode == 404) return null;
         final body = res.json;
-        if (body == null || body['error'] != null) {
-          return null;
+        if (res.statusCode >= 400 || body is! Map || body['error'] != null) {
+          throw StateError('MyAnimeList entry request failed (${res.statusCode}).');
         }
 
         final listStatus = body['my_list_status'] as Map?;
@@ -286,7 +277,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
@@ -309,15 +300,15 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
     );
   }
 
-  Future<List<LibraryEntry>> _fetchLibraryPage({
+  Future<PaginatedResult<LibraryEntry>> _fetchLibraryPage({
     required TrackedStatus status,
     required MediaType mediaType,
     required int page,
   }) async {
     final token = await _getToken();
-    if (token == null) return [];
+    if (token == null) throw StateError('Reconnect ${type.displayName} in Tracking settings.');
 
-    return executeApi(status.name.toUpperCase(), fallback: (_, __) => [], () async {
+    return executeApi(status.name.toUpperCase(), () async {
       final limit = 50;
       final offset = (page - 1) * limit;
 
@@ -343,7 +334,9 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
       );
 
       final body = res.json;
-      if (body['error'] != null) return [];
+      if (res.statusCode >= 400 || body is! Map || body['error'] != null || body['data'] is! List) {
+        throw StateError('MyAnimeList library request failed (${res.statusCode}).');
+      }
 
       final data = body['data'] as List? ?? [];
       final seenIds = <String>{};
@@ -407,7 +400,7 @@ class MalTracker extends BaseTracker with MalMetadata implements RemoteTracker {
         );
       }
 
-      return result;
+      return PaginatedResult(items: result, hasNextPage: body['paging']?['next'] != null);
     });
   }
 

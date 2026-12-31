@@ -132,7 +132,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ? ref
                   .watch(availableTrackersProvider)
                   .firstWhere((t) => t.type == hs.targetTracker!)
-            : ref.watch(primaryTrackerProvider);
+            : ref.watch(primaryTrackerProvider(section.mediaType));
 
         return LibraryRow(
           title: localizedTitle,

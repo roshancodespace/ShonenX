@@ -710,16 +710,7 @@ class _EpisodesHeader extends ConsumerWidget {
           Navigator.pop(sheetContext);
         },
         onSettingsClosed: () {
-          if (media.sourceId != null) {
-            ref.invalidate(
-              sourceEpisodesProvider((
-                providerId: media.id,
-                sourceId: media.sourceId!,
-                sourceType: null,
-                type: media.type,
-              )),
-            );
-          }
+          ref.invalidate(episodesListProvider(MediaArgs.fromMedia(media)));
         },
       ),
     );

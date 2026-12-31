@@ -71,7 +71,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
     final history =
         ref.watch(currentSessionHistoryProvider((key: trackingMediaKey(widget.media), mediaId: widget.media.storageKey))).value ?? [];
 
-    final primaryTracker = ref.watch(primaryTrackerProvider);
+    final primaryTracker = ref.watch(primaryTrackerProvider(widget.media.type));
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(primaryTracker.type, widget.media)),
     );

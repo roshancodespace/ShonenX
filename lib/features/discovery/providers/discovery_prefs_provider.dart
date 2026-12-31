@@ -40,7 +40,8 @@ final legacyDiscoveryTrackerProvider = Provider.autoDispose<String>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   final saved = prefs.getString('discovery_metadata_tracker_id');
   if (saved != null) return saved;
-  final preferred = ref.watch(trackingPrefsProvider).primaryTracker;
+  final tracking = ref.watch(trackingPrefsProvider);
+  final preferred = tracking.profileTracker ?? tracking.primaryFor(MediaType.ANIME) ?? TrackerType.local;
   if (preferred == TrackerType.local) return 'anilist';
   final profiles = ref.watch(trackerProfileProvider);
   if (profiles.containsKey(preferred)) return preferred.id;
@@ -74,14 +75,11 @@ class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
     final keys = saved ?? _migrateSources(sourceMode);
     if (!auto) return DiscoveryPrefs(activeSources: keys);
 
-    final primary = ref.watch(
-      trackingPrefsProvider.select((prefs) => prefs.primaryTracker),
-    );
+    final tracking = ref.watch(trackingPrefsProvider);
     final connected = ref.watch(trackerProfileProvider).keys;
     final metadata = ref.watch(metadataSourcesProvider);
     final preference = [
-      if (primary != TrackerType.local) primary.id,
-      ...TrackerType.values.where(connected.contains).map((type) => type.id),
+      ...TrackerType.values.where((type) => connected.contains(type) && tracking.isTrackerEnabled(type)).map((type) => type.id),
       cinemetaId,
       TrackerType.anilist.id,
       TrackerType.simkl.id,
@@ -89,7 +87,11 @@ class DiscoveryPrefsNotifier extends Notifier<DiscoveryPrefs> {
     ];
     final automatic = <MediaType, String>{};
     for (final type in MediaType.values) {
-      for (final id in preference) {
+      final primary = tracking.primaryFor(type);
+      for (final id in [
+        if (primary != null && primary != TrackerType.local) primary.id,
+        ...preference,
+      ]) {
         final source = metadata
             .where((source) => source.id == id && source.supportsType(type))
             .firstOrNull;

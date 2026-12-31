@@ -15,6 +15,9 @@ import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/providers/media_source.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
@@ -119,6 +122,55 @@ class ExtensionSourceSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _isDefaultSource(WidgetRef ref, SourceInfo? source) {
+  if (source == null || !source.canPlay) return false;
+  final defaults = ref.watch(sourceDefaultsProvider);
+  final storage = ref.watch(sharedPreferencesProvider);
+  return MediaType.values.where(source.supportsType).any((type) {
+    final sources = ref.watch(type.playbackSourcesProvider).value ?? const <SourceInfo>[];
+    return defaultSourceKey(type, sources, defaults, storage) == source.key;
+  });
+}
+
+void _chooseDefaultSource(BuildContext context, SourceInfo source) {
+  AppSheet.show(
+    context: context,
+    title: 'Default source',
+    subtitle: source.name,
+    child: Consumer(
+      builder: (context, ref, _) {
+        final defaults = ref.watch(sourceDefaultsProvider);
+        final storage = ref.watch(sharedPreferencesProvider);
+        final types = [
+          for (final type in MediaType.values)
+            if (source.supportsType(type) &&
+                (ref.watch(type.playbackSourcesProvider).value ?? []).contains(source))
+              type,
+        ];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (types.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No compatible playback types available.'),
+              ),
+            for (final type in types)
+              CheckboxListTile(
+                title: Text(type.displayName),
+                value: defaultSourceKey(
+                  type, ref.watch(type.playbackSourcesProvider).value ?? [], defaults, storage,
+                ) == source.key,
+                onChanged: (enabled) => ref.read(sourceDefaultsProvider.notifier)
+                    .setDefault(type, enabled == true ? source.key : null),
+              ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 class _SourcePinButton extends StatelessWidget {
@@ -235,21 +287,11 @@ class ExtensionTile extends ConsumerWidget {
         !isInstalled || isExtensionSourceEnabled(source, disabledIds);
     final controller = ref.read(extensionsControllerProvider.notifier);
 
-    final availableList = isInstalled
-        ? switch (type) {
-            fw.MediaType.anime || fw.MediaType.video =>
-              ref.watch(availableVideoSourcesProvider).value,
-            fw.MediaType.manga =>
-              ref.watch(availableMangaSourcesProvider).value,
-            fw.MediaType.novel =>
-              ref.watch(availableNovelSourcesProvider).value,
-          }
-        : null;
     final isDefault =
         isInstalled &&
         isEnabled &&
         source.sourceInfo != null &&
-        controller.isDefaultSource(source, type, availableList);
+        _isDefaultSource(ref, source.sourceInfo);
 
     final versionText = formatExtensionVersion(source);
     final engineText = formatExtensionEngine(source);
@@ -415,9 +457,10 @@ class ExtensionTile extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (source.sourceInfo != null && isEnabled) ...[
-          _SourcePinButton(
+          if (source.sourceInfo!.canPlay)
+            _SourcePinButton(
             isDefault: isDefault,
-            onPressed: () => controller.setDefaultSource(source, type),
+            onPressed: () => _chooseDefaultSource(context, source.sourceInfo!),
           ),
           SourceSettingsButton(sourceInfo: source.sourceInfo!, type: type),
         ],
@@ -485,16 +528,6 @@ class ExtensionGroupTile extends ConsumerWidget {
     final enabledCount = groupSources
         .where((s) => isExtensionSourceEnabled(s, disabledIds))
         .length;
-    final availableList = isInstalled
-        ? switch (type) {
-            fw.MediaType.anime || fw.MediaType.video =>
-              ref.watch(availableVideoSourcesProvider).value,
-            fw.MediaType.manga =>
-              ref.watch(availableMangaSourcesProvider).value,
-            fw.MediaType.novel =>
-              ref.watch(availableNovelSourcesProvider).value,
-          }
-        : null;
 
     final summary = summarizeExtensionGroup(groupSources);
     final metaParts = <String>[
@@ -562,7 +595,6 @@ class ExtensionGroupTile extends ConsumerWidget {
             isInstalled: isInstalled,
             isEnabled:
                 !isInstalled || isExtensionSourceEnabled(source, disabledIds),
-            availableList: availableList,
             groupSummary: summary,
           ),
       ],
@@ -638,7 +670,6 @@ class _ExtensionVariantRow extends ConsumerWidget {
   final fw.MediaType type;
   final bool isInstalled;
   final bool isEnabled;
-  final List<SourceInfo>? availableList;
   final ExtensionGroupSummary groupSummary;
 
   const _ExtensionVariantRow({
@@ -646,7 +677,6 @@ class _ExtensionVariantRow extends ConsumerWidget {
     required this.type,
     required this.isInstalled,
     required this.isEnabled,
-    required this.availableList,
     required this.groupSummary,
   });
 
@@ -657,7 +687,7 @@ class _ExtensionVariantRow extends ConsumerWidget {
     final isDefault =
         isInstalled &&
         isEnabled &&
-        controller.isDefaultSource(source, type, availableList);
+        _isDefaultSource(ref, source.sourceInfo);
 
     final langStr = formatExtensionLang(source);
     final versionText = formatExtensionVersion(source);
@@ -727,11 +757,12 @@ class _ExtensionVariantRow extends ConsumerWidget {
           ),
           if (isInstalled && source.sourceInfo != null) ...[
             if (isEnabled) ...[
-              _SourcePinButton(
+              if (source.sourceInfo!.canPlay)
+                _SourcePinButton(
                 isDefault: isDefault,
                 size: 30,
                 iconSize: 16,
-                onPressed: () => controller.setDefaultSource(source, type),
+                onPressed: () => _chooseDefaultSource(context, source.sourceInfo!),
               ),
               SourceSettingsButton(
                 sourceInfo: source.sourceInfo!,

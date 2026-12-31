@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
@@ -22,7 +23,7 @@ class LocalTracker implements TrackingService {
   Future<bool> get isAuthenticated async => true; // Local tracker is always ready
 
   @override
-  List<MediaType> get supportedMediaTypes => MediaType.values;
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) => true;
@@ -75,20 +76,21 @@ class LocalTracker implements TrackingService {
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
-    return _isar.libraryEntrys
+    final entries = await _isar.libraryEntrys
         .where()
         .filter()
         .statusEqualTo(status.id)
         .typeEqualTo(mediaType.id)
         .sortByUpdatedAtDesc()
         .offset((page - 1) * 50)
-        .limit(50)
+        .limit(51)
         .findAll();
+    return PaginatedResult(items: entries.take(50).toList(), hasNextPage: entries.length > 50);
   }
 
   @override

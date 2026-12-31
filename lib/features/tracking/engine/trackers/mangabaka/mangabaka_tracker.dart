@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
@@ -28,7 +29,7 @@ class MangaBakaTracker extends BaseTracker
   @override
   TrackerType get type => TrackerType.mangabaka;
   @override
-  List<MediaType> get supportedMediaTypes => const [MediaType.MANGA];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
   @override
   bool supportsMediaType(MediaType mediaType) => mediaType == MediaType.MANGA;
 
@@ -253,14 +254,14 @@ class MangaBakaTracker extends BaseTracker
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.MANGA,
     int page = 1,
   }) async {
-    if (!supportsMediaType(mediaType)) return [];
+    if (!supportsMediaType(mediaType)) return const PaginatedResult(items: [], hasNextPage: false);
     final body = await libraryPage(page: page, status: status);
-    return decodeLibraryEntries(body);
+    return PaginatedResult(items: decodeLibraryEntries(body), hasNextPage: body['pagination']?['next'] != null);
   }
 
   static List<LibraryEntry> decodeLibraryEntries(Map body) {

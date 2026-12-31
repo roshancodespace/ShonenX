@@ -1,24 +1,26 @@
-// Providers expose manga and novels in one catalog. Keep app pagination based
-// on matching records, not the number of records in an unfiltered remote page.
-Future<List<T>> readingLibraryPage<T>({
+import 'package:shonenx/source_engine/models/paginated_result.dart';
+
+Future<PaginatedResult<T>> readingLibraryPage<T>({
   required int page,
-  required Future<List<T>> Function(int page) fetch,
+  required Future<PaginatedResult<T>> Function(int page) fetch,
   required bool Function(T item) matches,
   int pageSize = 50,
 }) async {
   var skip = (page - 1) * pageSize;
   final items = <T>[];
-  for (var remotePage = 1; items.length < pageSize; remotePage++) {
-    final raw = await fetch(remotePage);
-    for (final item in raw.where(matches)) {
+  for (var remotePage = 1; ; remotePage++) {
+    final result = await fetch(remotePage);
+    for (final item in result.items.where(matches)) {
       if (skip > 0) {
         skip--;
+      } else if (items.length == pageSize) {
+        return PaginatedResult(items: items, hasNextPage: true);
       } else {
         items.add(item);
-        if (items.length == pageSize) break;
       }
     }
-    if (raw.length < pageSize) break;
+    if (!result.hasNextPage) {
+      return PaginatedResult(items: items, hasNextPage: false);
+    }
   }
-  return items;
 }

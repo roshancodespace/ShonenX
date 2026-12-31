@@ -1,6 +1,5 @@
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
-import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/profile/profile_adapter.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
@@ -27,9 +26,7 @@ class LibraryProfileAdapter extends ProfileAdapter {
   List<String> filters(ProfileSection section, ProfileSubject subject) => [
     if (section == ProfileSection.lists)
       for (final type in mediaTypes)
-        for (final status in TrackedStatus.values.where(
-          (s) => s != TrackedStatus.unknown,
-        ))
+        for (final status in tracker.libraryStatuses(type))
           '${type.pluralDisplayName} · ${status.getLabelForMedia(type)}',
   ];
 
@@ -44,18 +41,20 @@ class LibraryProfileAdapter extends ProfileAdapter {
     final options = filters(section, subject);
     if (options.isEmpty) return const ProfilePage();
     final index = options.indexOf(filter ?? '').clamp(0, options.length - 1);
-    final statuses = TrackedStatus.values
-        .where((s) => s != TrackedStatus.unknown)
-        .toList();
-    final type = mediaTypes[index ~/ statuses.length];
+    final choices = [
+      for (final type in mediaTypes)
+        for (final status in tracker.libraryStatuses(type))
+          (type: type, status: status),
+    ];
+    final choice = choices[index];
     final entries = await tracker.fetchUserLibrary(
-      status: statuses[index % statuses.length],
-      mediaType: type,
+      status: choice.status,
+      mediaType: choice.type,
       page: page,
     );
     return ProfilePage(
-      items: entries.map(libraryProfileItem).toList(),
-      hasNextPage: entries.length >= 50,
+      items: entries.items.map(libraryProfileItem).toList(),
+      hasNextPage: entries.hasNextPage,
     );
   }
 }

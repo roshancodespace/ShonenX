@@ -2,47 +2,66 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_credentials.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_auth_mode.dart';
 
 class TrackingPrefsState {
-  final bool isIncognito;
   final Map<TrackerType, bool> enabledTrackers;
-  final TrackerType primaryTracker;
-  final bool autoTrackPrimary;
+  final Map<MediaType, TrackerType> primaryTrackers;
+  final TrackerType? profileTracker;
+  final bool autoLink;
   final double syncThreshold;
   final Map<TrackerType, TrackerCredentials> customCredentials;
   final TrackerAuthMode authMode;
 
   TrackingPrefsState({
-    this.isIncognito = false,
     this.enabledTrackers = const {},
-    this.primaryTracker = TrackerType.local,
-    this.autoTrackPrimary = false,
+    this.primaryTrackers = const {},
+    this.profileTracker,
+    this.autoLink = false,
     this.syncThreshold = 0.8,
     this.customCredentials = const {},
     this.authMode = TrackerAuthMode.auto,
   });
 
   TrackingPrefsState copyWith({
-    bool? isIncognito,
     Map<TrackerType, bool>? enabledTrackers,
-    TrackerType? primaryTracker,
-    bool? autoTrackPrimary,
+    Map<MediaType, TrackerType>? primaryTrackers,
+    TrackerType? profileTracker,
+    bool? autoLink,
     double? syncThreshold,
     Map<TrackerType, TrackerCredentials>? customCredentials,
     TrackerAuthMode? authMode,
   }) {
     return TrackingPrefsState(
-      isIncognito: isIncognito ?? this.isIncognito,
       enabledTrackers: enabledTrackers ?? this.enabledTrackers,
-      primaryTracker: primaryTracker ?? this.primaryTracker,
-      autoTrackPrimary: autoTrackPrimary ?? this.autoTrackPrimary,
+      primaryTrackers: primaryTrackers ?? this.primaryTrackers,
+      profileTracker: profileTracker ?? this.profileTracker,
+      autoLink: autoLink ?? this.autoLink,
       syncThreshold: syncThreshold ?? this.syncThreshold,
       customCredentials: customCredentials ?? this.customCredentials,
       authMode: authMode ?? this.authMode,
     );
+  }
+
+  TrackerType? primaryFor(MediaType type) => primaryTrackers[type];
+
+  static Map<MediaType, TrackerType> _readPrimaryTrackers(Map<String, dynamic> map) {
+    final saved = map['primaryTrackers'];
+    final legacy = TrackerType.tryFromId(map['primaryTracker']?.toString() ?? '');
+    final result = <MediaType, TrackerType>{};
+    for (final type in MediaType.values) {
+      final tracker = saved is Map
+          ? TrackerType.tryFromId(saved[type.id]?.toString() ?? '')
+          : legacy;
+      if (tracker != null && tracker.mediaTypes.contains(type)) {
+        result[type] = tracker;
+      }
+    }
+    return Map.unmodifiable(result);
   }
 
   bool isTrackerEnabled(TrackerType trackerType) {
@@ -52,12 +71,12 @@ class TrackingPrefsState {
 
   Map<String, dynamic> toMap() {
     return {
-      'isIncognito': isIncognito,
       'enabledTrackers': enabledTrackers.map(
         (key, value) => MapEntry(key.id, value),
       ),
-      'primaryTracker': primaryTracker.id,
-      'autoTrackPrimary': autoTrackPrimary,
+      'primaryTrackers': primaryTrackers.map((type, tracker) => MapEntry(type.id, tracker.id)),
+      'profileTracker': profileTracker?.id,
+      'autoLink': autoLink,
       'syncThreshold': syncThreshold,
       'customCredentials': customCredentials.map(
         (key, value) => MapEntry(key.id, value.toMap()),
@@ -68,7 +87,6 @@ class TrackingPrefsState {
 
   factory TrackingPrefsState.fromMap(Map<String, dynamic> map) {
     return TrackingPrefsState(
-      isIncognito: map['isIncognito'] ?? false,
       enabledTrackers:
           (map['enabledTrackers'] as Map?)?.map(
             (key, value) => MapEntry(
@@ -80,11 +98,11 @@ class TrackingPrefsState {
             ),
           ) ??
           {},
-      primaryTracker: TrackerType.values.firstWhere(
-        (e) => e.id == map['primaryTracker'],
-        orElse: () => TrackerType.anilist,
+      primaryTrackers: _readPrimaryTrackers(map),
+      profileTracker: TrackerType.tryFromId(
+        (map['profileTracker'] ?? map['primaryTracker'])?.toString() ?? '',
       ),
-      autoTrackPrimary: map['autoTrackPrimary'] ?? false,
+      autoLink: map['autoLink'] ?? map['autoTrackPrimary'] ?? false,
       syncThreshold: (map['syncThreshold'] as num?)?.toDouble() ?? 0.8,
       customCredentials:
           (map['customCredentials'] as Map?)?.map(
@@ -118,6 +136,7 @@ class TrackingPrefsNotifier extends Notifier<TrackingPrefsState> {
   @override
   TrackingPrefsState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
+    migrateLegacyIncognito(prefs);
     final jsonString = prefs.getString(_trackingPrefsKey);
 
     TrackingPrefsState stateVal;
@@ -146,18 +165,25 @@ class TrackingPrefsNotifier extends Notifier<TrackingPrefsState> {
     return stateVal;
   }
 
-  void setPrimaryTracker(TrackerType type) {
-    state = state.copyWith(primaryTracker: type);
+  void setPrimaryTracker(MediaType mediaType, TrackerType? tracker) {
+    if (tracker != null && !tracker.mediaTypes.contains(mediaType)) return;
+    final assignments = {...state.primaryTrackers};
+    if (tracker == null) {
+      assignments.remove(mediaType);
+    } else {
+      assignments[mediaType] = tracker;
+    }
+    state = state.copyWith(primaryTrackers: Map.unmodifiable(assignments));
     _saveDb();
   }
 
-  void toggleIncognito() {
-    state = state.copyWith(isIncognito: !state.isIncognito);
+  void setProfileTracker(TrackerType type) {
+    state = state.copyWith(profileTracker: type);
     _saveDb();
   }
 
-  void toggleAutoTrackPrimary() {
-    state = state.copyWith(autoTrackPrimary: !state.autoTrackPrimary);
+  void toggleAutoLink() {
+    state = state.copyWith(autoLink: !state.autoLink);
     _saveDb();
   }
 
@@ -169,12 +195,6 @@ class TrackingPrefsNotifier extends Notifier<TrackingPrefsState> {
   void toggleTracker(TrackerType type, bool isEnabled) {
     final updatedMap = Map<TrackerType, bool>.from(state.enabledTrackers);
     updatedMap[type] = isEnabled;
-
-    if (isEnabled) {
-      setPrimaryTracker(type);
-    } else {
-      setPrimaryTracker(TrackerType.local);
-    }
 
     state = state.copyWith(enabledTrackers: updatedMap);
     _saveDb();

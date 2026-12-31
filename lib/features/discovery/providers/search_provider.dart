@@ -644,7 +644,7 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
 
 /// One request path for category, query and filter changes.
 Future<PaginatedResult<UnifiedMedia>> fetchTrackerSearchPage(
-  RemoteTracker tracker,
+  TrackerMetadata tracker,
   SearchArgs args,
   int page,
   AdultContentMode adultMode,

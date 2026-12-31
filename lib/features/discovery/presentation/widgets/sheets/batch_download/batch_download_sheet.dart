@@ -145,7 +145,7 @@ class BatchDownloadSheetState extends ConsumerState<BatchDownloadSheet> {
       ...historyWatched,
     };
 
-    final primaryTracker = ref.read(primaryTrackerProvider);
+    final primaryTracker = ref.read(primaryTrackerProvider(widget.media.type));
     final trackingState = ref.read(
       mediaTrackingProvider(TrackingQuery(primaryTracker.type, widget.media)),
     );

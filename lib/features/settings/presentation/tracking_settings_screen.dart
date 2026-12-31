@@ -14,6 +14,8 @@ import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/tracker_logout_dialog.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
@@ -263,7 +265,7 @@ class _TrackingSettingsScreenState
                 icon: Icons.auto_awesome_outlined,
                 title: t.tracking.autoLink,
                 subtitle: t.tracking.autoLinkSubtitle,
-                value: prefs.autoTrackPrimary,
+                value: prefs.autoLink,
                 onInfoCallback: () {
                   final theme = Theme.of(context);
                   final cs = theme.colorScheme;
@@ -373,9 +375,53 @@ class _TrackingSettingsScreenState
                 onChanged: (_) {
                   ref
                       .read(trackingPrefsProvider.notifier)
-                      .toggleAutoTrackPrimary();
+                      .toggleAutoLink();
                 },
               ),
+            ],
+          ),
+          SettingsSection(
+            title: 'Primary trackers',
+            children: [
+              for (final type in MediaType.values.where(
+                ref.watch(contentPrefsProvider).enabledMediaTypes.contains,
+              ))
+                SettingsDropdownTile<String>(
+                  title: type.displayName,
+                  subtitle: prefs.primaryFor(type) == ref.watch(primaryTrackerTypeProvider(type))
+                      ? null
+                      : 'Using ${ref.watch(primaryTrackerTypeProvider(type)).displayName}',
+                  icon: switch (type) {
+                    MediaType.ANIME => Icons.play_circle_outline_rounded,
+                    MediaType.MANGA || MediaType.NOVEL => Icons.menu_book_rounded,
+                    MediaType.TV => Icons.tv_rounded,
+                    MediaType.MOVIE => Icons.movie_outlined,
+                  },
+                  value: prefs.primaryFor(type)?.id ?? 'auto',
+                  items: [
+                    const DropdownMenuItem(value: 'auto', child: Text('Automatic')),
+                    for (final tracker in TrackerType.values.where(
+                      (tracker) => tracker.mediaTypes.contains(type),
+                    ))
+                      DropdownMenuItem(
+                        value: tracker.id,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            tracker.getIconWidget(size: 18),
+                            const SizedBox(width: 8),
+                            Text(tracker.displayName),
+                          ],
+                        ),
+                      ),
+                  ],
+                  onChanged: (id) {
+                    if (id == null) return;
+                    ref.read(trackingPrefsProvider.notifier).setPrimaryTracker(
+                      type, TrackerType.tryFromId(id),
+                    );
+                  },
+                ),
             ],
           ),
           SettingsSection(
@@ -392,7 +438,7 @@ class _TrackingSettingsScreenState
                         localProfile != null)
                   : true;
               final isPrimary =
-                  prefs.primaryTracker == tracker.type && !prefs.isIncognito;
+                  prefs.primaryTrackers.containsValue(tracker.type);
 
               final profileName = isRemote
                   ? localProfile?.username
@@ -600,9 +646,9 @@ class _TrackingSettingsScreenState
               }
 
               return AbsorbPointer(
-                absorbing: prefs.isIncognito || isLoggingIn,
+                absorbing: isLoggingIn,
                 child: Opacity(
-                  opacity: prefs.isIncognito ? 0.5 : 1.0,
+                  opacity: isLoggingIn ? 0.5 : 1.0,
                   child: SettingsCustomTile(
                     color: isPrimary
                         ? Color.alphaBlend(
@@ -614,13 +660,9 @@ class _TrackingSettingsScreenState
                       horizontal: 14,
                       vertical: 10,
                     ),
-                    onTap: isLoggingIn
-                        ? null
-                        : () {
-                            ref
-                                .read(trackingPrefsProvider.notifier)
-                                .setPrimaryTracker(tracker.type);
-                          },
+                    onTap: isLoggedIn
+                        ? () => ProfileScreen.open(context, trackerType: tracker.type)
+                        : null,
                     child: Row(
                       children: [
                         leadingWidget,

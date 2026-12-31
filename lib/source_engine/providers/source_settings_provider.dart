@@ -26,13 +26,17 @@ class SourceSettingsNotifier extends Notifier<Map<String, dynamic>> {
 
   Map<String, dynamic> _loadSettings() {
     final keys = _storage.getKeys();
-    final prefix = 'source_setting_${sourceId}_';
     final map = <String, dynamic>{};
-
-    for (final key in keys) {
-      if (key.startsWith(prefix)) {
-        final settingId = key.replaceFirst(prefix, '');
-        map[settingId] = _storage.get(key);
+    final prefixes = [
+      if (sourceId.startsWith('inbuilt:'))
+        'source_setting_${sourceId.substring(8)}_',
+      'source_setting_${sourceId}_',
+    ];
+    for (final prefix in prefixes) {
+      for (final key in keys) {
+        if (key.startsWith(prefix)) {
+          map[key.substring(prefix.length)] = _storage.get(key);
+        }
       }
     }
     return map;

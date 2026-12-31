@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -44,21 +46,24 @@ class _DelayedSource extends Fake implements AnimeSource {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('superseded episode fetch does not replace refreshed episodes', () async {
     final source = _DelayedSource();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
     final container = ProviderContainer.test(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
         availableVideoSourcesProvider.overrideWith((ref) async => [_source]),
-        sourceSettingsProvider(_source.id).overrideWith(
-          () => _Settings(_source.id),
+        sourceSettingsProvider(_source.key).overrideWith(
+          () => _Settings(_source.key),
         ),
         animeSourceProvider(_source).overrideWithValue(source),
       ],
     );
     final provider = sourceEpisodesProvider((
       providerId: 'anime',
-      sourceId: _source.id,
-      sourceType: _source.type,
+      sourceKey: _source.key,
       type: MediaType.ANIME,
     ));
     final subscription = container.listen(provider, (_, _) {});

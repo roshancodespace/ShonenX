@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:shonenx/features/tracking/engine/reading_library_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
@@ -43,11 +44,7 @@ class AnilistTracker extends BaseTracker
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [
-    MediaType.ANIME,
-    MediaType.MANGA,
-    MediaType.NOVEL,
-  ];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -255,7 +252,7 @@ class AnilistTracker extends BaseTracker
 
     final userId = (await fetchProfile()).id;
 
-    return executeApi('FETCH_ENTRY', fallback: (_, __) => null, () async {
+    return executeApi('FETCH_ENTRY', () async {
       try {
         final res = await _http.post(
           'https://graphql.anilist.co',
@@ -273,7 +270,12 @@ class AnilistTracker extends BaseTracker
           },
         );
 
-        final data = res.json['data']['MediaList'];
+        if (res.statusCode == 404) return null;
+        final body = res.json;
+        if (res.statusCode >= 400 || body is! Map || body['errors'] != null) {
+          throw StateError('AniList entry request failed (${res.statusCode}).');
+        }
+        final data = body['data']?['MediaList'];
 
         if (data == null) return null;
 
@@ -288,9 +290,7 @@ class AnilistTracker extends BaseTracker
       } catch (e) {
         if (e.toString().contains('HTTP 404') ||
             e.toString().contains('Not Found')) {
-          throw const TrackerItemNotFoundException(
-            'AniList returned 404 Not Found.',
-          );
+          return null;
         }
         rethrow;
       }
@@ -298,7 +298,7 @@ class AnilistTracker extends BaseTracker
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
@@ -321,22 +321,21 @@ class AnilistTracker extends BaseTracker
     );
   }
 
-  Future<List<LibraryEntry>> _fetchLibraryPage({
+  Future<PaginatedResult<LibraryEntry>> _fetchLibraryPage({
     required TrackedStatus status,
     required MediaType mediaType,
     required int page,
   }) async {
     final token = await _getToken();
-    if (token == null) return [];
+    if (token == null) throw StateError('Reconnect ${type.displayName} in Tracking settings.');
 
     final userId = (await fetchProfile()).id;
 
     return executeApi(
       status.name.toUpperCase(),
-      fallback: (_, __) => [],
       () async {
         final parsedUserId = int.tryParse(userId);
-        if (parsedUserId == null) return [];
+        if (parsedUserId == null) throw StateError('Invalid AniList account.');
 
         final res = await _http.post(
           'https://graphql.anilist.co',
@@ -358,12 +357,12 @@ class AnilistTracker extends BaseTracker
 
         final body = res.json;
 
-        if (body is! Map || body['errors'] != null) {
-          return [];
+        if (res.statusCode >= 400 || body is! Map || body['errors'] != null) {
+          throw StateError('AniList library request failed (${res.statusCode}).');
         }
 
         final pageData = body['data']?['Page'] as Map?;
-        if (pageData == null) return [];
+        if (pageData == null || pageData['mediaList'] is! List) throw const FormatException('Invalid AniList library response.');
 
         final mediaList = pageData['mediaList'] as List? ?? [];
         final seenIds = <String>{};
@@ -408,7 +407,7 @@ class AnilistTracker extends BaseTracker
               ..genres = genres
               ..year = media['seasonYear'] as int?
               ..isAdult = media['isAdult'] as bool?
-              ..status = _parseAnilistStatus(media['status']).id
+              ..status = status.id
               ..score = effectiveScore
               ..episodesWatched = (entry['progress'] as num?)?.toInt() ?? 0
               ..episodes = (media['episodes'] ?? media['chapters']) as int?
@@ -421,7 +420,7 @@ class AnilistTracker extends BaseTracker
           );
         }
 
-        return result;
+        return PaginatedResult(items: result, hasNextPage: pageData['pageInfo']?['hasNextPage'] == true);
       },
     );
   }

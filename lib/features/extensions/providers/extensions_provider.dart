@@ -1,17 +1,13 @@
-import 'package:collection/collection.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 
 final extensionsControllerProvider =
@@ -22,8 +18,6 @@ final extensionsControllerProvider =
 class ExtensionsController extends Notifier<Set<String>> {
   static const updateOperation = 'extension-update-operation';
   static const checkOperation = 'extension-check-operation';
-
-  SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
   Set<String> build() {
@@ -342,54 +336,10 @@ class ExtensionsController extends Notifier<Set<String>> {
       type == fw.MediaType.video || type == fw.MediaType.anime;
 
   static String orderPrefKey(fw.MediaType type) => switch (type) {
-    fw.MediaType.anime => 'source_order_VIDEO',
+    fw.MediaType.anime || fw.MediaType.video => 'source_order_VIDEO',
     fw.MediaType.manga => 'source_order_MANGA',
     fw.MediaType.novel => 'source_order_NOVEL',
-    fw.MediaType.video => 'source_order_VIDEO',
   };
-
-  Future<void> setDefaultSource(UnifiedSource source, fw.MediaType type) async {
-    await _runTrackedOperation(
-      processingKeys: const [],
-      action: () async {
-        if (!ref.mounted) return;
-        final storage = _storage;
-        final keys = isWatchType(type)
-            ? const ['source_order_VIDEO']
-            : [orderPrefKey(type)];
-        for (final prefKey in keys) {
-          final order = storage.getStringList(prefKey) ??
-              (isWatchType(type) ? storage.getStringList('source_order_ANIME') : null) ?? [];
-          final newOrder = [source.id, ...order.where((id) => id != source.id)];
-          await storage.setStringList(prefKey, newOrder);
-        }
-        if (!ref.mounted) return;
-        if (isWatchType(type)) {
-          ref.invalidate(installedVideoSourcesProvider);
-        } else if (type == fw.MediaType.manga) {
-          ref.invalidate(installedMangaSourcesProvider);
-        } else {
-          ref.invalidate(installedNovelSourcesProvider);
-        }
-      },
-    );
-  }
-
-  bool isDefaultSource(
-    UnifiedSource source,
-    fw.MediaType type,
-    List<SourceInfo>? availableList,
-  ) {
-    if (!ref.mounted) return false;
-    final prefKey = orderPrefKey(type);
-    final order = _storage.getStringList(prefKey) ?? [];
-    if (order.isNotEmpty) {
-      return order.first == source.id;
-    }
-    return availableList != null &&
-        availableList.isNotEmpty &&
-        availableList.first.id == source.id;
-  }
 }
 
 class ExtensionsService {

@@ -67,12 +67,12 @@ class TvDetailsScreen extends ConsumerStatefulWidget {
 class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _episodesShelfKey = GlobalKey();
-  late final ProviderContainer _container;
+
 
   @override
   void initState() {
     super.initState();
-    _container = ProviderScope.containerOf(context, listen: false);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       autoLinkTrackers(ref: ref, media: widget.media, isMounted: () => mounted);
       ref.read(discordRpcProvider.notifier).updateMediaPresence(widget.media);
@@ -81,7 +81,6 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
 
   @override
   void dispose() {
-    cleanupUnusedTrackerLinks(container: _container, media: widget.media);
     _scrollController.dispose();
     super.dispose();
   }
@@ -164,7 +163,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
     final history =
         ref.watch(currentSessionHistoryProvider((key: trackingMediaKey(displayMedia), mediaId: displayMedia.storageKey))).value ?? [];
 
-    final tracker = ref.watch(primaryTrackerProvider);
+    final tracker = ref.watch(primaryTrackerProvider(displayMedia.type));
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(tracker.type, displayMedia)),
     );

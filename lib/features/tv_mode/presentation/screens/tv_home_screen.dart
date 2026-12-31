@@ -84,7 +84,7 @@ class TvHomeScreen extends ConsumerWidget {
             ? ref
                   .watch(availableTrackersProvider)
                   .firstWhere((t) => t.type == hs.targetTracker!)
-            : ref.watch(primaryTrackerProvider);
+            : ref.watch(primaryTrackerProvider(section.mediaType));
 
         return TvLibraryRow(
           title: section.title,

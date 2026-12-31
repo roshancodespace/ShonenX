@@ -89,6 +89,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         fw.MediaType.novel => ref.watch(installedNovelSourcesProvider),
       };
 
+      final catalog = ref.watch(installedExtensionCatalogProvider);
       return sourcesAsync.when(
         data: (_) {
           final unified = ExtensionsService.getFilteredSources(
@@ -103,7 +104,23 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             videoSources: videoSources,
             enabledManagers: enabledManagers.toList(),
           );
-          return _buildContent(context, unified);
+          final content = _buildContent(context, unified);
+          if (!catalog.hasError) return content;
+          return Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.error_outline_rounded),
+                title: Text(context.t.extensions.failedLoad),
+                subtitle: Text(catalog.error.toString(), maxLines: 3, overflow: TextOverflow.ellipsis),
+                trailing: IconButton(
+                  onPressed: () => ref.invalidateAllSources(),
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: context.t.common.retry,
+                ),
+              ),
+              Expanded(child: content),
+            ],
+          );
         },
         loading: () => const Center(
           child: AppProgressIndicator(type: AppProgressType.circular),
@@ -112,6 +129,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           icon: Icons.error_outline_rounded,
           title: context.t.extensions.failedLoad,
           subtitle: error.toString(),
+          action: AppButton(
+            label: context.t.common.retry,
+            onPressed: () => ref.invalidateAllSources(),
+          ),
         ),
       );
     }

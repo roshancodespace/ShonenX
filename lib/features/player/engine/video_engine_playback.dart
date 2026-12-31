@@ -11,7 +11,7 @@ mixin VideoEnginePlaybackMixin implements VideoEngine, VideoSeekActivity {
   );
 
   @override
-  final activitySeeking = ValueNotifier(false);
+  final ValueNotifier<bool> activitySeeking = ValueNotifier(false);
   int _activitySeekCount = 0;
   bool _activityDisposed = false;
 
@@ -23,8 +23,9 @@ mixin VideoEnginePlaybackMixin implements VideoEngine, VideoSeekActivity {
     try {
       await seek();
     } finally {
-      if (--_activitySeekCount == 0 && !_activityDisposed)
+      if (--_activitySeekCount == 0 && !_activityDisposed) {
         activitySeeking.value = false;
+      }
     }
   }
 

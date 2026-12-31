@@ -298,7 +298,15 @@
     "emptyChapter": "空白章節",
     "noReadableText": "搵唔到可閱讀嘅文字。",
     "autoScroll": "自動捲動",
-    "stopAutoScroll": "停止自動捲動"
+    "stopAutoScroll": "停止自動捲動",
+    "translatePages": "翻譯漫畫頁面",
+    "translatePagesSubtitle": "閱讀時喺每頁疊加翻譯文字",
+    "translationTargetLanguage": "翻譯成",
+    "translationNeedsVisionProvider": "頁面翻譯需要 Google Gemini 或相容 OpenAI 嘅供應商。啟用一個並加入佢嘅 API 金鑰。",
+    "translationSettings": "翻譯供應商同 API 金鑰",
+    "translationSettingsSubtitle": "揀 Gemini 或相容 OpenAI 嘅視覺模型",
+    "translating": "翻譯緊...",
+    "translationFailed": "翻譯失敗"
   },
   "library": {
     "animeTab": "動畫",

@@ -427,6 +427,14 @@ class _Translations$reader$hi extends Translations$reader$en {
 	@override String get noReadableText => 'पढ़ने योग्य कोई टेक्स्ट नहीं मिला।';
 	@override String get autoScroll => 'ऑटो स्क्रॉल';
 	@override String get stopAutoScroll => 'ऑटो स्क्रॉल रोकें';
+	@override String get translatePages => 'मंगा पृष्ठ अनुवाद करें';
+	@override String get translatePagesSubtitle => 'पढ़ते समय हर पृष्ठ पर अनुवादित टेक्स्ट दिखाएँ';
+	@override String get translationTargetLanguage => 'इसमें अनुवाद करें';
+	@override String get translationNeedsVisionProvider => 'पृष्ठ अनुवाद के लिए Google Gemini या OpenAI-संगत प्रदाता चाहिए। एक सक्षम करें और उसकी API कुंजी जोड़ें।';
+	@override String get translationSettings => 'अनुवाद प्रदाता और API कुंजियाँ';
+	@override String get translationSettingsSubtitle => 'Gemini या OpenAI-संगत विज़न मॉडल चुनें';
+	@override String get translating => 'अनुवाद हो रहा है...';
+	@override String get translationFailed => 'अनुवाद विफल रहा';
 }
 
 // Path: library

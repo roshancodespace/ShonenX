@@ -143,6 +143,8 @@ class ReaderPrefState {
   final bool showMiniStatus;
   final bool keepScreenOn;
   final bool tapToTurnPage;
+  final bool mangaTranslationEnabled;
+  final String mangaTranslationTargetLanguage;
 
   const ReaderPrefState({
     this.direction = ReaderDirection.webtoon,
@@ -162,6 +164,8 @@ class ReaderPrefState {
     this.showMiniStatus = true,
     this.keepScreenOn = true,
     this.tapToTurnPage = true,
+    this.mangaTranslationEnabled = false,
+    this.mangaTranslationTargetLanguage = 'en',
   });
 
   ReaderPrefState copyWith({
@@ -182,6 +186,8 @@ class ReaderPrefState {
     bool? showMiniStatus,
     bool? keepScreenOn,
     bool? tapToTurnPage,
+    bool? mangaTranslationEnabled,
+    String? mangaTranslationTargetLanguage,
   }) {
     return ReaderPrefState(
       direction: direction ?? this.direction,
@@ -203,6 +209,10 @@ class ReaderPrefState {
       showMiniStatus: showMiniStatus ?? this.showMiniStatus,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       tapToTurnPage: tapToTurnPage ?? this.tapToTurnPage,
+      mangaTranslationEnabled:
+          mangaTranslationEnabled ?? this.mangaTranslationEnabled,
+      mangaTranslationTargetLanguage:
+          mangaTranslationTargetLanguage ?? this.mangaTranslationTargetLanguage,
     );
   }
 
@@ -224,6 +234,8 @@ class ReaderPrefState {
     'showMiniStatus': showMiniStatus,
     'keepScreenOn': keepScreenOn,
     'tapToTurnPage': tapToTurnPage,
+    'mangaTranslationEnabled': mangaTranslationEnabled,
+    'mangaTranslationTargetLanguage': mangaTranslationTargetLanguage,
   };
 
   factory ReaderPrefState.fromJson(Map<String, dynamic> json) {
@@ -264,6 +276,15 @@ class ReaderPrefState {
       showMiniStatus: json['showMiniStatus'] as bool? ?? true,
       keepScreenOn: json['keepScreenOn'] as bool? ?? true,
       tapToTurnPage: json['tapToTurnPage'] as bool? ?? true,
+      mangaTranslationEnabled:
+          json['mangaTranslationEnabled'] as bool? ?? false,
+      mangaTranslationTargetLanguage:
+          (json['mangaTranslationTargetLanguage'] as String?)
+                  ?.trim()
+                  .isNotEmpty ==
+              true
+          ? (json['mangaTranslationTargetLanguage'] as String).trim()
+          : 'en',
     );
   }
 }
@@ -370,6 +391,18 @@ class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
 
   void updateTapToTurnPage(bool tap) {
     state = state.copyWith(tapToTurnPage: tap);
+    _saveDb();
+  }
+
+  void updateMangaTranslationEnabled(bool enabled) {
+    state = state.copyWith(mangaTranslationEnabled: enabled);
+    _saveDb();
+  }
+
+  void updateMangaTranslationTargetLanguage(String language) {
+    final trimmed = language.trim();
+    if (trimmed.isEmpty) return;
+    state = state.copyWith(mangaTranslationTargetLanguage: trimmed);
     _saveDb();
   }
 

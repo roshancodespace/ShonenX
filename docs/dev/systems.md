@@ -35,6 +35,11 @@ Compact technical reference for ShonenX's main subsystems.
 - `SxThemeCodec` (`lib/shared/models/sxtheme_codec.dart`) packs presets into lossless `.sxtheme` binary bundles (`SXTH` v1 header + gzip JSON + raw embedded wallpaper bytes).
 - `PresetRepoNotifier` fetches `index.json` catalogs from `roshancodespace/shonenx-presets` and custom user repositories.
 
+## Manga Page Translation
+
+- `MangaPageTranslationService` (`lib/features/reader/data/translation/`) reads text from a page image and translates it with the vision-capable providers already configured for subtitle translation (Google Gemini or an OpenAI-compatible LLM).
+- Results are cached per page and target language under the app documents `manga_translations` directory. `ReaderImageView` overlays the normalized text regions over the page when translation is enabled in reader preferences.
+
 ## Comments & Discord RPC
 
 - **Comments:** `lib/features/comments/` via `packages/commentum_client` (Commentum v3).

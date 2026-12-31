@@ -18,6 +18,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onDownloadTap;
   final bool autoScrollActive;
   final VoidCallback? onAutoScrollToggle;
+  final bool translationEnabled;
+  final VoidCallback? onTranslateTap;
 
   const ReaderAppBar({
     super.key,
@@ -29,6 +31,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onDownloadTap,
     this.autoScrollActive = false,
     this.onAutoScrollToggle,
+    this.translationEnabled = false,
+    this.onTranslateTap,
   });
 
   @override
@@ -118,6 +122,13 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                   backgroundColor: themeInfo.appBarBg,
                   foregroundColor: themeInfo.textColor,
                   items: [
+                    if (onTranslateTap != null)
+                      AppActionItem(
+                        icon: Icons.translate_rounded,
+                        tooltip: context.t.reader.translatePages,
+                        isSelected: translationEnabled,
+                        onTap: onTranslateTap!,
+                      ),
                     if (onAutoScrollToggle != null)
                       AppActionItem(
                         icon: autoScrollActive

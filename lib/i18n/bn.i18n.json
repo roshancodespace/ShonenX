@@ -298,7 +298,15 @@
     "emptyChapter": "খালি অধ্যায়",
     "noReadableText": "পড়ার মতো কোনো লেখা পাওয়া যায়নি।",
     "autoScroll": "স্বয়ংক্রিয় স্ক্রল",
-    "stopAutoScroll": "স্বয়ংক্রিয় স্ক্রল বন্ধ করুন"
+    "stopAutoScroll": "স্বয়ংক্রিয় স্ক্রল বন্ধ করুন",
+    "translatePages": "মাঙ্গা পৃষ্ঠা অনুবাদ করুন",
+    "translatePagesSubtitle": "পড়ার সময় প্রতিটি পৃষ্ঠায় অনূদিত লেখা দেখান",
+    "translationTargetLanguage": "অনুবাদ করুন",
+    "translationNeedsVisionProvider": "পৃষ্ঠা অনুবাদের জন্য Google Gemini অথবা OpenAI-সামঞ্জস্যপূর্ণ প্রদানকারী দরকার। একটি চালু করুন এবং তার API কী যোগ করুন।",
+    "translationSettings": "অনুবাদ প্রদানকারী ও API কী",
+    "translationSettingsSubtitle": "Gemini অথবা OpenAI-সামঞ্জস্যপূর্ণ ভিশন মডেল বেছে নিন",
+    "translating": "অনুবাদ হচ্ছে...",
+    "translationFailed": "অনুবাদ ব্যর্থ হয়েছে"
   },
   "library": {
     "animeTab": "অ্যানিমে",

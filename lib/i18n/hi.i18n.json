@@ -298,7 +298,15 @@
     "emptyChapter": "खाली अध्याय",
     "noReadableText": "पढ़ने योग्य कोई टेक्स्ट नहीं मिला।",
     "autoScroll": "ऑटो स्क्रॉल",
-    "stopAutoScroll": "ऑटो स्क्रॉल रोकें"
+    "stopAutoScroll": "ऑटो स्क्रॉल रोकें",
+    "translatePages": "मंगा पृष्ठ अनुवाद करें",
+    "translatePagesSubtitle": "पढ़ते समय हर पृष्ठ पर अनुवादित टेक्स्ट दिखाएँ",
+    "translationTargetLanguage": "इसमें अनुवाद करें",
+    "translationNeedsVisionProvider": "पृष्ठ अनुवाद के लिए Google Gemini या OpenAI-संगत प्रदाता चाहिए। एक सक्षम करें और उसकी API कुंजी जोड़ें।",
+    "translationSettings": "अनुवाद प्रदाता और API कुंजियाँ",
+    "translationSettingsSubtitle": "Gemini या OpenAI-संगत विज़न मॉडल चुनें",
+    "translating": "अनुवाद हो रहा है...",
+    "translationFailed": "अनुवाद विफल रहा"
   },
   "library": {
     "animeTab": "एनीमे",

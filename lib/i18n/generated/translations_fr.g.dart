@@ -427,6 +427,14 @@ class _Translations$reader$fr extends Translations$reader$en {
 	@override String get noReadableText => 'Aucun texte lisible trouvé.';
 	@override String get autoScroll => 'Défilement automatique';
 	@override String get stopAutoScroll => 'Arrêter le défilement automatique';
+	@override String get translatePages => 'Traduire les pages de manga';
+	@override String get translatePagesSubtitle => 'Affiche le texte traduit sur chaque page pendant la lecture';
+	@override String get translationTargetLanguage => 'Traduire vers';
+	@override String get translationNeedsVisionProvider => 'La traduction de pages nécessite Google Gemini ou un fournisseur compatible OpenAI. Activez-en un et ajoutez sa clé API.';
+	@override String get translationSettings => 'Fournisseurs de traduction et clés API';
+	@override String get translationSettingsSubtitle => 'Choisissez Gemini ou un modèle de vision compatible OpenAI';
+	@override String get translating => 'Traduction...';
+	@override String get translationFailed => 'Échec de la traduction';
 }
 
 // Path: library

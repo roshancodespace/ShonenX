@@ -298,7 +298,15 @@
     "emptyChapter": "فصل فارغ",
     "noReadableText": "لم يتم العثور على نص قابل للقراءة.",
     "autoScroll": "تمرير تلقائي",
-    "stopAutoScroll": "إيقاف التمرير التلقائي"
+    "stopAutoScroll": "إيقاف التمرير التلقائي",
+    "translatePages": "ترجمة صفحات المانجا",
+    "translatePagesSubtitle": "اعرض النص المترجم فوق كل صفحة أثناء القراءة",
+    "translationTargetLanguage": "الترجمة إلى",
+    "translationNeedsVisionProvider": "تحتاج ترجمة الصفحات إلى Google Gemini أو مزوّد متوافق مع OpenAI. فعّل أحدهما وأضف مفتاح API الخاص به.",
+    "translationSettings": "مزوّدو الترجمة ومفاتيح API",
+    "translationSettingsSubtitle": "اختر Gemini أو نموذج رؤية متوافق مع OpenAI",
+    "translating": "جارٍ الترجمة...",
+    "translationFailed": "فشلت الترجمة"
   },
   "library": {
     "animeTab": "أنمي",

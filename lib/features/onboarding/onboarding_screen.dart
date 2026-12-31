@@ -1,5 +1,3 @@
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -14,11 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:collection/collection.dart';
-import 'package:shonenx/features/discovery/domain/models/home_section.dart';
-import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/home_layout_provider.dart';
-import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
-import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
@@ -569,9 +564,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         next.remove(type);
                       }
                       setState(() => _contentFocus = next);
-                      ref
-                          .read(userHomeLayoutProvider.notifier)
-                          .setupHomeLayoutForMediaTypes(next);
                     },
                   ),
               ],
@@ -1276,313 +1268,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Widget _buildDiscoveryGuidePage(ThemeData theme, ColorScheme cs) {
-    final discPrefs = ref.watch(discoveryPrefsProvider);
-    final homeSections = ref.watch(userHomeLayoutProvider);
-    final layoutNotifier = ref.read(userHomeLayoutProvider.notifier);
-
-    final isTrackerMode = discPrefs.mode == MetadataMode.tracker;
-
-    final tracker = isTrackerMode ? ref.watch(metadataSourceProvider) : null;
-    final discoveryTypes = _contentFocus
-        .where((type) => tracker?.supportsMediaType(type) == true)
-        .toList();
-    final defaultMedia = _previewType;
-    final defaultLabel = defaultMedia.displayName;
-    final isWideScreen = MediaQuery.sizeOf(context).width >= 840;
-
-    bool hasLibraryStatus(TrackedStatus status) => homeSections.any(
-      (s) =>
-          s.type == HomeSectionType.libraryStatus && s.libraryStatus == status,
-    );
-    final selectableStatuses = [
-      TrackedStatus.watching,
-      TrackedStatus.planning,
-      TrackedStatus.completed,
-      TrackedStatus.paused,
-      TrackedStatus.dropped,
-    ];
-
-    bool hasCategory(TrackerCategory category) => homeSections.any(
-      (s) =>
-          s.type == HomeSectionType.discovery && s.trackerCategory == category,
-    );
-    void toggleCategory(TrackerCategory category, bool selected) {
-      if (selected) {
-        for (final type in discoveryTypes) {
-          if (homeSections.any(
-            (s) => s.trackerCategory == category && s.targetMediaType == type,
-          ))
-            continue;
-          layoutNotifier.addSection(
-            HomeSection(
-              id: '${category.name}_${type.id}',
-              title: '${category.id} ${type.pluralDisplayName}',
-              type: HomeSectionType.discovery,
-              trackerCategory: category,
-              targetMediaType: type,
-            ),
-          );
-        }
-      } else {
-        for (final section in homeSections.where(
-          (s) =>
-              s.type == HomeSectionType.discovery &&
-              s.trackerCategory == category,
-        )) {
-          layoutNotifier.removeSection(section.id);
-        }
-      }
-    }
-
-    final feedRowItems = [
-      (
-        icon: Icons.play_circle_outline_rounded,
-        title: 'Continue watching & reading',
-        subtitle: 'Resume right where you left off',
-        selected: homeSections.any(
-          (s) => s.type == HomeSectionType.continueMedia,
-        ),
-        onToggle: (bool selected) {
-          if (selected) {
-            for (final type in _contentFocus) {
-              if (homeSections.any(
-                (s) =>
-                    s.type == HomeSectionType.continueMedia &&
-                    s.targetMediaType == type,
-              ))
-                continue;
-              layoutNotifier.addSection(
-                HomeSection(
-                  id: 'continue_${type.id}',
-                  title: 'Continue ${type.pluralDisplayName}',
-                  type: HomeSectionType.continueMedia,
-                  targetMediaType: type,
-                ),
-              );
-            }
-          } else {
-            for (final section in homeSections.where(
-              (s) => s.type == HomeSectionType.continueMedia,
-            )) {
-              layoutNotifier.removeSection(section.id);
-            }
-          }
-        },
-      ),
-      if (discoveryTypes.isNotEmpty)
-        for (final category in tracker!.supportedCategories)
-          (
-            icon: switch (category) {
-              TrackerCategory.trending => Icons.local_fire_department_rounded,
-              TrackerCategory.upcoming => Icons.rocket_launch_rounded,
-              TrackerCategory.topRated => Icons.star_rounded,
-              _ => Icons.emoji_events_rounded,
-            },
-            title: category.label,
-            subtitle: discoveryTypes
-                .map((type) => type.pluralDisplayName)
-                .join(' · '),
-            selected: hasCategory(category),
-            onToggle: (bool selected) => toggleCategory(category, selected),
-          ),
-    ];
-
-    final libraryChips = selectableStatuses.map((status) {
-      final isSelected = hasLibraryStatus(status);
-      final label = status.getLabelForMedia(defaultMedia);
-      return AppChip(
-        label: label,
-        showBorder: false,
-        showCheckmark: false,
-        selected: isSelected,
-        onSelected: (val) {
-          if (val) {
-            layoutNotifier.addSection(
-              HomeSection(
-                id: 'library_${status.name}_${defaultMedia.name}',
-                title: '$label $defaultLabel',
-                type: HomeSectionType.libraryStatus,
-                libraryStatus: status,
-                targetMediaType: defaultMedia,
-              ),
-            );
-          } else {
-            final targets = homeSections
-                .where(
-                  (s) =>
-                      s.type == HomeSectionType.libraryStatus &&
-                      (s.libraryStatus == status || s.libraryStatus == null),
-                )
-                .toList();
-            for (final t in targets) {
-              layoutNotifier.removeSection(t.id);
-            }
-          }
-        },
-      );
-    }).toList();
-
-    final feedColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          context.t.onboarding.homeFeed,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.9,
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 10),
-        AppCardGroup(
-          padding: EdgeInsets.zero,
-          children: [
-            for (final item in feedRowItems)
-              AppCardSurface(
-                selected: item.selected,
-                selectedColor: cs.primaryContainer.withValues(alpha: 0.45),
-                enableHaptics: true,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                onTap: () => item.onToggle(!item.selected),
-                child: Row(
-                  children: [
-                    Icon(
-                      item.icon,
-                      size: 18,
-                      color: item.selected ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                          Text(
-                            item.subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      item.selected
-                          ? Icons.check_circle_rounded
-                          : Icons.add_circle_outline_rounded,
-                      size: 18,
-                      color: item.selected ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        if (!isTrackerMode) ...[
-          const SizedBox(height: 10),
-          Text(
-            context.t.onboarding.discoveryRowsLoadDynamicallyActive,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
-    );
-
-    final libraryColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          context.t.onboarding.libraryRows,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.9,
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: libraryChips),
-      ],
-    );
+    final sources = ref.watch(selectedDiscoverySourcesProvider);
+    final selectedNames = {
+      for (final source in sources)
+        if (_contentFocus.contains(source.mediaType)) source.name,
+    }.join(' · ');
 
     return _buildPageLayout(
       title: context.t.onboarding.homeDiscovery,
-      description: context.t.onboarding.chooseMetadataEngineToggleWhich,
+      description: context.t.discovery.autoModeChangingPrimaryAccount,
       icon: Icons.travel_explore_rounded,
       theme: theme,
       cs: cs,
       customWidget: Padding(
         padding: const EdgeInsets.only(top: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.t.onboarding.discoveryEngine,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            AppButtonGroup<MetadataMode>(
-              segments: [
-                ButtonSegment(
-                  value: MetadataMode.tracker,
-                  label: Text(context.t.onboarding.trackerFeeds),
-                  icon: Icon(Icons.cloud_rounded, size: 17),
-                ),
-                ButtonSegment(
-                  value: MetadataMode.source,
-                  label: Text(context.t.onboarding.sourceMode),
-                  icon: Icon(Icons.extension_rounded, size: 17),
-                ),
-              ],
-              selected: {discPrefs.mode},
-              onSelectionChanged: (val) {
-                ref.read(discoveryPrefsProvider.notifier).setMode(val.first);
-              },
-              expandSegments: true,
-              height: 42,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isTrackerMode
-                  ? 'Powered by AniList & MyAnimeList discovery feeds.'
-                  : 'Queries installed extension sources directly.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (isWideScreen)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: feedColumn),
-                  const SizedBox(width: 28),
-                  Expanded(child: libraryColumn),
-                ],
-              )
-            else ...[
-              feedColumn,
-              const SizedBox(height: 22),
-              libraryColumn,
-            ],
-          ],
+        child: AppButton(
+          label: selectedNames.isEmpty
+              ? context.t.source.selectSources
+              : selectedNames,
+          icon: Icons.layers_outlined,
+          onPressed: () => DiscoverySourcesSheet.show(context),
         ),
       ),
     );
@@ -1869,7 +1574,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           radius: 16,
                           backgroundColor: const Color(0xFF5865F2),
                           backgroundImage: discordState.user?.avatarUrl != null
-                              ? CachedNetworkImageProvider(discordState.user!.avatarUrl!)
+                              ? CachedNetworkImageProvider(
+                                  discordState.user!.avatarUrl!,
+                                )
                               : null,
                           child: discordState.user?.avatarUrl == null
                               ? const Icon(
@@ -2197,9 +1904,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final themePrefs = ref.watch(themePrefsProvider);
     final uiPrefs = ref.watch(uiPrefsProvider);
     final shellPrefs = ref.watch(shellPrefsProvider);
-    final discoveryMode = ref.watch(
-      discoveryPrefsProvider.select((p) => p.mode),
-    );
+    final discoverySources = ref.watch(selectedDiscoverySourcesProvider);
+    final sourceNames = {
+      for (final source in discoverySources) source.key: source.name,
+    }.values.join(', ');
     final focusLabel = _contentFocus.map((type) => type.displayName).join(', ');
     final themeLabel = switch (themePrefs.themeMode) {
       ThemeMode.dark => themePrefs.useAmoled ? 'Dark (AMOLED)' : 'Dark',
@@ -2211,12 +1919,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       (label: 'THEME', value: themeLabel),
       (label: 'CARDS', value: uiPrefs.cardStyle.displayName),
       (label: 'NAV', value: shellPrefs.layoutMode.name.toUpperCase()),
-      (
-        label: 'DISCOVERY',
-        value: discoveryMode == MetadataMode.tracker
-            ? 'Tracker Feeds'
-            : 'Source Mode',
-      ),
+      (label: 'DISCOVERY', value: sourceNames),
     ];
 
     return _buildPageLayout(

@@ -39,9 +39,9 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
   final _repo = TextEditingController();
   final _queries = TextEditingController(text: 'One Piece');
   final _filter = TextEditingController();
-  final _events = <ProbeEvent>[];
-  final _ledger = BatchInstallLedger();
-  final _results = <String, Map<String, ProbeEvent>>{};
+  final _events = <TestEvent>[];
+  final _ledger = TestInstalls();
+  final _results = <String, Map<String, TestEvent>>{};
   final _selected = <String>{};
   List<ExtensionSource> _catalog = [];
   List<ExtensionSource> _packages = [];
@@ -73,7 +73,7 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
       ? s.uniqueKey
       : s.packageKey;
 
-  void _record(ProbeEvent event) {
+  void _record(TestEvent event) {
     if (!mounted) return;
     _events.add(event);
     _results.putIfAbsent(event.target, () => {})[event.operation] = event;
@@ -111,10 +111,10 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
       await action();
     } catch (error, stack) {
       _record(
-        ProbeEvent(
+        TestEvent(
           'Workbench',
           'Batch',
-          ProbeStatus.failed,
+          TestStatus.failed,
           detail: '$error\n$stack',
         ),
       );
@@ -164,9 +164,9 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
         );
       }
       final repository = configured ?? await engine.addRepository(url);
-      sources = (await engine.fetchAvailable(forceRefresh: true))
-          .where((s) => s.repoUrl == repository.url)
-          .toList();
+      sources = (await engine.fetchAvailable(
+        forceRefresh: true,
+      )).where((s) => s.repoUrl == repository.url).toList();
       if (mounted) ref.invalidate(activeExtReposProvider);
     } else {
       sources = await engine.fetchInstalled();
@@ -286,21 +286,22 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
                 (s) => s.repoUrl != null && s.repoUrl != source.repoUrl,
               )) {
                 _record(
-                  ProbeEvent(
+                  TestEvent(
                     label,
                     'Install',
-                    ProbeStatus.skipped,
-                    detail: 'Package already installed from a different repository; not overwritten',
+                    TestStatus.skipped,
+                    detail:
+                        'Package already installed from a different repository; not overwritten',
                   ),
                 );
                 continue;
               }
               if (existing.isNotEmpty) {
                 _record(
-                  ProbeEvent(
+                  TestEvent(
                     label,
                     'Install',
-                    ProbeStatus.skipped,
+                    TestStatus.skipped,
                     detail: 'Using existing installation (not overwritten)',
                   ),
                 );
@@ -346,10 +347,10 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
             for (final entry in accepted) {
               if (!refreshed.any((s) => matches(s, entry))) {
                 _record(
-                  ProbeEvent(
+                  TestEvent(
                     '${entry.name} · ${_key(entry)}',
                     'Load installed source',
-                    ProbeStatus.failed,
+                    TestStatus.failed,
                     detail: 'Installation exposed no matching runtime source',
                   ),
                 );
@@ -365,10 +366,10 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
               if (refreshed.any((source) => matches(source, entry)) &&
                   !testSources.any((source) => matches(source, entry))) {
                 _record(
-                  ProbeEvent(
+                  TestEvent(
                     '${entry.name} · ${_key(entry)}',
                     'Language selection',
-                    ProbeStatus.skipped,
+                    TestStatus.skipped,
                     detail: 'No matching English or universal source',
                   ),
                 );
@@ -459,11 +460,12 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
             }
             if (matches.any((source) => !_ledger.unchanged(source, recorded))) {
               _record(
-                ProbeEvent(
+                TestEvent(
                   recorded.uniqueKey,
                   'Cleanup',
-                  ProbeStatus.skipped,
-                  detail: 'Installed version or repository changed; left untouched.',
+                  TestStatus.skipped,
+                  detail:
+                      'Installed version or repository changed; left untouched.',
                 ),
               );
               _ledger.forget(recorded);
@@ -472,14 +474,14 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
             await _framework.uninstall(matches.first);
             _ledger.forget(recorded);
             _record(
-              ProbeEvent(recorded.uniqueKey, 'Cleanup', ProbeStatus.passed),
+              TestEvent(recorded.uniqueKey, 'Cleanup', TestStatus.passed),
             );
           } catch (error, stack) {
             _record(
-              ProbeEvent(
+              TestEvent(
                 recorded.uniqueKey,
                 'Cleanup',
-                ProbeStatus.failed,
+                TestStatus.failed,
                 detail: '$error\n$stack',
               ),
             );
@@ -524,10 +526,10 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
     ],
   );
 
-  bool _issue(ProbeEvent event) =>
-      event.status == ProbeStatus.failed ||
-      event.status == ProbeStatus.timedOut ||
-      event.status == ProbeStatus.empty;
+  bool _issue(TestEvent event) =>
+      event.status == TestStatus.failed ||
+      event.status == TestStatus.timedOut ||
+      event.status == TestStatus.empty;
 
   String _shortTarget(String target) {
     final parts = target.split(' · ');
@@ -715,14 +717,14 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
     );
   }
 
-  Widget _resultRow(MapEntry<String, Map<String, ProbeEvent>> row) {
+  Widget _resultRow(MapEntry<String, Map<String, TestEvent>> row) {
     final steps = row.value.values.toList();
     final issues = steps.where(_issue).length;
-    final running = steps.any((event) => event.status == ProbeStatus.running);
+    final running = steps.any((event) => event.status == TestStatus.running);
     final failed = steps.any(
       (event) =>
-          event.status == ProbeStatus.failed ||
-          event.status == ProbeStatus.timedOut,
+          event.status == TestStatus.failed ||
+          event.status == TestStatus.timedOut,
     );
     final colors = Theme.of(context).colorScheme;
     return Padding(
@@ -736,9 +738,9 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
             ? 'Failed'
             : issues > 0
             ? 'Empty result'
-            : steps.every((e) => e.status == ProbeStatus.skipped)
+            : steps.every((e) => e.status == TestStatus.skipped)
             ? 'Skipped'
-            : steps.any((e) => e.status == ProbeStatus.cancelled)
+            : steps.any((e) => e.status == TestStatus.cancelled)
             ? 'Cancelled'
             : 'Passed',
         leading: running
@@ -811,12 +813,11 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
     final failures = events
         .where(
           (e) =>
-              e.status == ProbeStatus.failed ||
-              e.status == ProbeStatus.timedOut,
+              e.status == TestStatus.failed || e.status == TestStatus.timedOut,
         )
         .length;
-    final empty = events.where((e) => e.status == ProbeStatus.empty).length;
-    final passed = events.where((e) => e.status == ProbeStatus.passed).length;
+    final empty = events.where((e) => e.status == TestStatus.empty).length;
+    final passed = events.where((e) => e.status == TestStatus.passed).length;
     return Column(
       children: [
         Padding(

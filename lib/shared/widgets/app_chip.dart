@@ -120,7 +120,13 @@ class _AppChipState extends ConsumerState<AppChip> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (leading != null) ...[leading, const SizedBox(width: 6)],
+              if (leading != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(color: iconColor),
+                  child: leading,
+                ),
+                const SizedBox(width: 6),
+              ],
               Text(
                 widget.label,
                 style: TextStyle(

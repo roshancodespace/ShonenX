@@ -50,6 +50,7 @@ class TvEpisodeShelf extends ConsumerStatefulWidget {
 class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
   final ScrollController _scrollController = ScrollController();
   int? _selectedSeason;
+  bool _hasSelectedSeason = false;
   int _chunkIndex = 0;
   bool _descending = false;
   bool _hasAutoScrolled = false;
@@ -103,20 +104,18 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
               );
             }
 
-            final uniqueSeasons =
-                state.episodes.map((e) => e.season).toSet().toList()
-                  ..sort((a, b) {
-                    if (a == null) return -1;
-                    if (b == null) return 1;
-                    return a.compareTo(b);
-                  });
-
-            final currentSeason = _selectedSeason ?? uniqueSeasons.firstOrNull;
-            final seasonEpisodes = currentSeason != null
-                ? state.episodes
-                      .where((e) => e.season == currentSeason)
-                      .toList()
-                : state.episodes;
+            final uniqueSeasons = episodeSeasons(state.episodes);
+            final latestHistory = history.firstOrNull;
+            final currentSeason =
+                _hasSelectedSeason && uniqueSeasons.contains(_selectedSeason)
+                ? _selectedSeason
+                : latestHistory != null &&
+                      uniqueSeasons.contains(latestHistory.season)
+                ? latestHistory.season
+                : uniqueSeasons.firstOrNull;
+            final seasonEpisodes = state.episodes
+                .where((episode) => episode.season == currentSeason)
+                .toList();
 
             final uniqueNums =
                 seasonEpisodes.map((e) => e.number).toSet().toList()..sort();
@@ -175,7 +174,6 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                 widget.media.type == MediaType.NOVEL;
 
             int activeIndex = -1;
-            final latestHistory = history.firstOrNull;
             if (latestHistory != null) {
               activeIndex = finalEpisodes.indexWhere(
                 (e) => e.season == latestHistory.season &&
@@ -246,6 +244,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                               child: AppFocusHover(
                                 onTap: () => setState(() {
                                   _selectedSeason = season;
+                                  _hasSelectedSeason = true;
                                   _chunkIndex = 0;
                                   _hasAutoScrolled = false;
                                 }),
@@ -269,9 +268,7 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                                       ),
                                     ),
                                     child: Text(
-                                      season == null
-                                          ? 'Default Season'
-                                          : 'Season $season',
+                                      episodeSeasonLabel(season),
                                       style: TextStyle(
                                         color: active
                                             ? Colors.black

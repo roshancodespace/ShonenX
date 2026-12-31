@@ -125,7 +125,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
   bool _descending = false;
   int _chunkIndex = 0;
   int? _selectedSeason;
-  bool _hasInitializedSeason = false;
+  bool _hasSelectedSeason = false;
   final ScrollController _scrollController = ScrollController();
   bool _hasAutoScrolled = false;
   bool _isRetrying = false;
@@ -143,7 +143,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
       _hasInitializedSort = false;
     }
     if (oldWidget.media?.id != widget.media?.id) {
-      _hasInitializedSeason = false;
+      _hasSelectedSeason = false;
       _selectedSeason = null;
     }
   }
@@ -559,34 +559,23 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
           );
         }
 
-        final uniqueSeasons = state.episodes
-            .map((e) => e.season)
-            .toSet()
-            .toList();
-        uniqueSeasons.sort((a, b) {
-          if (a == null && b == null) return 0;
-          if (a == null) return 1;
-          if (b == null) return -1;
-          return a.compareTo(b);
-        });
-
-        if (!_hasInitializedSeason && uniqueSeasons.isNotEmpty) {
-          _hasInitializedSeason = true;
-          final historySeason = historyEntries.firstOrNull?.season;
-          final inferred = _inferSeasonFromMedia(media);
-          if (historySeason != null && uniqueSeasons.contains(historySeason)) {
-            _selectedSeason = historySeason;
-          } else if (inferred != null && uniqueSeasons.contains(inferred)) {
-            _selectedSeason = inferred;
-          } else {
-            _selectedSeason = uniqueSeasons.firstOrNull;
-          }
-        }
-
-        int? activeSeason = _selectedSeason;
-        if (!uniqueSeasons.contains(activeSeason)) {
-          activeSeason = uniqueSeasons.firstOrNull;
-        }
+        final uniqueSeasons = episodeSeasons(state.episodes);
+        final latestHistory = historyEntries.firstOrNull;
+        final inferred = _inferSeasonFromMedia(media);
+        final activeEpisode = state.episodes
+            .where((episode) => episode.id == widget.currentEpisodeId)
+            .firstOrNull;
+        final activeSeason =
+            _hasSelectedSeason && uniqueSeasons.contains(_selectedSeason)
+            ? _selectedSeason
+            : activeEpisode != null
+            ? activeEpisode.season
+            : latestHistory != null &&
+                  uniqueSeasons.contains(latestHistory.season)
+            ? latestHistory.season
+            : inferred != null && uniqueSeasons.contains(inferred)
+            ? inferred
+            : uniqueSeasons.firstOrNull;
 
         final seasonEpisodes = state.episodes
             .where((e) => e.season == activeSeason)
@@ -683,84 +672,60 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
               index: staggerIndex++,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(
+                child: OverflowBar(
+                  alignment: uniqueSeasons.length > 1 || chunks.length > 1
+                      ? MainAxisAlignment.spaceBetween
+                      : MainAxisAlignment.end,
+                  spacing: 8,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.start,
                   children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (uniqueSeasons.length > 1) ...[
-                              AppDropdown<int>(
-                                value: activeSeason,
-                                compact: true,
-                                leadingIcon: Icons.layers_rounded,
-                                highlighted: activeSeason != null,
-                                items: [
-                                  for (final season in uniqueSeasons)
-                                    DropdownMenuItem(
-                                      value: season,
-                                      child: Text(
-                                        season == null
-                                            ? 'Specials'
-                                            : 'S$season',
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (season) => setState(() {
-                                  _selectedSeason = season;
-                                  _chunkIndex = 0;
-                                }),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            if (chunks.length > 1) ...[
-                              AppDropdown<int>(
-                                value: safeIdx,
-                                compact: true,
-                                leadingIcon: Icons.tag_rounded,
-                                highlighted: safeIdx > 0,
-                                items: [
-                                  for (final (index, chunk) in chunks.indexed)
-                                    DropdownMenuItem(
-                                      value: index,
-                                      child: Text(chunk.label),
-                                    ),
-                                ],
-                                onChanged: (index) {
-                                  if (index != null) {
-                                    setState(() => _chunkIndex = index);
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Container(
-                              height: 34,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              alignment: Alignment.center,
-                              decoration: ShapeDecoration(
-                                color: cs.surfaceContainer,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                '${finalEpisodes.where((ep) => historyWatchedSet.contains(ep.number) || effectiveWatchedProgress >= ep.number).length}/${finalEpisodes.length}',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
+                    if (uniqueSeasons.length > 1 || chunks.length > 1)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (uniqueSeasons.length > 1)
+                            AppDropdown<int>(
+                              value: activeSeason,
+                              compact: true,
+                              leadingIcon: Icons.layers_rounded,
+                              highlighted: activeSeason != null,
+                              items: [
+                                for (final season in uniqueSeasons)
+                                  DropdownMenuItem(
+                                    value: season,
+                                    child: Text(episodeSeasonLabel(season)),
+                                  ),
+                              ],
+                              onChanged: (season) => setState(() {
+                                _selectedSeason = season;
+                                _hasSelectedSeason = true;
+                                _chunkIndex = 0;
+                              }),
                             ),
-                          ],
-                        ),
+                          if (chunks.length > 1)
+                            AppDropdown<int>(
+                              value: safeIdx,
+                              compact: true,
+                              leadingIcon: Icons.tag_rounded,
+                              highlighted: safeIdx > 0,
+                              items: [
+                                for (final (index, chunk) in chunks.indexed)
+                                  DropdownMenuItem(
+                                    value: index,
+                                    child: Text(chunk.label),
+                                  ),
+                              ],
+                              onChanged: (index) {
+                                if (index != null) {
+                                  setState(() => _chunkIndex = index);
+                                }
+                              },
+                            ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

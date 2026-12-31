@@ -27,7 +27,8 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
   @override
   void initState() {
     super.initState();
-    _selected = Set.from(widget.manifest.categories);
+    _selected = Set.from(widget.manifest.categories)
+      ..remove(BackupCategory.activity);
     _loadCounts();
   }
 
@@ -172,6 +173,9 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
   String _subtitle(BackupCategory cat) {
     final incoming = widget.manifest.countFor(cat);
     final existing = _existingCounts?[cat] ?? 0;
+    if (cat == BackupCategory.activity) {
+      return '$incoming activity records · merges with existing data';
+    }
     if (existing > 0 && _selected.contains(cat)) {
       return context.t.backup.itemsReplace(
         incoming: incoming.toString(),

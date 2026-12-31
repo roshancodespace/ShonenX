@@ -119,7 +119,7 @@ class SessionManager {
 
       _sessions.addAll(loaded);
 
-      // Sync restored sessions into AnymeXRuntimeBridge memory maps
+      // Sync restored sessions into extension runtime session state
       _syncAllToBridge();
 
       _log.s(

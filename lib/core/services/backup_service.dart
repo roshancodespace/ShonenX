@@ -1,3 +1,5 @@
+import 'package:shonenx/features/insights/activity_session.dart';
+
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -15,6 +17,7 @@ import 'package:shonenx/features/tracking/domain/isar_tracker_link.dart';
 enum BackupCategory {
   library('Library', 'Saved anime & manga with status & progress'),
   history('History', 'Watch & read history positions & progress'),
+  activity('Activity', 'Recorded watch and reading sessions'),
   notifications(
     'Notification Subscriptions',
     'Airing alerts & chapter alert subscriptions',
@@ -33,6 +36,7 @@ enum BackupCategory {
   IconData get icon => switch (this) {
     library => Icons.collections_bookmark_outlined,
     history => Icons.history_outlined,
+    activity => Icons.insights_rounded,
     notifications => Icons.notifications_active_outlined,
     trackerLinks => Icons.link_outlined,
     mediaPreferences => Icons.swap_horiz_outlined,
@@ -167,6 +171,7 @@ class BackupManifest {
       for (final key in [
         'library',
         'history',
+        'activity',
         'watchHistory',
         'readHistory',
         'notifications',
@@ -276,6 +281,9 @@ class BackupManifest {
         data.containsKey('readHistory')) {
       categories.add(BackupCategory.history);
     }
+    if (data.containsKey('activity')) {
+      categories.add(BackupCategory.activity);
+    }
     if (data.containsKey('notifications')) {
       categories.add(BackupCategory.notifications);
     }
@@ -308,6 +316,7 @@ class BackupManifest {
 class BackupService {
   final Isar _isar;
   final SharedPreferences _prefs;
+  final Future<void> Function()? checkpointActivity;
 
   static const _appVersion = '2.0.0';
 
@@ -316,6 +325,10 @@ class BackupService {
     'ui_preferences',
     'player_prefs',
     'download_prefs',
+    'discovery_sources',
+    'discovery_auto_tracker',
+    'home_sections',
+    'discovery_metadata_tracker_id',
     'discovery_mode',
     'discovery_active_sources',
     'home_layout_data',
@@ -327,7 +340,7 @@ class BackupService {
     'cache_config',
   ];
 
-  BackupService(this._isar, this._prefs);
+  BackupService(this._isar, this._prefs, {this.checkpointActivity});
 
   Future<BackupManifest> exportData(Set<BackupCategory> categories) async {
     final data = <String, dynamic>{};
@@ -338,6 +351,11 @@ class BackupService {
           data['library'] = await _exportLibrary();
         case BackupCategory.history:
           data['history'] = await _exportHistory();
+        case BackupCategory.activity:
+          await checkpointActivity?.call();
+          data['activity'] = (await _isar.activitySessions.where().findAll())
+              .map((row) => row.toBackupMap())
+              .toList();
         case BackupCategory.notifications:
           data['notifications'] = await _exportNotifications();
         case BackupCategory.trackerLinks:
@@ -375,6 +393,9 @@ class BackupService {
               readHistory: manifest.data['readHistory'] as List<dynamic>?,
             );
           }
+        case BackupCategory.activity:
+          await checkpointActivity?.call();
+          await _importActivity(manifest.data['activity'] as List<dynamic>?);
         case BackupCategory.notifications:
           await _importNotifications(
             manifest.data['notifications'] as List<dynamic>?,
@@ -408,6 +429,7 @@ class BackupService {
     return {
       BackupCategory.library: await _isar.libraryEntrys.count(),
       BackupCategory.history: await _isar.historyEntrys.count(),
+      BackupCategory.activity: await _isar.activitySessions.count(),
       BackupCategory.notifications: await _isar.notificationSubscriptions
           .count(),
       BackupCategory.trackerLinks: await _isar.isarTrackerLinks.count(),
@@ -416,6 +438,39 @@ class BackupService {
           .where((k) => _prefs.containsKey(k))
           .length,
     };
+  }
+
+  Future<void> _importActivity(List<dynamic>? data) async {
+    if (data == null) return;
+    final rows = <ActivitySession>[];
+    for (final value in data) {
+      if (value is! Map) continue;
+      try {
+        final row = ActivitySession.fromBackupMap(
+          Map<String, dynamic>.from(value),
+        );
+        if (row.key.isEmpty ||
+            row.sessionId.isEmpty ||
+            row.mediaKey.isEmpty ||
+            row.activeDurationMs <= 0 ||
+            row.contentConsumedMs < 0 ||
+            row.pagesRead < 0 ||
+            row.endedAt.isBefore(row.startedAt))
+          continue;
+        rows.add(row);
+      } catch (_) {}
+    }
+    await _isar.writeTxn(() async {
+      for (final row in rows) {
+        final previous = await _isar.activitySessions.getByKey(row.key);
+        if (previous == null ||
+            row.activeDurationMs > previous.activeDurationMs ||
+            (row.activeDurationMs == previous.activeDurationMs &&
+                row.endedAt.isAfter(previous.endedAt))) {
+          await _isar.activitySessions.putByKey(row);
+        }
+      }
+    });
   }
 
   // Export helpers

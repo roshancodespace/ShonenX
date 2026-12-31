@@ -78,6 +78,10 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       }
     }
 
+    if (sourceInfo.engineId == 'stremio' || sourceInfo.engineId == 'nuvio') {
+      season = e.season ?? season;
+      episodeNumber = e.number ?? episodeNumber;
+    }
     season ??= _parseSeasonFromScanlator(e.scanlator);
     episodeNumber ??= 0.0;
 
@@ -133,44 +137,9 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       );
       methodLog.d('streams=${videos.length}');
 
-      return videos.map((e) {
-        final finalHeaders = {
-          ...e.headers,
-          if (!e.headers.keys.any((key) => key.toLowerCase() == 'user-agent'))
-            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36',
-        };
-        return VideoStream(
-          url: e.url,
-          quality: e.title ?? e.quality,
-          headers: finalHeaders,
-          size: e.size,
-          requiresProxy: e.requiresProxy,
-          kind: e.kind,
-          bingeGroup: e.bingeGroup,
-          seeders: e.seeders,
-          peers: e.peers,
-          videoHash: e.videoHash,
-          videoSize: e.videoSize,
-          filename: e.filename,
-          fileIdx: e.fileIdx,
-          clearKeys: e.clearKeys,
-          externalUrl: e.externalUrl,
-          externalAudio: e.audios
-              .where((a) => a.url.isNotEmpty)
-              .map((a) => ExternalAudioTrack(url: a.url, label: a.label))
-              .toList(),
-          subtitles: e.subtitles
-              .map(
-                (s) => SubtitleTrack(
-                  url: s.url,
-                  language: s.lang ?? s.label,
-                  label: s.label,
-                  headers: s.headers.isEmpty ? null : s.headers,
-                ),
-              )
-              .toList(),
-        );
-      }).toList();
+      return videos
+          .map((e) => VideoStream.fromRuntime(e, source: source))
+          .toList();
     } catch (e, st) {
       methodLog.e('getSources failed', e, st);
       rethrow;

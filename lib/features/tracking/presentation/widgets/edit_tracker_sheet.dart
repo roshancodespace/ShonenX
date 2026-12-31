@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shonenx/features/library/providers/cloud_library_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
+import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/media_tracking_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -41,11 +42,21 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
   late double _score;
   bool _isSaving = false;
 
+  bool get _isTraktShow =>
+      widget.tracker.type == TrackerType.trakt &&
+      widget.media.type != MediaType.MOVIE;
+
+  bool get _needsTraktSignal =>
+      _isTraktShow &&
+      _status != TrackedStatus.planning &&
+      _progress <= 0 &&
+      _score <= 0;
+
   @override
   void initState() {
     super.initState();
     _status = widget.initialItem.status == TrackedStatus.unknown
-        ? TrackedStatus.watching
+        ? (_isTraktShow ? TrackedStatus.planning : TrackedStatus.watching)
         : widget.initialItem.status;
     _progress = widget.initialItem.progress;
     _score = widget.initialItem.score ?? 0.0;
@@ -299,12 +310,21 @@ class _EditTrackerSheetState extends ConsumerState<EditTrackerSheet> {
             showStopIndicator: false,
             onChanged: (val) => setState(() => _score = val),
           ),
+          if (_needsTraktSignal) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Trakt requires at least 1 watched episode, a rating, or Plan to Watch status.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           AppButton(
             label: context.t.discord.saveChanges,
             isLoading: _isSaving,
             isExpanded: true,
-            onPressed: _isSaving ? null : _save,
+            onPressed: _isSaving || _needsTraktSignal ? null : _save,
           ),
         ],
       ),

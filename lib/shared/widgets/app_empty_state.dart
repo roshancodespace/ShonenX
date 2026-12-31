@@ -12,7 +12,7 @@ class AppEmptyState extends ConsumerWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     this.action,
   });
 
@@ -49,23 +49,21 @@ class AppEmptyState extends ConsumerWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                height: 1.5,
+            if (subtitle.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.5,
+                ),
               ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: 20),
-              action!,
             ],
+            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),
     );
   }
 }
-

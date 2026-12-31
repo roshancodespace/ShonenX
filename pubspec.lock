@@ -335,6 +335,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.3"
+  discord_social_rpc:
+    dependency: "direct main"
+    description:
+      path: "packages/discord_social_rpc"
+      relative: true
+    source: path
+    version: "0.2.0"
   dynamic_color:
     dependency: "direct main"
     description:
@@ -741,14 +748,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.0"
-  get:
-    dependency: "direct main"
-    description:
-      name: get
-      sha256: "5ed34a7925b85336e15d472cc4cfe7d9ebf4ab8e8b9f688585bf6b50f4c3d79a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.7.3"
   glob:
     dependency: transitive
     description:
@@ -1628,7 +1627,7 @@ packages:
     source: hosted
     version: "0.3.8"
   serial_csv:
-    dependency: "transitive"
+    dependency: transitive
     description:
       name: serial_csv
       sha256: "2d62bb70cb3ce7251383fc86ea9aae1298ab1e57af6ef4e93b6a9751c5c268dd"
@@ -1747,7 +1746,7 @@ packages:
     dependency: "direct main"
     description:
       name: slang
-      sha256: "b61123cf906837a2b99d0ad330ec7f4da1b64affb729ca5d3752d05cdd24ffc4"
+      sha256: b61123cf906837a2b99d0ad330ec7f4da1b64affb729ca5d3752d05cdd24ffc4
       url: "https://pub.dev"
     source: hosted
     version: "4.19.4"

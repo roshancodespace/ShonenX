@@ -60,6 +60,24 @@ class DebugSettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
+            title: 'Activity',
+            children: [
+              SettingsActionTile(
+                icon: Icons.insights_rounded,
+                title: 'Activity Inspector',
+                subtitle: 'Inspect live recording and saved sessions',
+                onTap: () => context.push('/settings/debug/activity'),
+              ),
+              SettingsActionTile(
+                icon: Icons.blur_circular_rounded,
+                title: 'Insights & Wrap preview',
+                subtitle: 'Explore an animated recap with sample data',
+                onTap: () => context.push('/settings/debug/insights'),
+              ),
+            ],
+          ),
+
+          SettingsSection(
             title: 'Tracker Debug',
             child: SettingsActionTile(
               icon: Icons.person_search_outlined,

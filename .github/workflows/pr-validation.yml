@@ -24,8 +24,11 @@ jobs:
       - name: Check Mermaid diagrams parse
         uses: jasonworden/mermaid-lint-action@0668986927d219bf339627d14958f7295cec4974 # v1.8.0
 
+      - name: Test release version sync
+        run: python3 -m unittest discover -s scripts -p test_sync_release_version.py
+
       - name: Initialize package submodules
-        run: git submodule update --init --depth 1 --jobs 4 packages/anymex_extension_bridge packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
+        run: git submodule update --init --depth 1 --jobs 4 packages/shonenx_extension_runtime packages/flutter_web_auth packages/commentum_client packages/byte_me packages/discord_social_rpc packages/media_kit
 
       - uses: subosito/flutter-action@v2
         with:

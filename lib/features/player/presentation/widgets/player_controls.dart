@@ -474,19 +474,21 @@ class PlayerSkipActionArea extends ConsumerWidget {
 
 /// Large centered play/pause button with animated icon rotation and fade transitions.
 class PlayerPlayPauseButton extends StatelessWidget {
+  final double scale;
   final bool isPlaying;
   final VoidCallback onToggle;
 
   const PlayerPlayPauseButton({
     super.key,
     required this.isPlaying,
+    this.scale = 1,
     required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: 20 * scale),
       child: IconButton(
         color: Colors.white,
         onPressed: onToggle,
@@ -509,7 +511,7 @@ class PlayerPlayPauseButton extends StatelessWidget {
           child: Icon(
             isPlaying ? Icons.pause : Icons.play_arrow,
             key: ValueKey(isPlaying),
-            size: 92,
+            size: 92 * scale,
           ),
         ),
       ),
@@ -519,6 +521,7 @@ class PlayerPlayPauseButton extends StatelessWidget {
 
 /// Episode navigation skip button (previous or next episode).
 class PlayerEpisodeNavButton extends StatelessWidget {
+  final double scale;
   final bool isNext;
   final bool isEnabled;
   final VoidCallback? onTap;
@@ -526,6 +529,7 @@ class PlayerEpisodeNavButton extends StatelessWidget {
   const PlayerEpisodeNavButton({
     super.key,
     required this.isNext,
+    this.scale = 1,
     required this.isEnabled,
     this.onTap,
   });
@@ -535,7 +539,7 @@ class PlayerEpisodeNavButton extends StatelessWidget {
     return PlayerIconButton(
       onTap: isEnabled ? onTap : null,
       icon: isNext ? Icons.skip_next_outlined : Icons.skip_previous_outlined,
-      size: 52,
+      size: 52 * scale,
       color: isEnabled ? Colors.white : Colors.grey,
     );
   }
@@ -612,7 +616,7 @@ class PlayerSubDubToggle extends StatelessWidget {
 
     bool isStreamDub(VideoStream? s) {
       if (s == null) return false;
-      final q = s.quality.toLowerCase();
+      final q = s.displayTitle.toLowerCase();
       return q.contains('dub') || q.contains('english');
     }
 
@@ -665,7 +669,6 @@ class PlayerTimeDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -676,7 +679,72 @@ class PlayerTimeDisplay extends StatelessWidget {
         final position = engine.positionNotifier.value;
         final duration = engine.durationNotifier.value;
 
-        return RichText(
+        return PlayerTimeText(position: position, duration: duration);
+      },
+    );
+  }
+}
+
+
+class PlayerTitle extends StatelessWidget {
+  const PlayerTitle({super.key, required this.title, required this.subtitle});
+  final String title, subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+            shadows: [
+              Shadow(
+                offset: Offset(0, 1),
+                blurRadius: 4.0,
+                color: Colors.black87,
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.75),
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            shadows: const [
+              Shadow(
+                offset: Offset(0, 1),
+                blurRadius: 4.0,
+                color: Colors.black87,
+              ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+}
+
+class PlayerTimeText extends StatelessWidget {
+  const PlayerTimeText({super.key, required this.position, required this.duration});
+  final Duration position, duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return RichText(
           text: TextSpan(
             children: [
               TextSpan(
@@ -699,7 +767,5 @@ class PlayerTimeDisplay extends StatelessWidget {
             ],
           ),
         );
-      },
-    );
   }
 }

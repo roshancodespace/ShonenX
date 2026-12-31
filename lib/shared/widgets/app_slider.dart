@@ -31,6 +31,7 @@ class AppSlider extends ConsumerWidget {
   final MouseCursor? mouseCursor;
   final AppSliderStyle style;
   final double trackHeight;
+  final double? classicTrackHeight;
   final double trackGap;
   final double thumbWidth;
   final double pressedThumbWidth;
@@ -64,6 +65,7 @@ class AppSlider extends ConsumerWidget {
     this.mouseCursor,
     this.style = AppSliderStyle.adaptive,
     this.trackHeight = 14.0,
+    this.classicTrackHeight,
     this.trackGap = 6.0,
     this.thumbWidth = 4.0,
     this.pressedThumbWidth = 2.0,
@@ -139,7 +141,7 @@ class AppSlider extends ConsumerWidget {
       );
     } else {
       sliderTheme = SliderTheme.of(context).copyWith(
-        trackHeight: 4.0,
+        trackHeight: classicTrackHeight ?? 4.0,
         padding: padding,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.0),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 14.0),

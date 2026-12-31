@@ -10,6 +10,23 @@ mixin VideoEnginePlaybackMixin implements VideoEngine {
     sync: syncState,
   );
 
+  final activitySeeking = ValueNotifier(false);
+  int _activitySeekCount = 0;
+  bool _activityDisposed = false;
+
+  @protected
+  Future<void> activitySeek(Future<void> Function() seek) async {
+    if (_activityDisposed) return;
+    _activitySeekCount++;
+    activitySeeking.value = true;
+    try {
+      await seek();
+    } finally {
+      if (--_activitySeekCount == 0 && !_activityDisposed)
+        activitySeeking.value = false;
+    }
+  }
+
   @override
   ValueListenable<PlaybackControlState> get playbackNotifier => _playback.state;
 
@@ -32,5 +49,9 @@ mixin VideoEnginePlaybackMixin implements VideoEngine {
   Future<void> settlePlayback() => _playback.settle();
 
   @protected
-  void disposePlayback() => _playback.dispose();
+  void disposePlayback() {
+    _activityDisposed = true;
+    _playback.dispose();
+    activitySeeking.dispose();
+  }
 }

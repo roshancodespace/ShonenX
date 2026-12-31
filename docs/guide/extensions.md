@@ -1,51 +1,39 @@
-# Extensions Guide
+# Extensions & Addons
 
-ShonenX does not ship with pre-loaded media sources. Instead, it provides an extensible runtime bridge that allows users to add repositories from popular community formats.
+ShonenX does not ship built-in media sources. You install community repositories or addons from **Settings → Extensions** (or **Settings → Addons**), or by opening supported deep links.
 
-Once a repository is installed, ShonenX can execute scrapers from **Mangayomi**, **Cloudstream**, and **Aniyomi** within the app.
+## Supported Formats
 
----
+| Type | Ecosystems |
+| :--- | :--- |
+| **Extensions** | Mangayomi, Cloudstream, Aniyomi / Tachiyomi / Mihon, Kotatsu, Sora, LNReader |
+| **Addons** | Stremio, Nuvio |
 
-## Supported Ecosystems
+## Add an Extension Repository
 
-ShonenX currently supports extensions from:
-- **Mangayomi:** Anime and Manga sources (Dart and JavaScript based).
-- **Cloudstream:** Anime and multi-source video extractors.
-- **Aniyomi / Tachiyomi:** Manga extensions with comprehensive catalog coverage.
-- **Kotatsu & Sora:** Dedicated manga and anime formats.
+1. Go to **Settings → Extensions → Manage Repos (+)**.
+2. Choose the target engine and media type (Anime, Manga, or Novel).
+3. Paste the repository URL and save.
+4. Browse and install the sources you want.
 
----
+## Add a Stremio or Nuvio Addon
 
-## How to Add an Extension Repository
+1. Go to **Settings → Addons**.
+2. Paste the addon manifest URL (or tap a `stremio://` / `nuvio://` install link).
+3. Review requested capabilities and configure optional settings if the addon exposes a configuration sheet.
 
-Adding a repository takes a few simple steps:
+> Stream-only addons resolve streams by external ID without providing a separate Home/Discover catalog.
 
-```
-[Settings] ➔ [Extensions] ➔ [Manage Repos (+)] ➔ [Paste Repo URL] ➔ [Save]
-```
+## Supported Deep Links
 
-1. In ShonenX, navigate to **Settings → Extensions**.
-2. Tap the **Manage Repos** button (floating action button in the lower right).
-3. Select your **Target Engine** (e.g., `Mangayomi`, `CloudStream`, or `Tachiyomi`).
-4. Paste the repository URL into the text field.
-5. Select the **Repository Type** (Anime or Manga).
-6. Tap **Add Repository**.
-7. Once loaded, browse and enable the individual extensions you wish to use.
+ShonenX registers deep-link handlers across Android, iOS, macOS, Windows, and Linux for:
 
----
+- **Extensions & Addons:** `shonenx://`, `aniyomi://`, `tachiyomi://`, `mihon://`, `mangayomi://`, `kotatsu://`, `sora://`, `cloudstream://`, `cloudstreamrepo://`, `lnreader://`, `stremio://`, `nuvio://`
+- **Trackers:** `anilist.co`, `myanimelist.net`, `kitsu.io`, `kitsu.app`
+- **Theme Bundles:** opening `.sxtheme` files directly imports them into the preset gallery
 
-## Troubleshooting Search & Match Results
+## Troubleshooting
 
-If an enabled extension does not immediately return results for a specific title:
-
-### 1. Title Variations (English vs. Romaji)
-Tracker services (like AniList or MAL) may index a title in English (e.g. *Attack on Titan*), while a particular source lists it primarily in Japanese Romaji (e.g. *Shingeki no Kyojin*).
-*   **Recommendation:** Try searching using both the Romanized Japanese title and the localized English title.
-
-### 2. Punctuation and Season Formats
-Certain sources index sequels as separate entries (e.g. *Season 2* vs *2nd Season* vs subtitle names).
-*   **Recommendation:** Search using the root title if a specific season query does not yield immediate results.
-
-### 3. Extension Repository Updates
-Online sources periodically change web layouts or domain names.
-*   **Recommendation:** Go to **Settings → Extensions**, tap your repository, and select **Check for Updates** to pull the latest source definitions.
+- **Missing search results:** Try both the English and Romaji title, or search the base title without season labels.
+- **Broken or stale source:** Open **Settings → Extensions**, select the repo, and check for updates.
+- **Slow or blocked hosts:** Enable **DNS over HTTPS (DoH)** under network/troubleshoot settings.

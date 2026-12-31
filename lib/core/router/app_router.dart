@@ -33,7 +33,7 @@ import 'package:shonenx/features/reader/novel/novel_reader_screen.dart';
 import 'package:shonenx/features/settings/presentation/addons_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/cache_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/download_settings_screen.dart';
-import 'package:shonenx/features/settings/presentation/home_settings_screen.dart';
+import 'package:shonenx/features/settings/presentation/home_sections_screen.dart';
 import 'package:shonenx/features/settings/presentation/permissions_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/player_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/gesture_customization_screen.dart';
@@ -45,6 +45,8 @@ import 'package:shonenx/features/settings/presentation/ui_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/backup_settings_screen.dart';
 import 'package:shonenx/features/settings/presentation/import_preview_screen.dart';
 import 'package:shonenx/features/settings/presentation/debug_settings_screen.dart';
+import 'package:shonenx/features/insights/presentation/activity_inspector_screen.dart';
+import 'package:shonenx/features/insights/presentation/insights_screen.dart';
 import 'package:shonenx/features/settings/presentation/extension_framework_debug_screen.dart';
 import "package:shonenx/features/notifications/presentation/notifications_settings_screen.dart";
 import 'package:shonenx/features/settings/presentation/content_settings_screen.dart';
@@ -153,6 +155,10 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           userId: state.uri.queryParameters['user'],
         ),
+      ),
+      GoRoute(
+        path: '/insights',
+        builder: (context, state) => const InsightsScreen(),
       ),
       GoRoute(path: '/filtered_discover', builder: _buildDiscoverScreen),
       GoRoute(
@@ -294,7 +300,7 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'home',
-            builder: (context, state) => const HomeSettingsScreen(),
+            builder: (context, state) => const HomeSectionsScreen(),
           ),
           GoRoute(
             path: 'player',
@@ -348,6 +354,15 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
               GoRoute(
                 path: 'subtitles',
                 builder: (context, state) => const SubtitleDebugScreen(),
+              ),
+              GoRoute(
+                path: 'activity',
+                builder: (context, state) => const ActivityInspectorScreen(),
+              ),
+              GoRoute(
+                path: 'insights',
+                builder: (context, state) =>
+                    const InsightsScreen(preview: true),
               ),
               GoRoute(
                 path: 'tracker-bio',

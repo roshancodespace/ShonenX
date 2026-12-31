@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_custom_settings.dart';
 import 'package:shonenx/features/discord/models/discord_rpc_mode.dart';
+import 'package:shonenx/features/discord/presentation/widgets/discord_rpc_prompt_dialog.dart';
 import 'package:shonenx/features/discord/providers/discord_provider.dart';
 import 'package:shonenx/features/discord/providers/discord_social_sdk_provider.dart';
 import 'package:shonenx/features/discord/services/discord_rpc_service.dart';
@@ -40,6 +42,28 @@ class DiscordRpcState {
   }
 }
 
+final discordRpcPromptHandlerProvider = Provider<DiscordRpcPromptHandler>(
+  (ref) => (request) async {
+    final context = rootNavigatorKey.currentContext;
+    if (context == null || !context.mounted) {
+      return DiscordRpcPromptDecision.unavailable;
+    }
+    final result = await showDiscordRpcPromptDialog(context, request);
+    return result == true
+        ? DiscordRpcPromptDecision.allow
+        : DiscordRpcPromptDecision.deny;
+  },
+);
+
+final discordRpcServiceFactoryProvider =
+    Provider<DiscordRpcService Function(Ref)>(
+      (_) => (ref) => DiscordRpcService(
+        socialRpc: ref.read(discordSocialRpcClientProvider),
+        connectSocialOAuth: () =>
+            ref.read(discordSocialSdkProvider.notifier).connectWithSavedToken(),
+      ),
+    );
+
 final discordRpcProvider =
     NotifierProvider.autoDispose<DiscordRpcNotifier, DiscordRpcState>(
       DiscordRpcNotifier.new,
@@ -52,18 +76,29 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
   static const _customSettingsKey = 'discord_rpc_custom_settings';
 
   final _log = AppLogger.scope(DiscordRpcNotifier);
-  late final DiscordRpcService _rpcService = DiscordRpcService(
-    socialRpc: ref.read(discordSocialRpcClientProvider),
-    connectSocialOAuth: () =>
-        ref.read(discordSocialSdkProvider.notifier).connectWithSavedToken(),
-  );
+  late final DiscordRpcService _rpcService = ref.read(
+    discordRpcServiceFactoryProvider,
+  )(ref);
+
+  final Map<String, bool> _policyDecisions = {};
+  final Map<String, Future<bool>> _pendingPrompts = {};
+  final Set<String> _knownAdultMediaKeys = {};
+  String? _lastBroadcastMediaKey;
+  int _policyEpoch = 0;
+  bool _disposed = false;
 
   SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
 
   @override
   DiscordRpcState build() {
+    _disposed = false;
     WidgetsBinding.instance.addObserver(this);
-    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
+    ref.onDispose(() {
+      _disposed = true;
+      _policyEpoch++;
+      _pendingPrompts.clear();
+      WidgetsBinding.instance.removeObserver(this);
+    });
 
     ref.listen<DiscordState>(discordProvider, (previous, next) {
       final usingGateway =
@@ -154,6 +189,7 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
 
   Future<void> setMode(DiscordRpcMode mode) async {
     if (state.mode == mode) return;
+    _resetPolicySession(clearDecisions: false);
     await _prefs.setString(_modeKey, mode.name);
     await _rpcService.clearPresence();
     await _rpcService.disconnect();
@@ -187,6 +223,7 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
       final discordState = ref.read(discordProvider);
       await _connect(discordState.token, true);
     } else {
+      _resetPolicySession();
       await _rpcService.clearPresence();
       await _rpcService.disconnect();
       state = state.copyWith(isConnected: false);
@@ -197,7 +234,12 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     DiscordRpcCustomSettings newSettings,
   ) async {
     _log.i('Updating custom RPC settings');
+    final policyChanged =
+        state.customSettings.updatePolicy != newSettings.updatePolicy;
     state = state.copyWith(customSettings: newSettings);
+    if (policyChanged) {
+      _resetPolicySession();
+    }
     await _prefs.setString(
       _customSettingsKey,
       jsonEncode(newSettings.toJson()),
@@ -213,6 +255,8 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
   }) async {
     if (!state.isEnabled) return;
     await _ensureConnected();
+    if (_disposed || !state.isEnabled) return;
+    _lastBroadcastMediaKey = null;
     await _rpcService.updateBrowsingPresence(
       activity: activity ?? state.customSettings.idleActivity,
       details: details ?? state.customSettings.idleDetails,
@@ -220,8 +264,28 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     state = state.copyWith(isConnected: _rpcService.isConnected);
   }
 
-  bool _resolveIsAdult(UnifiedMedia media, bool? isAdultOverride) =>
-      isAdultOverride ?? (media.isAdult == true);
+  void _resetPolicySession({bool clearDecisions = true}) {
+    _policyEpoch++;
+    _pendingPrompts.clear();
+    _lastBroadcastMediaKey = null;
+    if (clearDecisions) {
+      _policyDecisions.clear();
+    }
+  }
+
+  String _mediaPolicyKey(UnifiedMedia media) => media.storageKey;
+
+  String _promptCacheKey(String mediaKey, {required bool isAdult}) =>
+      '$mediaKey:${isAdult ? 'adult' : 'general'}';
+
+  bool _resolveIsAdult(UnifiedMedia media, bool? isAdultOverride) {
+    final mediaKey = _mediaPolicyKey(media);
+    if (media.isAdult == true) {
+      _knownAdultMediaKeys.add(mediaKey);
+    }
+    return isAdultOverride ??
+        (media.isAdult == true || _knownAdultMediaKeys.contains(mediaKey));
+  }
 
   bool shouldPromptForPresence({
     required UnifiedMedia media,
@@ -241,14 +305,144 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
           DiscordRpcUpdatePolicy.ignoreAdult &&
       _resolveIsAdult(media, isAdultOverride);
 
+  Future<bool> _authorizeMediaPresence({
+    required UnifiedMedia media,
+    required String activityLabel,
+    required bool Function() isFeatureEnabled,
+    bool? isAdultOverride,
+  }) async {
+    if (_disposed || !state.isEnabled || !isFeatureEnabled()) return false;
+
+    final mediaKey = _mediaPolicyKey(media);
+    final isAdult = _resolveIsAdult(media, isAdultOverride);
+
+    if (_isBlockedByPolicy(media, isAdultOverride)) {
+      if (_lastBroadcastMediaKey == mediaKey) {
+        await updateBrowsingPresence();
+      }
+      return false;
+    }
+
+    final adultKey = _promptCacheKey(mediaKey, isAdult: true);
+    final generalKey = _promptCacheKey(mediaKey, isAdult: false);
+    if (state.customSettings.updatePolicy !=
+            DiscordRpcUpdatePolicy.alwaysUpdate &&
+        (_policyDecisions[adultKey] == false ||
+            _policyDecisions[generalKey] == false)) {
+      if (_lastBroadcastMediaKey == mediaKey) {
+        await updateBrowsingPresence();
+      }
+      return false;
+    }
+
+    if (!shouldPromptForPresence(
+      media: media,
+      isAdultOverride: isAdultOverride,
+    )) {
+      return true;
+    }
+
+    final cacheKey = _promptCacheKey(mediaKey, isAdult: isAdult);
+    final cached = _policyDecisions[cacheKey];
+    if (cached != null) {
+      if (!cached && _lastBroadcastMediaKey == mediaKey) {
+        await updateBrowsingPresence();
+      }
+      return cached;
+    }
+
+    final epoch = _policyEpoch;
+    final pending = _pendingPrompts[cacheKey];
+    final allowed = pending != null
+        ? await pending
+        : await _runPrompt(
+            cacheKey: cacheKey,
+            epoch: epoch,
+            request: DiscordRpcPromptRequest(
+              media: media,
+              activityLabel: activityLabel,
+              isAdult: isAdult,
+            ),
+          );
+
+    if (_disposed ||
+        _policyEpoch != epoch ||
+        !state.isEnabled ||
+        !isFeatureEnabled()) {
+      return false;
+    }
+
+    if (_isBlockedByPolicy(media, isAdultOverride)) {
+      if (_lastBroadcastMediaKey == mediaKey) {
+        await updateBrowsingPresence();
+      }
+      return false;
+    }
+
+    if (!allowed && _lastBroadcastMediaKey == mediaKey) {
+      await updateBrowsingPresence();
+    }
+    return allowed;
+  }
+
+  Future<bool> _runPrompt({
+    required String cacheKey,
+    required int epoch,
+    required DiscordRpcPromptRequest request,
+  }) {
+    final future = () async {
+      DiscordRpcPromptDecision decision;
+      try {
+        decision = await ref.read(discordRpcPromptHandlerProvider)(request);
+      } catch (e, s) {
+        _log.w('Discord RPC prompt failed', e, s);
+        decision = DiscordRpcPromptDecision.unavailable;
+      }
+      if (_disposed || _policyEpoch != epoch) {
+        return false;
+      }
+      return switch (decision) {
+        DiscordRpcPromptDecision.allow => _policyDecisions[cacheKey] = true,
+        DiscordRpcPromptDecision.deny => _policyDecisions[cacheKey] = false,
+        DiscordRpcPromptDecision.unavailable => false,
+      };
+    }();
+
+    _pendingPrompts[cacheKey] = future;
+    future.whenComplete(() {
+      if (identical(_pendingPrompts[cacheKey], future)) {
+        _pendingPrompts.remove(cacheKey);
+      }
+    });
+    return future;
+  }
+
   Future<void> updateMediaPresence(
     UnifiedMedia media, {
     bool? isAdultOverride,
   }) async {
-    if (!state.isEnabled) return;
-    if (!state.customSettings.enableDetailsPresence) return;
-    if (_isBlockedByPolicy(media, isAdultOverride)) return;
+    final typeLabel = switch (media.type) {
+      MediaType.MANGA => 'Manga',
+      MediaType.NOVEL => 'Novel',
+      _ => 'Anime',
+    };
+    final epoch = _policyEpoch;
+    final allowed = await _authorizeMediaPresence(
+      media: media,
+      activityLabel: 'Viewing $typeLabel Details',
+      isFeatureEnabled: () => state.customSettings.enableDetailsPresence,
+      isAdultOverride: isAdultOverride,
+    );
+    if (!allowed) return;
     await _ensureConnected();
+    if (_disposed ||
+        _policyEpoch != epoch ||
+        !state.isEnabled ||
+        !state.customSettings.enableDetailsPresence ||
+        _isBlockedByPolicy(media, isAdultOverride)) {
+      return;
+    }
+    _lastBroadcastMediaKey = _mediaPolicyKey(media);
     await _rpcService.updateMediaPresence(
       media: media,
       showMediaImage: state.customSettings.showMediaImage,
@@ -268,10 +462,26 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     bool isPlaying = true,
     bool? isAdultOverride,
   }) async {
-    if (!state.isEnabled) return;
-    if (!state.customSettings.enablePlayerPresence) return;
-    if (_isBlockedByPolicy(anime, isAdultOverride)) return;
+    final activityLabel = isPlaying
+        ? 'Watching Episode $episodeNumber'
+        : 'Watching Episode $episodeNumber (Paused)';
+    final epoch = _policyEpoch;
+    final allowed = await _authorizeMediaPresence(
+      media: anime,
+      activityLabel: activityLabel,
+      isFeatureEnabled: () => state.customSettings.enablePlayerPresence,
+      isAdultOverride: isAdultOverride,
+    );
+    if (!allowed) return;
     await _ensureConnected();
+    if (_disposed ||
+        _policyEpoch != epoch ||
+        !state.isEnabled ||
+        !state.customSettings.enablePlayerPresence ||
+        _isBlockedByPolicy(anime, isAdultOverride)) {
+      return;
+    }
+    _lastBroadcastMediaKey = _mediaPolicyKey(anime);
     await _rpcService.updateAnimePresence(
       anime: anime,
       episodeNumber: episodeNumber,
@@ -315,10 +525,26 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
     int? totalChapters,
     bool? isAdultOverride,
   }) async {
-    if (!state.isEnabled) return;
-    if (!state.customSettings.enableReaderPresence) return;
-    if (_isBlockedByPolicy(manga, isAdultOverride)) return;
+    final activityLabel = chapterNumber != null
+        ? 'Reading Chapter $chapterNumber'
+        : 'Reading Manga';
+    final epoch = _policyEpoch;
+    final allowed = await _authorizeMediaPresence(
+      media: manga,
+      activityLabel: activityLabel,
+      isFeatureEnabled: () => state.customSettings.enableReaderPresence,
+      isAdultOverride: isAdultOverride,
+    );
+    if (!allowed) return;
     await _ensureConnected();
+    if (_disposed ||
+        _policyEpoch != epoch ||
+        !state.isEnabled ||
+        !state.customSettings.enableReaderPresence ||
+        _isBlockedByPolicy(manga, isAdultOverride)) {
+      return;
+    }
+    _lastBroadcastMediaKey = _mediaPolicyKey(manga);
     await _rpcService.updateMangaPresence(
       manga: manga,
       chapterNumber: chapterNumber,
@@ -335,6 +561,7 @@ class DiscordRpcNotifier extends Notifier<DiscordRpcState>
   }
 
   Future<void> clearPresence() async {
+    _lastBroadcastMediaKey = null;
     await _rpcService.clearPresence();
   }
 }

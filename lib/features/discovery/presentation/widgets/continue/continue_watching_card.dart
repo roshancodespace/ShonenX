@@ -12,7 +12,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 import 'continue_card_layout.dart';
 
@@ -55,7 +55,7 @@ class _ContinueWatchingItemState extends ConsumerState<ContinueWatchingItem>
       },
       mediaType: MediaType.ANIME,
       mediaTitle: widget.entry.mediaTitle,
-      availableSourcesProvider: availableVideoSourcesProvider,
+      availableSourcesProvider: widget.entry.toUnifiedMedia().type.playbackSourcesProvider,
     );
   }
 

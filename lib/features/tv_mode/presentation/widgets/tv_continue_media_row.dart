@@ -58,7 +58,7 @@ class _TvContinueMediaRowState extends ConsumerState<TvContinueMediaRow>
       },
       mediaType: type,
       mediaTitle: entry.mediaTitle,
-      availableSourcesProvider: type.availableSourcesProvider,
+      availableSourcesProvider: type.playbackSourcesProvider,
     );
   }
 

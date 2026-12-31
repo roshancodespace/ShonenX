@@ -24,11 +24,30 @@ void main() {
     expect(failure.kind, SourceRequestFailureKind.accessDenied);
   });
 
+  test('plugin HTTP errors are reported, not asserted to be site blocks', () {
+    final failure = SourceRequestFailure.from(
+      const JsPluginException('HTTP 403', reportedStatus: 403),
+      baseUrl: 'https://example.org',
+    );
+    expect(failure.kind, SourceRequestFailureKind.accessDenied);
+    expect(failure.message, contains('Extension reported HTTP 403'));
+    expect(failure.canOpenWebsite, isTrue);
+    final unrelated = SourceRequestFailure.from(
+      const JsPluginException('Parser failed: expected HTTP 403 token'),
+    );
+    expect(unrelated.kind, SourceRequestFailureKind.unknown);
+  });
+
+  test('typed verification is classified independently of error text', () {
+    final failure = SourceRequestFailure.from(
+      const WebsiteVerificationRequiredException('Site verification'),
+    );
+    expect(failure.kind, SourceRequestFailureKind.verificationRequired);
+  });
+
   test('invalid website URLs do not expose an action', () {
     final failure = SourceRequestFailure.from(
-      const SourceRequestFailure(
-        SourceRequestFailureKind.verificationRequired,
-      ),
+      const SourceRequestFailure(SourceRequestFailureKind.verificationRequired),
       baseUrl: 'file:///tmp/example',
     );
     expect(failure.canOpenWebsite, isFalse);

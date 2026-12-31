@@ -10,6 +10,8 @@ import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 import 'package:shonenx/features/player/engine/video_engine_playback.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
+    show StreamKind;
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:shonenx/features/player/providers/better_player_prefs_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/custom_subtitle_overlay.dart';
@@ -167,6 +169,12 @@ class BetterPlayerEngine
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${stream.url}');
+    if (stream.externalAudio.isNotEmpty) {
+      _log.w(
+        'BetterPlayerEngine does not support extension-provided external audio '
+        '(${stream.externalAudio.length} track(s)); playback may be muted.',
+      );
+    }
     _disposeController();
     _lastFit = null;
     _controllerVersion.value++;
@@ -181,7 +189,11 @@ class BetterPlayerEngine
     }
 
     final dataSourceType = _detectDataSourceType(stream.url);
-    final videoFormat = await detectVideoFormat(stream.url, headers: headers);
+    final videoFormat = switch (stream.kind) {
+      StreamKind.hls => BetterPlayerVideoFormat.hls,
+      StreamKind.dash => BetterPlayerVideoFormat.dash,
+      _ => await detectVideoFormat(stream.url, headers: headers),
+    };
     if (_disposed) return;
 
     final dataSource = BetterPlayerDataSource(
@@ -416,7 +428,9 @@ class BetterPlayerEngine
 
   @override
   Future<void> seekTo(Duration position) async {
-    await _controller?.seekTo(position);
+    await activitySeek(() async {
+      await _controller?.seekTo(position);
+    });
   }
 
   @override

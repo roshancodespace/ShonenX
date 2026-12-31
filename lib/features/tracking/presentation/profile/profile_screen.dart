@@ -13,12 +13,14 @@ import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_p
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_edit_form.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_header.dart';
 import 'package:shonenx/features/tracking/presentation/widgets/profile/tracker_profile_stats.dart';
-import 'package:shonenx/features/tracking/providers/shonenx_metrics_provider.dart';
+import 'package:shonenx/features/tracking/presentation/widgets/tracker_logout_dialog.dart';
+import 'package:shonenx/features/insights/local_metrics_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
 import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
@@ -157,6 +159,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             size: 36,
             radius: 18,
             backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+            tooltip: 'Insights',
+            onPressed: () => context.push('/insights'),
+            icon: const Icon(Icons.insights_rounded, size: 20),
+          ),
+          const SizedBox(width: 8),
+          AppIconButton(
+            size: 36,
+            radius: 18,
+            backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.72),
             tooltip: context.t.tracking.manageTrackers,
             onPressed: manage,
             icon: const Icon(Icons.settings_outlined, size: 18),
@@ -251,6 +262,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => ref
                         .read(trackingPrefsProvider.notifier)
                         .setPrimaryTracker(type),
+                  ),
+                if (viewingSelf && remote != null)
+                  AppActionItem(
+                    icon: Icons.logout_rounded,
+                    tooltip: context.t.common.logOut,
+                    isDestructive: true,
+                    enabled: !_busy,
+                    onTap: () => confirmTrackerLogout(
+                      context,
+                      ref,
+                      remote,
+                      onLoggedOut: () {
+                        if (!mounted) return;
+                        setState(() {
+                          _selected = available.lastWhere(
+                            (entry) => entry != remote.type,
+                            orElse: () => TrackerType.local,
+                          );
+                          _editing = false;
+                          _section = ProfileSection.overview;
+                        });
+                      },
+                    ),
                   ),
               ],
               onSettingsSaved: remote == null || !viewingSelf

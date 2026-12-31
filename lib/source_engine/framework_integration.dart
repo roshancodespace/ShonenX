@@ -1,6 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:rhttp/rhttp.dart' as rhttp;
+import 'package:shonenx/core/network/doh/doh_resolver.dart';
+
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
@@ -24,13 +27,14 @@ class ShonenXExtensionService {
   static ShonenXExtensionService? get instance => _instance;
 
   final ExtensionFramework framework;
+  final http.Client? _jsHttpClient;
   List<ExtensionSource> _installedCache = const [];
   List<ExtensionSource> _availableCache = const [];
   bool _hasLoadedInstalled = false;
   bool _checkedForUpdates = false;
   Future<void>? _updateCheck;
 
-  ShonenXExtensionService._(this.framework);
+  ShonenXExtensionService._(this.framework, this._jsHttpClient);
 
   /// Cached installed sources across all registered engines.
   List<ExtensionSource> get installedSources => _installedCache;
@@ -44,26 +48,34 @@ class ShonenXExtensionService {
     ExtensionStorage? storage,
     List<RuntimeProvider> runtimes = const [],
     bool registerDefaultRuntimes = true,
+    http.Client? jsHttpClient,
     CloudflareChallengeHandler? onSolveCloudflare,
   }) async {
     final framework = await ExtensionFramework.initialize(
       config: FrameworkConfig(
         storageDirectory: storageDirectory,
         storage: storage,
+        jsHttpClient: jsHttpClient,
         runtimes: runtimes,
         registerDefaultRuntimes: registerDefaultRuntimes,
         onSolveCloudflare: onSolveCloudflare,
-        logLevel: kDebugMode ? LogLevel.debug : LogLevel.warning,
+        logLevel: LogLevel.debug,
         onLog: (record) {
+          final log = _log.child(record.scope);
           switch (record.level) {
             case LogLevel.debug:
-              _log.d(record.message);
+              log.d(
+                record.message,
+                always: true,
+                error: record.error,
+                stackTrace: record.stackTrace,
+              );
             case LogLevel.info:
-              _log.i(record.message);
+              log.i(record.message, record.error, record.stackTrace);
             case LogLevel.warning:
-              _log.w(record.message);
+              log.w(record.message, record.error, record.stackTrace);
             case LogLevel.error:
-              _log.e(record.message, record.error, record.stackTrace);
+              log.e(record.message, record.error, record.stackTrace);
           }
         },
       ),
@@ -82,7 +94,7 @@ class ShonenXExtensionService {
         );
       }
     }
-    final service = ShonenXExtensionService._(framework);
+    final service = ShonenXExtensionService._(framework, jsHttpClient);
     _instance = service;
     return service;
   }
@@ -96,10 +108,35 @@ class ShonenXExtensionService {
     if (pending != null) return pending;
 
     final future = () async {
+      http.Client? client;
       try {
-        final service = await create(onSolveCloudflare: onSolveCloudflare);
+        client = await rhttp.RhttpCompatibleClient.create(
+          settings: rhttp.ClientSettings(
+            throwOnStatusCode: false,
+            redirectSettings: const rhttp.RedirectSettings.none(),
+            cookieSettings: const rhttp.CookieSettings.none(),
+            timeoutSettings: const rhttp.TimeoutSettings(
+              timeout: Duration(seconds: 30),
+              connectTimeout: Duration(seconds: 15),
+            ),
+            dnsSettings: rhttp.DnsSettings.dynamic(
+              resolver: DohResolver.instance.resolve,
+            ),
+          ),
+        );
+        final service = await create(
+          jsHttpClient: client,
+          onSolveCloudflare: onSolveCloudflare,
+        );
         await service.refreshInstalledSources();
         return service;
+      } catch (_) {
+        if (identical(_instance?._jsHttpClient, client) && _instance != null) {
+          await _instance!.dispose();
+        } else {
+          client?.close();
+        }
+        rethrow;
       } finally {
         _initFuture = null;
       }
@@ -248,7 +285,8 @@ class ShonenXExtensionService {
     required String id,
     String? name,
     String? engineId,
-  }) => findInstalledSource(id: id, name: name, engineId: engineId)?.capabilities;
+  }) =>
+      findInstalledSource(id: id, name: name, engineId: engineId)?.capabilities;
 
   bool isDirectStreamOnly({
     required String id,
@@ -263,8 +301,11 @@ class ShonenXExtensionService {
     String? name,
     String? engineId,
   }) =>
-      capabilitiesFor(id: id, name: name, engineId: engineId)
-          ?.requiresDirectIdentity ==
+      capabilitiesFor(
+        id: id,
+        name: name,
+        engineId: engineId,
+      )?.requiresDirectIdentity ==
       true;
 
   bool isDirectByIdNoMetadata({
@@ -432,7 +473,11 @@ class ShonenXExtensionService {
     if (identical(_instance, this)) {
       _instance = null;
     }
-    await framework.dispose();
+    try {
+      await framework.dispose();
+    } finally {
+      _jsHttpClient?.close();
+    }
   }
 }
 
@@ -441,4 +486,3 @@ final shonenXExtensionServiceProvider =
     FutureProvider.autoDispose<ShonenXExtensionService>((ref) async {
       return ShonenXExtensionService.ensureInitialized();
     });
-

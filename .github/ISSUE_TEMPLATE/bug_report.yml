@@ -1,0 +1,94 @@
+name: Bug Report
+description: Report a bug, crash, or broken behavior in ShonenX.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please search [existing issues](https://github.com/roshancodespace/ShonenX/issues) before opening a new one.
+
+  - type: input
+    id: version
+    attributes:
+      label: App Version
+      description: Found in Settings → About (or the release tag you installed).
+      placeholder: v2.1.9
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - Windows
+        - Linux
+        - macOS
+        - iOS
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of ShonenX is affected?
+      options:
+        - Video Player
+        - Manga Reader
+        - Tracking (AniList / MAL)
+        - Extensions / Addons
+        - UI / Themes / Presets
+        - Downloads / Offline
+        - Sync / Account / Login
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Tap on '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots
+      description: Attach screenshots or paste relevant error logs (no tokens or passwords!).
+      placeholder: Attach images or paste logs here...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I am on the latest release (or verified this still happens on it).
+          required: true
+        - label: I searched existing issues to make sure this isn't a duplicate.
+          required: true

@@ -70,10 +70,12 @@ class ContinueHistoryResolver {
       );
     }
 
+    final mediaArgs = MediaArgs.fromMedia(entry.toUnifiedMedia());
+
     // 1. Fetch preferences
     final prefState = await ref.read(
       mediaPreferenceProvider(
-        MediaArgs.fromTitle(entry.mediaTitle, type: mediaType),
+        mediaArgs,
       ).future,
     );
 
@@ -86,7 +88,7 @@ class ContinueHistoryResolver {
       providerId = prefState.matchedMediaId!;
     } else if (entry.sourceId != null && entry.providerId != null) {
       final availableSourcesInfo = await ref.read(
-        mediaType.availableSourcesProvider.future,
+        mediaType.playbackSourcesProvider.future,
       );
       sourceInfo =
           availableSourcesInfo.firstWhereOrNull(
@@ -99,7 +101,7 @@ class ContinueHistoryResolver {
     if (sourceInfo == null || providerId == null) {
       final matchState = await ref.read(
         matchedMediaProvider(
-          MediaArgs.fromTitle(entry.mediaTitle, type: mediaType),
+          mediaArgs,
         ).future,
       );
       if (matchState.matchedMedia == null) {
@@ -110,20 +112,31 @@ class ContinueHistoryResolver {
     }
 
     // 3. Fetch episodes/chapters
-    final episodesProvider = sourceEpisodesProvider((
-      providerId: providerId,
-      sourceId: sourceInfo.id,
-      sourceType: sourceInfo.type,
-      type: mediaType,
-    ));
-    // Continue cards make a one-shot request outside the episode screen.
-    // Keep the auto-dispose provider observed until the request finishes.
-    final subscription = ref.listen(episodesProvider, (_, _) {});
     final EpisodesListState episodesState;
-    try {
-      episodesState = await ref.read(episodesProvider.future);
-    } finally {
-      subscription.close();
+    if (sourceInfo.directById &&
+        (providerId.startsWith('direct:') ||
+            entry.itemId?.startsWith('direct:') == true)) {
+      final provider = episodesListProvider(mediaArgs);
+      final subscription = ref.listen(provider, (_, _) {});
+      try {
+        episodesState = await ref.read(provider.future);
+      } finally {
+        subscription.close();
+      }
+      sourceInfo = episodesState.source;
+    } else {
+      final provider = sourceEpisodesProvider((
+        providerId: providerId,
+        sourceId: sourceInfo.id,
+        sourceType: sourceInfo.type,
+        type: mediaType,
+      ));
+      final subscription = ref.listen(provider, (_, _) {});
+      try {
+        episodesState = await ref.read(provider.future);
+      } finally {
+        subscription.close();
+      }
     }
 
     // 4. Apply saved season & scanlator filters before matching episode/chapter

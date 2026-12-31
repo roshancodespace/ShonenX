@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/shared/widgets/app_slider.dart';
+import 'package:shonenx/features/player/domain/player_layout.dart';
 
 class ProgressBar extends StatefulWidget {
   final List<AniSkipStamp> aniSkips;
   final VideoEngine engine;
+  final double trackHeight;
+  final PlayerLayout? layout;
 
-  const ProgressBar({super.key, required this.aniSkips, required this.engine});
+  const ProgressBar({super.key, required this.aniSkips, required this.engine, this.trackHeight = 8, this.layout});
 
   @override
   State<ProgressBar> createState() => _ProgressBarState();
@@ -88,7 +91,6 @@ class _ProgressBarState extends State<ProgressBar> {
   @override
   Widget build(BuildContext context) {
     final engine = widget.engine;
-    final cs = Theme.of(context).colorScheme;
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -119,34 +121,47 @@ class _ProgressBarState extends State<ProgressBar> {
                   .toList()
             : const <AppSliderMarker>[];
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SizedBox(
-            height: 36,
-            child: AppSlider(
-              value: current,
-              secondaryTrackValue: bfr,
-              min: 0.0,
-              max: safeMax,
-              trackHeight: 8.0,
-              trackGap: 6.0,
-              thumbHeight: 24.0,
-              activeTrackColor: cs.primaryContainer,
-              secondaryActiveTrackColor: cs.primaryContainer.withValues(
-                alpha: 0.5,
-              ),
-              inactiveTrackColor: cs.primaryContainer.withValues(alpha: 0.2),
-              thumbColor: cs.onPrimaryContainer,
-              showStopIndicator: false,
-              padding: EdgeInsets.zero,
-              markers: markers,
-              onChangeStart: dur > 0 ? _preview : null,
-              onChanged: dur > 0 ? _preview : null,
-              onChangeEnd: dur > 0 ? _seek : null,
-            ),
-          ),
+        return PlayerTimeline(value: current, buffer: bfr, max: safeMax,
+          trackHeight: widget.trackHeight, layout: widget.layout, markers: markers,
+          onChangeStart: dur > 0 ? _preview : null,
+          onChanged: dur > 0 ? _preview : null,
+          onChangeEnd: dur > 0 ? _seek : null,
         );
       },
+    );
+  }
+}
+
+class PlayerTimeline extends StatelessWidget {
+  const PlayerTimeline({super.key, required this.value, required this.buffer,
+    required this.max, required this.trackHeight, this.layout,
+    this.markers = const [], this.onChanged, this.onChangeStart, this.onChangeEnd});
+  final double value, buffer, max, trackHeight;
+  final PlayerLayout? layout;
+  final List<AppSliderMarker> markers;
+  final ValueChanged<double>? onChanged, onChangeStart, onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final accent = layout?.accent == null ? cs.primaryContainer : Color(layout!.accent!);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SizedBox(height: 36, child: AppSlider(
+        value: value, secondaryTrackValue: buffer, max: max,
+        trackHeight: trackHeight,
+        classicTrackHeight: layout == null ? null : trackHeight,
+        style: layout == null ? AppSliderStyle.adaptive : layout!.expressiveTimeline
+          ? AppSliderStyle.expressive : AppSliderStyle.classic,
+        trackGap: 6, thumbHeight: 24,
+        activeTrackColor: accent,
+        secondaryActiveTrackColor: accent.withValues(alpha: 0.5),
+        inactiveTrackColor: accent.withValues(alpha: 0.2),
+        thumbColor: layout == null ? cs.onPrimaryContainer : accent,
+        showStopIndicator: false, padding: EdgeInsets.zero,
+        markers: markers, onChangeStart: onChangeStart, onChanged: onChanged,
+        onChangeEnd: onChangeEnd,
+      )),
     );
   }
 }

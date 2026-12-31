@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🎨 Submit a Theme Preset
+    url: https://github.com/roshancodespace/shonenx-presets/issues/new?template=submit_preset.yml
+    about: Share a custom .sxtheme or .json preset with the community (mobile-friendly form).
+  - name: 💬 Questions & Discussions
+    url: https://github.com/roshancodespace/ShonenX/discussions
+    about: Ask questions, share tips, or discuss ideas with other ShonenX users.
+  - name: 🎮 Discord Community
+    url: https://discord.gg/uJyXZYSmH4
+    about: Get live help and chat with the ShonenX community.
+  - name: 📖 Documentation
+    url: https://roshancodespace.github.io/ShonenX/
+    about: Check setup guides, FAQs, and troubleshooting docs.

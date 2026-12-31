@@ -1,23 +1,17 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shonenx/core/network/source_request_failure.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/features/discovery/domain/models/home_section.dart';
-import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/home_layout_provider.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
+import 'package:shonenx/features/discovery/providers/search_provider.dart';
+import 'package:shonenx/features/discovery/providers/source_catalogs_provider.dart';
+import 'package:shonenx/features/discovery/providers/home_sections_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_category.dart';
 import 'package:shonenx/shared/models/content_category.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
-import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
-import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
-import 'package:shonenx/features/discovery/providers/discovery_tracker_error_provider.dart';
-import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class HomeFeedSection {
   final String id;
@@ -42,6 +36,7 @@ class HomeFeedSection {
 
   String getLocalizedTitle(BuildContext context) {
     final tr = context.t;
+    if (homeSection?.customTitle == true) return title;
     if (isContinueMedia) {
       if (mediaType == MediaType.NOVEL) return 'Continue Reading Novels';
       if (mediaType == MediaType.TV || mediaType == MediaType.MOVIE) {
@@ -58,8 +53,9 @@ class HomeFeedSection {
       );
     }
 
-    final category =
-        homeSection?.trackerCategory ?? TrackerCategory.tryFromId(title);
+    final category = sourceInfo?.isTrackerSource == true
+        ? TrackerCategory.tryFromId(homeSection?.catalogId)
+        : null;
     if (category != null) {
       if (mediaType == MediaType.ANIME) {
         switch (category) {
@@ -124,217 +120,66 @@ class HomeFeedSection {
       Object.hash(id, title, type, mediaType, sourceInfo, homeSection?.id);
 }
 
-final singleSourceFeedProvider = FutureProvider.autoDispose
-    .family<List<UnifiedMedia>, (SourceInfo, MediaType)>(
-      retry: (retryCount, error) => null,
-      (ref, arg) async {
-        retainProviderFor(ref, const Duration(minutes: 5));
-        final forceRefresh = ref.isRefresh;
-        final (info, mediaType) = arg;
-        try {
-          final source = mediaType.usesAnimeSources
-              ? ref.read(animeSourceProvider(info))
-              : ref.read(readingSourceProvider(info));
-
-          List<UnifiedMedia> items;
-          try {
-            items = await source.getTrending();
-          } on UnsupportedError {
-            items = const [];
-          }
-          if (items.isEmpty && ref.mounted) {
-            return await source.search(
-              '',
-              mediaType,
-              forceRefresh: forceRefresh,
-            );
-          }
-          return items;
-        } catch (error, stackTrace) {
-          Error.throwWithStackTrace(
-            SourceRequestFailure.from(
-              error,
-              sourceName: info.name,
-              baseUrl: info.baseUrl,
-            ),
-            stackTrace,
-          );
-        }
-      },
-    );
-
 final homeFeedSectionsProvider = Provider.autoDispose<List<HomeFeedSection>>((
   ref,
 ) {
-  final mode = ref.watch(discoveryPrefsProvider.select((p) => p.mode));
-
   final enabled = ref.watch(
     contentPrefsProvider.select((p) => p.enabledMediaTypes),
   );
-  if (mode == MetadataMode.source) {
-    final activeIds = ref
-        .watch(discoveryPrefsProvider.select((prefs) => prefs.activeSources))
-        .toSet();
-    final sources = ref.watch(allAvailableSourcesProvider).value ?? [];
-    final watching = <HomeFeedSection>[];
-    final reading = <HomeFeedSection>[];
-
-    for (final source in sources) {
-      if (!activeIds.contains(source.id)) continue;
-      final type = source.mediaType;
-      if (!enabled.contains(type)) continue;
-      if (ShonenXExtensionService.instance?.isDirectStreamOnly(
-            id: source.id,
-            name: source.name,
-            engineId: source.engineId,
-          ) ==
-          true) {
+  final sources = ref.watch(selectedDiscoverySourcesProvider);
+  final sections = ref.watch(homeSectionsProvider);
+  final result = <HomeFeedSection>[];
+  for (final section in sections) {
+    final type = section.targetMediaType ?? MediaType.ANIME;
+    if (section.disabled || !enabled.contains(type)) continue;
+    SourceInfo? source;
+    if (section.type == HomeSectionType.discovery) {
+      source = sources
+          .where(
+            (s) =>
+                s.matchesKey(section.sourceKey ?? '') && s.supportsType(type),
+          )
+          .firstOrNull;
+      if (source == null) continue;
+      final catalogs = ref.watch(sourceCatalogsProvider(source));
+      if (catalogs.hasValue &&
+          !catalogs.value!.any(
+            (c) => c.id == section.catalogId && c.mediaType == type,
+          ))
         continue;
-      }
-      final section = HomeFeedSection(
-        id: 'src-${type.id}-${source.id}',
-        title: '${source.name} (${type.displayName})',
-        type: HomeSectionType.discovery,
-        mediaType: type,
-        sourceInfo: source,
-      );
-      final sections = type.usesAnimeSources ? watching : reading;
-      sections.add(section);
     }
-
-    return [
-      ...watching.take(2),
-      for (final type in MediaType.values.where(enabled.contains))
-        HomeFeedSection(
-          id: 'continue-${type.id}',
-          title: type.contentCategory == ContentCategory.watching
-              ? 'Continue Watching'
-              : 'Continue Reading',
-          type: HomeSectionType.continueMedia,
-          mediaType: type,
-        ),
-      ...watching.skip(2),
-      ...reading,
-    ];
-  } else {
-    final userSections = ref
-        .watch(userHomeLayoutProvider)
-        .where(
-          (s) =>
-              !s.disabled &&
-              enabled.contains(s.targetMediaType ?? MediaType.ANIME),
-        )
-        .toList();
-
-    return userSections.map((s) {
-      return HomeFeedSection(
-        id: s.id,
-        title: s.title,
-        type: s.type,
-        mediaType: s.targetMediaType ?? MediaType.ANIME,
-        homeSection: s,
-      );
-    }).toList();
+    result.add(
+      HomeFeedSection(
+        id: section.id,
+        title: section.title,
+        type: section.type,
+        mediaType: type,
+        homeSection: section,
+        sourceInfo: source,
+      ),
+    );
   }
+  return result;
 });
 
-Future<List<UnifiedMedia>> _fetchAddonCatalog(
-  String catalogRef,
-  MediaType mediaType,
-) async {
-  final ref = fw.CatalogRef.tryParse(catalogRef);
-  final service = ShonenXExtensionService.instance;
-  if (ref == null || service == null) return const [];
-  final ext = service.findInstalledSource(id: ref.sourceId);
-  if (ext == null || !ext.isEnabled) return const [];
-
-  final page = await service.framework.fetchCatalogRef(ref);
-  return page.items
-      .map(
-        (e) => UnifiedMedia(
-          id: '${e.url}|${e.title}',
-          origin: MediaRef.extension(
-            ext.id,
-            '${e.url}|${e.title}',
-            engineId: ext.engineId,
-          ),
-          type: mediaType,
-          needsTypeSelection: ext.mediaType == fw.MediaType.video,
-          sourceId: ext.id,
-          sourceName: ext.name,
-          providerId: e.url,
-          url: e.url,
-          title: MediaTitle(english: e.title),
-          cover: e.coverUrl,
-          description: e.description,
-        ),
-      )
-      .toList();
-}
-
 final homeSectionFeedProvider = FutureProvider.autoDispose
-    .family<List<UnifiedMedia>, HomeFeedSection>(
-      retry: (retryCount, error) => null,
-      (ref, section) async {
-        retainProviderFor(ref, const Duration(minutes: 5));
-        // 1. Source extension mode
-        if (section.sourceInfo != null) {
-          return ref.watch(
-            singleSourceFeedProvider((section.sourceInfo!, section.mediaType))
-                .future,
-          );
-        }
-
-        // 2. Tracker mode (and optional pinned addon catalog rows)
-        final hs = section.homeSection;
-        if (hs == null || hs.type != HomeSectionType.discovery) return const [];
-
-        final catalogRef = hs.addonCatalogRef;
-        if (catalogRef != null && catalogRef.isNotEmpty) {
-          return _fetchAddonCatalog(catalogRef, section.mediaType);
-        }
-
-        final tracker = ref.watch(metadataSourceProvider);
-
-        // Guard: don't call a tracker with a media type it doesn't support.
-        // This prevents e.g. AniList receiving TV/MOVIE from stale section definitions.
-        if (!tracker.supportsMediaType(section.mediaType)) {
-          return const [];
-        }
-
-        final adultMode = ref.watch(
-          contentPrefsProvider.select((p) => p.adultContentMode),
-        );
-        final category = hs.trackerCategory ?? TrackerCategory.trending;
-        final isAuto = ref.watch(
-          discoveryPrefsProvider.select((p) => p.metadataTrackerId == null),
-        );
-        final primaryTracker = ref.watch(primaryTrackerProvider);
-
-        try {
-          final result = await tracker.getCategoryItems(
-            category,
-            type: section.mediaType,
-            adultMode: adultMode,
-            cacheDuration: const Duration(hours: 12),
-          );
-          return result.items;
-        } catch (e) {
-          Future.microtask(() {
-            if (!ref.mounted) return;
-            ref
-                .read(discoveryTrackerErrorProvider.notifier)
-                .reportError(
-                  trackerType: tracker.type,
-                  error: e,
-                  isAuto: isAuto,
-                  primaryTrackerType: primaryTracker.type,
-                );
-          });
-          rethrow;
-        }
-      },
-    );
+    .family<List<UnifiedMedia>, HomeFeedSection>((ref, section) async {
+      retainProviderFor(ref, const Duration(minutes: 5));
+      final source = section.sourceInfo;
+      if (source == null || !section.isDiscovery) return const [];
+      final catalogId = section.homeSection?.catalogId;
+      final result = await fetchSourcePage(
+        ref,
+        SearchArgs(
+          type: section.mediaType,
+          source: source.key,
+          category: catalogId,
+        ),
+        source,
+        1,
+      );
+      return result.items;
+    }, retry: (_, _) => null);
 
 final homeSpotlightItemsProvider =
     FutureProvider.autoDispose<List<UnifiedMedia>>(

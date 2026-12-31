@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/formatting.dart';
@@ -10,7 +8,9 @@ import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button_group.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
+import 'package:shonenx/shared/widgets/cached_blurred_image.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 enum EpisodeImageFadeDirection {
   horizontal,
@@ -99,7 +99,7 @@ abstract class BaseEpisodeTile extends StatelessWidget {
 
   double? get clampedProgress => progress?.clamp(0.0, 1.0);
 
-  bool get _isAnime => mediaType == MediaType.ANIME;
+  bool get _isAnime => mediaType.usesAnimeSources;
 
   String get _unitUpper => _isAnime ? 'EPISODE' : 'CHAPTER';
 
@@ -194,18 +194,15 @@ abstract class BaseEpisodeTile extends StatelessWidget {
     final surface = theme.colorScheme.surface;
     final veil = (1.0 - getResolvedOpacity().clamp(0.0, 1.0)).clamp(0.0, 1.0);
 
-    Widget img = buildImage(fit: BoxFit.cover);
-    if (imageBlurSigma > 0.01) {
-      img = RepaintBoundary(
-        child: ImageFiltered(
-          imageFilter: ImageFilter.blur(
-            sigmaX: imageBlurSigma,
-            sigmaY: imageBlurSigma,
-          ),
-          child: img,
-        ),
-      );
-    }
+    final Widget img = imageBlurSigma > 0.01
+        ? CachedBlurredImage(
+            imageUrl: resolvedThumbnailUrl,
+            sigma: imageBlurSigma,
+            cacheWidth: 160,
+            fit: BoxFit.cover,
+            fallback: const SizedBox.shrink(),
+          )
+        : buildImage(fit: BoxFit.cover);
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -571,7 +568,7 @@ class _ThumbnailFrame extends StatelessWidget {
       color: cs.surfaceContainerHigh,
       child: Center(
         child: Icon(
-          mediaType == MediaType.ANIME
+          mediaType.usesAnimeSources
               ? Icons.movie_outlined
               : Icons.menu_book_rounded,
           color: cs.onSurfaceVariant.withValues(alpha: 0.42),

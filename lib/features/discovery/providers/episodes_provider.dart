@@ -11,6 +11,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/providers/source_settings_provider.dart';
 import 'package:shonenx/source_engine/source_engine_provider.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
@@ -68,21 +69,27 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         MediaType.ANIME => 'anime',
         _ => arg.type.id,
       };
+      final isFromSameSource =
+          arg.sourceId != null &&
+          arg.providerId != null &&
+          arg.sourceId == matchState.sourceInfo.id &&
+          !matchState.matchedMedia!.id.startsWith('direct:');
       final isDirect =
-          matchState.matchedMedia!.id.startsWith('direct:') ||
-          ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
-                id: matchState.sourceInfo.id,
-                name: matchState.sourceInfo.name,
-                engineId: matchState.sourceInfo.engineId,
-              ) ==
-              true ||
-          ShonenXExtensionService.instance?.shouldUseDirectIdentity(
-                id: matchState.sourceInfo.id,
-                name: matchState.sourceInfo.name,
-                engineId: matchState.sourceInfo.engineId,
-                mediaProtocolType: protocolType,
-              ) ==
-              true;
+          !isFromSameSource &&
+          (matchState.matchedMedia!.id.startsWith('direct:') ||
+              ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
+                    id: matchState.sourceInfo.id,
+                    name: matchState.sourceInfo.name,
+                    engineId: matchState.sourceInfo.engineId,
+                  ) ==
+                  true ||
+              ShonenXExtensionService.instance?.shouldUseDirectIdentity(
+                    id: matchState.sourceInfo.id,
+                    name: matchState.sourceInfo.name,
+                    engineId: matchState.sourceInfo.engineId,
+                    mediaProtocolType: protocolType,
+                  ) ==
+                  true);
       if (isDirect) {
         if (arg.type == MediaType.MOVIE) {
           return EpisodesListState(
@@ -146,7 +153,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           );
         }).toList()
           ..sort((a, b) {
-            final seasonCmp = (a.season ?? 1).compareTo(b.season ?? 1);
+            final seasonCmp = compareEpisodeSeasons(a.season, b.season);
             return seasonCmp != 0 ? seasonCmp : a.number.compareTo(b.number);
           });
         return EpisodesListState(
@@ -165,6 +172,21 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
       );
 
       if (!buildRef.mounted) throw StateError('Episode request superseded');
+      if (sourceEpisodesState.episodes.isEmpty &&
+          isFromSameSource &&
+          matchState.matchedMedia!.id.contains('/')) {
+        return EpisodesListState(
+          source: sourceEpisodesState.source,
+          episodes: [
+            UnifiedEpisode(
+              id: '${matchState.matchedMedia!.id}##1',
+              number: 1,
+              season: 1,
+              title: arg.mediaTitle,
+            ),
+          ],
+        );
+      }
       if (!arg.type.usesAnimeSources || sourceEpisodesState.episodes.isEmpty) {
         return sourceEpisodesState;
       }
@@ -204,11 +226,14 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
     SourceInfo sourceInfo,
   ) async {
     final service = ShonenXExtensionService.instance;
-    final runtimeSource = service?.findInstalledSource(
-      id: sourceInfo.id,
-      name: sourceInfo.name,
-      engineId: sourceInfo.engineId,
-    );
+    final runtimeSource = media.detailsRef?.provider == cinemetaId &&
+            media.detailsRef?.engineId == 'stremio'
+        ? cinemetaRuntimeSource(media.type)
+        : service?.findInstalledSource(
+            id: sourceInfo.id,
+            name: sourceInfo.name,
+            engineId: sourceInfo.engineId,
+          );
     if (service != null &&
         runtimeSource != null &&
         runtimeSource.capabilities.metadata) {
@@ -330,7 +355,7 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
 
     try {
       final allSources = await buildRef.watch(
-        arg.type.availableSourcesProvider.future,
+        arg.type.playbackSourcesProvider.future,
       );
       if (!buildRef.mounted) throw StateError('Source request superseded');
 
@@ -387,7 +412,11 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
       }
 
       if (!buildRef.mounted) throw StateError('Source request superseded');
-      episodes = [...episodes]..sort((a, b) => a.number.compareTo(b.number));
+      episodes = [...episodes]
+        ..sort((a, b) {
+          final seasonCmp = compareEpisodeSeasons(a.season, b.season);
+          return seasonCmp != 0 ? seasonCmp : a.number.compareTo(b.number);
+        });
 
       log.s(
         'Fetched ${episodes.length} episodes/chapters from ${sourceInfo.name}',

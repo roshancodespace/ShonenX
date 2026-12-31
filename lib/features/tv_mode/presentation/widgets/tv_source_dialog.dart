@@ -42,7 +42,7 @@ class _TvSourceSelector extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final sourcesAsync = ref.watch(media.type.availableSourcesProvider);
+    final sourcesAsync = ref.watch(media.type.playbackSourcesProvider);
     final radius = GlobalUI.uiRoundness;
 
     return sourcesAsync.when(

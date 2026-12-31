@@ -12,22 +12,28 @@ class HomeSection {
   final String title;
   final HomeSectionType type;
   final bool disabled;
+  final bool customTitle;
   final TrackedStatus? libraryStatus;
   final TrackerType? targetTracker;
   final MediaType? targetMediaType;
   final TrackerCategory? trackerCategory;
   final String? addonCatalogRef;
+  final String? sourceKey;
+  final String? catalogId;
 
   const HomeSection({
     required this.id,
     required this.title,
     required this.type,
     this.disabled = false,
+    this.customTitle = false,
     this.libraryStatus,
     this.targetTracker,
     this.targetMediaType,
     this.trackerCategory,
     this.addonCatalogRef,
+    this.sourceKey,
+    this.catalogId,
   });
 
   HomeSection copyWith({
@@ -35,11 +41,14 @@ class HomeSection {
     String? title,
     HomeSectionType? type,
     bool? disabled,
+    bool? customTitle,
     TrackedStatus? libraryStatus,
     TrackerType? targetTracker,
     MediaType? targetMediaType,
     TrackerCategory? trackerCategory,
     String? addonCatalogRef,
+    String? sourceKey,
+    String? catalogId,
     bool clearTargetTracker = false,
     bool clearTrackerCategory = false,
   }) {
@@ -48,6 +57,7 @@ class HomeSection {
       title: title ?? this.title,
       type: type ?? this.type,
       disabled: disabled ?? this.disabled,
+      customTitle: customTitle ?? this.customTitle,
       libraryStatus: libraryStatus ?? this.libraryStatus,
       targetTracker: clearTargetTracker
           ? null
@@ -57,6 +67,8 @@ class HomeSection {
           ? null
           : (trackerCategory ?? this.trackerCategory),
       addonCatalogRef: addonCatalogRef ?? this.addonCatalogRef,
+      sourceKey: sourceKey ?? this.sourceKey,
+      catalogId: catalogId ?? this.catalogId,
     );
   }
 
@@ -66,11 +78,14 @@ class HomeSection {
       'title': title,
       'type': type.name,
       'disabled': disabled,
+      if (customTitle) 'customTitle': true,
       'libraryStatus': libraryStatus?.name,
       'targetTracker': targetTracker?.id,
       'targetMediaType': targetMediaType?.id,
       'trackerCategory': trackerCategory?.id,
       if (addonCatalogRef != null) 'addonCatalogRef': addonCatalogRef,
+      if (sourceKey != null) 'sourceKey': sourceKey,
+      if (catalogId != null) 'catalogId': catalogId,
     };
   }
 
@@ -109,27 +124,36 @@ class HomeSection {
       );
     }
 
-    if (parsedType == HomeSectionType.discovery) {
+    if (parsedType == HomeSectionType.discovery && map['catalogId'] == null) {
       parsedCategory ??= TrackerCategory.trending;
     }
 
+    final status = TrackedStatus.values
+        .where((status) => status.name == map['libraryStatus'])
+        .firstOrNull;
+    final title = map['title'] as String;
+    final legacyCustomTitle =
+        parsedType == HomeSectionType.libraryStatus &&
+        status != null &&
+        title != status.getLabelForMedia(parsedMediaType);
+
     return HomeSection(
       id: map['id'] as String,
-      title: map['title'] as String,
+      title: title,
       type: parsedType,
       disabled: map['disabled'] ?? false,
-      libraryStatus: map['libraryStatus'] != null
-          ? TrackedStatus.values.firstWhere(
-              (e) => e.name == map['libraryStatus'],
-              orElse: () => TrackedStatus.unknown,
-            )
-          : null,
+      customTitle: map['customTitle'] as bool? ?? legacyCustomTitle,
+      libraryStatus:
+          status ??
+          (map['libraryStatus'] != null ? TrackedStatus.unknown : null),
       targetTracker: map['targetTracker'] != null
           ? TrackerType.tryFromId(map['targetTracker'])
           : null,
       targetMediaType: parsedMediaType,
       trackerCategory: parsedCategory,
       addonCatalogRef: map['addonCatalogRef'] as String?,
+      sourceKey: map['sourceKey'] as String?,
+      catalogId: map['catalogId'] as String?,
     );
   }
 

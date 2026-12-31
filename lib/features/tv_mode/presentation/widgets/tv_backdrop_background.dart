@@ -1,8 +1,7 @@
-import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_home_screen.dart';
-import 'package:shonenx/features/tv_mode/presentation/widgets/tv_smart_image.dart';
+import 'package:shonenx/shared/widgets/cached_blurred_image.dart';
 
 class TvBackdropBackground extends ConsumerWidget {
   final double blurSigma;
@@ -38,15 +37,13 @@ class TvBackdropBackground extends ConsumerWidget {
               key: ValueKey(backdropUrl),
               child: Opacity(
                 opacity: 0.2,
-                child: TvSmartImage(
+                child: CachedBlurredImage(
                   imageUrl: backdropUrl,
                   fit: BoxFit.cover,
-                  memCacheWidth: 720,
+                  sigma: blurSigma,
+                  cacheWidth: 240,
                   maxWidthDiskCache: 1280,
-                  imageFilter: blurSigma > 0
-                      ? ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma)
-                      : null,
-                  errorWidget: const SizedBox.shrink(),
+                  fallback: const SizedBox.shrink(),
                 ),
               ),
             ),

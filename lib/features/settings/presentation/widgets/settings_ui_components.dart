@@ -322,6 +322,7 @@ class _TileState extends ConsumerState<_Tile> {
                         )),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   content,

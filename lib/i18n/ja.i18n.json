@@ -106,7 +106,7 @@
     "goodAfternoon": "こんにちは",
     "goodEvening": "こんばんは",
     "noActiveSections": "有効なセクションまたはソースがありません",
-    "settingsTitle": "ホーム設定",
+    "settingsTitle": "ホームセクション",
     "sourceModeActive": "ソース探索モードが有効",
     "sourceModeBannerDesc": "コンテンツ拡張機能はトレンドフィードのみ対応しています。カスタムカテゴリを使うにはトラッカー探索モードに切り替えてください。",
     "continueProgressSubtitle": "{mediaType: String} • 続きから",

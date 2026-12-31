@@ -178,20 +178,23 @@ class InAppPipControls extends StatelessWidget {
     );
   }
 
-  Widget _control(IconData icon, String tooltip, VoidCallback onPressed) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      icon: Icon(icon),
-      style: IconButton.styleFrom(
-        foregroundColor: Colors.white,
-        hoverColor: Colors.white12,
-        highlightColor: Colors.white24,
-        minimumSize: const Size.square(36),
-        maximumSize: const Size.square(36),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  Widget _control(IconData icon, String label, VoidCallback onPressed) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        style: IconButton.styleFrom(
+          foregroundColor: Colors.white,
+          hoverColor: Colors.white12,
+          highlightColor: Colors.white24,
+          minimumSize: const Size.square(36),
+          maximumSize: const Size.square(36),
+          padding: EdgeInsets.zero,
+          iconSize: 18,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
   }

@@ -45,7 +45,8 @@ class DiscordRpcService {
 
   bool get isAndroidPlatform => !kIsWeb && Platform.isAndroid;
 
-  bool get _useSocialSdk => isAndroidPlatform && _mode == DiscordRpcMode.socialSdk;
+  bool get _useSocialSdk =>
+      isAndroidPlatform && _mode == DiscordRpcMode.socialSdk;
 
   bool get isConnected {
     if (_useSocialSdk) return _socialConnected;
@@ -475,7 +476,8 @@ class DiscordRpcService {
               smallText: activity.assets!.smallText,
             )
           : null,
-      buttons: activity.buttons
+      buttons:
+          activity.buttons
               ?.map((b) => DiscordActivityButton(label: b.label, url: b.url))
               .toList() ??
           const [],

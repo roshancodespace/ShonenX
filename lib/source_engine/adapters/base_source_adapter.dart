@@ -10,6 +10,7 @@ import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/models/source_setting.dart';
 import 'package:shonenx/source_engine/providers/media_source.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/source_engine/utils/parsers.dart';
 
 abstract class BaseSourceAdapter implements MediaSource {
@@ -85,7 +86,9 @@ abstract class BaseSourceAdapter implements MediaSource {
                 type: SettingType.multiSelect,
                 defaultValue: pref.value is List
                     ? pref.value
-                    : (pref.defaultValue is List ? pref.defaultValue : const []),
+                    : (pref.defaultValue is List
+                          ? pref.defaultValue
+                          : const []),
                 options: options,
               ),
             );
@@ -96,7 +99,8 @@ abstract class BaseSourceAdapter implements MediaSource {
                 name: pref.title.isNotEmpty ? pref.title : pref.key,
                 description: pref.summary ?? '',
                 type: SettingType.text,
-                defaultValue: (pref.value ?? pref.defaultValue)?.toString() ?? '',
+                defaultValue:
+                    (pref.value ?? pref.defaultValue)?.toString() ?? '',
               ),
             );
           default:
@@ -156,7 +160,30 @@ abstract class BaseSourceAdapter implements MediaSource {
   @override
   Future<List<FilterGroup>> getFilterSchema() async {
     final raw = await _getRawFilters();
-    if (raw.isEmpty) return const [];
+    if (raw.isEmpty) {
+      if (source.engineId != 'stremio') return const [];
+      final catalogs = await session.getCatalogs();
+      final genres = {
+        for (final catalog in catalogs)
+          if (catalog.defaultBrowseExtras() != null)
+            for (final extra in catalog.extras)
+              if (extra.name == 'genre' && !extra.isRequired) ...extra.options,
+      };
+      return [
+        if (genres.isNotEmpty)
+          FilterGroup(
+            id: 'genre',
+            label: 'Genre',
+            type: FilterControlType.singleSelect,
+            showInQuickBrowse: true,
+            options: [
+              const FilterOption(id: 'all', label: 'All'),
+              for (final genre in genres) FilterOption(id: genre, label: genre),
+            ],
+            defaultValue: 'all',
+          ),
+      ];
+    }
 
     final groups = <FilterGroup>[];
     final standaloneOptions = <FilterOption>[];
@@ -237,7 +264,37 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
   }
 
-  UnifiedMedia _toUnifiedMedia(fw.MediaItem e) {
+  MediaType? _protocolMediaType(fw.MediaItem item) =>
+      switch (item.metadata['type']) {
+        'movie' => MediaType.MOVIE,
+        'series' || 'tv' => MediaType.TV,
+        'anime' => MediaType.ANIME,
+        'manga' => MediaType.MANGA,
+        'novel' => MediaType.NOVEL,
+        _ => null,
+      };
+
+  MediaExternalIds _externalIds(fw.MediaItem item) {
+    final embedded = item.toMediaInfo();
+    final imdb = item.metadata['imdbId']?.toString() ?? embedded?.imdbId;
+    return MediaExternalIds(
+      tmdb: item.metadata['tmdbId']?.toString() ?? embedded?.tmdbId?.toString(),
+      anilist: embedded?.anilistId?.toString(),
+      mal: embedded?.malId?.toString(),
+      kitsu: embedded?.kitsuId?.toString(),
+      extra: {if (imdb != null && imdb.isNotEmpty) 'imdb': imdb},
+    );
+  }
+
+  int? _releaseYear(fw.MediaItem item) => int.tryParse(
+    RegExp(r'\b\d{4}\b')
+            .firstMatch(item.metadata['releaseInfo']?.toString() ?? '')
+            ?.group(0) ??
+        '',
+  );
+
+  UnifiedMedia _toUnifiedMedia(fw.MediaItem e, {MediaType? type}) {
+    final resolvedType = type ?? _protocolMediaType(e);
     return UnifiedMedia(
       id: '${e.url}|${e.title}',
       origin: MediaRef.extension(
@@ -245,9 +302,14 @@ abstract class BaseSourceAdapter implements MediaSource {
         '${e.url}|${e.title}',
         engineId: sourceInfo.engineId,
       ),
-      type: mediaType,
-      needsTypeSelection: _needsTypeSelection,
-      sourceId: sourceInfo.id,
+      type: resolvedType ?? mediaType,
+      needsTypeSelection: resolvedType == null && _needsTypeSelection,
+      sourceId: sourceInfo.metadataOnly ? null : sourceInfo.id,
+      externalIds: _externalIds(e),
+      year: _releaseYear(e),
+      banner: e.metadata['background']?.toString(),
+      score: double.tryParse(e.metadata['imdbRating']?.toString() ?? ''),
+      genres: e.genres,
       sourceName: sourceInfo.name,
       providerId: e.url,
       url: e.url,
@@ -304,6 +366,71 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
   }
 
+  Future<({List<UnifiedMedia> items, bool hasNextPage})?> _catalogGenrePage(
+    String genre,
+    MediaType type, {
+    required int page,
+    String query = '',
+    String? catalogId,
+  }) async {
+    if (source.engineId != 'stremio' || genre.isEmpty || genre == 'all') {
+      return null;
+    }
+    final protocolType = switch (type) {
+      MediaType.MOVIE => 'movie',
+      MediaType.TV => 'series',
+      MediaType.ANIME => 'anime',
+      _ => type.id,
+    };
+    final catalogs = (await session.getCatalogs())
+        .where(
+          (catalog) =>
+              (catalog.type == protocolType ||
+                  (type == MediaType.ANIME && catalog.type == 'series')) &&
+              catalog.defaultBrowseExtras() != null &&
+              catalog.extras.any(
+                (extra) =>
+                    extra.name == 'genre' && extra.options.contains(genre),
+              ) &&
+              (query.isEmpty || catalog.supportsSearch || catalogId != null),
+        )
+        .toList();
+    final catalog = catalogId == 'latest'
+        ? (catalogs.length > 1 ? catalogs[1] : catalogs.firstOrNull)
+        : catalogId == null || catalogId == 'popular'
+        ? catalogs.firstOrNull
+        : catalogs
+              .where((c) => 'catalog:${c.type}:${c.id}' == catalogId)
+              .firstOrNull;
+    if (catalog == null) return null;
+    final isCinemeta = sourceInfo.id == cinemetaId;
+    final requestCatalog = isCinemeta
+        ? fw.CatalogDescriptor.fromJson({...catalog.toJson(), 'skipStep': 50})
+        : catalog;
+    final useNativeSearch = !isCinemeta && catalog.supportsSearch;
+    final result = await session.getCatalog(
+      requestCatalog,
+      page: page,
+      extras: {
+        ...?catalog.defaultBrowseExtras(),
+        'genre': genre,
+        if (query.isNotEmpty && useNativeSearch) 'search': query,
+      },
+    );
+    return (
+      items: result.items
+          .where(
+            (item) =>
+                query.isEmpty ||
+                useNativeSearch ||
+                item.title.toLowerCase().contains(query.toLowerCase()),
+          )
+          .map((item) => _toUnifiedMedia(item, type: type))
+          .toList(),
+      hasNextPage: result.hasNextPage,
+    );
+  }
+
   Future<({List<UnifiedMedia> items, bool hasNextPage})> searchPage(
     String query,
     MediaType type, {
@@ -318,6 +445,17 @@ abstract class BaseSourceAdapter implements MediaSource {
     final methodLog = log.child('search');
     try {
       methodLog.i('[${sourceInfo.name}] query="$query" page=$page');
+      final genre =
+          filterSelections?['genre']?.firstOrNull ?? genres.firstOrNull;
+      if (genre != null) {
+        final catalogResult = await _catalogGenrePage(
+          genre,
+          type,
+          page: page,
+          query: query,
+        );
+        if (catalogResult != null) return catalogResult;
+      }
       List<dynamic> filters = const [];
       if (filterSelections?.isNotEmpty == true ||
           genres.isNotEmpty ||
@@ -384,6 +522,52 @@ abstract class BaseSourceAdapter implements MediaSource {
     return searchPage('', mediaType, page: page);
   }
 
+  Future<({List<UnifiedMedia> items, bool hasNextPage})> getCatalogPage(
+    String id,
+    MediaType type, {
+    int page = 1,
+    String? genre,
+    String query = '',
+  }) async {
+    if (genre != null) {
+      final filtered = await _catalogGenrePage(
+        genre,
+        type,
+        page: page,
+        query: query,
+        catalogId: id,
+      );
+      if (filtered != null) return filtered;
+    }
+    final fw.MediaPage result;
+    if (id == 'popular') {
+      result = await session.getPopular(page);
+    } else if (id == 'latest') {
+      result = await session.getLatest(page);
+    } else {
+      final catalogs = await session.getCatalogs();
+      final catalog = catalogs
+          .where((c) => 'catalog:${c.type}:${c.id}' == id)
+          .firstOrNull;
+      final extras = catalog?.defaultBrowseExtras();
+      if (catalog == null || extras == null) {
+        throw StateError('Catalog is unavailable');
+      }
+      result = await session.getCatalog(catalog, page: page, extras: extras);
+    }
+    return (
+      items: result.items
+          .map(
+            (item) => _toUnifiedMedia(
+              item,
+              type: id.startsWith('catalog:') ? type : null,
+            ),
+          )
+          .toList(),
+      hasNextPage: result.hasNextPage,
+    );
+  }
+
   Future<fw.MediaDetail> getRawDetail(String providerId) async {
     final parts = providerId.split('|');
     return session.getDetail(
@@ -396,7 +580,7 @@ abstract class BaseSourceAdapter implements MediaSource {
     final methodLog = log.child('getDetails');
     try {
       final detail = await getRawDetail(providerId);
-      final extraInfo = detail.item.toMediaInfo();
+      final resolvedType = _protocolMediaType(detail.item);
       final parts = providerId.split('|');
       return UnifiedMedia(
         id: providerId,
@@ -405,10 +589,16 @@ abstract class BaseSourceAdapter implements MediaSource {
           providerId,
           engineId: sourceInfo.engineId,
         ),
-        type: mediaType,
-        needsTypeSelection: _needsTypeSelection,
-        idMal: extraInfo?.malId?.toString(),
-        sourceId: sourceInfo.id,
+        type: resolvedType ?? type,
+        needsTypeSelection: resolvedType == null && _needsTypeSelection,
+        externalIds: _externalIds(detail.item),
+        sourceId: sourceInfo.metadataOnly ? null : sourceInfo.id,
+        year: _releaseYear(detail.item),
+        banner: detail.item.metadata['background']?.toString(),
+        score: double.tryParse(
+          detail.item.metadata['imdbRating']?.toString() ?? '',
+        ),
+        episodes: detail.episodes.isEmpty ? null : detail.episodes.length,
         sourceName: sourceInfo.name,
         providerId: parts[0],
         url: parts[0],

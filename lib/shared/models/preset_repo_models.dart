@@ -101,6 +101,7 @@ class RemotePresetEntry {
   final String? previewImageUrl;
   final String presetUrl;
   final String? wallpaperUrl;
+  final bool hasWallpaper;
   final String repoId;
 
   const RemotePresetEntry({
@@ -114,8 +115,9 @@ class RemotePresetEntry {
     this.previewImageUrl,
     required this.presetUrl,
     this.wallpaperUrl,
+    bool? hasWallpaper,
     required this.repoId,
-  });
+  }) : hasWallpaper = hasWallpaper ?? (wallpaperUrl != null);
 
   static String? _resolveUrl(String baseUrl, String? path) {
     if (path == null || path.trim().isEmpty) return null;
@@ -151,6 +153,10 @@ class RemotePresetEntry {
           map['presetUrl']?.toString() ?? map['file']?.toString(),
         ) ??
         '';
+    final resolvedWallpaperUrl = _resolveUrl(
+      repoIndexUrl,
+      map['wallpaperUrl']?.toString(),
+    );
     final parsedColors = (map['previewColors'] as List<dynamic>?)
         ?.map(_parseColor)
         .whereType<int>()
@@ -170,7 +176,8 @@ class RemotePresetEntry {
         map['previewImageUrl']?.toString() ?? map['preview']?.toString(),
       ),
       presetUrl: resolvedPresetUrl,
-      wallpaperUrl: _resolveUrl(repoIndexUrl, map['wallpaperUrl']?.toString()),
+      wallpaperUrl: resolvedWallpaperUrl,
+      hasWallpaper: map['hasWallpaper'] == true || resolvedWallpaperUrl != null,
       repoId: repoId,
     );
   }

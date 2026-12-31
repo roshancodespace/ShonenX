@@ -24,7 +24,9 @@ class MediaKitPrefsNotifier extends Notifier<MediaKitPrefs> {
 
     final json = storage.getString(_key);
     if (json != null) {
-      return MediaKitPrefs.fromJson(json);
+      try {
+        return MediaKitPrefs.fromJson(json);
+      } catch (_) {}
     }
     String defaultHwdec = 'auto-copy';
     try {

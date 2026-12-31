@@ -3,13 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/utils/formatting.dart';
 import 'package:shonenx/features/player/domain/player_mode.dart';
+import 'package:shonenx/features/player/domain/player_layout.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/engine_settings_x.dart';
+import 'package:shonenx/features/player/presentation/widgets/playback_info_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/video_adjustments.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_controls.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
+import 'package:shonenx/features/player/providers/player_layout_provider.dart';
+import 'package:shonenx/features/player/presentation/widgets/player_layout_editor.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
@@ -28,6 +32,8 @@ class TopControls extends ConsumerWidget {
   final VoidCallback? onComments;
   final VoidCallback? onEnterPip;
 
+  final Widget Function(Map<PlayerControl, AppActionItem>, Widget)? customBuilder;
+
   const TopControls({
     super.key,
     required this.showControls,
@@ -38,10 +44,12 @@ class TopControls extends ConsumerWidget {
     required this.onBack,
     this.onComments,
     this.onEnterPip,
+    this.customBuilder,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ref.watch(playerLayoutProvider);
     final mediaQuery = MediaQuery.of(context);
     final isCompact = mediaQuery.size.width < 600;
 
@@ -66,58 +74,13 @@ class TopControls extends ConsumerWidget {
       subtitleText = mode is PlayerModeOffline ? 'Offline File' : 'Episode 1';
     }
 
-    final titleColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          animeTitle,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-            shadows: [
-              Shadow(
-                offset: Offset(0, 1),
-                blurRadius: 4.0,
-                color: Colors.black87,
-              ),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          subtitleText,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.75),
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            shadows: const [
-              Shadow(
-                offset: Offset(0, 1),
-                blurRadius: 4.0,
-                color: Colors.black87,
-              ),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
+    final titleColumn = PlayerTitle(title: animeTitle, subtitle: subtitleText);
 
     final showQuality =
         mode is PlayerModeOnline && playerState.qualities.length > 1;
     final showComments = mode is PlayerModeOnline && onComments != null;
 
-    final actionButtons = <Widget>[
-      if (showQuality) ...[
-        PlayerQualityButton(
-          qualityText: playerState.activeQuality?.resolution ?? 'Auto',
-          onTap: () {
+    void openQuality() {
             AppSheet.showSelector<VideoStream>(
               context: context,
               title: context.t.player.selectQuality,
@@ -128,24 +91,17 @@ class TopControls extends ConsumerWidget {
                 controller.changeQuality(v);
               },
             );
-          },
-        ),
-        const SizedBox(width: 8),
-      ],
-      AppActionButtonGroup(
-        outlined: true,
-        height: 36,
-        foregroundColor: Colors.white,
-        borderColor: Colors.white30,
-        items: [
-          if (showComments && !isCompact)
-            AppActionItem(
+          }
+    final actions = <PlayerControl, AppActionItem>{
+
+          if (showComments && (!isCompact || customBuilder != null))
+            PlayerControl.comments: AppActionItem(
               icon: Icons.comment_outlined,
               tooltip: context.t.common.comments,
               onTap: onComments!,
             ),
-          if (!isCompact) ...[
-            AppActionItem(
+          if (!isCompact || customBuilder != null) ...{
+            PlayerControl.fit: AppActionItem(
               icon: switch (ref.watch(
                 playerPrefsProvider.select((s) => s.fit),
               )) {
@@ -172,7 +128,7 @@ class TopControls extends ConsumerWidget {
                 );
               },
             ),
-            AppActionItem(
+            PlayerControl.screenshot: AppActionItem(
               icon: Icons.camera_alt_outlined,
               tooltip: context.t.common.screenshot,
               onTap: () async {
@@ -191,19 +147,35 @@ class TopControls extends ConsumerWidget {
                 }
               },
             ),
-          ],
+          },
           if (onEnterPip != null)
-            AppActionItem(
+            PlayerControl.pip: AppActionItem(
               icon: Icons.picture_in_picture_alt_rounded,
               tooltip: context.t.player.pipTitle,
               onTap: onEnterPip!,
             ),
-          AppActionItem(
+          PlayerControl.settings: AppActionItem(
             icon: Icons.settings_outlined,
             tooltip: context.t.player.playerSettings,
             onTap: () => _showUnifiedSettingsSheet(context, ref, isCompact),
           ),
-        ],
+
+    };
+    if (customBuilder != null) {
+      return customBuilder!({
+        PlayerControl.back: AppActionItem(icon: Icons.arrow_back_ios_new_outlined, onTap: onBack),
+        if (showQuality) PlayerControl.quality: AppActionItem(icon: Icons.hd_outlined, label: playerState.activeQuality?.resolution ?? 'Auto', onTap: openQuality),
+        ...actions,
+      }, titleColumn);
+    }
+    final actionButtons = <Widget>[
+      if (showQuality) ...[
+        PlayerQualityButton(qualityText: playerState.activeQuality?.resolution ?? 'Auto', onTap: openQuality),
+        const SizedBox(width: 8),
+      ],
+      AppActionButtonGroup(
+        outlined: true, height: 36, foregroundColor: Colors.white,
+        borderColor: Colors.white30, items: actions.values.toList(),
       ),
     ];
 
@@ -227,8 +199,8 @@ class TopControls extends ConsumerWidget {
                       end: Alignment.topCenter,
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: 0.35),
-                        Colors.black.withValues(alpha: 0.85),
+                        Colors.black.withValues(alpha: 0.35 * layout.overlayStrength),
+                        Colors.black.withValues(alpha: 0.85 * layout.overlayStrength),
                       ],
                     ),
                   ),
@@ -253,7 +225,7 @@ class TopControls extends ConsumerWidget {
                     onTap: onBack,
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: titleColumn),
+                  Expanded(child: layout.showTitle ? titleColumn : const SizedBox.shrink()),
                   const SizedBox(width: 12),
                   Row(mainAxisSize: MainAxisSize.min, children: actionButtons),
                 ],
@@ -303,6 +275,15 @@ class TopControls extends ConsumerWidget {
             SettingsSection(
               title: context.t.player.playback,
               children: [
+                SettingsNavTile(
+                  icon: Icons.info_outline,
+                  title: 'Playback information',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    PlaybackInfoSheet.show(context, engine);
+                  },
+                ),
+
                 SettingsActionTile(
                   icon: Icons.speed_rounded,
                   title: context.t.player.playbackSpeed,
@@ -412,6 +393,15 @@ class TopControls extends ConsumerWidget {
             SettingsSection(
               title: context.t.player.customization,
               children: [
+                SettingsNavTile(
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Player layout',
+                  subtitle: ref.read(playerLayoutProvider).name,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    PlayerLayoutEditor.show(context);
+                  },
+                ),
                 if (hasEngineSettings)
                   SettingsNavTile(
                     icon: Icons.tune_rounded,

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
+import 'package:shonenx/features/player/domain/mpv_config.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
@@ -90,6 +91,35 @@ class MediaKitEngine
     return idle && positionAfter <= positionBefore && !ended;
   }
 
+  /// Merges stream and external audio HTTP headers, preferring [audioHeaders]
+  /// when keys collide case-insensitively.
+  @visibleForTesting
+  static Map<String, String> mergeAudioHeaders(
+    Map<String, String>? streamHeaders,
+    Map<String, String>? audioHeaders,
+  ) {
+    final merged = <String, String>{};
+    final keyByLower = <String, String>{};
+    void putAll(Map<String, String>? source) {
+      if (source == null) return;
+      for (final entry in source.entries) {
+        final key = entry.key.trim();
+        if (key.isEmpty) continue;
+        final lower = key.toLowerCase();
+        final previous = keyByLower[lower];
+        if (previous != null && previous != key) {
+          merged.remove(previous);
+        }
+        keyByLower[lower] = key;
+        merged[key] = entry.value;
+      }
+    }
+
+    putAll(streamHeaders);
+    putAll(audioHeaders);
+    return merged;
+  }
+
   @override
   final ValueNotifier<Size> videoSizeNotifier = ValueNotifier(Size.zero);
   @override
@@ -116,6 +146,28 @@ class MediaKitEngine
     null,
   );
 
+  Future<Map<String, String>> playbackDetails() async {
+    final player = _player.platform;
+    if (player is! NativePlayer || _disposed) return {};
+    final details = <String, String>{};
+    for (final (label, property) in const [
+      ('Video codec', 'video-codec'),
+      ('Audio codec', 'audio-codec-name'),
+      ('Frame rate', 'estimated-vf-fps'),
+      ('Hardware decoder', 'hwdec-current'),
+      ('Dropped frames', 'frame-drop-count'),
+      ('Container', 'file-format'),
+      ('Audio channels', 'audio-params/channel-count'),
+    ]) {
+      if (_disposed || !identical(player, _player.platform)) break;
+      try {
+        final value = await player.getProperty(property);
+        if (value.isNotEmpty && value != 'unavailable') details[label] = value;
+      } catch (_) {}
+    }
+    return details;
+  }
+
   Future<void> updatePrefs(MediaKitPrefs newPrefs) async {
     final changes = prefs.diff(newPrefs);
     if (changes.isNotEmpty) {
@@ -129,11 +181,13 @@ class MediaKitEngine
             newPrefs.enableHardwareAcceleration ||
         prefs.vo != newPrefs.vo ||
         prefs.rawConfiguration != newPrefs.rawConfiguration ||
+        !listEquals(prefs.shaders, newPrefs.shaders) ||
+        !listEquals(prefs.disabledShaders, newPrefs.disabledShaders) ||
         prefs.libassEnabled != newPrefs.libassEnabled;
 
     prefs = newPrefs;
 
-    if (requiresReinit) {
+    if (requiresReinit && _currentStream != null) {
       _log.i('Preferences require player reinitialization');
       await refresh();
       return;
@@ -189,19 +243,14 @@ class MediaKitEngine
     await setPropSafe('gamma', prefs.gamma.toString());
     await setPropSafe('hue', prefs.hue.toString());
 
-    if (prefs.rawConfiguration.isNotEmpty) {
-      for (final line in prefs.rawConfiguration.split('\n')) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
-        final index = trimmed.indexOf('=');
-
-        if (index != -1) {
-          final key = trimmed.substring(0, index).trim();
-          final value = trimmed.substring(index + 1).trim();
-
-          await setPropSafe(key, value);
-        }
-      }
+    if (prefs.shaders.isNotEmpty) {
+      final shaders = prefs.shaders.where(
+        (path) => !prefs.disabledShaders.contains(path) && File(path).existsSync(),
+      );
+      await setPropSafe('glsl-shaders', shaders.join(Platform.isWindows ? ';' : ':'));
+    }
+    for (final entry in parseMpvConfig(prefs.rawConfiguration).entries) {
+      await setPropSafe(entry.key, entry.value);
     }
   }
 
@@ -408,8 +457,28 @@ class MediaKitEngine
     if (videoStream.externalAudio.isNotEmpty) {
       final audio = videoStream.externalAudio.first;
       try {
+        final native = player.platform;
+        final audioHeaders = mergeAudioHeaders(
+          videoStream.headers,
+          audio.headers,
+        );
+        if (native is NativePlayer && audioHeaders.isNotEmpty) {
+          await native.command(['change-list', 'http-header-fields', 'clr', '']);
+          for (final entry in audioHeaders.entries) {
+            await native.command([
+              'change-list',
+              'http-header-fields',
+              'append',
+              '${entry.key}: ${entry.value}',
+            ]);
+          }
+        }
         await player.setAudioTrack(
-          AudioTrack.uri(audio.url, title: audio.label),
+          AudioTrack.uri(
+            audio.url,
+            title: audio.label,
+            language: audio.language,
+          ),
         );
         _log.d('Selected extension-provided external audio');
       } catch (e) {
@@ -541,12 +610,13 @@ class MediaKitEngine
   }
 
   @override
-  Future<void> seekTo(Duration position) => _player.seek(position);
+  Future<void> seekTo(Duration position) =>
+      activitySeek(() => _player.seek(position));
 
   @override
   Future<void> seekRelative(Duration offset) async {
     final currentPos = _player.state.position;
-    await _player.seek(currentPos + offset);
+    await seekTo(currentPos + offset);
   }
 
   @override

@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:shonenx/features/insights/activity_recorder.dart';
+import 'package:shonenx/features/insights/insights_repository.dart';
+import 'package:shonenx/features/insights/playback_activity.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +17,11 @@ import 'package:shonenx/source_engine/addon_service.dart';
 
 import 'package:collection/collection.dart';
 import 'package:shonenx/core/network/http_client.dart';
-import 'package:shonenx/features/player/providers/addon_stream_resolver.dart';
+import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/features/player/providers/addon_streams.dart';
 import 'package:shonenx/features/player/providers/episode_playback_sources.dart';
 import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
-import 'package:shonenx/features/player/providers/subtitle_provider_aggregator.dart';
+import 'package:shonenx/features/player/providers/addon_subtitles.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/discovery/providers/episodes_provider.dart';
@@ -29,7 +34,7 @@ import 'package:shonenx/features/player/providers/aniskip_provider.dart';
 import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/player_playback_lifecycle.dart';
 import 'package:shonenx/features/player/providers/progress_tracker.dart';
-import 'package:shonenx/features/player/providers/selection_resolver.dart';
+import 'package:shonenx/features/player/providers/playback_selection.dart';
 import 'package:shonenx/features/player/providers/subtitle_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
@@ -47,6 +52,7 @@ import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/providers/anime_source.dart';
@@ -159,8 +165,10 @@ class PlayerController extends Notifier<PlayerState> {
   bool get canSwitchToOnline => _source != null;
   late ScreenshotController _screenshotController;
 
-  late final SelectionResolver _resolver;
+  late final PlaybackSelection _resolver;
   late final ProgressTracker _progressTracker;
+  late final PlaybackActivity _activity;
+  ActivityItem? _activityItem;
 
   late VideoEngine _engine;
   late PlayerPlaybackLifecycle _playbackLifecycle;
@@ -187,7 +195,9 @@ class PlayerController extends Notifier<PlayerState> {
 
   void _observeEngineError() {
     if (_engine.statusNotifier.value != PlayerStatus.error ||
-        state.isLoading || state.error != null || state.activeStream == null) {
+        state.isLoading ||
+        state.error != null ||
+        state.activeStream == null) {
       _engineErrorTimer?.cancel();
       _engineErrorTimer = null;
       _engineErrorRequest = null;
@@ -201,9 +211,12 @@ class PlayerController extends Notifier<PlayerState> {
     _engineErrorTimer = Timer(const Duration(seconds: 1), () {
       _engineErrorRequest = null;
       _engineErrorTimer = null;
-      if (!_isCurrent(request) || state.isLoading || state.error != null ||
+      if (!_isCurrent(request) ||
+          state.isLoading ||
+          state.error != null ||
           _engine.statusNotifier.value != PlayerStatus.error ||
-          _engine.currentPosition > position) return;
+          _engine.currentPosition > position)
+        return;
       _retryPosition = _engine.currentPosition;
       _fail(const PlaybackFailure(PlaybackFailureKind.unknown));
     });
@@ -245,10 +258,14 @@ class PlayerController extends Notifier<PlayerState> {
         _torrentPoll = Timer(const Duration(seconds: 2), poll);
       }
     }
+
     unawaited(poll());
   }
 
-  void _fail(Object error) {
+  void _fail(Object error, [StackTrace? stack]) {
+    AppLogger.scope(
+      'PlayerController',
+    ).e('Playback failed during ${state.phase.name}', error, stack);
     final failure = PlaybackFailure.from(error, state.phase);
     state = state.copyWith(
       isLoading: false,
@@ -296,7 +313,11 @@ class PlayerController extends Notifier<PlayerState> {
     final autoPlay = _shouldAutoPlay;
     final request = ++_playbackRequest;
     _stopTorrentPolling();
-    state = state.copyWith(isLoading: true, clearError: true, phase: PlaybackPhase.openingPlayer);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      phase: PlaybackPhase.openingPlayer,
+    );
     try {
       await _initVideoPlayer(
         quality,
@@ -306,8 +327,8 @@ class PlayerController extends Notifier<PlayerState> {
         autoPlay: autoPlay,
       );
       _completePreparation(request);
-    } catch (error) {
-      if (_isCurrent(request)) _fail(error);
+    } catch (error, stack) {
+      if (_isCurrent(request)) _fail(error, stack);
     }
   }
 
@@ -350,7 +371,7 @@ class PlayerController extends Notifier<PlayerState> {
     _isDisposed = false;
 
     final prefs = ref.read(playerPrefsProvider);
-    _resolver = SelectionResolver(
+    _resolver = PlaybackSelection(
       preferredQuality: prefs.defaultQuality,
       preferredSubtitleLang: prefs.defaultSubtitleLang,
       preferredAudioLang: prefs.defaultAudioLang,
@@ -364,6 +385,9 @@ class PlayerController extends Notifier<PlayerState> {
       () => ProgressContext(
         media: _media,
         activeEpisode: state.isLoading ? null : state.activeEpisode,
+        episodes: _activeMode is PlayerModeOnline
+            ? _getEpisodesList() ?? const []
+            : const [],
         sourceInfo: switch (_activeMode) {
           PlayerModeOnline(:final sourceInfo) => sourceInfo,
           _ => null,
@@ -404,6 +428,15 @@ class PlayerController extends Notifier<PlayerState> {
       });
     }
 
+    _activity = PlaybackActivity(
+      repository: ref.read(insightsRepositoryProvider),
+      engine: _engine,
+      item: () => _isDisposed || state.isLoading || state.error != null
+          ? null
+          : _activityItem,
+      speed: () => state.playbackSpeed,
+    );
+
     _playbackLifecycle = PlayerPlaybackLifecycle(
       engine: _engine,
       prefs: prefs,
@@ -429,6 +462,7 @@ class PlayerController extends Notifier<PlayerState> {
       _addonStreamToken = null;
       _playbackLifecycle.dispose();
       _endingSkipCooldownTimer?.cancel();
+      _activity.dispose();
       _progressTracker.cancel();
       unawaited(_engine.dispose());
       unawaited(addonService.stopTorrentStream());
@@ -445,11 +479,16 @@ class PlayerController extends Notifier<PlayerState> {
     _engine.audioTracksNotifier.addListener(() {
       if (_isDisposed) return;
       final tracks = _engine.audioTracksNotifier.value;
-      if (tracks.isNotEmpty) {
-        final match = _resolver.resolveAudioTrack(tracks);
-        if (match != null) {
-          _engine.setAudioTrack(match);
-        }
+      if (tracks.isEmpty) return;
+      final currentStream = state.activeQuality ?? state.activeStream;
+      final hasExternalAudio = currentStream?.externalAudio.isNotEmpty ?? false;
+      final match = _resolver.resolveAudioTrack(tracks);
+      if (PlaybackSelection.shouldAutoSelectAudioTrack(
+        hasExternalAudio: hasExternalAudio,
+        activeTrack: _engine.activeAudioNotifier.value,
+        matchedTrack: match,
+      )) {
+        _engine.setAudioTrack(match!);
       }
     });
 
@@ -497,7 +536,7 @@ class PlayerController extends Notifier<PlayerState> {
             state.activeSubtitle == null) {
           final newActive = _resolver.resolveSubtitle(currentSubs);
           if (newActive != SubtitleTrack.none) {
-            changeSubtitle(newActive);
+            changeSubtitle(newActive, remember: false);
           }
         }
       }
@@ -515,7 +554,8 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   void _onPlaybackProgress(Duration position, Duration duration) {
-    if (state.isLoading || state.error != null || state.activeEpisode == null) return;
+    if (state.isLoading || state.error != null || state.activeEpisode == null)
+      return;
     if (duration.inSeconds < 30 || position.inSeconds <= 0) return;
 
     final seconds = position.inSeconds;
@@ -554,6 +594,60 @@ class PlayerController extends Notifier<PlayerState> {
     }
   }
 
+  String? get _mediaPreferenceKey {
+    final media = _media;
+    if (media == null || media.detailsRef == null ||
+        !ref.read(playerPrefsProvider).rememberPerMedia) return null;
+    return 'playback_preferences:${media.storageKey}';
+  }
+
+  Map<String, dynamic> _readMediaPreferences(String key) {
+    final storage = ref.read(sharedPreferencesProvider);
+    try {
+      return jsonDecode(storage.getString(key) ?? '{}') as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  bool _rememberMediaPreference(String field, Object value) {
+    final key = _mediaPreferenceKey;
+    if (key == null) return false;
+    final preferences = _readMediaPreferences(key)..[field] = value;
+    unawaited(
+      ref
+          .read(sharedPreferencesProvider)
+          .setString(key, jsonEncode(preferences)),
+    );
+    return true;
+  }
+
+  double _restoreMediaPreferences() {
+    final defaults = ref.read(playerPrefsProvider);
+    final key = _mediaPreferenceKey;
+    final saved = key == null
+        ? <String, dynamic>{}
+        : _readMediaPreferences(key);
+    _resolver.preferredQuality =
+        (saved['quality'] is String ? saved['quality'] as String : null) ??
+        defaults.defaultQuality;
+    _resolver.preferredAudioLang =
+        (saved['audio'] is String ? saved['audio'] as String : null) ??
+        defaults.defaultAudioLang;
+    _resolver.preferredSubtitleLang =
+        (saved['subtitle'] is String ? saved['subtitle'] as String : null) ??
+        defaults.defaultSubtitleLang;
+    _resolver.preferredServerId = null;
+    _resolver.preferredServerType =
+        defaults.defaultServerType == ServerType.unknown
+        ? null
+        : defaults.defaultServerType;
+    final speed = saved['speed'];
+    return speed is num && speed.isFinite
+        ? speed.toDouble().clamp(0.25, 2.0)
+        : 1;
+  }
+
   Future<void> initialize(
     PlayerMode mode, {
     required ScreenshotController screenshotController,
@@ -587,6 +681,8 @@ class PlayerController extends Notifier<PlayerState> {
         mode.filePath,
       ),
     };
+    _activity.finish();
+    _activityItem = null;
     _media = switch (mode) {
       PlayerModeOnline() => mode.media,
       PlayerModeOffline() => mode.media,
@@ -614,7 +710,10 @@ class PlayerController extends Notifier<PlayerState> {
         ? int.tryParse(mode.media.externalIds.mal ?? '') ??
               int.tryParse(mode.media.idMal ?? '')
         : null;
-    state = PlayerState(malId: immediateMalId);
+    state = PlayerState(
+      malId: immediateMalId,
+      playbackSpeed: _restoreMediaPreferences(),
+    );
     if (mode is PlayerModeOnline && immediateMalId == null) {
       unawaited(_resolveMalId(mode.media));
     }
@@ -733,6 +832,18 @@ class PlayerController extends Notifier<PlayerState> {
         : source == null
         ? detectedLocal
         : null;
+    final media = _media;
+    final mode = _activeMode;
+    _activityItem = media != null
+        ? ActivityItem.media(media, episode)
+        : mode is PlayerModeOffline
+        ? ActivityItem.local(
+            path: mode.episodeFilePaths?[episode.id] ?? mode.filePath,
+            mediaType: 'video',
+            title: mode.title ?? episode.title ?? 'Local video',
+            episode: episode,
+          )
+        : null;
     final isNewEpisode = state.activeEpisode?.id != episode.id;
     final autoPlay = _openingAutoPlay = isNewEpisode || _shouldAutoPlay;
     final knownServers = !isNewEpisode && !force
@@ -740,6 +851,7 @@ class PlayerController extends Notifier<PlayerState> {
         : const <VideoServer>[];
 
     if (isNewEpisode) {
+      _activity.finish();
       _alreadyAutoSkipped.clear();
       _currentSkips = [];
       _skipRequest = null;
@@ -802,7 +914,6 @@ class PlayerController extends Notifier<PlayerState> {
         await _loadDirectAddonStreams(
           request,
           episodeRequest,
-          mode,
           episode,
           startPosition: startPosition,
           autoPlay: autoPlay,
@@ -811,20 +922,23 @@ class PlayerController extends Notifier<PlayerState> {
       }
 
       if (sources == null) {
-        throw sourceError ?? const PlaybackFailure(PlaybackFailureKind.offlineFile);
+        throw sourceError ??
+            const PlaybackFailure(PlaybackFailureKind.offlineFile);
       }
       final servers = knownServers.isEmpty
           ? await sources.getServers()
           : knownServers;
       if (!_isCurrent(request)) return;
-      if (servers.isEmpty) throw const PlaybackFailure(PlaybackFailureKind.noServers);
+      if (servers.isEmpty)
+        throw const PlaybackFailure(PlaybackFailureKind.noServers);
 
       final selected = _resolver.resolveServer(servers, explicit: server);
       state = state.copyWith(servers: servers, activeServer: selected);
       _phase(PlaybackPhase.findingStreams);
       final streams = await sources.getStreams(selected);
       if (!_isCurrent(request)) return;
-      if (streams.isEmpty) throw const PlaybackFailure(PlaybackFailureKind.noStreams);
+      if (streams.isEmpty)
+        throw const PlaybackFailure(PlaybackFailureKind.noStreams);
 
       final stream = _resolver.resolveStream(streams);
       final tracks = sources.subtitlesFrom({selected: streams});
@@ -885,7 +999,6 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> _loadDirectAddonStreams(
     int request,
     int episodeRequest,
-    PlayerModeOnline mode,
     UnifiedEpisode episode, {
     Duration? startPosition,
     required bool autoPlay,
@@ -895,25 +1008,21 @@ class PlayerController extends Notifier<PlayerState> {
       throw const PlaybackFailure(PlaybackFailureKind.noStreams);
     }
 
-    final defaultServer = VideoServer(id: 'auto', name: mode.sourceInfo.name);
-    state = state.copyWith(servers: [defaultServer], activeServer: defaultServer);
+    final defaultServer = VideoServer(id: 'auto', name: 'All addons');
+    state = state.copyWith(
+      servers: [defaultServer],
+      activeServer: defaultServer,
+    );
     _phase(PlaybackPhase.findingStreams);
 
     final identity = await ref
         .read(externalIdResolverProvider)
-        .resolve(media, episode: episode);
+        .resolve(media, episode: episode, allowVideoIdLookup: true);
     if (!_isCurrent(request)) return;
 
-    final service = ShonenXExtensionService.instance;
-    final primary = service?.findInstalledSource(
-      id: mode.sourceInfo.id,
-      name: mode.sourceInfo.name,
-      engineId: mode.sourceInfo.engineId,
-    );
     final token = fw.CancellationToken();
     _addonStreamToken = token;
 
-    final seenUrls = <String>{};
     final collected = <VideoStream>[];
     final seenSubUrls = <String>{};
     final collectedSubs = <SubtitleTrack>[SubtitleTrack.none];
@@ -921,22 +1030,21 @@ class PlayerController extends Notifier<PlayerState> {
     Object? lastError;
 
     final completer = Completer<void>();
+    token.onCancel(() {
+      if (!completer.isCompleted) completer.complete();
+    });
     _addonStreamSub = ref
-        .read(addonStreamResolverProvider)
-        .resolveProgressive(
-          identity,
-          cancellationToken: token,
-          sourcesOverride: primary == null ? null : [primary],
-        )
+        .read(addonStreamsProvider)
+        .resolveProgressive(identity, cancellationToken: token)
         .listen(
           (batch) async {
-            if (!_isCurrent(request)) return;
+            if (!_isCurrentEpisode(episodeRequest) || token.isCancelled) return;
             if (batch.hasError) {
               lastError ??= batch.error;
               return;
             }
             final newStreams = batch.streams
-                .where((s) => s.url.isNotEmpty && seenUrls.add(s.url))
+                .where((s) => s.isPlayableDirectly && s.url.isNotEmpty)
                 .toList();
             if (newStreams.isEmpty) return;
             collected.addAll(newStreams);
@@ -950,7 +1058,7 @@ class PlayerController extends Notifier<PlayerState> {
             if (opened) {
               state = state.copyWith(
                 streams: List<VideoStream>.from(collected),
-                subtitles: List<SubtitleTrack>.from(collectedSubs),
+                subtitles: {...state.subtitles, ...collectedSubs}.toList(),
               );
               return;
             }
@@ -999,7 +1107,7 @@ class PlayerController extends Notifier<PlayerState> {
                     filename: activeStream?.filename,
                   );
                   final extraSubs = await ref
-                      .read(subtitleProviderAggregatorProvider)
+                      .read(addonSubtitlesProvider)
                       .fetchSubtitles(subIdentity);
                   if (!_isCurrentEpisode(episodeRequest) || extraSubs.isEmpty) {
                     return;
@@ -1019,8 +1127,8 @@ class PlayerController extends Notifier<PlayerState> {
                   activeQuality: result.active,
                 );
               }
-            } catch (e) {
-              if (_isCurrent(request)) _fail(e);
+            } catch (e, stack) {
+              if (_isCurrent(request)) _fail(e, stack);
             }
           },
           onError: (Object e) {
@@ -1103,16 +1211,17 @@ class PlayerController extends Notifier<PlayerState> {
     if (media != null) {
       try {
         final activeStream = state.activeStream;
-        final identity = (await ref
-                .read(externalIdResolverProvider)
-                .resolve(media, episode: state.activeEpisode))
-            .withStreamHints(
-              videoHash: activeStream?.videoHash,
-              videoSize: activeStream?.videoSize,
-              filename: activeStream?.filename,
-            );
+        final identity =
+            (await ref
+                    .read(externalIdResolverProvider)
+                    .resolve(media, episode: state.activeEpisode))
+                .withStreamHints(
+                  videoHash: activeStream?.videoHash,
+                  videoSize: activeStream?.videoSize,
+                  filename: activeStream?.filename,
+                );
         addonSubtitles = await ref
-            .read(subtitleProviderAggregatorProvider)
+            .read(addonSubtitlesProvider)
             .fetchSubtitles(identity);
       } catch (_) {}
     }
@@ -1178,7 +1287,7 @@ class PlayerController extends Notifier<PlayerState> {
 
     bool targetDub = isDub ?? false;
     if (toggle && isDub == null) {
-      final q = currentStream.quality.toLowerCase();
+      final q = currentStream.displayTitle.toLowerCase();
       targetDub = !(q.contains('dub') || q.contains('english'));
     }
 
@@ -1190,22 +1299,22 @@ class PlayerController extends Notifier<PlayerState> {
     VideoStream? targetStream;
     if (targetDub) {
       targetStream = state.streams.firstWhereOrNull((s) {
-        final sq = s.quality.toLowerCase();
+        final sq = s.displayTitle.toLowerCase();
         return sq.contains('dub') || sq.contains('english');
       });
     } else {
       // Prefer explicit "sub" / "japanese", fall back to anything non-dub
       targetStream = state.streams.firstWhereOrNull((s) {
-        final sq = s.quality.toLowerCase();
+        final sq = s.displayTitle.toLowerCase();
         return sq.contains('sub') || sq.contains('japanese');
       });
       targetStream ??= state.streams.firstWhereOrNull((s) {
-        final sq = s.quality.toLowerCase();
+        final sq = s.displayTitle.toLowerCase();
         return !sq.contains('dub') && !sq.contains('english');
       });
     }
 
-    if (targetStream != null && targetStream.url != currentStream.url) {
+    if (targetStream != null && targetStream != currentStream) {
       await changeStream(targetStream);
     }
   }
@@ -1248,15 +1357,14 @@ class PlayerController extends Notifier<PlayerState> {
         autoPlay: autoPlay,
       );
       _completePreparation(request);
-    } catch (e) {
+    } catch (e, stack) {
       if (!_isCurrent(request)) return;
-      _fail(e);
+      _fail(e, stack);
     }
   }
 
   Future<void> changeQuality(VideoStream newQuality) async {
-    if (state.activeQuality?.quality == newQuality.quality &&
-        state.activeQuality?.url == newQuality.url) {
+    if (state.activeQuality == newQuality) {
       return;
     }
 
@@ -1265,7 +1373,9 @@ class PlayerController extends Notifier<PlayerState> {
     _stopTorrentPolling();
     final cleanQuality = newQuality.resolution;
     _resolver.preferredQuality = cleanQuality;
-    ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
+    if (!_rememberMediaPreference('quality', cleanQuality)) {
+      ref.read(playerPrefsProvider.notifier).setDefaultQuality(cleanQuality);
+    }
 
     final currentPos = _engine.currentPosition;
     _retryPosition = currentPos;
@@ -1287,9 +1397,9 @@ class PlayerController extends Notifier<PlayerState> {
         autoPlay: autoPlay,
       );
       _completePreparation(request);
-    } catch (e) {
+    } catch (e, stack) {
       if (!_isCurrent(request)) return;
-      _fail(e);
+      _fail(e, stack);
     }
   }
 
@@ -1317,9 +1427,12 @@ class PlayerController extends Notifier<PlayerState> {
         onStage: (stage) {
           if (!_isCurrent(request)) return;
           _phase(switch (stage) {
-            fw.TorrentPreparationStage.startingServer => PlaybackPhase.startingTorrent,
-            fw.TorrentPreparationStage.addingTorrent => PlaybackPhase.addingTorrent,
-            fw.TorrentPreparationStage.findingFiles => PlaybackPhase.findingTorrentFiles,
+            fw.TorrentPreparationStage.startingServer =>
+              PlaybackPhase.startingTorrent,
+            fw.TorrentPreparationStage.addingTorrent =>
+              PlaybackPhase.addingTorrent,
+            fw.TorrentPreparationStage.findingFiles =>
+              PlaybackPhase.findingTorrentFiles,
           });
           if (stage == fw.TorrentPreparationStage.findingFiles) {
             _pollTorrent(addonService, request);
@@ -1332,7 +1445,11 @@ class PlayerController extends Notifier<PlayerState> {
         throw Exception('Failed to resolve torrent stream URL.');
       }
 
-      resolvedStream = stream.copyWith(url: resolvedUrl, requiresProxy: false, headers: const {});
+      resolvedStream = stream.copyWith(
+        url: resolvedUrl,
+        requiresProxy: false,
+        headers: const {},
+      );
     } else {
       await addonService.stopTorrentStream();
       if (!_isCurrent(request)) return stream;
@@ -1340,7 +1457,7 @@ class PlayerController extends Notifier<PlayerState> {
 
     _releaseHlsStream?.call();
     _releaseHlsStream = null;
-    if (resolvedStream.requiresProxy) {
+    if (resolvedStream.needsHlsProxy) {
       // Keep autoDispose StreamServer alive during playback.
       final subscription = ref.listen(streamServerProvider, (_, _) {});
       final server = subscription.read();
@@ -1390,6 +1507,11 @@ class PlayerController extends Notifier<PlayerState> {
       );
       if (!_isCurrent(request)) return;
 
+      AppLogger.scope('PlayerController').i(
+        'Opening ${streamToPlay.kind.name} stream from ${Uri.tryParse(streamToPlay.url)?.host ?? ''}; '
+        'headers=${streamToPlay.headers?.keys.join(', ') ?? 'none'}; '
+        'response overrides=${streamToPlay.responseHeaders.keys.join(', ')}',
+      );
       _phase(PlaybackPhase.openingPlayer);
       final useCustomSub = ref.read(subtitlePrefsProvider).useCustomSubtitle;
       final subtitle = state.activeSubtitle;
@@ -1406,7 +1528,7 @@ class PlayerController extends Notifier<PlayerState> {
         startAt: startAt,
         autoPlay: autoPlay,
       );
-      if (_isCurrent(request) && state.playbackSpeed != 1) {
+      if (_isCurrent(request)) {
         try {
           await _engine.setSpeed(state.playbackSpeed);
         } catch (error) {
@@ -1424,18 +1546,29 @@ class PlayerController extends Notifier<PlayerState> {
     return operation;
   }
 
-  Future<void> changeSubtitle(SubtitleTrack? newSubtitle) async {
+  Future<void> changeSubtitle(
+    SubtitleTrack? newSubtitle, {
+    bool remember = true,
+  }) async {
     ++_subtitleSelection;
     final request = _playbackRequest;
     if (newSubtitle != null && newSubtitle.url.isNotEmpty) {
-      _resolver.preferredSubtitleLang = newSubtitle.language;
-      ref
-          .read(playerPrefsProvider.notifier)
-          .setDefaultSubtitleLang(newSubtitle.language);
+      if (remember && newSubtitle.label != 'Local Files') {
+        _resolver.preferredSubtitleLang = newSubtitle.language;
+      }
+      if (remember &&
+          newSubtitle.label != 'Local Files' &&
+          !_rememberMediaPreference('subtitle', newSubtitle.language)) {
+        ref
+            .read(playerPrefsProvider.notifier)
+            .setDefaultSubtitleLang(newSubtitle.language);
+      }
       ref.read(runtimeSubtitleTranslationProvider.notifier).resetForNewStream();
     } else if (newSubtitle != null) {
       _resolver.preferredSubtitleLang = 'Off';
-      ref.read(playerPrefsProvider.notifier).setDefaultSubtitleLang('Off');
+      if (remember && !_rememberMediaPreference('subtitle', 'Off')) {
+        ref.read(playerPrefsProvider.notifier).setDefaultSubtitleLang('Off');
+      }
       ref
           .read(runtimeSubtitleTranslationProvider.notifier)
           .disableTranslation();
@@ -1479,15 +1612,19 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> changeAudioTrack(AudioTrack track) async {
     if (track.language != null && track.language!.isNotEmpty) {
       _resolver.preferredAudioLang = track.language;
-      ref
-          .read(playerPrefsProvider.notifier)
-          .setDefaultAudioLang(track.language!);
+      if (!_rememberMediaPreference('audio', track.language!)) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.language!);
+      }
     } else if (track.id != 'auto' && track.id != 'no') {
       _resolver.preferredAudioLang = track.label;
-      ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.label);
+      if (!_rememberMediaPreference('audio', track.label)) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang(track.label);
+      }
     } else if (track.id == 'auto') {
       _resolver.preferredAudioLang = 'Auto';
-      ref.read(playerPrefsProvider.notifier).setDefaultAudioLang('Auto');
+      if (!_rememberMediaPreference('audio', 'Auto')) {
+        ref.read(playerPrefsProvider.notifier).setDefaultAudioLang('Auto');
+      }
     }
     await _engine.setAudioTrack(track);
   }
@@ -1561,6 +1698,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> changeSpeed(double speed) async {
     state = state.copyWith(playbackSpeed: speed);
+    _rememberMediaPreference('speed', speed);
     await _engine.setSpeed(speed);
   }
 
@@ -1588,8 +1726,9 @@ class PlayerController extends Notifier<PlayerState> {
           _offlineEpisodes ??
           (_media != null && _source != null
               ? await ref.read(
-                  episodesListProvider(MediaArgs.fromMedia(_media!))
-                      .selectAsync((s) => s.episodes),
+                  episodesListProvider(
+                    MediaArgs.fromMedia(_media!),
+                  ).selectAsync((s) => s.episodes),
                 )
               : null);
       if (!_isCurrent(request) || allEpisodes == null || allEpisodes.isEmpty) {
@@ -1682,7 +1821,9 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   Future<void> saveExitProgress({bool captureThumbnail = false}) {
-    if (_isDisposed || state.isLoading || state.error != null) return Future.value();
+    _activity.flush();
+    if (_isDisposed || state.isLoading || state.error != null)
+      return Future.value();
     return _progressTracker.flushProgress(skipCapture: !captureThumbnail);
   }
 
@@ -1723,7 +1864,10 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<bool> enterPip(BuildContext context) async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
-    if (behavior == PipBehavior.disabled || state.isLoading || state.error != null) return false;
+    if (behavior == PipBehavior.disabled ||
+        state.isLoading ||
+        state.error != null)
+      return false;
     if (behavior != PipBehavior.inAppOnExit && await _engine.enterSystemPip()) {
       return false;
     }
@@ -1738,7 +1882,8 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> handleExitWithPip() async {
     final behavior = ref.read(playerPrefsProvider).pipBehavior;
     if ((behavior == PipBehavior.inAppOnExit || behavior == PipBehavior.both) &&
-        !state.isLoading && state.error == null &&
+        !state.isLoading &&
+        state.error == null &&
         _showInAppPip()) {
       return;
     }

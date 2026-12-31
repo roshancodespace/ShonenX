@@ -2,7 +2,7 @@ import { withMermaid } from 'vitepress-plugin-mermaid'
 
 export default withMermaid({
   title: "ShonenX",
-  description: "Official documentation and guides for ShonenX.",
+  description: "Official user & developer documentation for ShonenX.",
   base: '/ShonenX/',
   cleanUrls: true,
   mermaid: {
@@ -35,64 +35,41 @@ export default withMermaid({
     },
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'Setup', link: '/setup/' },
+      { text: 'User Guide', link: '/guide/installation' },
+      { text: 'Developers', link: '/dev/setup' },
       { text: 'Privacy Policy', link: '/privacy-policy' },
-      { text: 'Contributing', link: '/contributing/' },
       { text: 'Donate', link: 'https://www.buymeacoffee.com/roshan.codespace' }
     ],
 
     sidebar: [
       {
-        text: 'Introduction',
-        items: [
-          { text: 'Overview', link: '/overview' },
-          { text: 'Privacy Policy', link: '/privacy-policy' }
-        ]
-      },
-      {
-        text: 'User Guides',
+        text: 'User Guide',
         items: [
           { text: 'Installation', link: '/guide/installation' },
-          { text: 'Extensions', link: '/guide/extensions' }
+          { text: 'Extensions & Addons', link: '/guide/extensions' },
+          { text: 'Features', link: '/guide/features' }
         ]
       },
       {
-        text: 'Developer Setup',
+        text: 'Developers',
         items: [
-          { text: 'Local Build', link: '/setup/' },
-          { text: 'Architecture', link: '/setup/architecture' }
+          { text: 'Local Setup', link: '/dev/setup' },
+          { text: 'Architecture', link: '/dev/architecture' },
+          { text: 'Core Systems', link: '/dev/systems' },
+          { text: 'Localization', link: '/dev/localization' },
+          { text: 'Contributing', link: '/dev/contributing' }
         ]
       },
       {
-        text: 'Core Concepts',
+        text: 'Legal',
         items: [
-          { text: 'State', link: '/core/state' },
-          { text: 'Data', link: '/core/data' },
-          { text: 'Routing', link: '/core/routing' }
-        ]
-      },
-      {
-        text: 'Key Systems',
-        items: [
-          { text: 'Source Engine', link: '/systems/source_engine' },
-          { text: 'Tracking', link: '/systems/tracking' },
-          { text: 'Player & Downloads', link: '/systems/player_and_downloads' },
-          { text: 'Local Stream Proxy', link: '/systems/stream_proxy' },
-          { text: 'HLS Implementation', link: '/systems/hls_implementation' },
-          { text: 'DNS over HTTPS (DoH)', link: '/systems/dns_over_https' }
-        ]
-      },
-      {
-        text: 'Contributing',
-        items: [
-          { text: 'Guidelines', link: '/contributing/' },
-          { text: 'Common Tasks', link: '/contributing/common_tasks' }
+          { text: 'Privacy Policy', link: '/privacy-policy' }
         ]
       }
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/roshancodespace/shonenx' },
+      { icon: 'github', link: 'https://github.com/roshancodespace/ShonenX' },
       { icon: 'discord', link: 'https://discord.gg/uJyXZYSmH4' }
     ],
 

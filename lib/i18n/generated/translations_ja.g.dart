@@ -206,7 +206,7 @@ class _Translations$home$ja extends Translations$home$en {
 	@override String get goodAfternoon => 'こんにちは';
 	@override String get goodEvening => 'こんばんは';
 	@override String get noActiveSections => '有効なセクションまたはソースがありません';
-	@override String get settingsTitle => 'ホーム設定';
+	@override String get settingsTitle => 'ホームセクション';
 	@override String get sourceModeActive => 'ソース探索モードが有効';
 	@override String get sourceModeBannerDesc => 'コンテンツ拡張機能はトレンドフィードのみ対応しています。カスタムカテゴリを使うにはトラッカー探索モードに切り替えてください。';
 	@override String continueProgressSubtitle({required String mediaType}) => '${mediaType} • 続きから';

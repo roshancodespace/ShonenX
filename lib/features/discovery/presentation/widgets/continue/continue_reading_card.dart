@@ -56,7 +56,7 @@ class _ContinueReadingItemState extends ConsumerState<ContinueReadingItem>
       },
       mediaType: _type,
       mediaTitle: widget.entry.mediaTitle,
-      availableSourcesProvider: _type.availableSourcesProvider,
+      availableSourcesProvider: _type.playbackSourcesProvider,
     );
   }
 

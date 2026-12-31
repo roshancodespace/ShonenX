@@ -203,6 +203,8 @@ class ShellBarConfig {
     this.thickness = 56.0,
   });
 
+  double get itemScale => thickness.clamp(42.0, 80.0) / 56.0;
+
   bool has(ShellItem item) => containers.any((c) => c.has(item));
 
   ShellBarConfig copyWith({

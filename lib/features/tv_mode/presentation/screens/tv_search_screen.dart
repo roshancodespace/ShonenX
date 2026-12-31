@@ -1,5 +1,6 @@
-
 import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
@@ -7,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
+import 'package:shonenx/features/discovery/providers/discovery_sources_provider.dart';
 import 'package:shonenx/features/discovery/providers/discovery_prefs_provider.dart';
-import 'package:shonenx/features/discovery/providers/metadata_tags_provider.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/sheets/discovery_sources_sheet.dart';
+import 'package:shonenx/features/discovery/providers/source_filters_provider.dart';
 import 'package:shonenx/features/discovery/providers/search_provider.dart';
 import 'package:shonenx/features/tv_mode/presentation/screens/tv_home_screen.dart';
 import 'package:shonenx/features/tv_mode/presentation/tv_scale.dart';
@@ -16,11 +19,8 @@ import 'package:shonenx/features/tv_mode/presentation/widgets/tv_backdrop_backgr
 import 'package:shonenx/features/tv_mode/presentation/widgets/tv_smart_image.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
-import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_engine_provider.dart';
-import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_icon_button.dart';
@@ -176,22 +176,29 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final padding = context.tvPadding;
-    final isTrackerMode = ref.watch(
-      discoveryPrefsProvider.select((p) => p.mode == MetadataMode.tracker),
-    );
-    final enabled = ref.watch(
-      contentPrefsProvider.select((p) => p.enabledMediaTypes),
-    );
-    final supported = isTrackerMode
-        ? ref.watch(metadataSourceProvider).supportedMediaTypes
-        : MediaType.values;
-    final types = supported.where(enabled.contains).toList();
+    final sources = ref.watch(selectedDiscoverySourcesProvider);
+    final types = ref.watch(discoveryMediaTypesProvider);
+    ref.listen(discoveryPrefsProvider.select((p) => p.keysFor(_selectedType)), (
+      previous,
+      next,
+    ) {
+      if (listEquals(previous, next)) return;
+      setState(() {
+        _selectedGenre = null;
+        _selectedTag = null;
+        _selectedSource = null;
+      });
+    });
     if (types.isEmpty) {
       return Scaffold(
         body: AppEmptyState(
           icon: Icons.search_off_rounded,
           title: context.t.discovery.noSupportedMediaTypes,
           subtitle: context.t.discovery.enableCompatibleMedia,
+          action: AppButton(
+            label: context.t.source.selectSources,
+            onPressed: () => DiscoverySourcesSheet.show(context),
+          ),
         ),
       );
     }
@@ -201,6 +208,11 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       _selectedTag = null;
       _selectedSource = null;
     }
+    final compatible = sources
+        .where((s) => s.supportsType(_selectedType))
+        .toList();
+    final singleMetadata =
+        compatible.length == 1 && compatible.single.type == SourceType.metadata;
     final searchArgs = _currentSearchArgs;
     final searchState = _isSearchingOrFiltering
         ? ref.watch(searchProvider(searchArgs))
@@ -237,7 +249,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                 ),
               ),
               if (!_isSearchingOrFiltering) ...[
-                if (isTrackerMode)
+                if (singleMetadata)
                   _buildTrackerQuickTilesGrid(cs, padding)
                 else
                   _buildSourceQuickTilesGrid(cs, padding),
@@ -510,7 +522,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       error: (err, _) => SliverFillRemaining(
         child: Center(child: Text('Failed to load genres: $err')),
       ),
-      data: (MetadataTagsState state) {
+      data: (SourceFilters state) {
         final genres = state.genres;
         final tags = state.tags;
 
@@ -599,7 +611,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   }
 
   Widget _buildSourceQuickTilesGrid(ColorScheme cs, EdgeInsets padding) {
-    final sourcesAsync = ref.watch(_selectedType.availableSourcesProvider);
+    final sourcesAsync = AsyncData(
+      ref
+          .watch(selectedDiscoverySourcesProvider)
+          .where((s) => s.supportsType(_selectedType))
+          .toList(),
+    );
 
     return sourcesAsync.when(
       loading: () => const SliverFillRemaining(
@@ -652,7 +669,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                     source: source,
                     onTap: () {
                       setState(() {
-                        _selectedSource = source.id;
+                        _selectedSource = source.key;
                         _selectedGenre = null;
                         _selectedTag = null;
                       });

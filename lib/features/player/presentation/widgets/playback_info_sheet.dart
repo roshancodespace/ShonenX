@@ -54,7 +54,15 @@ class _PlaybackInfoSheetState extends State<PlaybackInfoSheet> {
           '${((buffer - position).inMilliseconds / 1000).toStringAsFixed(1)} s';
     }
     if (engine is VideoEngineFeatures) {
-      info.addAll(await (engine as VideoEngineFeatures).playbackDetails());
+      try {
+        info.addAll(
+          await (engine as VideoEngineFeatures).playbackDetails().timeout(
+            const Duration(seconds: 5),
+          ),
+        );
+      } catch (_) {
+        info['Engine details'] = 'Unavailable';
+      }
     }
     if (mounted)
       setState(() {

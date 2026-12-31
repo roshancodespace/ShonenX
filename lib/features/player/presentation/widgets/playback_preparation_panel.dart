@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
@@ -133,6 +132,18 @@ class _PlaybackPreparationPanelState extends State<PlaybackPreparationPanel> {
       PlaybackFailureKind.offlineFile => (
         'File unavailable',
         'The downloaded file could not be found.',
+      ),
+      PlaybackFailureKind.network => (
+        'Connection failed',
+        'Check your connection or choose another stream.',
+      ),
+      PlaybackFailureKind.expiredStream => (
+        'Stream expired',
+        'Try refreshing the source.',
+      ),
+      PlaybackFailureKind.decoding => (
+        'Cannot decode video',
+        'Try another stream or video engine.',
       ),
       PlaybackFailureKind.unknown => (
         'Unable to play',

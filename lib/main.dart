@@ -30,17 +30,51 @@ import 'package:shonenx/core/utils/android_exit_diagnostics.dart';
 import 'package:shonenx/features/discord/providers/discord_rpc_provider.dart';
 import 'package:shonenx/features/security/presentation/security_gate_wrapper.dart';
 import 'package:shonenx/features/tracking/engine/sync_engine.dart';
+import 'package:shonenx/features/tracking/providers/tracking_queue_provider.dart';
 import 'package:shonenx/shared/widgets/app_title_bar.dart';
 import 'package:shonenx/shared/widgets/global_background.dart';
 
 final _trackingSyncLifecycleProvider = Provider<void>((ref) {
+  Timer? timer;
+  bool foreground = true;
   void retry() {
-    if (ref.mounted) unawaited(ref.read(syncEngineProvider).retryPending());
+    if (!ref.mounted || !foreground || ref.read(trackingQueueProvider).isEmpty)
+      return;
+    unawaited(ref.read(syncEngineProvider).retryPending());
   }
 
-  final listener = AppLifecycleListener(onResume: retry);
-  ref.onDispose(listener.dispose);
-  Future.microtask(retry);
+  void schedule() {
+    timer?.cancel();
+    timer = null;
+    if (foreground && ref.read(trackingQueueProvider).isNotEmpty) {
+      timer = Timer.periodic(const Duration(minutes: 2), (_) => retry());
+    }
+  }
+
+  ref.listen(
+    trackingQueueProvider.select((queue) => queue.isNotEmpty),
+    (_, _) => schedule(),
+  );
+  final listener = AppLifecycleListener(
+    onResume: () {
+      foreground = true;
+      retry();
+      schedule();
+    },
+    onPause: () {
+      foreground = false;
+      schedule();
+    },
+  );
+  ref.onDispose(() {
+    timer?.cancel();
+    listener.dispose();
+  });
+  Future.microtask(() {
+    if (!ref.mounted) return;
+    retry();
+    schedule();
+  });
 });
 
 final _log = AppLogger.scope('Main');

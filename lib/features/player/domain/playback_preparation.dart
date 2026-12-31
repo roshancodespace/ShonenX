@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart';
 import 'package:shonenx/source_engine/addon_service.dart';
 
@@ -13,8 +15,19 @@ enum PlaybackPhase {
 }
 
 enum PlaybackFailureKind {
-  missingAddon, unsupportedAddon, noServers, noStreams, timeout,
-  torrentUnavailable, torrentFiles, cancelled, offlineFile, unknown,
+  missingAddon,
+  unsupportedAddon,
+  noServers,
+  noStreams,
+  timeout,
+  torrentUnavailable,
+  torrentFiles,
+  cancelled,
+  offlineFile,
+  unknown,
+  network,
+  expiredStream,
+  decoding,
 }
 
 class PlaybackFailure implements Exception {
@@ -35,7 +48,8 @@ class PlaybackFailure implements Exception {
     if (error is TorrentPreparationException) {
       return PlaybackFailure(switch (error.kind) {
         TorrentFailureKind.cancelled => PlaybackFailureKind.cancelled,
-        TorrentFailureKind.metadataTimeout => PlaybackFailureKind.torrentUnavailable,
+        TorrentFailureKind.metadataTimeout =>
+          PlaybackFailureKind.torrentUnavailable,
         TorrentFailureKind.noPlayableFiles ||
         TorrentFailureKind.ambiguousFiles => PlaybackFailureKind.torrentFiles,
       }, detail);
@@ -43,15 +57,28 @@ class PlaybackFailure implements Exception {
     if (error is TimeoutException) {
       return PlaybackFailure(PlaybackFailureKind.timeout, detail);
     }
-    return PlaybackFailure(
-      switch (phase) {
-        PlaybackPhase.startingTorrent ||
-        PlaybackPhase.addingTorrent ||
-        PlaybackPhase.findingTorrentFiles => PlaybackFailureKind.torrentUnavailable,
-        _ => PlaybackFailureKind.unknown,
-      },
-      detail,
-    );
+    final lower = detail.toLowerCase();
+    if (error is SocketException || error is HttpException) {
+      if (RegExp(r'\b(401|403|410)\b').hasMatch(lower)) {
+        return PlaybackFailure(PlaybackFailureKind.expiredStream, detail);
+      }
+      return PlaybackFailure(PlaybackFailureKind.network, detail);
+    }
+    if (phase == PlaybackPhase.openingPlayer) {
+      if (RegExp(r'\b(401|403|410)\b').hasMatch(lower)) {
+        return PlaybackFailure(PlaybackFailureKind.expiredStream, detail);
+      }
+      if (lower.contains('decoder') || lower.contains('codec')) {
+        return PlaybackFailure(PlaybackFailureKind.decoding, detail);
+      }
+    }
+    return PlaybackFailure(switch (phase) {
+      PlaybackPhase.startingTorrent ||
+      PlaybackPhase.addingTorrent ||
+      PlaybackPhase.findingTorrentFiles =>
+        PlaybackFailureKind.torrentUnavailable,
+      _ => PlaybackFailureKind.unknown,
+    }, detail);
   }
 
   @override

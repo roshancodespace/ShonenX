@@ -165,6 +165,10 @@ class MediaKitEngine
     final details = <String, String>{};
     for (final (label, property) in const [
       ('Video codec', 'video-codec'),
+      ('Video bitrate (bps)', 'video-bitrate'),
+      ('Audio bitrate (bps)', 'audio-bitrate'),
+      ('Cache ahead (s)', 'demuxer-cache-duration'),
+      ('Renderer dropped frames', 'vo-drop-frame-count'),
       ('Audio codec', 'audio-codec-name'),
       ('Frame rate', 'estimated-vf-fps'),
       ('Hardware decoder', 'hwdec-current'),

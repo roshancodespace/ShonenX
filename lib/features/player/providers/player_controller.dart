@@ -10,6 +10,7 @@ import 'package:shonenx/features/insights/insights_repository.dart';
 import 'package:shonenx/features/insights/playback_activity.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:shonenx/features/player/domain/playback_preparation.dart';
+import 'package:shonenx/features/player/domain/playback_recovery.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:shonenx/core/router/app_router.dart';
@@ -192,6 +193,7 @@ class PlayerController extends Notifier<PlayerState> {
   int _playbackRequest = 0;
   final torrentStats = ValueNotifier<fw.TorrentStats?>(null);
   Timer? _torrentPoll;
+  final _recovery = PlaybackRecovery();
   Timer? _engineErrorTimer;
   int? _engineErrorRequest;
 
@@ -282,15 +284,70 @@ class PlayerController extends Notifier<PlayerState> {
         unawaited(service.stopTorrentStream());
       }
     }
+    final request = _playbackRequest;
+    if (_activeMode is PlayerModeOnline &&
+        !state.isUsingLocalFile &&
+        state.activeEpisode != null &&
+        const {
+          PlaybackFailureKind.timeout,
+          PlaybackFailureKind.unknown,
+          PlaybackFailureKind.network,
+          PlaybackFailureKind.expiredStream,
+          PlaybackFailureKind.decoding,
+          PlaybackFailureKind.noStreams,
+        }.contains(failure.kind)) {
+      final step = _recovery.next(
+        current: state.activeStream,
+        server: state.activeServer,
+        streams: state.streams,
+        servers: state.servers,
+        refresh:
+            failure.kind == PlaybackFailureKind.expiredStream &&
+            state.activeServer?.id != 'auto',
+        retry: failure.kind != PlaybackFailureKind.decoding,
+      );
+      if (step != null) {
+        unawaited(
+          Future<void>.microtask(() async {
+            if (!_isCurrent(request) || state.error == null) return;
+            await _recover(step);
+          }),
+        );
+      }
+    }
+  }
+
+  Future<void> _recover(RecoveryStep step) async {
+    final episode = state.activeEpisode;
+    if (episode == null) return;
+    final position = _retryPosition;
+    AppLogger.scope('PlayerController')
+        .i('Playback recovery: ${step.action.name}');
+    switch (step.action) {
+      case RecoveryAction.retry:
+        await retryPlayback(automatic: true);
+      case RecoveryAction.stream:
+        await changeStream(step.stream!, automatic: true, startAt: position);
+      case RecoveryAction.server:
+      case RecoveryAction.refresh:
+        await _loadData(
+          episode,
+          server: step.server,
+          startPosition: position,
+          force: step.action == RecoveryAction.refresh,
+          recovering: true,
+        );
+    }
   }
 
   void _phase(PlaybackPhase phase) {
     state = state.copyWith(phase: phase);
   }
 
-  Future<void> retryPlayback() async {
+  Future<void> retryPlayback({bool automatic = false}) async {
     final episode = state.activeEpisode;
     if (episode == null || state.isLoading) return;
+    if (!automatic) _recovery.reset();
     final mode = _activeMode;
     if (_source == null && mode is PlayerModeOnline) {
       try {
@@ -308,6 +365,7 @@ class PlayerController extends Notifier<PlayerState> {
         force: true,
         startPosition: _retryPosition,
         localFilePath: state.isUsingLocalFile ? state.availableLocalPath : null,
+        recovering: automatic,
       );
       return;
     }
@@ -816,7 +874,9 @@ class PlayerController extends Notifier<PlayerState> {
     bool force = false,
     String? localFilePath,
     Object? sourceError,
+    bool recovering = false,
   }) async {
+    if (!recovering) _recovery.reset();
     final request = ++_playbackRequest;
     final previousStream = state.activeStream;
     if (previousStream != null) {
@@ -945,8 +1005,11 @@ class PlayerController extends Notifier<PlayerState> {
       final selected = _resolver.resolveServer(servers, explicit: server);
       state = state.copyWith(servers: servers, activeServer: selected);
       _phase(PlaybackPhase.findingStreams);
-      final streams = await sources.getStreams(selected);
+      final loaded = await sources.getStreams(selected);
       if (!_isCurrent(request)) return;
+      final streams = recovering
+          ? loaded.where(PlaybackRecovery.isHttp).toList()
+          : loaded;
       if (streams.isEmpty)
         throw const PlaybackFailure(PlaybackFailureKind.noStreams);
 
@@ -1327,11 +1390,17 @@ class PlayerController extends Notifier<PlayerState> {
     }
   }
 
-  Future<void> changeStream(VideoStream newStream) async {
+  Future<void> changeStream(
+    VideoStream newStream, {
+    bool automatic = false,
+    Duration? startAt,
+  }) async {
     if (state.isUsingLocalFile || !state.streams.contains(newStream)) return;
+    if (!automatic) _recovery.reset();
     final request = ++_playbackRequest;
     _stopTorrentPolling();
-    final currentPos = _engine.currentPosition;
+    final currentPos =
+        startAt ?? (automatic ? Duration.zero : _engine.currentPosition);
     _retryPosition = currentPos;
     final autoPlay = _openingAutoPlay = _shouldAutoPlay;
 
@@ -1377,6 +1446,7 @@ class PlayerController extends Notifier<PlayerState> {
     }
 
     if (state.isUsingLocalFile || !state.qualities.contains(newQuality)) return;
+    _recovery.reset();
     final request = ++_playbackRequest;
     _stopTorrentPolling();
     final cleanQuality = newQuality.resolution;

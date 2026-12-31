@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/network/http_client.dart';
 import 'package:shonenx/core/utils/snackbar_utils.dart';
 import 'package:shonenx/features/extensions/presentation/widgets/runtime_setup_sheet.dart';
+import 'package:shonenx/features/extensions/presentation/utils/extension_discovery.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
@@ -161,10 +163,19 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
         _controller.clear();
         ref.invalidate(activeExtReposProvider);
         ref.invalidateAllSources();
-        final message = result.installed
-            ? 'Installed ${result.displayName} (${ExtensionAdapter.engineDisplayName(result.engineId)}).'
-            : 'Added ${result.displayName} repo (${result.sourceCount} plugin${result.sourceCount == 1 ? '' : 's'}).';
-        _showSnackBar(message, isSuccess: true);
+        final installed = result.installedSource;
+        if (installed != null) {
+          showExtensionInstalled(
+            context,
+            installed,
+            ref.read(contentPrefsProvider).enabledMediaTypes,
+          );
+        } else {
+          _showSnackBar(
+            'Added ${result.displayName} repo. Install plugins from the Available tab.',
+            isSuccess: true,
+          );
+        }
       } catch (e) {
         var message = e.toString();
         if (message.startsWith('Exception: ')) {

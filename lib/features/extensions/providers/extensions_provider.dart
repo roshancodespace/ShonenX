@@ -2,7 +2,10 @@ import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
+import 'package:shonenx/features/extensions/presentation/utils/extension_discovery.dart';
+import 'package:shonenx/shared/providers/content_prefs_provider.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
@@ -84,6 +87,7 @@ class ExtensionsController extends Notifier<Set<String>> {
   }
 
   Future<void> installSource(BuildContext context, UnifiedSource source) async {
+    final notificationContext = rootNavigatorKey.currentContext ?? context;
     final ext = source.bridgeSource;
     final service = ShonenXExtensionService.instance;
     if (ext == null || service == null) return;
@@ -93,8 +97,25 @@ class ExtensionsController extends Notifier<Set<String>> {
         await service.framework.install(ext);
         await service.refreshInstalledSources(engineId: ext.engineId);
         _invalidateSourcesIfMounted();
-        if (context.mounted) {
-          _notify(context, '${source.name} installed', AppSnackbarType.success);
+        if (notificationContext.mounted) {
+          final installed =
+              service.installedSources
+                  .where((item) => item.uniqueKey == ext.uniqueKey)
+                  .firstOrNull ??
+              ext;
+          if (ref.mounted) {
+            showExtensionInstalled(
+              notificationContext,
+              installed,
+              ref.read(contentPrefsProvider).enabledMediaTypes,
+            );
+          } else {
+            _notify(
+              notificationContext,
+              '${source.name} installed',
+              AppSnackbarType.success,
+            );
+          }
         }
       },
       onError: (e) {

@@ -270,6 +270,7 @@ final routerProvider = Provider.autoDispose<GoRouter>((ref) {
               final autoAddManager =
                   state.uri.queryParameters['autoAddManager'];
               return ExtensionsSettingsScreen(
+                mediaType: state.uri.queryParameters['mediaType'],
                 autoAddUrl: autoAddUrl,
                 autoAddType: autoAddType,
                 autoAddManager: autoAddManager,

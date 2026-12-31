@@ -451,6 +451,18 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
       );
     }
 
+    if (sourcesAsync.hasError) {
+      return AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Could not load sources',
+        action: AppButton(
+          label: context.t.common.retry,
+          icon: Icons.refresh_rounded,
+          onPressed: () =>
+              ref.invalidate(widget.media.type.playbackSourcesProvider),
+        ),
+      );
+    }
     final sources = sourcesAsync.value ?? [];
 
     if (sources.isEmpty) {
@@ -774,56 +786,16 @@ class _NoExtensionsPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                color: cs.primaryContainer,
-              ),
-              child: Icon(
-                Icons.extension_off_rounded,
-                size: 30,
-                color: cs.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              context.t.extensions.noInstalled,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _isReadable(mediaType)
-                  ? 'Install an extension to start reading chapters.'
-                  : 'Install an extension to start streaming episodes.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 22),
-            AppButton(
-              onPressed: () => context.pushSettingsExtensions(),
-              icon: Icons.extension_rounded,
-              label: context.t.discovery.getExtensions,
-              variant: AppButtonVariant.primary,
-              size: AppButtonSize.medium,
-            ),
-          ],
-        ),
+    return AppEmptyState(
+      icon: Icons.extension_off_rounded,
+      title: 'No compatible sources',
+      subtitle: _isReadable(mediaType)
+          ? 'Install an extension to start reading chapters.'
+          : 'Install a video extension to watch this title.',
+      action: AppButton(
+        onPressed: () => context.pushSettingsExtensions(mediaType: mediaType),
+        icon: Icons.extension_rounded,
+        label: context.t.discovery.getExtensions,
       ),
     );
   }

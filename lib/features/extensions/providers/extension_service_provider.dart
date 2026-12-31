@@ -110,8 +110,9 @@ class ExtensionAdapter {
     }
 
     final engine = engineId.replaceAll('-desktop', '').toLowerCase();
-    final registered =
-        ShonenXExtensionService.instance?.framework.engines.find(engine);
+    final registered = ShonenXExtensionService.instance?.framework.engines.find(
+      engine,
+    );
     if (registered != null && registered.isConfigurable) {
       try {
         return registered.normalizeRepositoryUrl(url);
@@ -243,7 +244,15 @@ class ExtensionAdapter {
     return repos;
   }
 
-  Future<({String engineId, String displayName, int sourceCount, bool installed})>
+  Future<
+    ({
+      String engineId,
+      String displayName,
+      int sourceCount,
+      bool installed,
+      fw.ExtensionSource? installedSource,
+    })
+  >
   addAddonUrl(
     String rawUrl, {
     required String preferredEngineId,
@@ -295,7 +304,9 @@ class ExtensionAdapter {
     } else if (engine is fw.NuvioEngine) {
       parsed = engine.parseCatalog(res.body, normalizedUrl);
     } else {
-      throw Exception('${engine.displayName} is not a Stremio or Nuvio engine.');
+      throw Exception(
+        '${engine.displayName} is not a Stremio or Nuvio engine.',
+      );
     }
 
     if (parsed.isEmpty) {
@@ -328,6 +339,7 @@ class ExtensionAdapter {
         displayName: addon.name,
         sourceCount: parsed.length,
         installed: true,
+        installedSource: addon,
       );
     }
 
@@ -336,6 +348,7 @@ class ExtensionAdapter {
       displayName: engine.displayName,
       sourceCount: parsed.length,
       installed: false,
+      installedSource: null,
     );
   }
 

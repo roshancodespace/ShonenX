@@ -29,12 +29,14 @@ import 'widgets/runtime_setup_sheet.dart';
 import 'widgets/sources_tab.dart';
 
 class ExtensionsSettingsScreen extends ConsumerStatefulWidget {
+  final String? mediaType;
   final String? autoAddUrl;
   final String? autoAddType;
   final String? autoAddManager;
 
   const ExtensionsSettingsScreen({
     super.key,
+    this.mediaType,
     this.autoAddUrl,
     this.autoAddType,
     this.autoAddManager,
@@ -73,7 +75,13 @@ class _ExtensionsSettingsScreenState
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchTextChanged);
-    if (widget.autoAddUrl == null) {
+    if (widget.mediaType != null) {
+      _selectedMediaType = switch (widget.mediaType) {
+        'manga' => fw.MediaType.manga,
+        'novel' => fw.MediaType.novel,
+        _ => fw.MediaType.video,
+      };
+    } else if (widget.autoAddUrl == null) {
       final update = ShonenXExtensionService.instance?.installedSources
           .where((source) => source.hasUpdate)
           .firstOrNull;
@@ -175,6 +183,7 @@ class _ExtensionsSettingsScreenState
 
     return DefaultTabController(
       length: 2,
+      initialIndex: widget.mediaType == null ? 0 : 1,
       child: AppScaffold(
         title: t.extensions.sourcesTitle,
         subtitle: t.extensions.catalogsSubtitle,

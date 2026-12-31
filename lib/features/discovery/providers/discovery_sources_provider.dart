@@ -57,7 +57,7 @@ final discoveryMediaTypesProvider = Provider.autoDispose<List<MediaType>>((
   final enabled = ref.watch(
     contentPrefsProvider.select((p) => p.enabledMediaTypes),
   );
-  final sources = ref.watch(selectedDiscoverySourcesProvider);
+  final sources = ref.watch(discoverySourcesProvider);
   return MediaType.values
       .where(
         (type) =>

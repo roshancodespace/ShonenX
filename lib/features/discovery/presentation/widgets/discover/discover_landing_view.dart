@@ -391,6 +391,8 @@ class SourceFilterBar extends ConsumerWidget {
   final List<String> selectedSources;
   final ValueChanged<String> onToggleSource;
   final VoidCallback onClearSources;
+  final bool allSources;
+  final VoidCallback onSearchEverySource;
 
   const SourceFilterBar({
     super.key,
@@ -398,6 +400,8 @@ class SourceFilterBar extends ConsumerWidget {
     required this.selectedSources,
     required this.onToggleSource,
     required this.onClearSources,
+    required this.allSources,
+    required this.onSearchEverySource,
   });
 
   @override
@@ -418,12 +422,9 @@ class SourceFilterBar extends ConsumerWidget {
       targets,
       primaryTrackerId: primaryId,
     );
-    final extensions = sources
-        .where((source) => source.type != SourceType.metadata)
-        .length;
     final searchable = {
       for (final source in [...sources, ...targets])
-        if (source.canSearch) source.key: source,
+        if (source.canSearchType(selectedType)) source.key: source,
     }.values.toList();
     return Padding(
       padding: AppPageInsets.sides,
@@ -452,25 +453,21 @@ class SourceFilterBar extends ConsumerWidget {
             ),
           ),
           const Spacer(flex: 1),
-          if (searchable.length > 1 || selectedSources.isNotEmpty)
-            Flexible(
-              flex: 6,
-              child: AppButton(
-                label: selectedSources.isNotEmpty
-                    ? 'Search: ${targets.length} selected'
-                    : 'Search all (${searchable.length})',
-                trailing: const Icon(Icons.keyboard_arrow_down_rounded),
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                tooltip: context.t.source.searchSources,
-                onPressed: () => _showScope(context, searchable),
-              ),
-            )
-          else if (extensions > 0)
-            Text(
-              '$extensions ${context.t.common.enabled.toLowerCase()}',
-              style: Theme.of(context).textTheme.labelMedium,
+          Flexible(
+            flex: 6,
+            child: AppButton(
+              label: allSources
+                  ? 'Search: All sources'
+                  : selectedSources.isNotEmpty
+                  ? 'Search: ${targets.length} selected'
+                  : 'Search: Discovery',
+              trailing: const Icon(Icons.keyboard_arrow_down_rounded),
+              variant: AppButtonVariant.text,
+              size: AppButtonSize.small,
+              tooltip: context.t.source.searchSources,
+              onPressed: () => _showScope(context, searchable),
             ),
+          ),
         ],
       ),
     );
@@ -478,6 +475,7 @@ class SourceFilterBar extends ConsumerWidget {
 
   void _showScope(BuildContext context, List<SourceInfo> sources) {
     final selected = [...selectedSources];
+    var everySource = allSources;
     AppSheet.show(
       context: context,
       title: context.t.source.searchSources,
@@ -486,8 +484,18 @@ class SourceFilterBar extends ConsumerWidget {
           child: SelectionCardGroup(
             children: [
               SelectionCardTile(
-                title: 'All sources',
-                isSelected: selected.isEmpty,
+                title: 'All enabled sources',
+                subtitle: 'Search across available sources for this media type',
+                isSelected: everySource,
+                leading: const Icon(Icons.travel_explore_rounded),
+                onTap: () {
+                  onSearchEverySource();
+                  Navigator.of(context).pop();
+                },
+              ),
+              SelectionCardTile(
+                title: 'Discovery sources',
+                isSelected: !everySource && selected.isEmpty,
                 leading: const Icon(Icons.search_rounded),
                 onTap: () {
                   onClearSources();
@@ -505,6 +513,7 @@ class SourceFilterBar extends ConsumerWidget {
                   onTap: () {
                     onToggleSource(source.key);
                     setState(() {
+                      everySource = false;
                       if (!selected.remove(source.key))
                         selected.add(source.key);
                     });

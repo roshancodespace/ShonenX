@@ -123,6 +123,55 @@ class _CatalogSession extends Fake implements fw.ExtensionSession {
 }
 
 void main() {
+  test('universal search excludes incompatible and unconfigured sources', () {
+    const sources = [
+      SourceInfo(
+        id: 'movie',
+        name: 'Movies',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        searchableTypes: ['movie'],
+      ),
+      SourceInfo(
+        id: 'setup',
+        name: 'Setup',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        configurationRequired: true,
+      ),
+      SourceInfo(
+        id: 'adult',
+        name: 'Adult',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        isNsfw: true,
+      ),
+      SourceInfo(
+        id: 'catalog',
+        name: 'Catalog',
+        type: SourceType.extension,
+        mediaType: MediaType.MOVIE,
+        canSearch: false,
+      ),
+    ];
+    expect(
+      universalSearchTargets(
+        sources,
+        MediaType.MOVIE,
+        allowAdult: false,
+      ).map((source) => source.id),
+      ['movie'],
+    );
+    expect(
+      universalSearchTargets(sources, MediaType.TV, allowAdult: false),
+      isEmpty,
+    );
+    expect(
+      const SearchArgs(query: 'test', allSources: true),
+      isNot(const SearchArgs(query: 'test')),
+    );
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Cinemeta exposes and sends native genre filters', () async {

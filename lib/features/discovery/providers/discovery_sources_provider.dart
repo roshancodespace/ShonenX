@@ -29,7 +29,7 @@ final metadataSourcesProvider = Provider.autoDispose<List<SourceInfo>>((ref) {
 });
 
 bool isDiscoverySource(SourceInfo source) =>
-    source.canSearch || source.canBrowse;
+    !source.configurationRequired && (source.canSearch || source.canBrowse);
 
 final discoverySourcesProvider = Provider.autoDispose<List<SourceInfo>>((ref) {
   final metadata = ref.watch(metadataSourcesProvider);
@@ -97,5 +97,31 @@ SourceInfo? discoveryDisplaySource(
           .firstOrNull ??
       (metadata.map((source) => source.key).toSet().length == 1
           ? metadata.first
-          : sources.length == 1 ? sources.single : null);
+          : sources.length == 1
+          ? sources.single
+          : null);
+}
+
+List<SourceInfo> universalSearchTargets(
+  Iterable<SourceInfo> sources,
+  MediaType type, {
+  required bool allowAdult,
+}) {
+  final targets = <String, SourceInfo>{};
+  for (final source in sources) {
+    if (!source.canSearchType(type) || (!allowAdult && source.isNsfw)) continue;
+    final key = source.type == SourceType.extension
+        ? source.groupKey
+        : source.key;
+    final previous = targets[key];
+    int rank(SourceInfo s) => switch (s.lang?.toLowerCase()) {
+      'all' => 2,
+      'en' => 1,
+      _ => 0,
+    };
+    if (previous == null || rank(source) > rank(previous)) {
+      targets[key] = source;
+    }
+  }
+  return targets.values.toList();
 }

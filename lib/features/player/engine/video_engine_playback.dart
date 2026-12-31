@@ -3,14 +3,15 @@ import 'package:shonenx/features/player/engine/playback_coordinator.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 
 /// One transport command path for full screen, PiP and lifecycle controls.
-mixin VideoEnginePlaybackMixin implements VideoEngine {
+mixin VideoEnginePlaybackMixin implements VideoEngine, VideoSeekActivity {
   late final _playback = PlaybackCoordinator(
     status: statusNotifier,
     apply: (playing) => playing ? playNative() : pauseNative(),
     sync: syncState,
   );
 
-  final activitySeeking = ValueNotifier(false);
+  @override
+  final ValueNotifier<bool> activitySeeking = ValueNotifier(false);
   int _activitySeekCount = 0;
   bool _activityDisposed = false;
 
@@ -22,8 +23,9 @@ mixin VideoEnginePlaybackMixin implements VideoEngine {
     try {
       await seek();
     } finally {
-      if (--_activitySeekCount == 0 && !_activityDisposed)
+      if (--_activitySeekCount == 0 && !_activityDisposed) {
         activitySeeking.value = false;
+      }
     }
   }
 

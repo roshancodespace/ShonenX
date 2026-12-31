@@ -1,6 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
-import 'package:shonenx/features/player/engine/video_engine_playback.dart';
 
 import 'activity_recorder.dart';
 import 'insights_repository.dart';
@@ -14,7 +14,7 @@ class PlaybackActivity {
   }) : _recorder = repository.createRecorder() {
     engine.positionNotifier.addListener(_position);
     engine.statusNotifier.addListener(_status);
-    _seeking.addListener(_seek);
+    _seeking?.addListener(_seek);
     _lifecycle = AppLifecycleListener(onStateChange: (_) => _recorder.flush());
   }
 
@@ -25,11 +25,12 @@ class PlaybackActivity {
   final ActivityRecorder _recorder;
   late final AppLifecycleListener _lifecycle;
 
-  ValueNotifier<bool> get _seeking =>
-      (engine as VideoEnginePlaybackMixin).activitySeeking;
+  ValueListenable<bool>? get _seeking => engine is VideoSeekActivity
+      ? (engine as VideoSeekActivity).activitySeeking
+      : null;
 
   void _position() {
-    if (!repository.enabled || _seeking.value) return;
+    if (!repository.enabled || _seeking?.value == true) return;
     if (engine.statusNotifier.value != PlayerStatus.playing) return;
     final current = item();
     if (current == null) {
@@ -59,7 +60,7 @@ class PlaybackActivity {
   }
 
   void _seek() {
-    if (_seeking.value) {
+    if (_seeking?.value == true) {
       if (!repository.enabled) return;
       final current = item();
       if (current == null) return;
@@ -77,7 +78,7 @@ class PlaybackActivity {
   void dispose() {
     engine.positionNotifier.removeListener(_position);
     engine.statusNotifier.removeListener(_status);
-    _seeking.removeListener(_seek);
+    _seeking?.removeListener(_seek);
     _lifecycle.dispose();
     repository.release(_recorder);
   }

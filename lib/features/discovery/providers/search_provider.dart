@@ -28,6 +28,7 @@ class SearchArgs {
   final List<String> sources;
   final Map<String, List<String>> filters;
   final bool browseAll;
+  final bool allSources;
 
   const SearchArgs({
     this.query = '',
@@ -37,6 +38,7 @@ class SearchArgs {
     this.sources = const [],
     this.filters = const {},
     this.browseAll = false,
+    this.allSources = false,
   });
 
   List<String> get genres => filters['genre'] ?? const [];
@@ -69,6 +71,7 @@ class SearchArgs {
     List<String>? sources,
     Map<String, List<String>>? filters,
     bool? browseAll,
+    bool? allSources,
   }) {
     return SearchArgs(
       query: query ?? this.query,
@@ -78,6 +81,7 @@ class SearchArgs {
       sources: sources ?? this.sources,
       filters: filters ?? this.filters,
       browseAll: browseAll ?? this.browseAll,
+      allSources: allSources ?? this.allSources,
     );
   }
 
@@ -94,6 +98,7 @@ class SearchArgs {
     Object.hashAll(sources),
     _mapEq.hash(filters),
     browseAll,
+    allSources,
   );
 
   @override
@@ -107,7 +112,8 @@ class SearchArgs {
         source == other.source &&
         const ListEquality().equals(sources, other.sources) &&
         _mapEq.equals(filters, other.filters) &&
-        browseAll == other.browseAll;
+        browseAll == other.browseAll &&
+        allSources == other.allSources;
   }
 }
 
@@ -116,6 +122,19 @@ Future<List<SourceInfo>> _resolveTargetSources(
   SearchArgs arg,
   DiscoveryPrefs prefs,
 ) async {
+  if (arg.allSources && arg.query.trim().isNotEmpty) {
+    final metadata = ref.read(metadataSourcesProvider);
+    final allowAdult =
+        ref.read(contentPrefsProvider).adultContentMode !=
+        AdultContentMode.safe;
+    final extensions = await ref.read(arg.type.availableSourcesProvider.future);
+    if (!ref.mounted) return const [];
+    return universalSearchTargets(
+      [...metadata, ...extensions],
+      arg.type,
+      allowAdult: allowAdult,
+    );
+  }
   final keys = arg.sources.isNotEmpty
       ? arg.sources
       : arg.source != null
@@ -138,7 +157,7 @@ Future<List<SourceInfo>> _resolveTargetSources(
       .where(
         (s) => arg.category != null
             ? s.canBrowse
-            : s.canSearch || arg.query.isEmpty,
+            : s.canSearchType(arg.type) || arg.query.isEmpty,
       )
       .toList();
 }

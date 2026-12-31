@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 
 import 'activity_session.dart';
+import 'activity_identity.dart';
 import 'insights_repository.dart';
 
 class ShonenxLocalMetrics {
@@ -20,6 +21,7 @@ class ShonenxLocalMetrics {
   });
 
   factory ShonenxLocalMetrics.fromSessions(List<ActivitySession> sessions) {
+    final identities = activityTitleKeys(sessions);
     final video = sessions.where(
       (s) => [
         MediaType.ANIME.id,
@@ -40,7 +42,7 @@ class ShonenxLocalMetrics {
       hoursWatched:
           video.fold<int>(0, (sum, s) => sum + s.activeDurationMs) / 3600000,
       uniqueSeriesTracked: video
-          .map((s) => (s.mediaType, s.mediaKey))
+          .map((s) => identities[(s.mediaType, s.mediaKey)]!)
           .toSet()
           .length,
       chaptersRead: reading

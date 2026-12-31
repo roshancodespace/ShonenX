@@ -24,6 +24,29 @@ ActivitySession row({
   ..completed = complete;
 
 void main() {
+  test(
+    'title identity uses verified IDs without collapsing episode progress',
+    () {
+      final sessions = [
+        row(day: '2026-12-01', session: 'a', title: 'source-a', complete: true)
+          ..externalIdsJson = '{"anilist":"42","mal":"11"}',
+        row(day: '2026-12-02', session: 'b', title: 'source-b', complete: true)
+          ..externalIdsJson = '{"mal":"11"}',
+        row(day: '2026-12-03', session: 'c', title: 'source-c')
+          ..externalIdsJson = '{"anilist":"99"}',
+      ];
+      InsightsSummary summarize() => InsightsSummary(
+        period: InsightsPeriod.at(InsightsRange.month, DateTime(2026, 12, 28)),
+        media: InsightsMedia.all,
+        sessions: sessions,
+      );
+      expect(summarize().uniqueTitles, 2);
+      expect(summarize().episodes, 2);
+      sessions.last.externalIdsJson = '{"anilist":"99","mal":"11"}';
+      expect(summarize().uniqueTitles, 3);
+    },
+  );
+
   test('range aggregation uses stored days and deduplicates completions by session', () {
     final summary = InsightsSummary(
       period: InsightsPeriod.at(InsightsRange.month, DateTime(2026, 12, 28)),

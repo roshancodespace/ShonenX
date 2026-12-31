@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shonenx/features/player/engine/media_kit/media_kit_engine.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_card_group.dart';
@@ -36,7 +35,9 @@ class _PlaybackInfoSheetState extends State<PlaybackInfoSheet> {
     setState(() => _loading = true);
     final engine = widget.engine;
     final info = <String, String>{
-      'Engine': engine is MediaKitEngine ? 'MPV (MediaKit)' : 'Native',
+      'Engine': engine is VideoEngineFeatures
+          ? (engine as VideoEngineFeatures).engineName
+          : 'Unknown',
       'Status': engine.statusNotifier.value.name,
     };
     if (engine is VideoFrameGeometry) {
@@ -49,15 +50,17 @@ class _PlaybackInfoSheetState extends State<PlaybackInfoSheet> {
     final position = engine.positionNotifier.value;
     final buffer = engine.bufferNotifier.value;
     if (duration > Duration.zero && buffer >= position) {
-      info['Buffered ahead'] = '${((buffer - position).inMilliseconds / 1000).toStringAsFixed(1)} s';
+      info['Buffered ahead'] =
+          '${((buffer - position).inMilliseconds / 1000).toStringAsFixed(1)} s';
     }
-    if (engine is MediaKitEngine) {
-      info.addAll(await engine.playbackDetails());
+    if (engine is VideoEngineFeatures) {
+      info.addAll(await (engine as VideoEngineFeatures).playbackDetails());
     }
-    if (mounted) setState(() {
-      _details = info;
-      _loading = false;
-    });
+    if (mounted)
+      setState(() {
+        _details = info;
+        _loading = false;
+      });
   }
 
   @override
@@ -77,7 +80,12 @@ class _PlaybackInfoSheetState extends State<PlaybackInfoSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     child: Row(
                       children: [
-                        Expanded(child: Text(entry.key, style: theme.textTheme.bodyMedium)),
+                        Expanded(
+                          child: Text(
+                            entry.key,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(

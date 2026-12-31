@@ -22,7 +22,18 @@ import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
 class MediaKitEngine
     with VideoEnginePipMixin, VideoEnginePlaybackMixin
-    implements VideoEngine, VideoFrameGeometry {
+    implements VideoEngine, VideoFrameGeometry, VideoEngineFeatures {
+  @override
+  String get engineName => 'MPV (MediaKit)';
+
+  @override
+  Set<PlayerCapability> get capabilities => const {
+    PlayerCapability.audioTracks,
+    PlayerCapability.subtitles,
+    PlayerCapability.colorAdjustments,
+    PlayerCapability.shaders,
+  };
+
   static final _log = AppLogger.scope('MediaKitEngine');
 
   late Player _player;
@@ -85,7 +96,8 @@ class MediaKitEngine
     required bool completed,
     required Duration duration,
   }) {
-    final ended = completed &&
+    final ended =
+        completed &&
         duration > Duration.zero &&
         positionAfter >= duration - const Duration(seconds: 1);
     return idle && positionAfter <= positionBefore && !ended;
@@ -146,6 +158,7 @@ class MediaKitEngine
     null,
   );
 
+  @override
   Future<Map<String, String>> playbackDetails() async {
     final player = _player.platform;
     if (player is! NativePlayer || _disposed) return {};
@@ -245,9 +258,13 @@ class MediaKitEngine
 
     if (prefs.shaders.isNotEmpty) {
       final shaders = prefs.shaders.where(
-        (path) => !prefs.disabledShaders.contains(path) && File(path).existsSync(),
+        (path) =>
+            !prefs.disabledShaders.contains(path) && File(path).existsSync(),
       );
-      await setPropSafe('glsl-shaders', shaders.join(Platform.isWindows ? ';' : ':'));
+      await setPropSafe(
+        'glsl-shaders',
+        shaders.join(Platform.isWindows ? ';' : ':'),
+      );
     }
     for (final entry in parseMpvConfig(prefs.rawConfiguration).entries) {
       await setPropSafe(entry.key, entry.value);
@@ -463,7 +480,12 @@ class MediaKitEngine
           audio.headers,
         );
         if (native is NativePlayer && audioHeaders.isNotEmpty) {
-          await native.command(['change-list', 'http-header-fields', 'clr', '']);
+          await native.command([
+            'change-list',
+            'http-header-fields',
+            'clr',
+            '',
+          ]);
           for (final entry in audioHeaders.entries) {
             await native.command([
               'change-list',

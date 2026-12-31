@@ -23,7 +23,19 @@ import 'package:shonenx/features/player/utils/subtitle_cue.dart';
 
 class BetterPlayerEngine
     with VideoEnginePipMixin, VideoEnginePlaybackMixin
-    implements VideoEngine, VideoFrameGeometry {
+    implements VideoEngine, VideoFrameGeometry, VideoEngineFeatures {
+  @override
+  String get engineName => 'Native (ExoPlayer)';
+
+  @override
+  Set<PlayerCapability> get capabilities => const {
+    PlayerCapability.audioTracks,
+    PlayerCapability.subtitles,
+  };
+
+  @override
+  Future<Map<String, String>> playbackDetails() async => {};
+
   static final _log = AppLogger.scope('BetterPlayerEngine');
 
   BetterPlayerController? _controller;

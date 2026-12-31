@@ -21,7 +21,7 @@ ShonenX supports multi-tracker progress sync, tracking sessions, and bulk episod
 ## Video Player, Manga Reader & Downloads
 
 - **Player:** Native `mpv` playback via `media_kit` with hardware decoding, styled `.ass` subtitles, subtitle translation settings, gesture customization, and in-app PiP.
-- **Reader:** Configurable manga reader modes and controls under **Settings → Reader**.
+- **Reader:** Configurable manga reader modes and controls under **Settings → Reader**. Manga page translation overlays translated text on pages using the configured Gemini or OpenAI-compatible vision provider. Enable it from the reader's translate button or **Settings → Reader**, and configure API keys under **Settings → Player → Subtitle Translation**.
 - **Downloads:** Managed by the `byte_me` download engine for offline episodes and chapters.
 
 ## Discord Rich Presence

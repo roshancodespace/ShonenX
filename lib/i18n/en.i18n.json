@@ -661,7 +661,15 @@
     "slower": "Slower",
     "faster": "Faster",
     "readingSettings": "Reading settings",
-    "unableToLoadChapter": "Unable to load chapter"
+    "unableToLoadChapter": "Unable to load chapter",
+    "translatePages": "Translate Manga Pages",
+    "translatePagesSubtitle": "Overlay translated text on each page as you read",
+    "translationTargetLanguage": "Translate To",
+    "translationNeedsVisionProvider": "Page translation needs Google Gemini or an OpenAI-compatible provider. Enable one and add its API key.",
+    "translationSettings": "Translation Providers & API Keys",
+    "translationSettingsSubtitle": "Choose Gemini or an OpenAI-compatible vision model",
+    "translating": "Translating...",
+    "translationFailed": "Translation failed"
   },
   "library": {
     "animeTab": "Anime",

@@ -1,9 +1,11 @@
-
 import 'dart:typed_data';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/reader/presentation/widgets/page_translation_overlay.dart';
+import 'package:shonenx/features/reader/providers/manga_translation_provider.dart';
 import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
@@ -12,7 +14,7 @@ import 'package:shonenx/source_engine/models/chapter_page.dart';
 
 /// Renders a single manga page image and optionally reports its resolved
 /// intrinsic aspect ratio (`width / height`) to the layout engine.
-class ReaderImageView extends StatefulWidget {
+class ReaderImageView extends ConsumerStatefulWidget {
   final String url;
   final Map<String, String>? headers;
   final Uint8List? bytes;
@@ -25,6 +27,9 @@ class ReaderImageView extends StatefulWidget {
   final double? width;
   final double? height;
   final void Function(double aspectRatio)? onAspectRatioResolved;
+  final bool translationEnabled;
+  final String translationTargetLanguage;
+  final String? translationPageKey;
 
   const ReaderImageView({
     super.key,
@@ -40,6 +45,9 @@ class ReaderImageView extends StatefulWidget {
     this.width,
     this.height,
     this.onAspectRatioResolved,
+    this.translationEnabled = false,
+    this.translationTargetLanguage = 'en',
+    this.translationPageKey,
   });
 
   static void prefetchPages(
@@ -73,10 +81,10 @@ class ReaderImageView extends StatefulWidget {
   }
 
   @override
-  State<ReaderImageView> createState() => _ReaderImageViewState();
+  ConsumerState<ReaderImageView> createState() => _ReaderImageViewState();
 }
 
-class _ReaderImageViewState extends State<ReaderImageView> {
+class _ReaderImageViewState extends ConsumerState<ReaderImageView> {
   int _retryKey = 0;
 
   BoxFit _resolveFit() {
@@ -93,6 +101,45 @@ class _ReaderImageViewState extends State<ReaderImageView> {
 
   @override
   Widget build(BuildContext context) {
+    final base = _buildBaseImage(context);
+    if (!widget.translationEnabled) return base;
+
+    final request = MangaPageTranslationRequest(
+      pageKey: widget.translationPageKey ?? widget.url,
+      url: widget.url,
+      headers: widget.headers,
+      bytes: widget.bytes,
+      targetLanguage: widget.translationTargetLanguage,
+    );
+    final translation = ref.watch(mangaPageTranslationProvider(request));
+    final regions = translation.value?.regions ?? const [];
+    final isLoading = translation.isLoading;
+    final hasError = translation.hasError;
+
+    return Stack(
+      fit: StackFit.passthrough,
+      alignment: Alignment.topCenter,
+      children: [
+        base,
+        if (regions.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: PageTranslationOverlay(regions: regions),
+            ),
+          ),
+        if (isLoading || hasError)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: IgnorePointer(
+              child: _TranslationStatusBadge(loading: isLoading),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBaseImage(BuildContext context) {
     final fit = _resolveFit();
     final filterQuality = widget.imageQuality == ReaderImageQuality.high
         ? FilterQuality.medium
@@ -180,6 +227,49 @@ class _ReaderImageViewState extends State<ReaderImageView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TranslationStatusBadge extends StatelessWidget {
+  final bool loading;
+
+  const _TranslationStatusBadge({required this.loading});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xCC000000),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loading)
+            const SizedBox(
+              width: 11,
+              height: 11,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.8,
+                color: Colors.white,
+              ),
+            )
+          else
+            const Icon(Icons.translate_rounded, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            loading ? t.reader.translating : t.reader.translationFailed,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

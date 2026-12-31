@@ -427,6 +427,14 @@ class _Translations$reader$yue extends Translations$reader$en {
 	@override String get noReadableText => '搵唔到可閱讀嘅文字。';
 	@override String get autoScroll => '自動捲動';
 	@override String get stopAutoScroll => '停止自動捲動';
+	@override String get translatePages => '翻譯漫畫頁面';
+	@override String get translatePagesSubtitle => '閱讀時喺每頁疊加翻譯文字';
+	@override String get translationTargetLanguage => '翻譯成';
+	@override String get translationNeedsVisionProvider => '頁面翻譯需要 Google Gemini 或相容 OpenAI 嘅供應商。啟用一個並加入佢嘅 API 金鑰。';
+	@override String get translationSettings => '翻譯供應商同 API 金鑰';
+	@override String get translationSettingsSubtitle => '揀 Gemini 或相容 OpenAI 嘅視覺模型';
+	@override String get translating => '翻譯緊...';
+	@override String get translationFailed => '翻譯失敗';
 }
 
 // Path: library

@@ -1,15 +1,15 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 
-const translationMessageCount = 1537;
+const translationMessageCount = 1545;
 const translatedMessageCounts = <String, int>{
-  'ar': 1090,
-  'bn': 1090,
-  'de': 1090,
-  'en': 1537,
-  'es': 1090,
-  'fr': 1090,
-  'hi': 1090,
-  'ja': 1090,
-  'pt': 1090,
-  'yue': 1090,
+  'ar': 1098,
+  'bn': 1098,
+  'de': 1098,
+  'en': 1545,
+  'es': 1098,
+  'fr': 1098,
+  'hi': 1098,
+  'ja': 1098,
+  'pt': 1098,
+  'yue': 1098,
 };

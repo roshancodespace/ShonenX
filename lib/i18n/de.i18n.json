@@ -298,7 +298,15 @@
     "emptyChapter": "Leeres Kapitel",
     "noReadableText": "Kein lesbarer Text gefunden.",
     "autoScroll": "Automatisch scrollen",
-    "stopAutoScroll": "Automatisches Scrollen stoppen"
+    "stopAutoScroll": "Automatisches Scrollen stoppen",
+    "translatePages": "Manga-Seiten übersetzen",
+    "translatePagesSubtitle": "Übersetzten Text beim Lesen über jede Seite legen",
+    "translationTargetLanguage": "Übersetzen nach",
+    "translationNeedsVisionProvider": "Seitenübersetzung benötigt Google Gemini oder einen OpenAI-kompatiblen Anbieter. Aktiviere einen und füge seinen API-Schlüssel hinzu.",
+    "translationSettings": "Übersetzungsanbieter & API-Schlüssel",
+    "translationSettingsSubtitle": "Gemini oder ein OpenAI-kompatibles Vision-Modell wählen",
+    "translating": "Übersetze...",
+    "translationFailed": "Übersetzung fehlgeschlagen"
   },
   "library": {
     "animeTab": "Animes",

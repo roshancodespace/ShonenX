@@ -1879,6 +1879,30 @@ class Translations$reader$en {
 
 	/// en: 'Unable to load chapter'
 	String get unableToLoadChapter => 'Unable to load chapter';
+
+	/// en: 'Translate Manga Pages'
+	String get translatePages => 'Translate Manga Pages';
+
+	/// en: 'Overlay translated text on each page as you read'
+	String get translatePagesSubtitle => 'Overlay translated text on each page as you read';
+
+	/// en: 'Translate To'
+	String get translationTargetLanguage => 'Translate To';
+
+	/// en: 'Page translation needs Google Gemini or an OpenAI-compatible provider. Enable one and add its API key.'
+	String get translationNeedsVisionProvider => 'Page translation needs Google Gemini or an OpenAI-compatible provider. Enable one and add its API key.';
+
+	/// en: 'Translation Providers & API Keys'
+	String get translationSettings => 'Translation Providers & API Keys';
+
+	/// en: 'Choose Gemini or an OpenAI-compatible vision model'
+	String get translationSettingsSubtitle => 'Choose Gemini or an OpenAI-compatible vision model';
+
+	/// en: 'Translating...'
+	String get translating => 'Translating...';
+
+	/// en: 'Translation failed'
+	String get translationFailed => 'Translation failed';
 }
 
 // Path: library

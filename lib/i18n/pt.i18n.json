@@ -298,7 +298,15 @@
     "emptyChapter": "Capítulo vazio",
     "noReadableText": "Nenhum texto legível encontrado.",
     "autoScroll": "Deslocamento automático",
-    "stopAutoScroll": "Parar deslocamento automático"
+    "stopAutoScroll": "Parar deslocamento automático",
+    "translatePages": "Traduzir páginas de mangá",
+    "translatePagesSubtitle": "Sobreponha o texto traduzido em cada página enquanto lê",
+    "translationTargetLanguage": "Traduzir para",
+    "translationNeedsVisionProvider": "A tradução de páginas precisa do Google Gemini ou de um provedor compatível com OpenAI. Ative um e adicione sua chave API.",
+    "translationSettings": "Provedores de tradução e chaves API",
+    "translationSettingsSubtitle": "Escolha o Gemini ou um modelo de visão compatível com OpenAI",
+    "translating": "Traduzindo...",
+    "translationFailed": "Falha na tradução"
   },
   "library": {
     "animeTab": "Animes",

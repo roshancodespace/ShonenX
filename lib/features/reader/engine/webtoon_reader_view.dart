@@ -21,6 +21,8 @@ class WebtoonReaderView extends StatefulWidget {
   final int initialPage;
   final ReaderScaleType scaleType;
   final ReaderImageQuality imageQuality;
+  final bool translationEnabled;
+  final String translationTargetLanguage;
   final bool showLoadingProgress;
   final int preloadPagesCount;
   final double pageGap;
@@ -47,6 +49,8 @@ class WebtoonReaderView extends StatefulWidget {
     required this.initialPage,
     required this.scaleType,
     required this.imageQuality,
+    this.translationEnabled = false,
+    this.translationTargetLanguage = 'en',
     required this.showLoadingProgress,
     required this.preloadPagesCount,
     required this.pageGap,
@@ -243,18 +247,16 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
     final itemIdx = _layout.itemIndexForPage(cIdx, page);
     if (itemIdx == null) return;
 
-    final changed =
-        _lastReportedChapter != cIdx || _lastReportedPage != page;
+    final changed = _lastReportedChapter != cIdx || _lastReportedPage != page;
     _lastReportedChapter = cIdx;
     _lastReportedPage = page;
 
     if (_scrollController.hasClients) {
       _isJumping = true;
       final pos = _scrollController.position;
-      final target = _layout.offsetOf(itemIdx).clamp(
-        pos.minScrollExtent,
-        pos.maxScrollExtent,
-      );
+      final target = _layout
+          .offsetOf(itemIdx)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
       _scrollController.jumpTo(target);
       _isJumping = false;
     }
@@ -279,7 +281,8 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
 
   void _onScroll() {
     if (!mounted || !_scrollController.hasClients || _isJumping) return;
-    final probeY = _scrollController.position.pixels + _viewportSize.height * 0.4;
+    final probeY =
+        _scrollController.position.pixels + _viewportSize.height * 0.4;
     final pageItem = _layout.pageAtOffset(probeY);
     if (pageItem == null) return;
 
@@ -505,6 +508,9 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
           headers: item.page.headers ?? const {},
           bytes: item.page.bytes,
           index: item.pageIndex,
+          translationEnabled: widget.translationEnabled,
+          translationTargetLanguage: widget.translationTargetLanguage,
+          translationPageKey: item.cacheKey,
           width: docWidth,
           height: imgHeight,
           scaleType: widget.scaleType,
@@ -660,8 +666,9 @@ class WebtoonReaderViewState extends State<WebtoonReaderView>
               event.localPosition,
               _zoom.scale,
             );
-            _pointerDownPos =
-                _pinch.pointerCount == 1 ? event.localPosition : null;
+            _pointerDownPos = _pinch.pointerCount == 1
+                ? event.localPosition
+                : null;
             if (pinchStarted) {
               _zoomAnimController.stop();
               if (mounted) setState(() {});

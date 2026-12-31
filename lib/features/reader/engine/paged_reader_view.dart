@@ -65,6 +65,8 @@ class PagedReaderView extends StatefulWidget {
   final bool doublePageShift;
   final double doublePageGap;
   final ReaderImageQuality imageQuality;
+  final bool translationEnabled;
+  final String translationTargetLanguage;
   final bool showLoadingProgress;
   final int preloadPagesCount;
   final bool seamlessTransition;
@@ -92,6 +94,8 @@ class PagedReaderView extends StatefulWidget {
     required this.doublePageShift,
     required this.doublePageGap,
     required this.imageQuality,
+    this.translationEnabled = false,
+    this.translationTargetLanguage = 'en',
     required this.showLoadingProgress,
     required this.preloadPagesCount,
     required this.seamlessTransition,
@@ -505,8 +509,8 @@ class PagedReaderViewState extends State<PagedReaderView>
       }
       final currentEntry =
           current != null && current >= 0 && current < _entries.length
-              ? _entries[current]
-              : null;
+          ? _entries[current]
+          : null;
       if (currentEntry is! _TransitionEntry &&
           current != desiredSpread &&
           oldTarget == desiredSpread) {
@@ -535,8 +539,9 @@ class PagedReaderViewState extends State<PagedReaderView>
                   event.localPosition,
                   _zoom.scale,
                 );
-                _pointerDownPos =
-                    _pinch.pointerCount == 1 ? event.localPosition : null;
+                _pointerDownPos = _pinch.pointerCount == 1
+                    ? event.localPosition
+                    : null;
                 if (_pinch.pointerCount == 1) {
                   _edgeOverswipe = 0.0;
                   _edgeTriggered = false;
@@ -691,6 +696,9 @@ class PagedReaderViewState extends State<PagedReaderView>
           headers: page.headers ?? const {},
           bytes: page.bytes,
           index: entry.startPageIndex,
+          translationEnabled: widget.translationEnabled,
+          translationTargetLanguage: widget.translationTargetLanguage,
+          translationPageKey: '${entry.chapterKeyId}_${page.url}',
           scaleType: widget.scaleType,
           overrideFit:
               isLandscape && widget.scaleType == ReaderScaleType.fitWidth
@@ -719,6 +727,9 @@ class PagedReaderViewState extends State<PagedReaderView>
               headers: leftPage.headers ?? const {},
               bytes: leftPage.bytes,
               index: leftIdx,
+              translationEnabled: widget.translationEnabled,
+              translationTargetLanguage: widget.translationTargetLanguage,
+              translationPageKey: '${entry.chapterKeyId}_${leftPage.url}',
               scaleType: ReaderScaleType.original,
               overrideFit: BoxFit.contain,
               imageQuality: widget.imageQuality,
@@ -737,6 +748,9 @@ class PagedReaderViewState extends State<PagedReaderView>
               headers: rightPage.headers ?? const {},
               bytes: rightPage.bytes,
               index: rightIdx,
+              translationEnabled: widget.translationEnabled,
+              translationTargetLanguage: widget.translationTargetLanguage,
+              translationPageKey: '${entry.chapterKeyId}_${rightPage.url}',
               scaleType: ReaderScaleType.original,
               overrideFit: BoxFit.contain,
               imageQuality: widget.imageQuality,

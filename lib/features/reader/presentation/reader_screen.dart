@@ -35,6 +35,7 @@ import 'widgets/chapters_bottom_sheet.dart';
 import 'widgets/reader_app_bar.dart';
 import 'widgets/reader_bottom_overlay.dart';
 import 'widgets/reader_theme_info.dart';
+import 'widgets/reader_translation_sheet.dart';
 
 import 'package:shonenx/shared/widgets/app_button.dart';
 import 'package:shonenx/shared/widgets/app_empty_state.dart';
@@ -559,6 +560,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   uiRoundness: GlobalUI.uiRoundness,
                   autoScrollActive: _autoScrollEnabled,
                   onAutoScrollToggle: _toggleAutoScroll,
+                  translationEnabled: prefs.mangaTranslationEnabled,
+                  onTranslateTap: () => ReaderTranslationSheet.show(context),
                   onDownloadTap: _onlineMode == null
                       ? null
                       : () {
@@ -718,6 +721,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             prefs.seamlessChapterTransition && _onlineMode != null,
         autoScrollActive: _autoScrollEnabled && !_autoScrollPaused,
         autoScrollSpeed: prefs.autoScrollSpeed,
+        translationEnabled: prefs.mangaTranslationEnabled,
+        translationTargetLanguage: prefs.mangaTranslationTargetLanguage,
         textColor: themeInfo.textColor,
         surfaceColor: themeInfo.appBarBg,
         prevChapterLabel: prevLabel,
@@ -752,6 +757,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       imageQuality: prefs.imageQuality,
       showLoadingProgress: prefs.showPageLoadingProgress,
       preloadPagesCount: prefs.preloadPagesCount,
+      translationEnabled: prefs.mangaTranslationEnabled,
+      translationTargetLanguage: prefs.mangaTranslationTargetLanguage,
       seamlessTransition:
           prefs.seamlessChapterTransition && _onlineMode != null,
       textColor: themeInfo.textColor,

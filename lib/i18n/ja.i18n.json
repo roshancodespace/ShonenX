@@ -298,7 +298,15 @@
     "emptyChapter": "空のチャプター",
     "noReadableText": "読み取り可能なテキストが見つかりません。",
     "autoScroll": "自動スクロール",
-    "stopAutoScroll": "自動スクロールを停止"
+    "stopAutoScroll": "自動スクロールを停止",
+    "translatePages": "マンガページを翻訳",
+    "translatePagesSubtitle": "読書中に各ページへ翻訳テキストを重ねて表示",
+    "translationTargetLanguage": "翻訳先",
+    "translationNeedsVisionProvider": "ページ翻訳には Google Gemini または OpenAI 互換プロバイダーが必要です。有効にして API キーを追加してください。",
+    "translationSettings": "翻訳プロバイダーと API キー",
+    "translationSettingsSubtitle": "Gemini または OpenAI 互換のビジョンモデルを選択",
+    "translating": "翻訳中...",
+    "translationFailed": "翻訳に失敗しました"
   },
   "library": {
     "animeTab": "アニメ",

@@ -19,11 +19,13 @@ extension AppNavigator on BuildContext {
   void pushSettingsNotifications() => push('/settings/notifications');
   void pushSettingsTracking() => push('/settings/tracking');
   void pushSettingsExtensions({
+    MediaType? mediaType,
     String? autoAddUrl,
     String? autoAddType,
     String? autoAddManager,
   }) {
     final queryParams = <String, String>{};
+    if (mediaType != null) queryParams['mediaType'] = mediaType.id;
     if (autoAddUrl != null) queryParams['autoAddUrl'] = autoAddUrl;
     if (autoAddType != null) queryParams['autoAddType'] = autoAddType;
     if (autoAddManager != null) queryParams['autoAddManager'] = autoAddManager;

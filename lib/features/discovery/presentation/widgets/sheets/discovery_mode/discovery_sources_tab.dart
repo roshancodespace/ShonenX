@@ -1,3 +1,5 @@
+import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/source_engine/providers/cinemeta_source.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +63,20 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
         )
         .toList();
     final notifier = ref.read(discoveryPrefsProvider.notifier);
+    final cinemeta = cinemetaSources.where(
+      (source) =>
+          enabledTypes.contains(source.mediaType) &&
+          (widget.mediaType == null ||
+              widget.mediaType == MediaType.ANIME ||
+              source.mediaType == widget.mediaType),
+    );
+    final hasStreamOnly = (sources.value ?? const <SourceInfo>[]).any(
+      (source) =>
+          source.canPlay &&
+          source.directById &&
+          !isDiscoverySource(source) &&
+          (widget.mediaType == null || source.supportsType(widget.mediaType!)),
+    );
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _searchController,
@@ -88,12 +104,37 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (cinemeta.isNotEmpty) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final source in cinemeta)
+                    AppButton(
+                      label: '${source.mediaType.pluralDisplayName} · Cinemeta',
+                      tooltip: 'Browse with Cinemeta',
+                      icon: Icons.movie_outlined,
+                      variant: AppButtonVariant.tonal,
+                      size: AppButtonSize.small,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        context.pushDiscover(
+                          source: source.key,
+                          type: source.mediaType,
+                          title: source.name,
+                        );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             if (metadataByKey.isNotEmpty) ...[
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Metadata',
+                      'Browse with',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -114,8 +155,10 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                     for (final group in automatic)
                       SelectionCardTile(
                         title: group.first.name,
-                        subtitle: widget.mediaType != null &&
-                                group.first.id == tracking.primaryFor(widget.mediaType!)?.id
+                        subtitle:
+                            widget.mediaType != null &&
+                                group.first.id ==
+                                    tracking.primaryFor(widget.mediaType!)?.id
                             ? 'Primary tracker'
                             : widget.mediaType == null
                             ? group
@@ -146,6 +189,17 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                       ),
                 ],
               ),
+              if (prefs.autoTracker &&
+                  metadataByKey.values.any(
+                    (group) => !group.any(prefs.includes),
+                  ))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Turn off Automatic to choose other catalog providers.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 16),
             ],
             if (widget.mediaType == null || extensions.length > 6) ...[
@@ -166,7 +220,8 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                 label: 'Retry loading extensions',
                 icon: Icons.refresh_rounded,
                 variant: AppButtonVariant.text,
-                onPressed: () => ref.read(extensionCatalogVersionProvider.notifier).bump(),
+                onPressed: () =>
+                    ref.read(extensionCatalogVersionProvider.notifier).bump(),
               ),
             if (sources.isLoading && extensions.isEmpty)
               const Center(
@@ -179,7 +234,7 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                 variant: AppButtonVariant.text,
                 onPressed: () => ref.invalidate(allAvailableSourcesProvider),
               )
-            else if (groups.isEmpty)
+            else if (groups.isEmpty && (!hasStreamOnly || query.isNotEmpty))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
@@ -205,6 +260,14 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                     notifier.toggleSource(key, legacyId: source.id);
                   },
                 ),
+            if (hasStreamOnly && query.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Stream-only addons appear when you open a title.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
           ],
         );
       },

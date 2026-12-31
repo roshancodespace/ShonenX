@@ -50,6 +50,7 @@ class DiscoverLandingView extends ConsumerWidget {
       return AppEmptyState(
         icon: Icons.explore_off_rounded,
         title: context.t.discovery.noDiscoverySourcesSelected,
+        subtitle: context.t.discovery.installOrEnableSourcesToSearch,
         action: AppButton(
           label: context.t.source.selectSources,
           onPressed: () =>
@@ -420,7 +421,10 @@ class SourceFilterBar extends ConsumerWidget {
     final extensions = sources
         .where((source) => source.type != SourceType.metadata)
         .length;
-    final searchable = sources.where((source) => source.canSearch).toList();
+    final searchable = {
+      for (final source in [...sources, ...targets])
+        if (source.canSearch) source.key: source,
+    }.values.toList();
     return Padding(
       padding: AppPageInsets.sides,
       child: Row(
@@ -428,7 +432,9 @@ class SourceFilterBar extends ConsumerWidget {
           Flexible(
             flex: 5,
             child: AppButton(
-              label: display?.name ?? context.t.extensions.sourcesTitle,
+              label: display == null
+                  ? context.t.source.selectSources
+                  : 'Browse: ${display.name}',
               leading: display == null
                   ? const Icon(Icons.travel_explore_rounded, size: 20)
                   : SourceAvatarIcon(
@@ -451,8 +457,8 @@ class SourceFilterBar extends ConsumerWidget {
               flex: 6,
               child: AppButton(
                 label: selectedSources.isNotEmpty
-                    ? '${targets.length} selected'
-                    : '${extensions > 0 ? extensions : sources.length} sources enabled',
+                    ? 'Search: ${targets.length} selected'
+                    : 'Search all (${searchable.length})',
                 trailing: const Icon(Icons.keyboard_arrow_down_rounded),
                 variant: AppButtonVariant.text,
                 size: AppButtonSize.small,

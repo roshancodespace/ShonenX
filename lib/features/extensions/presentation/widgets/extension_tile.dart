@@ -297,6 +297,8 @@ class ExtensionTile extends ConsumerWidget {
     final engineText = formatExtensionEngine(source);
     final langText = formatExtensionLang(source);
     final metaParts = <String>[
+      if (source.bridgeSource?.capabilities.isStreamOnly == true)
+        'Playback only',
       if (versionText != null) versionText,
       if (engineText != null) engineText,
       if (langText != 'ALL' && langText != 'MULTI' && langText != 'INBUILT')

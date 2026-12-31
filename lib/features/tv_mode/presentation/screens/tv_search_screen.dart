@@ -248,7 +248,22 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   ),
                 ),
               ),
-              if (!_isSearchingOrFiltering) ...[
+              if (compatible.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: AppEmptyState(
+                    icon: Icons.explore_off_rounded,
+                    title: context.t.discovery.noDiscoverySourcesSelected,
+                    action: AppButton(
+                      label: context.t.source.selectSources,
+                      onPressed: () => DiscoverySourcesSheet.show(
+                        context,
+                        mediaType: _selectedType,
+                      ),
+                    ),
+                  ),
+                )
+              else if (!_isSearchingOrFiltering) ...[
                 if (singleMetadata)
                   _buildTrackerQuickTilesGrid(cs, padding)
                 else

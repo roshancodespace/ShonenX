@@ -21,7 +21,8 @@ class DiscoverySourcesSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppSheet(
-      title: context.t.extensions.sourcesTitle,
+      title: 'Discovery sources',
+      subtitle: 'Choose catalogs for Home and Discover.',
       footer: AppButton(
         label: context.t.extensions.manageExtensions,
         icon: Icons.extension_outlined,
@@ -29,7 +30,7 @@ class DiscoverySourcesSheet extends StatelessWidget {
         isExpanded: true,
         onPressed: () {
           Navigator.of(context).pop();
-          context.pushSettingsExtensions();
+          context.pushSettingsExtensions(mediaType: mediaType);
         },
       ),
       child: SingleChildScrollView(

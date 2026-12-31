@@ -288,6 +288,49 @@ void main() {
     },
   );
 
+  test(
+    'unselected Cinemeta media remain discoverable without changing prefs',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'discovery_auto_tracker': false,
+        'discovery_sources': [metadata.key],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer.test(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          discoverySourcesProvider.overrideWithValue([
+            metadata,
+            ...cinemetaSources,
+          ]),
+        ],
+      );
+      final subscription = container.listen(
+        discoveryMediaTypesProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      expect(
+        container.read(discoveryMediaTypesProvider),
+        containsAll([MediaType.ANIME, MediaType.MOVIE, MediaType.TV]),
+      );
+      final discovery = container.read(discoveryPrefsProvider);
+      expect(discovery.activeSources, [metadata.key]);
+      expect(
+        discoveryTargets(
+          container.read(discoverySourcesProvider),
+          discovery,
+          MediaType.MOVIE,
+          keys: [cinemetaSources.first.key],
+        ),
+        [cinemetaSources.first],
+      );
+      expect(container.read(discoveryPrefsProvider).activeSources, [
+        metadata.key,
+      ]);
+    },
+  );
+
   test('reordering visible home sections keeps hidden rows in place', () async {
     final first = continueSection(MediaType.ANIME);
     final hidden = continueSection(MediaType.NOVEL);

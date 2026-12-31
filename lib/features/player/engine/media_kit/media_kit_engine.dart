@@ -13,6 +13,8 @@ import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
 import 'package:shonenx/features/player/domain/mpv_config.dart';
 import 'package:shonenx/features/player/domain/subtitle_prefs.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/features/player/engine/media_kit/mpv_enhancement.dart';
+import 'package:shonenx/features/player/engine/media_kit/local_seek_preview.dart';
 import 'package:shonenx/features/player/engine/video_engine_pip.dart';
 import 'package:shonenx/features/player/engine/video_engine_playback.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
@@ -22,17 +24,70 @@ import 'package:shonenx/shared/models/video_stream.dart' as stream;
 
 class MediaKitEngine
     with VideoEnginePipMixin, VideoEnginePlaybackMixin
-    implements VideoEngine, VideoFrameGeometry, VideoEngineFeatures {
+    implements
+        VideoEngine,
+        VideoFrameGeometry,
+        VideoEngineFeatures,
+        VideoEnhancementSession,
+        SecondarySubtitleEngine,
+        VideoSeekPreview {
   @override
   String get engineName => 'MPV (MediaKit)';
 
   @override
-  Set<PlayerCapability> get capabilities => const {
+  Set<PlayerCapability> get capabilities => {
     PlayerCapability.audioTracks,
     PlayerCapability.subtitles,
     PlayerCapability.colorAdjustments,
     PlayerCapability.shaders,
+    PlayerCapability.audioEnhancement,
+    if (MpvEnhancement.supported) PlayerCapability.videoEnhancement,
+    if (_seekPreview.supported) PlayerCapability.seekPreview,
+    if (prefs.libassEnabled &&
+        _currentSubtitle != null &&
+        _currentSubtitle!.url.isNotEmpty)
+      PlayerCapability.secondarySubtitles,
   };
+
+  final _enhancement = MpvEnhancement();
+  final _seekPreview = LocalSeekPreview();
+
+  @override
+  Future<Uint8List?> previewFrame(Duration position) =>
+      _seekPreview.frame(position);
+  bool _animeContent = false;
+
+  @override
+  void setAnimeContent(bool anime) => _animeContent = anime;
+
+  stream.SubtitleTrack? _secondarySubtitle;
+  @override
+  stream.SubtitleTrack? get secondarySubtitle => _secondarySubtitle;
+
+  @override
+  Future<bool> setSecondarySubtitle(stream.SubtitleTrack? track) async {
+    final native = _player.platform;
+    if (native is! NativePlayer || _disposed || !prefs.libassEnabled)
+      return false;
+    final id = track == null || track.url.isEmpty
+        ? 'no'
+        : track.url.startsWith('internal:')
+        ? track.url.substring('internal:'.length)
+        : '';
+    if (id.isEmpty ||
+        (track != null &&
+            track.url.isNotEmpty &&
+            track.url == _currentSubtitle?.url))
+      return false;
+    try {
+      await native.setProperty('secondary-sid', id);
+      if (await native.getProperty('secondary-sid') != id) return false;
+      _secondarySubtitle = id == 'no' ? null : track;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static final _log = AppLogger.scope('MediaKitEngine');
 
@@ -162,7 +217,9 @@ class MediaKitEngine
   Future<Map<String, String>> playbackDetails() async {
     final player = _player.platform;
     if (player is! NativePlayer || _disposed) return {};
-    final details = <String, String>{};
+    final details = <String, String>{
+      if (MpvEnhancement.supported) 'Enhancement preset': _enhancement.status,
+    };
     for (final (label, property) in const [
       ('Video codec', 'video-codec'),
       ('Video bitrate (bps)', 'video-bitrate'),
@@ -260,16 +317,12 @@ class MediaKitEngine
     await setPropSafe('gamma', prefs.gamma.toString());
     await setPropSafe('hue', prefs.hue.toString());
 
-    if (prefs.shaders.isNotEmpty) {
-      final shaders = prefs.shaders.where(
-        (path) =>
-            !prefs.disabledShaders.contains(path) && File(path).existsSync(),
-      );
-      await setPropSafe(
-        'glsl-shaders',
-        shaders.join(Platform.isWindows ? ';' : ':'),
-      );
-    }
+    await _enhancement.configure(
+      player,
+      prefs,
+      anime: _animeContent,
+      isPlaying: () => statusNotifier.value == PlayerStatus.playing,
+    );
     for (final entry in parseMpvConfig(prefs.rawConfiguration).entries) {
       await setPropSafe(entry.key, entry.value);
     }
@@ -458,8 +511,23 @@ class MediaKitEngine
     if (_disposed) return;
     final player = _player;
     _cancelErrorCheck();
+    _seekPreview.setSource(videoStream.url);
     _currentStream = videoStream;
     _currentSubtitle = subtitle;
+    _secondarySubtitle = null;
+    final native = player.platform;
+    if (native is NativePlayer) {
+      await _enhancement.configure(
+        native,
+        prefs,
+        anime: _animeContent,
+        isPlaying: () => statusNotifier.value == PlayerStatus.playing,
+        newStream: true,
+      );
+      try {
+        await native.setProperty('secondary-sid', 'no');
+      } catch (_) {}
+    }
     statusNotifier.value = PlayerStatus.loading;
 
     _log.i('Initializing player with URL: ${videoStream.url}');
@@ -657,6 +725,12 @@ class MediaKitEngine
 
   @override
   Future<void> setSubtitle(stream.SubtitleTrack? subtitle) async {
+    if (_secondarySubtitle != null &&
+        (subtitle == null ||
+            subtitle.url.isEmpty ||
+            subtitle.url == _secondarySubtitle?.url)) {
+      await setSecondarySubtitle(null);
+    }
     _currentSubtitle = subtitle;
 
     final player = _player.platform;
@@ -811,6 +885,8 @@ class MediaKitEngine
     if (_disposed) return;
     _log.i('Disposing engine');
     _disposed = true;
+    _enhancement.dispose();
+    _seekPreview.cancel();
     _cancelErrorCheck();
     _cancelReadyWait();
     disposePlayback();

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
 import 'package:shonenx/features/player/engine/video_engine.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/video_adjustments.dart';
+import 'package:shonenx/features/player/presentation/widgets/media_kit/enhancement_settings.dart';
+import 'package:shonenx/features/player/providers/media_kit_prefs_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/playback_info_sheet.dart';
 import 'package:shonenx/features/player/presentation/widgets/subtitle_track_sheet.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
@@ -126,6 +128,19 @@ Future<void> showPlaybackSettings(
                       onChanged: prefs.setFit,
                     ),
                   ),
+                  if (engine.supports(PlayerCapability.videoEnhancement) ||
+                      engine.supports(PlayerCapability.audioEnhancement))
+                    tile(
+                      Icons.auto_awesome_outlined,
+                      'Enhancement',
+                      engine.supports(PlayerCapability.videoEnhancement)
+                          ? ProviderScope.containerOf(
+                              context,
+                              listen: false,
+                            ).read(mediaKitPrefsProvider).enhancement.label
+                          : 'Audio',
+                      () => EnhancementSettings.show(context),
+                    ),
                   if (engine.supports(PlayerCapability.colorAdjustments))
                     tile(
                       Icons.tune_rounded,

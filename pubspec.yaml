@@ -114,6 +114,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/shaders/Anime4K_Upscale_CNN_x2_S.glsl
+    - assets/shaders/Anime4K_Upscale_CNN_x2_M.glsl
 
 hooks:
   user_defines:

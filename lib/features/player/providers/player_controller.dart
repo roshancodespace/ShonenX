@@ -1598,6 +1598,12 @@ class PlayerController extends Notifier<PlayerState> {
               (useCustomSub && !isInternal)
           ? null
           : subtitle;
+      final engine = _engine;
+      if (engine is VideoEnhancementSession) {
+        (engine as VideoEnhancementSession).setAnimeContent(
+          _media?.type == MediaType.ANIME,
+        );
+      }
       await _engine.initialize(
         streamToPlay,
         subtitle: activeSub,

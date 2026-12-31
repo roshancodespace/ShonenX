@@ -2,6 +2,8 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/providers/player_controller.dart';
+import 'package:shonenx/features/player/engine/video_engine.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/subtitle_translation_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/subtitle_translation_control_card.dart';
@@ -14,7 +16,7 @@ import 'package:shonenx/shared/widgets/app_expandable.dart';
 import 'package:shonenx/shared/widgets/selection_card_group.dart';
 import 'package:file_picker/file_picker.dart';
 
-enum _SubtitleAction { load, customize, translation }
+enum _SubtitleAction { load, customize, translation, secondary }
 
 void showSubtitleSettings(BuildContext context) {
   AppSheet.showContent(
@@ -110,6 +112,20 @@ class SubtitleTrackSheet {
                 );
               },
             ),
+            if (controller.engine.supports(PlayerCapability.secondarySubtitles))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Builder(
+                  builder: (sheetContext) => SelectionCardTile(
+                    title: 'Secondary subtitles',
+                    isSelected: false,
+                    subtitle: 'Embedded tracks · native rendering',
+                    onTap: () =>
+                        Navigator.of(sheetContext)
+                            .pop(_SubtitleAction.secondary),
+                  ),
+                ),
+              ),
             SelectionCardGroup(
               children: [
                 _buildSubtitleTile(offOption, activeSub == offOption),
@@ -178,6 +194,29 @@ class SubtitleTrackSheet {
         showSubtitleSettings(context);
       case _SubtitleAction.translation:
         SubtitleTranslationSettingsSheet.show(context);
+      case _SubtitleAction.secondary:
+        final engine = controller.engine;
+        if (engine is! SecondarySubtitleEngine) return;
+        final secondary = engine as SecondarySubtitleEngine;
+        await AppSheet.showSelector<SubtitleTrack>(
+          context: context,
+          title: 'Secondary subtitles',
+          items: [
+            SubtitleTrack.none,
+            ...engine.subtitleTracksNotifier.value.where(
+              (track) =>
+                  track.url.startsWith('internal:') &&
+                  track.url != playerState.activeSubtitle?.url,
+            ),
+          ],
+          selectedValue: secondary.secondarySubtitle ?? SubtitleTrack.none,
+          itemLabel: (track) => track.language,
+          onChanged: (track) async {
+            final applied = await secondary.setSecondarySubtitle(track);
+            if (!applied && context.mounted)
+              AppSnackbar.error(context, 'Secondary track unavailable');
+          },
+        );
     }
   }
 

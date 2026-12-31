@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'activity_session.dart';
+import 'activity_identity.dart';
 
 enum InsightsRange {
   week('Week'),
@@ -119,6 +120,7 @@ class InsightsSummary {
             )
             .toList()
           ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final identities = activityTitleKeys(source);
     final titles = <(String, String), InsightTitle>{};
     final genres = <String, int>{};
     final completed = <(String, String, int?, Object?, String)>{};
@@ -130,9 +132,8 @@ class InsightsSummary {
         asOf != null &&
         period.start != null &&
         period.end != null &&
-        activityDay(
-          asOf,
-        ).isBefore(period.end!.subtract(const Duration(days: 1)));
+        activityDay(asOf)
+            .isBefore(period.end!.subtract(const Duration(days: 1)));
     final comparisonEnd = partial && previousPeriod != null
         ? previousPeriod.start!.add(
             Duration(
@@ -150,7 +151,7 @@ class InsightsSummary {
         row.season,
         row.itemNumber ?? row.itemId,
       );
-      final title = (row.mediaType, row.mediaKey);
+      final title = identities[(row.mediaType, row.mediaKey)]!;
       if (row.completed) {
         final previous = seenItems[item];
         if (inRange && previous != null && previous != row.sessionId) {

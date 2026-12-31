@@ -298,7 +298,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   void _onSearchSubmitted(String value) {
     _debounceTimer?.cancel();
     final trimmed = value.trim();
-    _changeRequest(_request.copyWith(query: trimmed, browseAll: true));
+    _changeRequest(
+      _request.copyWith(query: trimmed, browseAll: !_request.allSources),
+    );
     _searchFocusNode.unfocus();
   }
 
@@ -312,6 +314,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _changeRequest(
       _request.copyWith(
         browseAll: _initialRequest.browseAll,
+        allSources: false,
         clearCategory: true,
         clearSource: true,
         filters: const {},
@@ -345,6 +348,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   Future<void> _loadNextPage({bool isAutomatic = false}) async {
+    if (_request.allSources) return;
     final targets = discoveryTargets(
       ref.read(discoverySourcesProvider),
       ref.read(discoveryPrefsProvider),
@@ -385,6 +389,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             _request.copyWith(
               query: query.trim(),
               filters: _cloneFilters(filters),
+              allSources: false,
               browseAll: true,
             ),
           );
@@ -404,6 +409,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     _changeRequest(
       _request.copyWith(
         sources: List.unmodifiable(selected),
+        allSources: false,
         clearSource: true,
         filters: const {},
       ),
@@ -487,7 +493,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       keys: _selectedSources,
     );
     final isMultiSourceView =
-        targets.length != 1 && _selectedSources.length != 1;
+        (_request.allSources && _query.isNotEmpty) ||
+        (targets.length != 1 && _selectedSources.length != 1);
     final List<FilterGroup> filterGroups = _hasActiveFilterChips
         ? ref
                   .watch(
@@ -593,10 +600,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 selectedType: _selectedType,
                 selectedSources: _selectedSources,
                 onToggleSource: _toggleSource,
+                allSources: _request.allSources,
+                onSearchEverySource: () {
+                  _changeRequest(
+                    _request.copyWith(
+                      allSources: true,
+                      sources: const [],
+                      clearSource: true,
+                      clearCategory: true,
+                      filters: const {},
+                      browseAll: false,
+                    ),
+                  );
+                },
                 onClearSources: () {
                   _changeRequest(
                     _request.copyWith(
                       sources: const [],
+                      allSources: false,
                       clearSource: true,
                       clearCategory: true,
                       filters: const {},
@@ -628,6 +649,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         _changeRequest(
                           _request.copyWith(
                             sources: [sourceKey],
+                            allSources: false,
                             clearSource: true,
                             filters: _cloneFilters({
                               groupId: [optionId],

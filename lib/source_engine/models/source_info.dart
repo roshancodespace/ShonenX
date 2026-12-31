@@ -23,6 +23,8 @@ class SourceInfo {
   final bool metadataOnly;
   final bool supportsPlayback;
   final bool directById;
+  final List<String> searchableTypes;
+  final bool configurationRequired;
 
   bool get isTrackerSource => type == SourceType.metadata && engineId == null;
   bool get canPlay =>
@@ -41,6 +43,14 @@ class SourceInfo {
                 type == MediaType.TV ||
                 type == MediaType.ANIME));
   }
+
+  bool canSearchType(MediaType type) =>
+      supportsType(type) &&
+      !configurationRequired &&
+      fw.SourceCapabilities(
+        search: canSearch,
+        searchableTypes: searchableTypes,
+      ).supportsSearchFor(type.id);
 
   const SourceInfo({
     required this.id,
@@ -62,6 +72,8 @@ class SourceInfo {
     this.metadataOnly = false,
     this.supportsPlayback = true,
     this.directById = false,
+    this.searchableTypes = const [],
+    this.configurationRequired = false,
   });
 
   factory SourceInfo.fromExtension(
@@ -83,6 +95,8 @@ class SourceInfo {
     supportsPopular: source.supportsPopular,
     supportsLatest: source.supportsLatest,
     canSearch: source.capabilities.search,
+    searchableTypes: source.capabilities.searchableTypes,
+    configurationRequired: source.capabilities.configurationRequired,
     canBrowse: source.capabilities.catalog,
     supportsPlayback: !source.mediaType.isVideo || source.capabilities.streams,
     directById: source.capabilities.directById && source.capabilities.streams,
@@ -155,6 +169,8 @@ class SourceInfo {
     'metadataOnly': metadataOnly,
     'supportsPlayback': supportsPlayback,
     'directById': directById,
+    if (searchableTypes.isNotEmpty) 'searchableTypes': searchableTypes,
+    if (configurationRequired) 'configurationRequired': true,
     if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
     if (runtimeMediaType != null) 'runtimeMediaType': runtimeMediaType!.name,
   };
@@ -181,6 +197,10 @@ class SourceInfo {
       metadataOnly: map['metadataOnly'] ?? map['type'] == 'metadata',
       supportsPlayback: map['supportsPlayback'] ?? true,
       directById: map['directById'] ?? false,
+      searchableTypes:
+          (map['searchableTypes'] as List?)?.whereType<String>().toList() ??
+          const [],
+      configurationRequired: map['configurationRequired'] == true,
       sourceGroupId: map['sourceGroupId'],
       runtimeMediaType: fw.MediaType.values
           .where((type) => type.name == map['runtimeMediaType'])

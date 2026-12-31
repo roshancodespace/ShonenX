@@ -11,6 +11,10 @@ extension PlayerStatusPlayback on PlayerStatus {
 
 typedef PlaybackControlState = ({PlayerStatus status, bool playWhenReady});
 
+abstract interface class VideoSeekActivity {
+  ValueListenable<bool> get activitySeeking;
+}
+
 abstract interface class VideoFrameGeometry {
   ValueListenable<Size> get videoSizeNotifier;
 }

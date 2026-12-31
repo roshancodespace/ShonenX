@@ -420,7 +420,7 @@ class _EpisodeListPanelState extends ConsumerState<EpisodeListPanel> {
         isMatching ||
         isSourceMismatch;
 
-    final primaryTracker = ref.watch(primaryTrackerProvider);
+    final primaryTracker = ref.watch(primaryTrackerProvider(media.type));
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(primaryTracker.type, media)),
     );

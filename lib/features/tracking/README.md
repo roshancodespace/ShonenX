@@ -99,7 +99,7 @@ class TrackerRegistry {
 }
 ```
 
-That's it! The Riverpod providers (`availableTrackersProvider`, `primaryTrackerProvider`, `activeTrackersProvider`) will automatically recognize and include your new tracker throughout the app UI and background sync engine.
+That's it! The Riverpod providers (`availableTrackersProvider`, `primaryTrackerProvider(mediaType)`, `activeTrackersProvider`) will automatically recognize and include your new tracker throughout the app UI and background sync engine.
 
 ### MangaBaka
 

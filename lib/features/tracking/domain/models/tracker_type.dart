@@ -1,4 +1,5 @@
 import 'package:shonenx/shared/widgets/smart_image.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +22,18 @@ enum TrackerType {
   const TrackerType(this.displayName);
 
   String get id => name;
+
+  List<MediaType> get mediaTypes => switch (this) {
+    TrackerType.anilist || TrackerType.myanimelist => const [
+      MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL,
+    ],
+    TrackerType.kitsu => const [MediaType.ANIME, MediaType.MANGA],
+    TrackerType.simkl || TrackerType.trakt => const [
+      MediaType.ANIME, MediaType.TV, MediaType.MOVIE,
+    ],
+    TrackerType.mangabaka => const [MediaType.MANGA],
+    TrackerType.local => MediaType.values,
+  };
 
   factory TrackerType.fromId(String id) {
     return values.firstWhere((e) => e.id == id);

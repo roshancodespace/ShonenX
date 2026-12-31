@@ -4,8 +4,10 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/shared/providers/database_provider.dart';
+import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
+import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
@@ -141,19 +143,66 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     return pref;
   }
 
+  Future<MediaPreference?> _loadPreference(List<SourceInfo> sources) async {
+    final saved = await _isar.mediaPreferences.getByMediaTitle(args.preferenceKey);
+    if (saved != null) return saved;
+    final legacy = await _isar.mediaPreferences.getByMediaTitle(args.mediaTitle);
+    if (legacy == null) return null;
+
+    final source = _savedSource(legacy, sources);
+    final origin = args.toMedia().detailsRef;
+    final tracker = legacy.preferredTracker ?? legacy.preferredAiringTracker;
+    final trackerId = legacy.trackerMediaId ?? legacy.manualAiringTrackerId;
+    final matchedId = legacy.matchedMediaId ?? legacy.manualOverrideId;
+    final sameSource = source != null && origin?.origin == MediaOrigin.extension &&
+        origin?.provider == source.id &&
+        (origin?.engineId == null || origin?.engineId == source.engineId) &&
+        args.providerId != null && args.providerId == matchedId;
+    final sameTracker = args.type == MediaType.ANIME && tracker != null && trackerId != null &&
+        ((origin?.origin == MediaOrigin.tracker &&
+            origin?.provider == tracker && origin?.id == trackerId) ||
+          args.toMedia().externalIds.get(tracker) == trackerId);
+    final history = source == null || origin == null || matchedId == null
+        ? <HistoryEntry>[]
+        : await _isar.historyEntrys.filter()
+            .mediaIdEqualTo(origin.storageKey(args.type)).findAll();
+    final sameHistory = source != null && history.any((entry) =>
+        source.matchesKey(entry.sourceId ?? '') &&
+        entry.sourceName == source.name && entry.providerId == matchedId);
+    if (!sameSource && !sameTracker && !sameHistory) return null;
+
+    return _isar.writeTxn(() async {
+      final existing = await _isar.mediaPreferences.getByMediaTitle(args.preferenceKey);
+      if (existing != null) return existing;
+      legacy.mediaTitle = args.preferenceKey;
+      if (source != null) legacy.preferredSourceId = source.key;
+      await _isar.mediaPreferences.put(legacy);
+      return legacy;
+    });
+  }
+
+  SourceInfo? _savedSource(MediaPreference? preference, List<SourceInfo> sources) {
+    if (preference == null) return null;
+    return sources.where((source) => source.key == preference.preferredSourceId).firstOrNull ??
+        sources.where((source) =>
+            source.id == preference.preferredSourceId &&
+            source.type.name == preference.preferredSourceType &&
+            source.name == preference.preferredSourceName).singleOrNull;
+  }
+
   @override
   Future<MediaPreferenceState> build() async {
     final log = _log.child('build');
     retainProviderFor(ref, const Duration(minutes: 5));
     final buildRef = ref;
+    final defaults = ref.watch(sourceDefaultsProvider);
+    final storage = ref.watch(sharedPreferencesProvider);
     try {
       final availableSources = await buildRef.watch(
         args.type.playbackSourcesProvider.future,
       );
       if (!buildRef.mounted) throw StateError('Preference request superseded');
-      final rawPref = await _isar.mediaPreferences.getByMediaTitle(
-        args.mediaTitle,
-      );
+      final rawPref = await _loadPreference(availableSources);
 
       final savedPreference = rawPref == null
           ? null
@@ -186,48 +235,18 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
               );
             }).firstOrNull
           : null;
-      final defaultSource = directSource ?? availableSources.first;
+      final preferredDefault = defaultSourceKey(args.type, availableSources, defaults, storage);
+      final defaultSource = availableSources
+          .where((source) => source.key == preferredDefault)
+          .firstOrNull ?? directSource ?? availableSources.first;
 
-      final preferredName = savedPreference?.preferredSourceName;
-      final preferredId = savedPreference?.preferredSourceId;
-      final preferredType = savedPreference?.preferredSourceType;
-
-      final sourceType = preferredType == null
-          ? null
-          : SourceType.values.firstWhereOrNull(
-              (type) => type.name == preferredType,
-            );
-
-      final originSource = availableSources.firstWhereOrNull(
-        (source) =>
-            source.id == args.sourceId &&
-            (args.origin?.engineId == null ||
-                source.engineId == args.origin?.engineId),
-      );
-      final SourceInfo resolvedSource;
-      if (originSource != null) {
-        resolvedSource = originSource;
-      } else if (sourceType != null && preferredId != null) {
-        resolvedSource =
-            availableSources.firstWhereOrNull(
-              (source) =>
-                  source.id == preferredId &&
-                  source.name == preferredName &&
-                  source.type == sourceType,
-            ) ??
-            availableSources.firstWhereOrNull(
-              (source) =>
-                  source.id == preferredId && source.name == preferredName,
-            ) ??
-            defaultSource;
-      } else {
-        resolvedSource = defaultSource;
-      }
-
-      final savedMatchApplies =
-          savedPreference?.preferredSourceId == resolvedSource.id &&
-          savedPreference?.preferredSourceType == resolvedSource.type.name &&
-          savedPreference?.preferredSourceName == resolvedSource.name;
+      final originSource = availableSources.where((source) =>
+          source.matchesKey(args.sourceId ?? '') &&
+          (args.origin?.engineId == null || source.engineId == args.origin?.engineId))
+          .singleOrNull;
+      final savedSource = _savedSource(savedPreference, availableSources);
+      final resolvedSource = savedSource ?? originSource ?? defaultSource;
+      final savedMatchApplies = savedSource != null && savedSource == resolvedSource;
       final matchInfo =
           savedMatchApplies && savedPreference?.matchedMediaTitle != null
           ? ', saved match: "${savedPreference!.matchedMediaTitle}"'
@@ -374,7 +393,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     try {
       await isar.writeTxn(() async {
         final existing = await isar.mediaPreferences.getByMediaTitle(
-          args.mediaTitle,
+          args.preferenceKey,
         );
         if (!operationRef.mounted) return;
         final current = state.value;
@@ -382,12 +401,12 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
         if (logScope == 'saveAutoMatch' &&
             (current.matchedMediaId != null ||
                 (existing?.matchedMediaId != null &&
-                    existing?.preferredSourceId == sourceInfo.id))) {
+                    existing?.preferredSourceId == sourceInfo.key))) {
           return;
         }
         final pref =
-            existing ?? (MediaPreference()..mediaTitle = args.mediaTitle);
-        pref.preferredSourceId = sourceInfo.id;
+            existing ?? (MediaPreference()..mediaTitle = args.preferenceKey);
+        pref.preferredSourceId = sourceInfo.key;
         pref.preferredSourceName = sourceInfo.name;
         pref.preferredSourceType = sourceInfo.type.name;
         pref.matchedMediaId = matchedMediaId;
@@ -431,8 +450,8 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
 
     try {
       final pref = MediaPreference()
-        ..mediaTitle = args.mediaTitle
-        ..preferredSourceId = currentState.sourceInfo.id
+        ..mediaTitle = args.preferenceKey
+        ..preferredSourceId = currentState.sourceInfo.key
         ..preferredSourceName = currentState.sourceInfo.name
         ..preferredSourceType = currentState.sourceInfo.type.name
         ..matchedMediaId = currentState.matchedMediaId
@@ -452,7 +471,7 @@ class MediaPreferenceNotifier extends AsyncNotifier<MediaPreferenceState> {
     try {
       await _isar.writeTxn(
         () async =>
-            await _isar.mediaPreferences.deleteByMediaTitle(args.mediaTitle),
+            await _isar.mediaPreferences.deleteByMediaTitle(args.preferenceKey),
       );
 
       log.s('Cleared saved preferences for "${args.mediaTitle}"');

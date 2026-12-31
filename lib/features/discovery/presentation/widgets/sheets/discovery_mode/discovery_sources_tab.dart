@@ -39,10 +39,9 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
   @override
   Widget build(BuildContext context) {
     final sources = ref.watch(allAvailableSourcesProvider);
+    final catalog = ref.watch(installedExtensionCatalogProvider);
     final prefs = ref.watch(discoveryPrefsProvider);
-    final primary = ref.watch(
-      trackingPrefsProvider.select((p) => p.primaryTracker),
-    );
+    final tracking = ref.watch(trackingPrefsProvider);
     final enabledTypes = ref.watch(
       contentPrefsProvider.select((p) => p.enabledMediaTypes),
     );
@@ -115,7 +114,8 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
                     for (final group in automatic)
                       SelectionCardTile(
                         title: group.first.name,
-                        subtitle: group.first.id == primary.id
+                        subtitle: widget.mediaType != null &&
+                                group.first.id == tracking.primaryFor(widget.mediaType!)?.id
                             ? 'Primary tracker'
                             : widget.mediaType == null
                             ? group
@@ -161,6 +161,13 @@ class _DiscoverySourcesTabState extends ConsumerState<DiscoverySourcesTab> {
               ),
               const SizedBox(height: 12),
             ],
+            if (catalog.hasError)
+              AppButton(
+                label: 'Retry loading extensions',
+                icon: Icons.refresh_rounded,
+                variant: AppButtonVariant.text,
+                onPressed: () => ref.read(extensionCatalogVersionProvider.notifier).bump(),
+              ),
             if (sources.isLoading && extensions.isEmpty)
               const Center(
                 child: AppProgressIndicator(type: AppProgressType.circular),

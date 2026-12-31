@@ -32,9 +32,7 @@ class LibraryFiltersWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewState = ref.watch(libraryViewStateProvider);
-    final statuses = TrackedStatus.values
-        .where((s) => s != TrackedStatus.unknown)
-        .toList();
+    final statuses = ref.watch(libraryStatusesProvider);
 
     if (isSidebar) {
       final activeCount = ref.watch(

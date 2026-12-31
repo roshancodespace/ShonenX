@@ -73,7 +73,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
   late final FocusNode _keyboardFocusNode;
   late final ScrollController _scrollController;
   late final DiscordRpcNotifier _rpcNotifier;
-  late final ProviderContainer _container;
+
   bool _isResolvingContinue = false;
   bool _showScrollToTop = false;
   double _collapseThreshold = 200;
@@ -81,7 +81,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
   @override
   void initState() {
     super.initState();
-    _container = ProviderScope.containerOf(context, listen: false);
+
     _rpcNotifier = ref.read(discordRpcProvider.notifier);
     _tabController = TabController(
       length: 2,
@@ -119,7 +119,6 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
 
   @override
   void dispose() {
-    cleanupUnusedTrackerLinks(container: _container, media: widget.media);
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -835,7 +834,7 @@ class _TrackerAppBarButton extends ConsumerWidget {
     if (activeTrackers.isEmpty) return const SizedBox.shrink();
 
     final trackerLinksAsync = ref.watch(trackerLinkProvider(media.storageKey));
-    final tracker = ref.watch(primaryTrackerProvider);
+    final tracker = ref.watch(primaryTrackerProvider(media.type));
 
     final trackingState = ref.watch(
       mediaTrackingProvider(TrackingQuery(tracker.type, media)),

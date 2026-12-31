@@ -47,7 +47,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     setState(() => _saving.add(id));
     try {
       final saved = await ref
-          .read(sourceSettingsProvider(widget.source.id).notifier)
+          .read(sourceSettingsProvider(widget.source.key).notifier)
           .updateSetting(id, value, mediaSource: source);
       if (mounted && !saved) {
         AppSnackbar.info(context, 'Unable to save setting');
@@ -63,7 +63,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final notifier = ref.read(
-        sourceSettingsProvider(widget.source.id).notifier,
+        sourceSettingsProvider(widget.source.key).notifier,
       );
       notifier.syncSchemaDefaults(
         widget.schema,
@@ -88,7 +88,7 @@ class _SourceSettingsSheetState extends ConsumerState<SourceSettingsSheet> {
   Widget build(BuildContext context) {
     final source = widget.source;
     final schema = widget.schema;
-    final settingsMap = ref.watch(sourceSettingsProvider(source.id));
+    final settingsMap = ref.watch(sourceSettingsProvider(source.key));
     final mediaSource = _getMediaSource();
     final t = context.t;
 

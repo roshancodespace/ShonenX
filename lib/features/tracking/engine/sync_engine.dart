@@ -62,8 +62,7 @@ class SyncEngine {
   SyncEngine(this.ref, this.trackers);
 
   bool get _incognito =>
-      ref.read(securityPrefsProvider).incognitoMode ||
-      ref.read(trackingPrefsProvider).isIncognito;
+      ref.read(securityPrefsProvider).incognitoMode;
 
   Future<void> processPlayback({
     required UnifiedMedia media,

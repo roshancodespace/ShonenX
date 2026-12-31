@@ -14,7 +14,6 @@ import 'package:shonenx/features/notifications/providers/notification_center_pro
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/providers/navbar_action_provider.dart';
 import 'package:shonenx/shared/widgets/app_dropdown.dart';
 import 'package:shonenx/shared/widgets/app_pill_nav.dart';
@@ -138,7 +137,7 @@ class ShellProfileModule extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profiles = ref.watch(trackerProfileProvider);
-    final trackerType = ref.watch(primaryTrackerProvider.select((s) => s.type));
+    final trackerType = ref.watch(profileTrackerProvider);
     final avatarUrl = profiles[trackerType]?.avatarUrl;
     final avatarRadius = style == ShellStyle.classic ? 10.0 : 999.0;
     final cs = Theme.of(context).colorScheme;
@@ -195,7 +194,7 @@ class ShellGreetingModule extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final profiles = ref.watch(trackerProfileProvider);
-    final trackerType = ref.watch(primaryTrackerProvider.select((s) => s.type));
+    final trackerType = ref.watch(profileTrackerProvider);
     final rawName = profiles[trackerType]?.username;
     final username = (rawName != null && rawName.isNotEmpty)
         ? rawName
@@ -643,9 +642,6 @@ List<ShellActionSpec> _buildShellActions(
       : ref.watch(unreadNotificationsCountProvider);
   final display = discoveryDisplaySource(
     unique,
-    primaryTrackerId: ref.watch(
-      trackingPrefsProvider.select((p) => p.primaryTracker.id),
-    ),
   );
   final discoveryLabel = display?.name ?? context.t.extensions.sourcesTitle;
 

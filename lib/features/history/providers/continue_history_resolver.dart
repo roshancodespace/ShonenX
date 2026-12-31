@@ -90,11 +90,14 @@ class ContinueHistoryResolver {
       final availableSourcesInfo = await ref.read(
         mediaType.playbackSourcesProvider.future,
       );
-      sourceInfo =
-          availableSourcesInfo.firstWhereOrNull(
-            (s) => s.id == entry.sourceId && s.name == entry.sourceName,
-          ) ??
-          availableSourcesInfo.firstWhereOrNull((s) => s.id == entry.sourceId);
+      final origin = entry.toUnifiedMedia().detailsRef;
+      final candidates = availableSourcesInfo.where((source) =>
+          source.matchesKey(entry.sourceId!) &&
+          (origin?.origin != MediaOrigin.extension ||
+              origin?.provider != entry.sourceId ||
+              origin?.engineId == null || source.engineId == origin?.engineId));
+      sourceInfo = candidates.where((source) => source.name == entry.sourceName).singleOrNull ??
+          candidates.singleOrNull;
       providerId = entry.providerId!;
     }
 
@@ -127,8 +130,7 @@ class ContinueHistoryResolver {
     } else {
       final provider = sourceEpisodesProvider((
         providerId: providerId,
-        sourceId: sourceInfo.id,
-        sourceType: sourceInfo.type,
+        sourceKey: sourceInfo.key,
         type: mediaType,
       ));
       final subscription = ref.listen(provider, (_, _) {});

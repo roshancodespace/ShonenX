@@ -59,7 +59,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     final viewState = ref.watch(libraryViewStateProvider);
     final dynamicLibrary = ref.watch(dynamicLibraryProvider);
 
-    final primaryTracker = ref.watch(primaryTrackerProvider);
+    final primaryTracker = ref.watch(primaryTrackerProvider(viewState.mediaType));
     final canToggleCloud = primaryTracker.type != TrackerType.local;
     final supportedMediaTypes = ref.watch(libraryMediaTypesProvider);
 
@@ -287,9 +287,7 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     final isManga =
         viewState.mediaType == MediaType.MANGA ||
         viewState.mediaType == MediaType.NOVEL;
-    final statuses = TrackedStatus.values
-        .where((s) => s != TrackedStatus.unknown)
-        .toList();
+    final statuses = ref.watch(libraryStatusesProvider);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

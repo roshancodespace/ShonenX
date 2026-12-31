@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/services/security_service.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
@@ -85,12 +86,31 @@ class SecurityPrefs {
   }
 }
 
+void migrateLegacyIncognito(SharedPreferences storage) {
+  final raw = storage.getString('app_tracking_prefs');
+  if (raw == null) return;
+  try {
+    final tracking = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    if (tracking['isIncognito'] != true) return;
+    final security = Map<String, dynamic>.from(
+      jsonDecode(storage.getString('security_prefs') ?? '{}') as Map,
+    );
+    security['incognitoMode'] = true;
+    storage.setString('security_prefs', jsonEncode(security));
+    tracking.remove('isIncognito');
+    storage.setString('app_tracking_prefs', jsonEncode(tracking));
+  } catch (_) {
+    // Leave malformed legacy preferences untouched.
+  }
+}
+
 class SecurityPrefsNotifier extends Notifier<SecurityPrefs> {
   static const _keyPrefs = 'security_prefs';
 
   @override
   SecurityPrefs build() {
     final storage = ref.watch(sharedPreferencesProvider);
+    migrateLegacyIncognito(storage);
     final jsonStr = storage.getString(_keyPrefs);
     SecurityPrefs prefs = const SecurityPrefs();
 

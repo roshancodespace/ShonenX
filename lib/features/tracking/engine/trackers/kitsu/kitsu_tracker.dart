@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/core/network/http_client.dart';
@@ -40,7 +41,7 @@ class KitsuTracker extends BaseTracker
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [MediaType.ANIME, MediaType.MANGA];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -142,17 +143,16 @@ class KitsuTracker extends BaseTracker
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
     final token = await _getToken();
-    if (token == null) return [];
+    if (token == null) throw StateError('Reconnect ${type.displayName} in Tracking settings.');
 
     return executeApi(
       status.name.toUpperCase(),
-      fallback: (_, __) => [],
       () async {
         final userId = await _getUserId(token);
         final limit = 50;
@@ -174,7 +174,9 @@ class KitsuTracker extends BaseTracker
         );
 
         final body = res.json;
-        if (body['errors'] != null) return [];
+        if (res.statusCode >= 400 || body is! Map || body['errors'] != null || body['data'] is! List) {
+          throw StateError('Kitsu library request failed (${res.statusCode}).');
+        }
 
         final data = body['data'] as List? ?? [];
         final included = body['included'] as List? ?? [];
@@ -253,7 +255,7 @@ class KitsuTracker extends BaseTracker
           );
         }
 
-        return result;
+        return PaginatedResult(items: result, hasNextPage: body['links']?['next'] != null);
       },
     );
   }
@@ -266,7 +268,7 @@ class KitsuTracker extends BaseTracker
     final token = await _getToken();
     if (token == null) return null;
 
-    return executeApi('FETCH_ENTRY', fallback: (e, st) => null, () async {
+    return executeApi('FETCH_ENTRY', () async {
       final userId = await _getUserId(token);
       final kindIdParam = mediaType == MediaType.ANIME ? 'animeId' : 'mangaId';
 
@@ -280,7 +282,9 @@ class KitsuTracker extends BaseTracker
       );
 
       final body = res.json;
-      if (body['errors'] != null) return null;
+      if (res.statusCode >= 400 || body is! Map || body['errors'] != null || body['data'] is! List) {
+        throw StateError('Kitsu entry request failed (${res.statusCode}).');
+      }
 
       final data = body['data'] as List? ?? [];
       if (data.isEmpty) return null;

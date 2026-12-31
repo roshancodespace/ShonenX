@@ -29,7 +29,12 @@ class _SourceMediaTypeGateState extends ConsumerState<SourceMediaTypeGate> {
   MediaType? _pendingType;
   MediaType? _selectedType;
 
-  String get _sourceId => widget.media.sourceId!;
+  String get _sourceId {
+    final origin = widget.media.detailsRef;
+    return origin != null && origin.engineId != null
+        ? '${origin.engineId}:${origin.provider}'
+        : widget.media.sourceId!;
+  }
   String get _mediaId => widget.media.providerId ?? widget.media.id;
 
   @override

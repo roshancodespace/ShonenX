@@ -9,7 +9,6 @@ import 'package:shonenx/features/discovery/presentation/widgets/source_avatar_ic
 import 'package:shonenx/features/tracking/presentation/profile/profile_screen.dart';
 import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
-import 'package:shonenx/features/tracking/providers/tracking_prefs_provider.dart';
 import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/widgets/tracker_avatar.dart';
 
@@ -84,9 +83,6 @@ class _TvDiscoveryModeButton extends ConsumerWidget {
     final radius = GlobalUI.uiRoundness;
     final display = discoveryDisplaySource(
       unique,
-      primaryTrackerId: ref.watch(
-        trackingPrefsProvider.select((p) => p.primaryTracker.id),
-      ),
     );
     final label = display?.name ?? context.t.extensions.sourcesTitle;
 
@@ -157,7 +153,7 @@ class _TvProfileButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profiles = ref.watch(trackerProfileProvider);
     final primaryTrackerType = ref.watch(
-      primaryTrackerProvider.select((s) => s.type),
+      profileTrackerProvider,
     );
     final profile = profiles[primaryTrackerType];
     final cs = ColorScheme.of(context);

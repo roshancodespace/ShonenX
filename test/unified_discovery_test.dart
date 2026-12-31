@@ -235,7 +235,7 @@ void main() {
         extension.key,
         metadata.key,
       ]);
-      tracker.setPrimaryTracker(TrackerType.myanimelist);
+      tracker.setPrimaryTracker(MediaType.ANIME, TrackerType.myanimelist);
       await container.read(sourceCatalogsProvider(mal).future);
       await container.pump();
       expect(container.read(discoveryPrefsProvider).keysFor(MediaType.ANIME), [
@@ -267,7 +267,7 @@ void main() {
         metadata.key,
         extension.key,
       ]);
-      tracker.setPrimaryTracker(TrackerType.mangabaka);
+      tracker.setPrimaryTracker(MediaType.MANGA, TrackerType.mangabaka);
       expect(container.read(discoveryPrefsProvider).keysFor(MediaType.ANIME), [
         metadata.key,
         extension.key,

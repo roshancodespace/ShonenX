@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shonenx/shared/models/unified_media.dart';
 
 class MediaArgs {
@@ -58,7 +60,6 @@ class MediaArgs {
     );
   }
 
-  /// Recommended factory when a [UnifiedMedia] is available.
   factory MediaArgs.fromMedia(UnifiedMedia media) {
     final origin = media.detailsRef;
     final isExtension = origin?.origin == MediaOrigin.extension;
@@ -84,7 +85,6 @@ class MediaArgs {
     );
   }
 
-  /// Convenience factory for title-only contexts (e.g. history, notifications).
   factory MediaArgs.fromTitle(
     String title, {
     required MediaType type,
@@ -118,6 +118,14 @@ class MediaArgs {
     );
   }
 
+  String get preferenceKey {
+    final reference = toMedia().detailsRef;
+    if (reference != null) return reference.storageKey(type);
+    return 'media-pref:${type.id}:${jsonEncode([
+      sourceId, providerId, mediaId, mediaTitle, year,
+    ])}';
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -127,11 +135,14 @@ class MediaArgs {
           sourceId == other.sourceId &&
           providerId == other.providerId &&
           mediaId == other.mediaId &&
-          origin == other.origin;
+          origin == other.origin &&
+          externalIds == other.externalIds &&
+          mediaIdMal == other.mediaIdMal &&
+          year == other.year;
 
   @override
   int get hashCode =>
-      Object.hash(mediaTitle, type, sourceId, providerId, mediaId, origin);
+      Object.hash(mediaTitle, type, sourceId, providerId, mediaId, origin, externalIds, mediaIdMal, year);
 }
 
 @Deprecated('Use MediaArgs instead')

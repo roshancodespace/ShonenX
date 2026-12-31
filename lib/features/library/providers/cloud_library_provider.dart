@@ -1,9 +1,12 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/shared/utils/provider_cache.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';
 import 'package:shonenx/features/tracking/providers/tracker_registry.dart';
+import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracker_auth_provider.dart';
 
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -74,17 +77,20 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
             .setLoading(false);
       }
     });
+    final tracker = _tracker(buildRef, watch: true);
+    if (tracker.type != TrackerType.local) {
+      buildRef.watch(trackerProfileProvider.select((profiles) => profiles[tracker.type]?.id));
+      buildRef.watch(authTokensProvider.select((tokens) => tokens.value?.containsKey(tracker.type)));
+    }
     final entries = await _fetchPage(
       buildRef,
-      _tracker(buildRef, watch: true),
+      tracker,
       1,
       revision,
     );
     if (!buildRef.mounted || revision != _revision) return [];
-    if (entries.length < 50) {
-      _hasMore = false;
-    }
-    return _deduplicateEntries(entries);
+    _hasMore = entries.hasNextPage;
+    return _deduplicateEntries(entries.items);
   }
 
   Future<void> loadMore() async {
@@ -106,19 +112,15 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
         revision,
       );
       if (!operationRef.mounted || revision != _revision) return;
-      if (newEntries.isEmpty) {
-        _hasMore = false;
-      } else {
-        _page = nextPage;
-        if (newEntries.length < 50) {
-          _hasMore = false;
-        }
+      _page = nextPage;
+      _hasMore = newEntries.hasNextPage;
+      if (newEntries.items.isNotEmpty) {
         final currentList = state.value ?? [];
         final existingKeys = currentList
             .map((e) => '${e.providerId}_${e.type}')
             .toSet();
 
-        final filteredNewEntries = newEntries.where((e) {
+        final filteredNewEntries = newEntries.items.where((e) {
           final key = '${e.providerId}_${e.type}';
           return e.providerId.isNotEmpty && existingKeys.add(key);
         }).toList();
@@ -128,7 +130,7 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
         }
       }
     } catch (e, st) {
-      if (operationRef.mounted && revision == _revision && !state.hasValue) {
+      if (operationRef.mounted && revision == _revision) {
         state = AsyncError<List<LibraryEntry>>(e, st);
       }
     } finally {
@@ -144,8 +146,8 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
   TrackingService _tracker(Ref requestRef, {bool watch = false}) {
     if (params.trackerType == null) {
       return watch
-          ? requestRef.watch(primaryTrackerProvider)
-          : requestRef.read(primaryTrackerProvider);
+          ? requestRef.watch(primaryTrackerProvider(params.mediaType))
+          : requestRef.read(primaryTrackerProvider(params.mediaType));
     }
     final trackers = watch
         ? requestRef.watch(availableTrackersProvider)
@@ -153,17 +155,22 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     return trackers.firstWhere((t) => t.type == params.trackerType);
   }
 
-  Future<List<LibraryEntry>> _fetchPage(
+  Future<PaginatedResult<LibraryEntry>> _fetchPage(
     Ref requestRef,
     TrackingService tracker,
     int page,
     int revision,
   ) async {
-    if (!tracker.supportsMediaType(params.mediaType)) return [];
+    if (!tracker.supportsMediaType(params.mediaType)) {
+      throw StateError('${tracker.type.displayName} does not support ${params.mediaType.displayName}.');
+    }
+    if (!tracker.libraryStatuses(params.mediaType).contains(params.status)) {
+      throw UnsupportedError('${tracker.type.displayName} does not support this library status.');
+    }
     final authenticated = await tracker.isAuthenticated.timeout(
       const Duration(seconds: 30),
     );
-    if (!requestRef.mounted || revision != _revision) return [];
+    if (!requestRef.mounted || revision != _revision) return const PaginatedResult(items: [], hasNextPage: false);
     if (!authenticated) {
       throw StateError(
         'Reconnect ${tracker.type.displayName} in Tracking settings.',
@@ -214,8 +221,8 @@ class CloudLibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
         revision,
       );
       if (!operationRef.mounted || revision != _revision) return;
-      _hasMore = entries.length >= 50;
-      state = AsyncData(_deduplicateEntries(entries));
+      _hasMore = entries.hasNextPage;
+      state = AsyncData(_deduplicateEntries(entries.items));
     } catch (e, st) {
       if (operationRef.mounted && revision == _revision) {
         state = AsyncError(e, st);

@@ -59,44 +59,41 @@ class LibraryViewState {
 class LibraryViewNotifier extends Notifier<LibraryViewState> {
   @override
   LibraryViewState build() {
-    ref.listen(primaryTrackerProvider, (_, tracker) {
-      state = _normalize(state, tracker);
-    });
-    ref.listen(contentPrefsProvider.select((p) => p.enabledMediaTypes), (_, _) {
-      state = _normalize(state, ref.read(primaryTrackerProvider));
-    });
-    return _normalize(LibraryViewState(), ref.read(primaryTrackerProvider));
-  }
-
-  LibraryViewState _normalize(LibraryViewState view, TrackingService tracker) {
-    final enabled = ref.read(contentPrefsProvider).enabledMediaTypes;
-    final types = libraryMediaTypes(view.mode, tracker).where(enabled.contains).toList();
-    if (types.isEmpty) {
-      return view.copyWith(mode: LibraryMode.local, mediaType: enabled.first);
+    for (final type in MediaType.values) {
+      ref.listen(primaryTrackerTypeProvider(type), (_, _) {
+        if (state.mediaType == type) state = _normalize(state);
+      });
     }
-    return types.contains(view.mediaType) || types.isEmpty
-        ? view
-        : view.copyWith(mediaType: types.first);
+    ref.listen(contentPrefsProvider.select((p) => p.enabledMediaTypes), (_, _) {
+      state = _normalize(state);
+    });
+    return _normalize(LibraryViewState());
   }
 
-  void setMode(LibraryMode mode) {
-    state = _normalize(
-      state.copyWith(mode: mode),
-      ref.read(primaryTrackerProvider),
+  LibraryViewState _normalize(LibraryViewState view) {
+    final enabled = ref.read(contentPrefsProvider).enabledMediaTypes;
+    final mediaType = enabled.contains(view.mediaType) ? view.mediaType : enabled.first;
+    final tracker = ref.read(primaryTrackerProvider(mediaType));
+    final statuses = view.mode == LibraryMode.local || tracker.type == TrackerType.local
+        ? localLibraryStatuses
+        : tracker.libraryStatuses(mediaType);
+    return view.copyWith(
+      mediaType: mediaType,
+      status: statuses.contains(view.status) ? view.status : statuses.first,
     );
   }
 
+  void setMode(LibraryMode mode) {
+    state = _normalize(state.copyWith(mode: mode));
+  }
+
   void setStatus(TrackedStatus status) {
-    state = state.copyWith(status: status);
+    state = _normalize(state.copyWith(status: status));
   }
 
   void setMediaType(MediaType mediaType) {
-    if (ref.read(contentPrefsProvider).enabledMediaTypes.contains(mediaType) &&
-        libraryMediaTypes(
-      state.mode,
-      ref.read(primaryTrackerProvider),
-    ).contains(mediaType)) {
-      state = state.copyWith(mediaType: mediaType);
+    if (ref.read(contentPrefsProvider).enabledMediaTypes.contains(mediaType)) {
+      state = _normalize(state.copyWith(mediaType: mediaType));
     }
   }
 
@@ -122,33 +119,34 @@ final libraryViewStateProvider =
       LibraryViewNotifier.new,
     );
 
-List<MediaType> libraryMediaTypes(LibraryMode mode, TrackingService tracker) =>
-    mode == LibraryMode.local || tracker.type == TrackerType.local
-        ? MediaType.values
-        : tracker.supportedMediaTypes;
+final localLibraryStatuses = TrackedStatus.values
+    .where((status) => status != TrackedStatus.unknown)
+    .toList();
 
 final libraryMediaTypesProvider = Provider.autoDispose<List<MediaType>>((ref) {
-  final mode = ref.watch(libraryViewStateProvider.select((s) => s.mode));
   final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
-  return libraryMediaTypes(mode, ref.watch(primaryTrackerProvider)).where(enabled.contains).toList();
+  return MediaType.values.where(enabled.contains).toList();
 });
 
-final libraryCloudParamsProvider = Provider.autoDispose<CloudLibraryParams?>(
-  (ref) {
-    final view = ref.watch(libraryViewStateProvider);
-    final tracker = ref.watch(primaryTrackerProvider);
-    if (view.mode == LibraryMode.local || tracker.type == TrackerType.local) {
-      return null;
-    }
-    final enabled = ref.watch(contentPrefsProvider.select((p) => p.enabledMediaTypes));
-    final mediaTypes = libraryMediaTypes(view.mode, tracker).where(enabled.contains).toList();
-    if (mediaTypes.isEmpty) return null;
-    final type = mediaTypes.contains(view.mediaType)
-        ? view.mediaType
-        : mediaTypes.first;
-    return (status: view.status, trackerType: null, mediaType: type);
-  },
-);
+final libraryStatusesProvider = Provider.autoDispose<List<TrackedStatus>>((ref) {
+  final view = ref.watch(libraryViewStateProvider);
+  final tracker = ref.watch(primaryTrackerProvider(view.mediaType));
+  return view.mode == LibraryMode.local || tracker.type == TrackerType.local
+      ? localLibraryStatuses
+      : tracker.libraryStatuses(view.mediaType);
+});
+
+final libraryCloudParamsProvider = Provider.autoDispose<CloudLibraryParams?>((ref) {
+  final view = ref.watch(libraryViewStateProvider);
+  final tracker = ref.watch(primaryTrackerTypeProvider(view.mediaType));
+  if (view.mode == LibraryMode.local || tracker == TrackerType.local) return null;
+  final statuses = ref.watch(libraryStatusesProvider);
+  return (
+    status: statuses.contains(view.status) ? view.status : statuses.first,
+    trackerType: tracker,
+    mediaType: view.mediaType,
+  );
+});
 
 final dynamicLibraryProvider =
     Provider.autoDispose<AsyncValue<List<LibraryEntry>>>((ref) {

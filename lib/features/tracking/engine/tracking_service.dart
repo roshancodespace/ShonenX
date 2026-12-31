@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/tracked_list_item.dart';
@@ -24,7 +25,7 @@ abstract class TrackingService {
     double? score,
   });
 
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
@@ -42,6 +43,12 @@ abstract class TrackingService {
 }
 
 extension TrackingServiceX on TrackingService {
+  List<TrackedStatus> libraryStatuses(MediaType mediaType) =>
+      type == TrackerType.trakt
+          ? [if (mediaType != MediaType.MOVIE) TrackedStatus.watching, TrackedStatus.planning, TrackedStatus.completed]
+          : TrackedStatus.values.where((s) => s != TrackedStatus.unknown).toList();
+
+
   void toggleTracker(Ref ref, bool isEnabled) =>
       ref.read(trackingPrefsProvider.notifier).toggleTracker(type, isEnabled);
 }

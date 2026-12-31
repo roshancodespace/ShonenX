@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/discovery/domain/media_preference.dart';
+import 'package:shonenx/features/discovery/domain/media_args.dart';
 import 'package:shonenx/features/notifications/domain/models/airing_schedule.dart';
 import 'package:shonenx/features/notifications/providers/airing_data_repository_provider.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
@@ -9,6 +10,7 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 
 typedef AiringQuery = ({
   String title,
+  String preferenceKey,
   MediaType type,
   String? anilist,
   String? mal,
@@ -16,6 +18,7 @@ typedef AiringQuery = ({
 
 AiringQuery airingQueryFor(UnifiedMedia media) => (
   title: media.title.getPreferedTitle,
+  preferenceKey: MediaArgs.fromMedia(media).preferenceKey,
   type: media.type,
   anilist: media.externalIds.anilist,
   mal: media.idMal,
@@ -28,9 +31,16 @@ final upcomingAiringProvider = FutureProvider.autoDispose
       final keepAlive = ref.keepAlive();
       try {
         final isar = ref.read(databaseProvider);
-        final preference = await isar.mediaPreferences.getByMediaTitle(
-          query.title,
-        );
+        var preference = await isar.mediaPreferences.getByMediaTitle(query.preferenceKey);
+        if (preference == null) {
+          final legacy = await isar.mediaPreferences.getByMediaTitle(query.title);
+          final id = legacy?.trackerMediaId;
+          if (id != null && (
+              (legacy?.preferredTracker == TrackerType.anilist.id && id == query.anilist) ||
+              (legacy?.preferredTracker == TrackerType.myanimelist.id && id == query.mal))) {
+            preference = legacy;
+          }
+        }
         if (!ref.mounted) return const [];
 
         final preferred = TrackerType.tryFromId(

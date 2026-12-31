@@ -6,6 +6,7 @@ part 'media_preference.g.dart';
 class MediaPreference {
   Id id = Isar.autoIncrement;
 
+  // Existing Isar index; new records store a media identity instead of a title.
   @Index(unique: true, replace: true)
   late String mediaTitle;
 

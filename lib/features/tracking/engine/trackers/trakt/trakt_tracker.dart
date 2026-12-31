@@ -1,3 +1,4 @@
+import 'package:shonenx/source_engine/models/paginated_result.dart';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,11 +74,7 @@ class TraktTracker extends BaseTracker
   Future<bool> get isAuthenticated async => (await _getToken()) != null;
 
   @override
-  List<MediaType> get supportedMediaTypes => [
-    MediaType.ANIME,
-    MediaType.TV,
-    MediaType.MOVIE,
-  ];
+  List<MediaType> get supportedMediaTypes => type.mediaTypes;
 
   @override
   bool supportsMediaType(MediaType mediaType) =>
@@ -207,7 +204,8 @@ class TraktTracker extends BaseTracker
       return const [];
     }
     final decoded = res.json;
-    return decoded is List ? decoded : const [];
+    if (decoded is! List) throw const FormatException('Invalid Trakt list response.');
+    return decoded;
   }
 
   Future<List<dynamic>> _getCachedSyncList(
@@ -233,8 +231,10 @@ class TraktTracker extends BaseTracker
       forceRefresh: true,
     );
     final list = _parseListResponse(res);
-    _cachedLists[cacheKey] = list;
-    _cacheTimes[cacheKey] = DateTime.now();
+    if (_cachedToken == token) {
+      _cachedLists[cacheKey] = list;
+      _cacheTimes[cacheKey] = DateTime.now();
+    }
     return list;
   }
 
@@ -708,13 +708,14 @@ class TraktTracker extends BaseTracker
   }
 
   @override
-  Future<List<LibraryEntry>> fetchUserLibrary({
+  Future<PaginatedResult<LibraryEntry>> fetchUserLibrary({
     TrackedStatus status = TrackedStatus.watching,
     MediaType mediaType = MediaType.ANIME,
     int page = 1,
   }) async {
+    if (page > 1) return const PaginatedResult(items: [], hasNextPage: false);
     final token = await _getToken();
-    if (token == null) return [];
+    if (token == null) throw StateError('Reconnect Trakt in Tracking settings.');
 
     return executeApi('FETCH_LIBRARY', () async {
       final bucket = _syncBucket(mediaType);
@@ -726,12 +727,12 @@ class TraktTracker extends BaseTracker
           queryParameters: const {'extended': 'full'},
         );
         final list = _parseListResponse(res);
-        return _mapLibraryEntries(
+        return PaginatedResult(items: _mapLibraryEntries(
           list,
           status: status,
           mediaType: mediaType,
           isWatchlist: true,
-        );
+        ), hasNextPage: false);
       }
 
       if (status == TrackedStatus.watching ||
@@ -744,15 +745,15 @@ class TraktTracker extends BaseTracker
               : const {'extended': 'full'},
         );
         final list = _parseListResponse(res);
-        return _mapLibraryEntries(
+        return PaginatedResult(items: _mapLibraryEntries(
           list,
           status: status,
           mediaType: mediaType,
           isWatchlist: false,
-        );
+        ), hasNextPage: false);
       }
 
-      return [];
+      return const PaginatedResult(items: [], hasNextPage: false);
     });
   }
 

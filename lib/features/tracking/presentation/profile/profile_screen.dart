@@ -67,6 +67,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   ProfileSection _section = ProfileSection.overview;
 
   void _select(TrackerType type) {
+    if (widget.userId == null) {
+      ref.read(trackingPrefsProvider.notifier).setProfileTracker(type);
+    }
     setState(() {
       _selected = type;
       _editing = false;
@@ -94,7 +97,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final tokens = ref.watch(authTokensProvider);
     final profiles = ref.watch(trackerProfileProvider);
     final primary = ref.watch(
-      primaryTrackerProvider.select((tracker) => tracker.type),
+      profileTrackerProvider,
     );
     final available = [
       TrackerType.local,
@@ -257,11 +260,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 if (viewingSelf && primary != type)
                   AppActionItem(
                     icon: Icons.star_outline_rounded,
-                    label: context.t.tracking.setPrimary,
+                    label: 'Set as default profile',
                     enabled: !_busy,
                     onTap: () => ref
                         .read(trackingPrefsProvider.notifier)
-                        .setPrimaryTracker(type),
+                        .setProfileTracker(type),
                   ),
                 if (viewingSelf && remote != null)
                   AppActionItem(

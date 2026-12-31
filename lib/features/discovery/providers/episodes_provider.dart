@@ -26,8 +26,7 @@ class EpisodesListState {
 
 typedef SourceEpisodeArgs = ({
   String providerId,
-  String sourceId,
-  SourceType? sourceType,
+  String sourceKey,
   MediaType type,
 });
 
@@ -73,6 +72,8 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
           arg.sourceId != null &&
           arg.providerId != null &&
           arg.sourceId == matchState.sourceInfo.id &&
+          (arg.origin?.engineId == null ||
+              arg.origin?.engineId == matchState.sourceInfo.engineId) &&
           !matchState.matchedMedia!.id.startsWith('direct:');
       final isDirect =
           !isFromSameSource &&
@@ -165,8 +166,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
       final sourceEpisodesState = await buildRef.watch(
         sourceEpisodesProvider((
           providerId: matchState.matchedMedia!.id,
-          sourceId: matchState.sourceInfo.id,
-          sourceType: matchState.sourceInfo.type,
+          sourceKey: matchState.sourceInfo.key,
           type: arg.type,
         )).future,
       );
@@ -323,8 +323,7 @@ class EpisodesListNotifier extends AsyncNotifier<EpisodesListState> {
         .read(
           sourceEpisodesProvider((
             providerId: matchState.matchedMedia!.id,
-            sourceId: matchState.sourceInfo.id,
-            sourceType: matchState.sourceInfo.type,
+            sourceKey: matchState.sourceInfo.key,
             type: arg.type,
           )).notifier,
         )
@@ -351,7 +350,7 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
     final force = _forceRefresh;
     _forceRefresh = false;
 
-    ref.watch(sourceSettingsProvider(arg.sourceId));
+    ref.watch(sourceSettingsProvider(arg.sourceKey));
 
     try {
       final allSources = await buildRef.watch(
@@ -362,13 +361,12 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
       final sourceInfo = allSources
           .where(
             (s) =>
-                s.id == arg.sourceId &&
-                (arg.sourceType == null || s.type == arg.sourceType),
+                s.key == arg.sourceKey,
           )
           .firstOrNull;
 
       if (sourceInfo == null) {
-        throw Exception('Source "${arg.sourceId}" not found');
+        throw Exception('Source "${arg.sourceKey}" not found');
       }
 
       if (ShonenXExtensionService.instance?.isDirectByIdNoMetadata(
@@ -425,7 +423,7 @@ class SourceEpisodesNotifier extends AsyncNotifier<EpisodesListState> {
       return EpisodesListState(source: sourceInfo, episodes: episodes);
     } catch (e, st) {
       if (buildRef.mounted) {
-        log.e('Failed to fetch episodes for source ${arg.sourceId}', [e, st]);
+        log.e('Failed to fetch episodes for source ${arg.sourceKey}', [e, st]);
       }
       rethrow;
     }

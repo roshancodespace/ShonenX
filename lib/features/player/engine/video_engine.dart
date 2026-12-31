@@ -15,7 +15,29 @@ abstract interface class VideoFrameGeometry {
   ValueListenable<Size> get videoSizeNotifier;
 }
 
-enum PlayerCapability { audioTracks, subtitles, colorAdjustments, shaders }
+enum PlayerCapability {
+  audioTracks,
+  subtitles,
+  colorAdjustments,
+  shaders,
+  videoEnhancement,
+  audioEnhancement,
+  secondarySubtitles,
+  seekPreview,
+}
+
+abstract interface class VideoEnhancementSession {
+  void setAnimeContent(bool anime);
+}
+
+abstract interface class SecondarySubtitleEngine {
+  SubtitleTrack? get secondarySubtitle;
+  Future<bool> setSecondarySubtitle(SubtitleTrack? track);
+}
+
+abstract interface class VideoSeekPreview {
+  Future<Uint8List?> previewFrame(Duration position);
+}
 
 abstract interface class VideoEngineFeatures {
   String get engineName;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
@@ -12,7 +13,13 @@ class ProgressBar extends StatefulWidget {
   final double trackHeight;
   final PlayerLayout? layout;
 
-  const ProgressBar({super.key, required this.aniSkips, required this.engine, this.trackHeight = 8, this.layout});
+  const ProgressBar({
+    super.key,
+    required this.aniSkips,
+    required this.engine,
+    this.trackHeight = 8,
+    this.layout,
+  });
 
   @override
   State<ProgressBar> createState() => _ProgressBarState();
@@ -22,6 +29,9 @@ class _ProgressBarState extends State<ProgressBar> {
   double? _dragPosition;
   int _seekRequest = 0;
   Timer? _seekTimeout;
+  Timer? _thumbnailDelay;
+  Uint8List? _thumbnail;
+  int _thumbnailRequest = 0;
   bool _waitingForPosition = false;
 
   @override
@@ -40,26 +50,49 @@ class _ProgressBarState extends State<ProgressBar> {
       _seekTimeout?.cancel();
       _waitingForPosition = false;
       _dragPosition = null;
+      _resetThumbnail();
     }
   }
 
   @override
   void dispose() {
     _seekTimeout?.cancel();
+    _resetThumbnail();
     widget.engine.positionNotifier.removeListener(_onPosition);
     super.dispose();
+  }
+
+  void _resetThumbnail() {
+    ++_thumbnailRequest;
+    _thumbnailDelay?.cancel();
+    _thumbnail = null;
   }
 
   void _preview(double position) {
     ++_seekRequest;
     _seekTimeout?.cancel();
     _waitingForPosition = false;
+    _resetThumbnail();
     setState(() => _dragPosition = position);
+    final engine = widget.engine;
+    if (engine is VideoSeekPreview &&
+        engine.supports(PlayerCapability.seekPreview)) {
+      final request = _thumbnailRequest;
+      _thumbnailDelay = Timer(const Duration(milliseconds: 220), () async {
+        final bytes = await (engine as VideoSeekPreview).previewFrame(
+          Duration(seconds: position.floor()),
+        );
+        if (mounted && request == _thumbnailRequest && _dragPosition != null) {
+          setState(() => _thumbnail = bytes);
+        }
+      });
+    }
   }
 
   void _clearPreview() {
     _seekTimeout?.cancel();
     _waitingForPosition = false;
+    _resetThumbnail();
     if (mounted) setState(() => _dragPosition = null);
   }
 
@@ -121,11 +154,78 @@ class _ProgressBarState extends State<ProgressBar> {
                   .toList()
             : const <AppSliderMarker>[];
 
-        return PlayerTimeline(value: current, buffer: bfr, max: safeMax,
-          trackHeight: widget.trackHeight, layout: widget.layout, markers: markers,
+        final timeline = PlayerTimeline(
+          value: current,
+          buffer: bfr,
+          max: safeMax,
+          trackHeight: widget.trackHeight,
+          layout: widget.layout,
+          markers: markers,
           onChangeStart: dur > 0 ? _preview : null,
           onChanged: dur > 0 ? _preview : null,
           onChangeEnd: dur > 0 ? _seek : null,
+        );
+        if (_dragPosition == null ||
+            !engine.supports(PlayerCapability.seekPreview))
+          return timeline;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            const width = 144.0;
+            final left =
+                (16 +
+                        (constraints.maxWidth - 32) * current / safeMax -
+                        width / 2)
+                    .clamp(
+                      0.0,
+                      (constraints.maxWidth - width).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
+                    )
+                    .toDouble();
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                timeline,
+                Positioned(
+                  left: left,
+                  bottom: 38,
+                  child: IgnorePointer(
+                    child: Material(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(8),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_thumbnail != null)
+                            Image.memory(
+                              _thumbnail!,
+                              width: width,
+                              height: 81,
+                              fit: BoxFit.contain,
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              Duration(seconds: current.floor())
+                                  .toString()
+                                  .split('.')
+                                  .first,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -133,9 +233,18 @@ class _ProgressBarState extends State<ProgressBar> {
 }
 
 class PlayerTimeline extends StatelessWidget {
-  const PlayerTimeline({super.key, required this.value, required this.buffer,
-    required this.max, required this.trackHeight, this.layout,
-    this.markers = const [], this.onChanged, this.onChangeStart, this.onChangeEnd});
+  const PlayerTimeline({
+    super.key,
+    required this.value,
+    required this.buffer,
+    required this.max,
+    required this.trackHeight,
+    this.layout,
+    this.markers = const [],
+    this.onChanged,
+    this.onChangeStart,
+    this.onChangeEnd,
+  });
   final double value, buffer, max, trackHeight;
   final PlayerLayout? layout;
   final List<AppSliderMarker> markers;
@@ -144,24 +253,38 @@ class PlayerTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final accent = layout?.accent == null ? cs.primaryContainer : Color(layout!.accent!);
+    final accent = layout?.accent == null
+        ? cs.primaryContainer
+        : Color(layout!.accent!);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(height: 36, child: AppSlider(
-        value: value, secondaryTrackValue: buffer, max: max,
-        trackHeight: trackHeight,
-        classicTrackHeight: layout == null ? null : trackHeight,
-        style: layout == null ? AppSliderStyle.adaptive : layout!.expressiveTimeline
-          ? AppSliderStyle.expressive : AppSliderStyle.classic,
-        trackGap: 6, thumbHeight: 24,
-        activeTrackColor: accent,
-        secondaryActiveTrackColor: accent.withValues(alpha: 0.5),
-        inactiveTrackColor: accent.withValues(alpha: 0.2),
-        thumbColor: layout == null ? cs.onPrimaryContainer : accent,
-        showStopIndicator: false, padding: EdgeInsets.zero,
-        markers: markers, onChangeStart: onChangeStart, onChanged: onChanged,
-        onChangeEnd: onChangeEnd,
-      )),
+      child: SizedBox(
+        height: 36,
+        child: AppSlider(
+          value: value,
+          secondaryTrackValue: buffer,
+          max: max,
+          trackHeight: trackHeight,
+          classicTrackHeight: layout == null ? null : trackHeight,
+          style: layout == null
+              ? AppSliderStyle.adaptive
+              : layout!.expressiveTimeline
+              ? AppSliderStyle.expressive
+              : AppSliderStyle.classic,
+          trackGap: 6,
+          thumbHeight: 24,
+          activeTrackColor: accent,
+          secondaryActiveTrackColor: accent.withValues(alpha: 0.5),
+          inactiveTrackColor: accent.withValues(alpha: 0.2),
+          thumbColor: layout == null ? cs.onPrimaryContainer : accent,
+          showStopIndicator: false,
+          padding: EdgeInsets.zero,
+          markers: markers,
+          onChangeStart: onChangeStart,
+          onChanged: onChanged,
+          onChangeEnd: onChangeEnd,
+        ),
+      ),
     );
   }
 }

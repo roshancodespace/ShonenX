@@ -13,6 +13,7 @@ import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/player/providers/player_layout_provider.dart';
 import 'package:shonenx/features/player/presentation/widgets/player_layout_editor.dart';
 import 'package:shonenx/features/player/presentation/widgets/keyboard_shortcuts_sheet.dart';
+import 'package:shonenx/features/player/presentation/widgets/media_kit/enhancement_settings.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_settings_sheet.dart';
 import 'package:shonenx/features/settings/presentation/widgets/subtitle_translation_settings_sheet.dart';
@@ -25,7 +26,13 @@ import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 
-enum _PlayerSettingsCategory { playback, appearance, subtitles, engine }
+enum _PlayerSettingsCategory {
+  playback,
+  appearance,
+  subtitles,
+  enhancements,
+  engine,
+}
 
 class PlayerSettingsScreen extends ConsumerStatefulWidget {
   const PlayerSettingsScreen({super.key}) : _category = null;
@@ -74,6 +81,13 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
         'Audio & subtitles',
         'Subtitle style and translation',
       ),
+      if (!Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit)
+        (
+          _PlayerSettingsCategory.enhancements,
+          Icons.auto_awesome_outlined,
+          'Enhancement',
+          'Video scaling and audio processing',
+        ),
       (
         _PlayerSettingsCategory.engine,
         Icons.memory_rounded,
@@ -145,6 +159,8 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
                   ),
               ],
             ),
+          if (category == _PlayerSettingsCategory.enhancements)
+            const EnhancementSettings(),
           if (category == _PlayerSettingsCategory.engine)
             SettingsSection(
               title: strings.player.videoEngineSection,

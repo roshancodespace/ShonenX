@@ -61,7 +61,13 @@ enum MediaKitAudioNormalizePreset {
   none('None', '', 'none'),
   light('Light', 'acompressor=ratio=2:makeup=2', 'light'),
   standard('Standard', 'acompressor=ratio=4:makeup=4', 'standard'),
-  heavy('Heavy', 'acompressor=ratio=8:makeup=8', 'heavy');
+  heavy('Heavy', 'acompressor=ratio=8:makeup=8', 'heavy'),
+  night(
+    'Night mode',
+    'lavfi=[acompressor=threshold=0.05:ratio=6:attack=10:release=250]',
+    'night',
+  ),
+  dialogue('Dialogue', 'lavfi=[equalizer=f=1600:t=q:w=1:g=3]', 'dialogue');
 
   final String label;
   final String filter;
@@ -78,7 +84,36 @@ enum MediaKitAudioNormalizePreset {
   }
 }
 
+enum VideoEnhancementPreset {
+  off('Off'),
+  auto('Auto'),
+  balanced('Lanczos'),
+  quality('EWA Lanczos'),
+  animeLite('Anime4K Lite'),
+  animeQuality('Anime4K Quality');
+
+  const VideoEnhancementPreset(this.label);
+  final String label;
+  String? get shader => switch (this) {
+    animeLite => 'Anime4K_Upscale_CNN_x2_S.glsl',
+    animeQuality => 'Anime4K_Upscale_CNN_x2_M.glsl',
+    _ => null,
+  };
+
+  Map<String, String> get options => switch (this) {
+    balanced ||
+    animeLite => {'scale': 'lanczos', 'cscale': 'bilinear', 'deband': 'no'},
+    quality || animeQuality => {
+      'scale': 'ewa_lanczossharp',
+      'cscale': 'spline36',
+      'deband': 'yes',
+    },
+    _ => const {},
+  };
+}
+
 class MediaKitPrefs {
+  final VideoEnhancementPreset enhancement;
   final bool enableHardwareAcceleration;
   final String hwdec;
   final String vo;
@@ -100,6 +135,7 @@ class MediaKitPrefs {
   final int hue;
 
   const MediaKitPrefs({
+    this.enhancement = VideoEnhancementPreset.off,
     this.enableHardwareAcceleration = true,
     this.hwdec = 'auto-copy',
     this.vo = 'auto',
@@ -122,6 +158,7 @@ class MediaKitPrefs {
   });
 
   MediaKitPrefs copyWith({
+    VideoEnhancementPreset? enhancement,
     bool? enableHardwareAcceleration,
     String? hwdec,
     String? vo,
@@ -143,6 +180,7 @@ class MediaKitPrefs {
     int? hue,
   }) {
     return MediaKitPrefs(
+      enhancement: enhancement ?? this.enhancement,
       enableHardwareAcceleration:
           enableHardwareAcceleration ?? this.enableHardwareAcceleration,
       hwdec: hwdec ?? this.hwdec,
@@ -170,6 +208,7 @@ class MediaKitPrefs {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is MediaKitPrefs &&
+            other.enhancement == enhancement &&
             other.enableHardwareAcceleration == enableHardwareAcceleration &&
             other.hwdec == hwdec &&
             other.vo == vo &&
@@ -193,6 +232,7 @@ class MediaKitPrefs {
 
   @override
   int get hashCode => Object.hash(
+    enhancement,
     enableHardwareAcceleration,
     hwdec,
     vo,
@@ -312,6 +352,11 @@ class MediaKitPrefs {
     }
 
     return MediaKitPrefs(
+      enhancement:
+          VideoEnhancementPreset.values
+              .where((preset) => preset.name == map['enhancement'])
+              .firstOrNull ??
+          VideoEnhancementPreset.off,
       enableHardwareAcceleration:
           map['enableHardwareAcceleration'] as bool? ?? true,
       hwdec: map['hwdec'] as String? ?? defaultHwdec,
@@ -331,7 +376,9 @@ class MediaKitPrefs {
       ),
       rawConfiguration: map['rawConfiguration'] as String? ?? '',
       shaders: List<String>.from(map['shaders'] as List? ?? const []),
-      disabledShaders: List<String>.from(map['disabledShaders'] as List? ?? const []),
+      disabledShaders: List<String>.from(
+        map['disabledShaders'] as List? ?? const [],
+      ),
       libassEnabled: map['libassEnabled'] as bool? ?? false,
       brightness: map['brightness'] as int? ?? 0,
       contrast: map['contrast'] as int? ?? 0,
@@ -343,6 +390,7 @@ class MediaKitPrefs {
 
   Map<String, dynamic> toMap() {
     return {
+      'enhancement': enhancement.name,
       'enableHardwareAcceleration': enableHardwareAcceleration,
       'hwdec': hwdec,
       'vo': vo,

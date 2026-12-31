@@ -1,6 +1,5 @@
 import 'package:shonenx/features/library/domain/models/library_entry.dart';
 import 'package:shonenx/features/tracking/domain/models/profile_content.dart';
-import 'package:shonenx/features/tracking/domain/models/tracked_status.dart';
 import 'package:shonenx/features/tracking/domain/models/tracker_type.dart';
 import 'package:shonenx/features/tracking/engine/profile/profile_adapter.dart';
 import 'package:shonenx/features/tracking/engine/tracking_service.dart';

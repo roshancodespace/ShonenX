@@ -1,17 +1,13 @@
-import 'package:collection/collection.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extension_service_provider.dart';
-import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
-import 'package:shonenx/source_engine/source_registry.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 
 final extensionsControllerProvider =
@@ -22,8 +18,6 @@ final extensionsControllerProvider =
 class ExtensionsController extends Notifier<Set<String>> {
   static const updateOperation = 'extension-update-operation';
   static const checkOperation = 'extension-check-operation';
-
-  SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
 
   @override
   Set<String> build() {

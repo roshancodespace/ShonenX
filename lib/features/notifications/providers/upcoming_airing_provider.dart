@@ -10,7 +10,7 @@ import 'package:shonenx/shared/providers/database_provider.dart';
 
 typedef AiringQuery = ({
   String title,
-  String preferenceKey,
+  String? preferenceKey,
   MediaType type,
   String? anilist,
   String? mal,
@@ -31,7 +31,10 @@ final upcomingAiringProvider = FutureProvider.autoDispose
       final keepAlive = ref.keepAlive();
       try {
         final isar = ref.read(databaseProvider);
-        var preference = await isar.mediaPreferences.getByMediaTitle(query.preferenceKey);
+        final key = query.preferenceKey;
+        var preference = key == null
+            ? null
+            : await isar.mediaPreferences.getByMediaTitle(key);
         if (preference == null) {
           final legacy = await isar.mediaPreferences.getByMediaTitle(query.title);
           final id = legacy?.trackerMediaId;

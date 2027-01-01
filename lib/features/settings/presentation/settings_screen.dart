@@ -30,20 +30,32 @@ class SettingsScreen extends ConsumerWidget {
         padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [
           SettingsSection(
-            title: t.settings.general,
+            title: t.settings.ui,
             children: [
-              SettingsNavTile(
-                icon: Icons.translate_rounded,
-                title: t.settings.language,
-                subtitle: currentLocaleDisplay,
-                onTap: () => LanguageSelectionSheet.show(context),
-              ),
               SettingsNavTile(
                 icon: Icons.palette_outlined,
                 title: t.settings.appearance,
                 subtitle: t.settings.appearanceSubtitle,
                 onTap: () => context.pushSettingsTheme(),
               ),
+              SettingsNavTile(
+                icon: Icons.view_comfortable_outlined,
+                title: t.settings.ui,
+                subtitle: t.settings.uiSubtitle,
+                onTap: () => context.pushSettingsUi(),
+              ),
+              SettingsNavTile(
+                icon: Icons.home_outlined,
+                title: t.home.settingsTitle,
+                subtitle: t.settings.homeSubtitle,
+                onTap: () => context.pushSettingsHome(),
+              ),
+            ],
+          ),
+
+          SettingsSection(
+            title: t.settings.content,
+            children: [
               SettingsNavTile(
                 icon: Icons.video_settings_outlined,
                 title: t.settings.player,
@@ -57,6 +69,18 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.pushSettingsReader(),
               ),
               SettingsNavTile(
+                icon: Icons.filter_alt_outlined,
+                title: t.settings.content,
+                subtitle: t.settings.contentSubtitle,
+                onTap: () => context.pushSettingsContent(),
+              ),
+            ],
+          ),
+
+          SettingsSection(
+            title: t.settings.extensions,
+            children: [
+              SettingsNavTile(
                 icon: Icons.extension_outlined,
                 title: t.settings.extensions,
                 subtitle: t.settings.extensionsSubtitle,
@@ -69,6 +93,18 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: t.settings.addonsSubtitle,
                 onTap: () => context.pushSettingsAddons(),
               ),
+            ],
+          ),
+
+          SettingsSection(
+            title: t.settings.dataSync,
+            children: [
+              SettingsNavTile(
+                icon: Icons.sync_outlined,
+                title: t.settings.tracking,
+                subtitle: t.settings.trackingSubtitle,
+                onTap: () => context.pushSettingsTracking(),
+              ),
               SettingsNavTile(
                 icon: Icons.download_outlined,
                 title: t.settings.downloads,
@@ -76,10 +112,28 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.pushSettingsDownloads(),
               ),
               SettingsNavTile(
-                icon: Icons.filter_alt_outlined,
-                title: t.settings.content,
-                subtitle: t.settings.contentSubtitle,
-                onTap: () => context.pushSettingsContent(),
+                icon: Icons.import_export_outlined,
+                title: t.settings.backup,
+                subtitle: t.settings.backupSubtitle,
+                onTap: () => context.pushSettingsBackup(),
+              ),
+              SettingsNavTile(
+                icon: Icons.storage_outlined,
+                title: t.settings.cache,
+                subtitle: t.settings.cacheSubtitle,
+                onTap: () => context.pushSettingsCache(),
+              ),
+            ],
+          ),
+
+          SettingsSection(
+            title: t.settings.general,
+            children: [
+              SettingsNavTile(
+                icon: Icons.translate_rounded,
+                title: t.settings.language,
+                subtitle: currentLocaleDisplay,
+                onTap: () => LanguageSelectionSheet.show(context),
               ),
               SettingsNavTile(
                 icon: Icons.lock_outline_rounded,
@@ -94,42 +148,6 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: t.settings.permissionsSubtitle,
                   onTap: () => context.pushSettingsPermissions(),
                 ),
-            ],
-          ),
-
-          SettingsSection(
-            title: t.settings.dataSync,
-            children: [
-              SettingsNavTile(
-                icon: Icons.sync_outlined,
-                title: t.settings.tracking,
-                subtitle: t.settings.trackingSubtitle,
-                onTap: () => context.pushSettingsTracking(),
-              ),
-              SettingsNavTile(
-                icon: Icons.import_export_outlined,
-                title: t.settings.backup,
-                subtitle: t.settings.backupSubtitle,
-                onTap: () => context.pushSettingsBackup(),
-              ),
-            ],
-          ),
-
-          SettingsSection(
-            title: t.settings.ui,
-            children: [
-              SettingsNavTile(
-                icon: Icons.view_comfortable_outlined,
-                title: t.settings.ui,
-                subtitle: t.settings.uiSubtitle,
-                onTap: () => context.pushSettingsUi(),
-              ),
-              SettingsNavTile(
-                icon: Icons.home_outlined,
-                title: t.home.settingsTitle,
-                subtitle: t.settings.homeSubtitle,
-                onTap: () => context.pushSettingsHome(),
-              ),
             ],
           ),
 
@@ -157,30 +175,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           SettingsSection(
-            title: t.settings.misc,
-            children: [
-              SettingsNavTile(
-                icon: Icons.storage_outlined,
-                title: t.settings.cache,
-                subtitle: t.settings.cacheSubtitle,
-                onTap: () => context.pushSettingsCache(),
-              ),
-              SettingsNavTile(
-                icon: Icons.system_update_outlined,
-                title: t.settings.updates,
-                subtitle: t.settings.updatesSubtitle,
-                onTap: () => context.pushSettingsUpdates(),
-              ),
-              SettingsNavTile(
-                icon: Icons.info_outline_rounded,
-                title: t.settings.about,
-                subtitle: t.settings.aboutSubtitle,
-                onTap: () => context.pushSettingsAbout(),
-              ),
-            ],
-          ),
-
-          SettingsSection(
             title: t.settings.integrations,
             child: SettingsNavTile(
               leading: SettingsIconBadge(
@@ -198,6 +192,24 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: t.settings.discordRpcSubtitle,
               onTap: context.pushSettingsDiscord,
             ),
+          ),
+
+          SettingsSection(
+            title: t.settings.misc,
+            children: [
+              SettingsNavTile(
+                icon: Icons.system_update_outlined,
+                title: t.settings.updates,
+                subtitle: t.settings.updatesSubtitle,
+                onTap: () => context.pushSettingsUpdates(),
+              ),
+              SettingsNavTile(
+                icon: Icons.info_outline_rounded,
+                title: t.settings.about,
+                subtitle: t.settings.aboutSubtitle,
+                onTap: () => context.pushSettingsAbout(),
+              ),
+            ],
           ),
 
           SettingsSection(

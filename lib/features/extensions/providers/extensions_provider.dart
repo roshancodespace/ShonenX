@@ -18,6 +18,21 @@ final extensionsControllerProvider =
       ExtensionsController.new,
     );
 
+final extensionOperationCountProvider =
+    NotifierProvider<ExtensionOperationCount, int>(ExtensionOperationCount.new);
+
+class ExtensionOperationCount extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void started() {
+    state++;
+  }
+  void finished() {
+    if (state > 0) state--;
+  }
+}
+
 class ExtensionsController extends Notifier<Set<String>> {
   static const updateOperation = 'extension-update-operation';
   static const checkOperation = 'extension-check-operation';
@@ -67,6 +82,8 @@ class ExtensionsController extends Notifier<Set<String>> {
     if (!ref.mounted || processingKeys.any(state.contains)) return;
     final keepAlive = ref.keepAlive();
     _addProcessing(processingKeys);
+    final activity = ref.read(extensionOperationCountProvider.notifier);
+    activity.started();
     try {
       await action();
     } catch (e) {
@@ -77,6 +94,7 @@ class ExtensionsController extends Notifier<Set<String>> {
       }
     } finally {
       _removeProcessing(processingKeys);
+      activity.finished();
       keepAlive.close();
     }
   }

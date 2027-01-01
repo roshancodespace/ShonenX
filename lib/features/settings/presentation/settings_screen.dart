@@ -11,6 +11,7 @@ import 'package:shonenx/features/settings/presentation/widgets/settings_ui_compo
 import 'package:shonenx/features/notifications/providers/notification_center_provider.dart';
 import 'package:shonenx/shared/providers/locale_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/task_activity_sheet.dart';
 import 'package:shonenx/shared/widgets/svg_icon.dart';
 import 'package:shonenx/shared/widgets/app_page_insets.dart';
 
@@ -26,6 +27,7 @@ class SettingsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: t.settings.title,
+      actions: const [TaskActivityButton()],
       body: ListView(
         padding: EdgeInsets.only(bottom: AppPageInsets.bottomOf(context)),
         children: [

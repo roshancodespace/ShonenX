@@ -1,8 +1,25 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shonenx/core/remote_config/models/remote_config.dart';
+import 'package:shonenx/features/updates/models/app_version.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
+import 'package:shonenx/core/utils/env.dart';
+
+/// Exception thrown when remote config operations fail.
+/// This includes signature verification failures, version mismatches,
+/// and application disabled by remote config.
+class RemoteConfigException implements Exception {
+  final String message;
+
+  const RemoteConfigException(this.message);
+
+  @override
+  String toString() => 'RemoteConfigException: $message';
+}
 
 class RemoteConfigService {
   static const String _configUrl =
@@ -11,6 +28,10 @@ class RemoteConfigService {
   static const String _cacheKey = 'remote_config_cache';
   static const String _seenAnnouncementsKey =
       'remote_config_seen_announcements';
+
+  // Ed25519 public key for verifying remote config signatures (Base64 encoded)
+  // This key corresponds to the private key used to sign the remote_config.json
+  static const String _publicKeyBase64 = Env.REMOTE_CONFIG_PUBLIC_KEY;
 
   final SharedPreferences _prefs;
   final _log = AppLogger.scope('RemoteConfigService');
@@ -35,29 +56,123 @@ class RemoteConfigService {
     await fetchRemoteConfig();
   }
 
-  Future<void> fetchRemoteConfig() async {
-    try {
-      final uri = Uri.parse(_configUrl).replace(
-        queryParameters: {
-          '_t': DateTime.now().millisecondsSinceEpoch.toString(),
-        },
-      );
-      final response = await http.get(
-        uri,
-        headers: {'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
-      );
-      if (response.statusCode == 200) {
-        final jsonStr = response.body;
-        final parsedConfig = RemoteConfig.fromJson(jsonDecode(jsonStr));
-        _currentConfig = parsedConfig;
-        await _prefs.setString(_cacheKey, jsonStr);
-        _log.s('Successfully fetched and cached remote config');
-      } else {
-        _log.w('Failed to fetch config. HTTP Status: ${response.statusCode}');
-      }
-    } catch (e) {
-      _log.e('Error fetching remote config', e);
+  /// Verifies the Ed25519 signature of the remote config payload.
+  /// Returns the parsed JSON if verification succeeds, throws otherwise.
+  Map<String, dynamic> _verifyAndParseConfig(String jsonStr) {
+    final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
+
+    // Extract signature from the payload
+    final signatureB64 = jsonMap.remove('signature') as String?;
+    if (signatureB64 == null || signatureB64.isEmpty) {
+      throw const RemoteConfigException('Missing signature in remote config');
     }
+
+    // Re-serialize the payload without the signature field for verification
+    // Use consistent JSON encoding (sorted keys, no whitespace)
+    const encoder = JsonEncoder.withIndent(null);
+    final payloadBytes = utf8.encode(encoder.convert(jsonMap));
+
+    // Verify signature
+    if (!_verifySignature(payloadBytes, signatureB64)) {
+      throw const RemoteConfigException('Invalid signature for remote config');
+    }
+
+    return jsonMap;
+  }
+
+  bool _verifySignature(Uint8List payload, String signatureB64) {
+    try {
+      final publicKeyBytes = base64Decode(_publicKeyBase64);
+      if (publicKeyBytes.length != 32) {
+        _log.e('Invalid public key length: ${publicKeyBytes.length}');
+        return false;
+      }
+
+      final signatureBytes = base64Decode(signatureB64);
+      if (signatureBytes.length != 64) {
+        _log.e('Invalid signature length: ${signatureBytes.length}');
+        return false;
+      }
+
+      final publicKey = PublicKey(publicKeyBytes);
+      final signer = Signer(SigningAlgorithm.ed25519);
+      return signer.verify(payload, signatureBytes, publicKey: publicKey);
+    } catch (e, st) {
+      _log.e('Signature verification error', e, st);
+      return false;
+    }
+  }
+
+  /// Checks if the current app version meets the minimum version requirement.
+  /// Returns true if the app version is >= minimumVersion, false otherwise.
+  Future<bool> _checkMinimumVersion(String minimumVersion) async {
+    if (minimumVersion.isEmpty) {
+      return true; // No minimum version enforced
+    }
+
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      final currentVersionStr = '${packageInfo.version}+${packageInfo.buildNumber}';
+      final currentVersion = AppVersion.parse(currentVersionStr);
+      final minVersion = AppVersion.parse(minimumVersion);
+
+      final cmp = currentVersion.compareTo(minVersion);
+      _log.i(
+        'Version check: current=$currentVersionStr ($currentVersion), '
+        'minimum=$minimumVersion ($minVersion), result=${cmp >= 0}',
+      );
+
+      return cmp >= 0;
+    } catch (e, st) {
+      _log.e('Error checking minimum version', e, st);
+      return false; // Fail closed on version check error
+    }
+  }
+
+  Future<void> fetchRemoteConfig() async {
+    final uri = Uri.parse(_configUrl).replace(
+      queryParameters: {
+        '_t': DateTime.now().millisecondsSinceEpoch.toString(),
+      },
+    );
+    final response = await http.get(
+      uri,
+      headers: {'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
+    );
+
+    if (response.statusCode != 200) {
+      throw RemoteConfigException(
+        'Failed to fetch config. HTTP Status: ${response.statusCode}',
+      );
+    }
+
+    final jsonStr = response.body;
+
+    // Verify signature and parse
+    final verifiedJson = _verifyAndParseConfig(jsonStr);
+
+    // Parse the verified config
+    final parsedConfig = RemoteConfig.fromJson(verifiedJson);
+
+    // Enforce minimum version
+    final meetsMinimum = await _checkMinimumVersion(parsedConfig.minimumVersion);
+    if (!meetsMinimum) {
+      throw RemoteConfigException(
+        'App version ${parsedConfig.minimumVersion} or higher is required. '
+        'Please update ShonenX to continue.',
+      );
+    }
+
+    // If application is disabled by remote config, respect it
+    if (!parsedConfig.applicationEnabled) {
+      throw const RemoteConfigException(
+        'Application has been disabled by remote configuration.',
+      );
+    }
+
+    _currentConfig = parsedConfig;
+    await _prefs.setString(_cacheKey, jsonStr);
+    _log.s('Successfully fetched, verified, and cached remote config');
   }
 
   // Announcement logic

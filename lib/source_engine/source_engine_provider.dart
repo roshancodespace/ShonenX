@@ -14,6 +14,17 @@ import 'package:shonenx/source_engine/providers/inbuilt_sources_provider.dart';
 import 'package:shonenx/source_engine/providers/manga_source.dart';
 import 'package:shonenx/source_engine/providers/novel_source.dart';
 import 'package:shonenx/source_engine/providers/reading_source.dart';
+import 'package:shonenx/source_engine/providers/source_health_provider.dart';
+
+void Function(String, Object?) _healthObserver(Ref ref, SourceInfo info) =>
+    (operation, error) {
+      scheduleMicrotask(() {
+        if (ref.mounted) {
+          ref.read(sourceHealthProvider.notifier).record(info, operation, error);
+        }
+      });
+    };
+
 
 final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
   ref,
@@ -55,6 +66,7 @@ final animeSourceProvider = Provider.family<AnimeSource, SourceInfo>((
     sourceInfo: isCinemeta ? info : SourceInfo.fromExtension(ext, info.mediaType),
     source: ext,
     session: session,
+    onRequest: _healthObserver(ref, info),
   );
 }, name: 'animeSourceProvider');
 
@@ -89,6 +101,7 @@ final mangaSourceProvider = Provider.family<MangaSource, SourceInfo>((
     sourceInfo: SourceInfo.fromExtension(ext, MediaType.MANGA),
     source: ext,
     session: session,
+    onRequest: _healthObserver(ref, info),
   );
 }, name: 'mangaSourceProvider');
 
@@ -115,6 +128,7 @@ final novelSourceProvider = Provider.family<NovelSource, SourceInfo>((
     sourceInfo: SourceInfo.fromExtension(ext, MediaType.NOVEL),
     source: ext,
     session: session,
+    onRequest: _healthObserver(ref, info),
   );
 }, name: 'novelSourceProvider');
 

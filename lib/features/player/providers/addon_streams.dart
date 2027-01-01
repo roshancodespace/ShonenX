@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/episode_metadata/services/external_id_resolver.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
@@ -6,6 +8,7 @@ import 'package:shonenx/shared/models/video_stream.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/models/source_info.dart';
 import 'package:shonenx/source_engine/source_registry.dart';
+import 'package:shonenx/source_engine/providers/source_health_provider.dart';
 import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart' as fw;
 
 class AddonStreamBatch {
@@ -27,12 +30,14 @@ class AddonStreams {
   final Duration perSourceTimeout;
   final Set<String>? enabledEngines;
   final Set<String> disabledSources;
+  final void Function(fw.ExtensionSource source, Object? error)? onResult;
 
   const AddonStreams({
     this.maxConcurrency = 4,
     this.perSourceTimeout = const Duration(seconds: 45),
     this.enabledEngines,
     this.disabledSources = const {},
+    this.onResult,
   });
 
   static bool isDirectEpisode(UnifiedEpisode episode, SourceInfo source) =>
@@ -108,13 +113,18 @@ class AddonStreams {
           cancellationToken: cancellationToken,
         )
         .map(
-          (batch) => AddonStreamBatch(
-            source: batch.source,
-            streams: batch.streams
-                .map((stream) => _mapStream(stream, batch.source))
-                .toList(),
-            error: batch.error,
-          ),
+          (batch) {
+            if (cancellationToken?.isCancelled != true) {
+              onResult?.call(batch.source, batch.error);
+            }
+            return AddonStreamBatch(
+              source: batch.source,
+              streams: batch.streams
+                  .map((stream) => _mapStream(stream, batch.source))
+                  .toList(),
+              error: batch.error,
+            );
+          },
         );
   }
 
@@ -128,5 +138,15 @@ final addonStreamsProvider = Provider.autoDispose<AddonStreams>(
   (ref) => AddonStreams(
     enabledEngines: ref.watch(enabledExtensionManagersProvider),
     disabledSources: ref.watch(disabledSourcesProvider),
+    onResult: (source, error) {
+      scheduleMicrotask(() {
+        if (!ref.mounted) return;
+        ref.read(sourceHealthProvider.notifier).record(
+          SourceInfo.fromExtension(source, MediaType.ANIME),
+          'Streams',
+          error,
+        );
+      });
+    },
   ),
 );

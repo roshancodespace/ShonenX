@@ -12,6 +12,7 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
     required super.sourceInfo,
     required super.source,
     required super.session,
+    super.onRequest,
   });
 
   @override
@@ -128,13 +129,13 @@ class AnimeSourceAdapter extends BaseSourceAdapter implements AnimeSource {
       final url = parts[0];
       final epNum = parts.length > 1 ? double.tryParse(parts[1]) : 1.0;
 
-      final videos = await session.getVideoList(
+      final videos = await observeRequest('Streams', () => session.getVideoList(
         fw.MediaEpisode(
           url: url,
           name: 'Episode ${epNum ?? ''}',
           number: epNum,
         ),
-      );
+      ));
       methodLog.d('streams=${videos.length}');
 
       return videos

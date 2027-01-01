@@ -18,12 +18,29 @@ abstract class BaseSourceAdapter implements MediaSource {
   final SourceInfo sourceInfo;
   final fw.ExtensionSource source;
   final fw.ExtensionSession session;
+  final void Function(String operation, Object? error)? onRequest;
 
   BaseSourceAdapter({
     required this.sourceInfo,
     required this.source,
     required this.session,
+    this.onRequest,
   });
+
+  Future<T> observeRequest<T>(
+    String operation,
+    Future<T> Function() request,
+  ) async {
+    final T result;
+    try {
+      result = await request();
+    } catch (error) {
+      onRequest?.call(operation, error);
+      rethrow;
+    }
+    onRequest?.call(operation, null);
+    return result;
+  }
 
   ScopedLogger get log;
 
@@ -408,7 +425,7 @@ abstract class BaseSourceAdapter implements MediaSource {
         ? fw.CatalogDescriptor.fromJson({...catalog.toJson(), 'skipStep': 50})
         : catalog;
     final useNativeSearch = !isCinemeta && catalog.supportsSearch;
-    final result = await session.getCatalog(
+    final result = await observeRequest('Catalog', () => session.getCatalog(
       requestCatalog,
       page: page,
       extras: {
@@ -416,7 +433,7 @@ abstract class BaseSourceAdapter implements MediaSource {
         'genre': genre,
         if (query.isNotEmpty && useNativeSearch) 'search': query,
       },
-    );
+    ));
     return (
       items: result.items
           .where(
@@ -470,7 +487,7 @@ abstract class BaseSourceAdapter implements MediaSource {
           selections: filterSelections,
         );
       }
-      final results = await session.search(query, page, filters: filters);
+      final results = await observeRequest('Search', () => session.search(query, page, filters: filters));
       methodLog.d(
         '[${sourceInfo.name}] results=${results.items.length} hasNext=${results.hasNextPage}',
       );
@@ -500,9 +517,9 @@ abstract class BaseSourceAdapter implements MediaSource {
     int page = 1,
   }) async {
     try {
-      var results = await session.getPopular(page);
+      var results = await observeRequest('Catalog', () => session.getPopular(page));
       if (results.items.isEmpty) {
-        results = await session.getLatest(page);
+        results = await observeRequest('Catalog', () => session.getLatest(page));
       }
       if (results.items.isNotEmpty) {
         return (
@@ -541,9 +558,9 @@ abstract class BaseSourceAdapter implements MediaSource {
     }
     final fw.MediaPage result;
     if (id == 'popular') {
-      result = await session.getPopular(page);
+      result = await observeRequest('Catalog', () => session.getPopular(page));
     } else if (id == 'latest') {
-      result = await session.getLatest(page);
+      result = await observeRequest('Catalog', () => session.getLatest(page));
     } else {
       final catalogs = await session.getCatalogs();
       final catalog = catalogs
@@ -553,7 +570,7 @@ abstract class BaseSourceAdapter implements MediaSource {
       if (catalog == null || extras == null) {
         throw StateError('Catalog is unavailable');
       }
-      result = await session.getCatalog(catalog, page: page, extras: extras);
+      result = await observeRequest('Catalog', () => session.getCatalog(catalog, page: page, extras: extras));
     }
     return (
       items: result.items
@@ -570,9 +587,9 @@ abstract class BaseSourceAdapter implements MediaSource {
 
   Future<fw.MediaDetail> getRawDetail(String providerId) async {
     final parts = providerId.split('|');
-    return session.getDetail(
+    return observeRequest('Details', () => session.getDetail(
       fw.MediaItem(url: parts[0], title: parts.length > 1 ? parts[1] : ''),
-    );
+    ));
   }
 
   @override

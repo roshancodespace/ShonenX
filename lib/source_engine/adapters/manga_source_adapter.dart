@@ -9,6 +9,7 @@ class MangaSourceAdapter extends ReadingSourceAdapter implements MangaSource {
     required super.sourceInfo,
     required super.source,
     required super.session,
+    super.onRequest,
   });
 
   @override
@@ -23,9 +24,9 @@ class MangaSourceAdapter extends ReadingSourceAdapter implements MangaSource {
       final url = parts[0];
       final epNum = parts.length > 1 ? double.tryParse(parts[1]) : 1.0;
 
-      final pages = await session.getPageList(
+      final pages = await observeRequest('Pages', () => session.getPageList(
         fw.MediaEpisode(url: url, name: 'Chapter ${epNum ?? ''}', number: epNum),
-      );
+      ));
       methodLog.d('pages=${pages.length}');
 
       return pages.map((e) {

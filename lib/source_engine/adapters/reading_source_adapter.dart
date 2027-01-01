@@ -7,6 +7,7 @@ abstract class ReadingSourceAdapter extends BaseSourceAdapter implements Reading
     required super.sourceInfo,
     required super.source,
     required super.session,
+    super.onRequest,
   });
 
   @override

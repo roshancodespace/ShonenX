@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -301,18 +300,33 @@ class ReaderNotifier extends Notifier<ReaderState> {
 
     if (type == FileSystemEntityType.file &&
         path.toLowerCase().endsWith('.cbz')) {
-      final entries = await Isolate.run(() {
+      // C5 fix (roshancodespace/ShonenX#275): do not hand the whole
+      // chapter's page bytes back to the main isolate. Instead, extract
+      // each image entry to a private temp dir inside the worker isolate
+      // and return local file URLs so the reader loads pages on demand.
+      final extracted = await Isolate.run(() {
         final bytes = File(path).readAsBytesSync();
         final archive = ZipDecoder().decodeBytes(bytes);
+        final dir = Directory(
+          p.join(
+            getTemporaryDirectory().path,
+            'shonenx_cbz_${p.basename(path)}.${path.hashCode.toRadixString(36)}',
+          ),
+        )..createSync(recursive: true);
         final imageFiles =
             archive.where((e) => e.isFile && _isImagePath(e.name)).toList()
               ..sort((a, b) => a.name.compareTo(b.name));
-        return imageFiles
-            .map((e) => (name: e.name, data: Uint8List.fromList(e.content)))
-            .toList();
+        final written = <String>[];
+        for (final entry in imageFiles) {
+          final file = File(p.join(dir.path, p.basename(entry.name)));
+          file.parent.createSync(recursive: true);
+          file.writeAsBytesSync(entry.content as List<int>);
+          written.add(file.path);
+        }
+        return written;
       });
-      return entries
-          .map((e) => ChapterPage(url: e.name, bytes: e.data))
+      return extracted
+          .map((f) => ChapterPage(url: f))
           .toList();
     }
 

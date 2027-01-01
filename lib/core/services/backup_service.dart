@@ -27,11 +27,19 @@ enum BackupCategory {
     'Source Preferences',
     'Preferred sources & manual match overrides',
   ),
-  appPreferences('App Preferences', 'Theme, player, UI & other settings');
+  appearance('Appearance', 'Theme, layout & interface'),
+  playerPreferences('Player Settings', 'Player controls, presets & subtitles'),
+  readerPreferences('Reader Settings', 'Manga, novel & per-title preferences'),
+  appPreferences('App Preferences', 'Discovery, tracking & other settings');
 
   final String label;
   final String description;
   const BackupCategory(this.label, this.description);
+
+  bool get isPreferences => switch (this) {
+    appearance || playerPreferences || readerPreferences || appPreferences => true,
+    _ => false,
+  };
 
   IconData get icon => switch (this) {
     library => Icons.collections_bookmark_outlined,
@@ -40,6 +48,9 @@ enum BackupCategory {
     notifications => Icons.notifications_active_outlined,
     trackerLinks => Icons.link_outlined,
     mediaPreferences => Icons.swap_horiz_outlined,
+    appearance => Icons.palette_outlined,
+    playerPreferences => Icons.play_circle_outline,
+    readerPreferences => Icons.menu_book_outlined,
     appPreferences => Icons.tune_outlined,
   };
 }
@@ -178,6 +189,9 @@ class BackupManifest {
         'trackerLinks',
         'mediaPreferences',
         'appPreferences',
+        'appearance',
+        'playerPreferences',
+        'readerPreferences',
         'watchlist',
         'animeLibrary',
         'mangaLibrary',
@@ -297,6 +311,32 @@ class BackupManifest {
       categories.add(BackupCategory.appPreferences);
     }
 
+    // Older backups put every preference in appPreferences.
+    final oldPreferences = data['appPreferences'];
+    if (oldPreferences is Map) {
+      final grouped = <BackupCategory, Map<String, dynamic>>{};
+      for (final entry in oldPreferences.entries) {
+        final key = entry.key.toString();
+        final category = BackupService._preferenceCategory(key);
+        if (category != null) {
+          (grouped[category] ??= {})[key] = entry.value;
+        }
+      }
+      data.remove('appPreferences');
+      categories.remove(BackupCategory.appPreferences);
+      for (final entry in grouped.entries) {
+        final current = data[entry.key.name];
+        data[entry.key.name] = {
+          ...entry.value,
+          if (current is Map) ...Map<String, dynamic>.from(current),
+        };
+        categories.add(entry.key);
+      }
+    }
+    for (final category in BackupCategory.values.where((c) => c.isPreferences)) {
+      if (data[category.name] is Map) categories.add(category);
+    }
+
     // Fallback date and version
     final exportDateStr = (map['exportDate'] ?? map['timestamp'] ?? map['date'])
         ?.toString();
@@ -320,30 +360,74 @@ class BackupService {
 
   static const _appVersion = '2.0.0';
 
-  static const _prefKeys = [
-    'app_theme_data',
-    'ui_preferences',
-    'player_prefs',
-    'download_prefs',
-    'discovery_sources',
-    'discovery_auto_tracker',
-    'home_sections',
-    'discovery_metadata_tracker_id',
-    'discovery_mode',
-    'discovery_active_sources',
-    'home_layout_data',
-    'app_tracking_prefs',
-    'source_defaults',
-    'source_order_VIDEO',
-    'source_order_ANIME',
-    'source_order_MANGA',
-    'source_order_NOVEL',
-    'episode_tracking',
-    'media_kit_prefs',
-    'tracker_profiles_data',
-    'currentManager',
-    'cache_config',
-  ];
+  static const _preferenceKeys = <BackupCategory, Set<String>>{
+    BackupCategory.appearance: {
+      'app_theme_data',
+      'ui_preferences',
+      'app_locale_code',
+      'shell_layout_mode',
+      'shell_style',
+      'shell_nav_label_mode',
+      'shell_indicator_style',
+      'shell_hug_curve_radius',
+      'shell_top_bar_branches',
+      'shell_hidden_nav_branches',
+      'shell_nav_order',
+      'shell_primary_bar',
+      'shell_secondary_bar',
+    },
+    BackupCategory.playerPreferences: {
+      'player_prefs',
+      'media_kit_prefs',
+      'better_player_prefs',
+      'subtitle_prefs',
+      'aniskip_prefs',
+      'player_layout',
+      'saved_player_layouts',
+    },
+    BackupCategory.readerPreferences: {
+      'reader_preferences',
+      'novel.fontSize',
+      'novel.lineHeight',
+      'novel.paragraphGap',
+      'novel.maxWidth',
+      'novel.serif',
+      'novel.theme',
+    },
+    BackupCategory.appPreferences: {
+      'download_prefs',
+      'discovery_sources',
+      'discovery_auto_tracker',
+      'home_sections',
+      'discovery_metadata_tracker_id',
+      'discovery_mode',
+      'discovery_active_sources',
+      'home_layout_data',
+      'app_tracking_prefs',
+      'source_defaults',
+      'source_order_VIDEO',
+      'source_order_ANIME',
+      'source_order_MANGA',
+      'source_order_NOVEL',
+      'episode_tracking',
+      'tracker_profiles_data',
+      'currentManager',
+      'cache_config',
+      'content_prefs',
+    },
+  };
+
+  static BackupCategory? _preferenceCategory(String key) {
+    if (key.startsWith('reader_preferences:') ||
+        key.startsWith('novel_preferences:')) {
+      return BackupCategory.readerPreferences;
+    }
+    for (final entry in _preferenceKeys.entries) {
+      if (entry.value.contains(key)) return entry.key;
+    }
+    return null;
+  }
+
 
   BackupService(this._isar, this._prefs, {this.checkpointActivity});
 
@@ -367,8 +451,11 @@ class BackupService {
           data['trackerLinks'] = await _exportTrackerLinks();
         case BackupCategory.mediaPreferences:
           data['mediaPreferences'] = await _exportMediaPreferences();
+        case BackupCategory.appearance:
+        case BackupCategory.playerPreferences:
+        case BackupCategory.readerPreferences:
         case BackupCategory.appPreferences:
-          data['appPreferences'] = _exportPreferences();
+          data[cat.name] = _exportPreferences(cat);
       }
     }
 
@@ -413,9 +500,12 @@ class BackupService {
           await _importMediaPreferences(
             manifest.data['mediaPreferences'] as List<dynamic>?,
           );
+        case BackupCategory.appearance:
+        case BackupCategory.playerPreferences:
+        case BackupCategory.readerPreferences:
         case BackupCategory.appPreferences:
           await _importPreferences(
-            manifest.data['appPreferences'] as Map<String, dynamic>?,
+            cat, manifest.data[cat.name] as Map<String, dynamic>?,
           );
       }
     }
@@ -439,9 +529,8 @@ class BackupService {
           .count(),
       BackupCategory.trackerLinks: await _isar.isarTrackerLinks.count(),
       BackupCategory.mediaPreferences: await _isar.mediaPreferences.count(),
-      BackupCategory.appPreferences: _prefKeys
-          .where((k) => _prefs.containsKey(k))
-          .length,
+      for (final category in BackupCategory.values.where((c) => c.isPreferences))
+        category: _exportPreferences(category).length,
     };
   }
 
@@ -525,9 +614,10 @@ class BackupService {
         .toList();
   }
 
-  Map<String, dynamic> _exportPreferences() {
+  Map<String, dynamic> _exportPreferences(BackupCategory category) {
     final map = <String, dynamic>{};
-    for (final key in _prefKeys) {
+    for (final key in _prefs.getKeys()) {
+      if (_preferenceCategory(key) != category) continue;
       final value = _prefs.get(key);
       if (value != null) map[key] = value;
     }
@@ -683,9 +773,13 @@ class BackupService {
     });
   }
 
-  Future<void> _importPreferences(Map<String, dynamic>? prefs) async {
+  Future<void> _importPreferences(
+    BackupCategory category,
+    Map<String, dynamic>? prefs,
+  ) async {
     if (prefs == null || prefs.isEmpty) return;
     for (final e in prefs.entries) {
+      if (_preferenceCategory(e.key) != category) continue;
       final value = e.value;
       try {
         if (value is String) {

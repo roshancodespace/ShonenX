@@ -176,6 +176,9 @@ class _ImportPreviewScreenState extends ConsumerState<ImportPreviewScreen> {
     if (cat == BackupCategory.activity) {
       return '$incoming activity records · merges with existing data';
     }
+    if (cat.isPreferences) {
+      return '$incoming settings · updates matching preferences';
+    }
     if (existing > 0 && _selected.contains(cat)) {
       return context.t.backup.itemsReplace(
         incoming: incoming.toString(),

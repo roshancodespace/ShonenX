@@ -1231,6 +1231,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
             listPadding: EdgeInsets.zero,
             itemBuilder: (context, item) {
               return TvMediaCard(
+                media: item,
                 title: item.title.getPreferedTitle,
                 cover: item.cover ?? '',
                 banner: item.banner,
@@ -1275,6 +1276,7 @@ class _TvDetailsScreenState extends ConsumerState<TvDetailsScreen> {
       listPadding: EdgeInsets.zero,
       itemBuilder: (context, item) {
         return TvMediaCard(
+          media: item,
           title: item.title.getPreferedTitle,
           cover: item.cover ?? '',
           banner: item.banner,

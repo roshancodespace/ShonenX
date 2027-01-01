@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'media_actions.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/providers/theme_prefs_provider.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
@@ -61,13 +62,21 @@ class MediaCard extends ConsumerWidget {
     final scale = ref.watch(themePrefsProvider.select((s) => s.uiScaleFactor));
     final layout = style.getScaledLayout(scale, isWideMode: isWideMode);
 
+    final hasActions = media.detailsRef != null;
+    void openActions([Offset? position]) {
+      showCardActions(context, media, onDetails: onTap, position: position);
+    }
+
     return SizedBox(
       width: layout.width,
       height: layout.height,
       child: AppFocusHover(
         onTap: onTap,
         onSecondaryTap: onSecondaryTap,
-        onLongPress: onLongPress,
+        onLongPress: onLongPress ?? (hasActions ? openActions : null),
+        onSecondaryTapDown: onSecondaryTap == null && hasActions
+            ? (details) => openActions(details.globalPosition)
+            : null,
         builder: (context, isFocused, isHovered) {
           final isActive = isFocused || isHovered;
           final baseLayout = style.getBaseLayout(isWideMode: isWideMode);

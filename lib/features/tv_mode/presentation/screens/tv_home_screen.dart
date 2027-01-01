@@ -177,6 +177,7 @@ class _HomeSectionRow extends ConsumerWidget {
       ),
       itemBuilder: (context, item) {
         return TvMediaCard(
+          media: item,
           title: item.title.getPreferedTitle,
           cover: item.cover ?? '',
           banner: item.banner,

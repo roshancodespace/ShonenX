@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/cards/media_actions.dart';
+import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/tv_mode/presentation/widgets/tv_smart_image.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
 import 'package:shonenx/shared/widgets/app_focus_hover.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
 
 class TvMediaCard extends StatelessWidget {
+  final UnifiedMedia? media;
   final String title;
   final String cover;
   final String? banner;
@@ -27,6 +30,7 @@ class TvMediaCard extends StatelessWidget {
 
   const TvMediaCard({
     super.key,
+    this.media,
     required this.title,
     required this.cover,
     this.banner,
@@ -64,11 +68,21 @@ class TvMediaCard extends StatelessWidget {
             ? (progress! / totalEpisodes!).clamp(0.0, 1.0)
             : null);
 
+    final item = media;
+    void openActions([Offset? position]) {
+      if (item != null) {
+        showCardActions(context, item, onDetails: onTap, position: position);
+      }
+    }
+
     return AppFocusHover(
       focusNode: focusNode,
       autofocus: autofocus,
       onTap: onTap,
-      onLongPress: onLongPress,
+      onLongPress: onLongPress ?? (item != null ? openActions : null),
+      onSecondaryTapDown: item == null
+          ? null
+          : (details) => openActions(details.globalPosition),
       onFocusChange: (focused) {
         if (focused) onFocused?.call();
         onFocusChange?.call(focused);

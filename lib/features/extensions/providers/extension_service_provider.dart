@@ -121,10 +121,19 @@ class ExtensionAdapter {
       }
     }
 
-    if (!url.startsWith('http://') &&
-        !url.startsWith('https://') &&
-        !url.startsWith('cloudstreamrepo://')) {
+    final scheme = url.contains(':')
+        ? url.substring(0, url.indexOf(':')).toLowerCase()
+        : '';
+    if (scheme.isEmpty) {
+      // No explicit scheme: the input is a bare host or path.
       url = 'https://$url';
+    } else if (scheme != 'http' &&
+        scheme != 'https' &&
+        scheme != 'cloudstreamrepo') {
+      // A scheme other than http/https or cloudstreamrepo:
+      // never silently mask it behind a forced https:// prefix.
+      // Closes roshancodespace/ShonenX#274.
+      return '';
     }
 
     final lower = url.toLowerCase();

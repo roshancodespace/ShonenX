@@ -58,6 +58,7 @@ class TvLibraryRow extends ConsumerWidget {
         final tag = 'tv-library-$status-${entry.providerId}';
 
         return TvMediaCard(
+          media: media,
           title: entry.title,
           cover: entry.cover,
           banner: media.banner,

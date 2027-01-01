@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/features/discovery/presentation/widgets/cards/media_actions.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
+import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/history/presentation/widgets/fix_source_sheet.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
@@ -69,83 +72,45 @@ mixin ContinueMediaMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     required Future<void> Function() onRemoveHistory,
     VoidCallback? onViewDetails,
   }) async {
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-
-    final value = await showMenu<String>(
-      context: context,
-      useRootNavigator: true,
-      position: RelativeRect.fromRect(
-        position & const Size(40, 40),
-        Offset.zero & overlay.size,
-      ),
-      items: [
+    await showMediaActions(
+      context,
+      title: mediaTitle,
+      position: position,
+      actions: [
         if (onViewDetails != null)
-          const PopupMenuItem(
-            value: 'details',
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 18),
-                SizedBox(width: 8),
-                Text('Open Details (No Play)'),
-              ],
-            ),
+          (
+            label: context.t.common.details,
+            icon: Icons.info_outline,
+            run: () async => onViewDetails(),
           ),
-        const PopupMenuItem(
-          value: 'remove_history',
-          child: Row(
-            children: [
-              Icon(Icons.delete_outline, size: 18),
-              SizedBox(width: 8),
-              Text('Remove from History'),
-            ],
-          ),
+        (
+          label: context.t.history.reSelectSource,
+          icon: Icons.build_circle_outlined,
+          run: () async {
+            final result = await AppSheet.showContent<bool>(
+              context: context,
+              useRootNavigator: true,
+              builder: (_) => FixSourceSheet(
+                mediaTitle: mediaTitle,
+                type: mediaType,
+              ),
+            );
+            if (result == true && mounted) {
+              AppSnackbar.success(context, context.t.common.success);
+            }
+          },
         ),
-        const PopupMenuItem(
-          value: 'fix_source',
-          child: Row(
-            children: [
-              Icon(Icons.build_circle_outlined, size: 18),
-              SizedBox(width: 8),
-              Text('Fix Source'),
-            ],
-          ),
+        (
+          label: context.t.common.remove,
+          icon: Icons.delete_outline,
+          run: () async {
+            await onRemoveHistory();
+            if (mounted) {
+              AppSnackbar.success(context, context.t.history.removed);
+            }
+          },
         ),
       ],
     );
-
-    if (value == null || !mounted) return;
-
-    switch (value) {
-      case 'details':
-        onViewDetails?.call();
-        break;
-
-      case 'remove_history':
-        await onRemoveHistory();
-
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Removed from history')));
-        }
-        break;
-
-      case 'fix_source':
-        final result = await AppSheet.showContent<bool>(
-          context: context,
-          useRootNavigator: true,
-          builder: (_) =>
-              FixSourceSheet(mediaTitle: mediaTitle, type: mediaType),
-        );
-
-        if (result == true && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Source preference updated! Try playing again.'),
-            ),
-          );
-        }
-        break;
-    }
   }
 }

@@ -1,3 +1,6 @@
+import 'package:shonenx/features/history/providers/media_queue_provider.dart';
+import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+import 'package:shonenx/shared/widgets/media_queue_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -638,6 +641,8 @@ List<ShellActionSpec> _buildShellActions(
   final sources = ref.watch(selectedDiscoverySourcesProvider);
   final unique = {for (final source in sources) source.key: source}.values
       .toList();
+  final queueCount = previewMode || ref.watch(securityPrefsProvider.select((p) => p.incognitoMode))
+      ? 0 : ref.watch(mediaQueueProvider.select((items) => items.length));
   final activityCount = previewMode ? 0 : ref.watch(taskActivityCountProvider);
   final unreadNotifs = previewMode
       ? 0
@@ -702,6 +707,16 @@ List<ShellActionSpec> _buildShellActions(
       menuIcon: const Icon(Icons.calendar_month_outlined, size: 18),
       onTap: () => context.pushCalendar(),
     ),
+    if (queueCount > 0)
+      ShellActionSpec(
+        id: 5,
+        tooltip: 'Up next',
+        menuLabel: 'Up next',
+        icon: Icon(Icons.playlist_play_rounded,
+            size: 20 * shellTheme.itemScale, color: shellTheme.inactiveFg),
+        menuIcon: const Icon(Icons.playlist_play_rounded, size: 18),
+        onTap: () => MediaQueueSheet.show(context, ref),
+      ),
     if (activityCount > 0)
       ShellActionSpec(
         id: 4,

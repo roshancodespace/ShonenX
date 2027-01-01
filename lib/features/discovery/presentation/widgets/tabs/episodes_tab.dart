@@ -1,6 +1,9 @@
 
 import 'dart:io';
 
+import 'package:shonenx/features/history/providers/media_queue_provider.dart';
+import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,12 +249,38 @@ class _EpisodesTabWidgetState extends ConsumerState<EpisodesTabWidget>
     UnifiedEpisode episode,
     List<SourceInfo> sources,
   ) {
+    final args = MediaArgs.fromMedia(widget.media);
+    final matched = ref.read(matchedMediaProvider(args)).value;
+    final episodeSource = ref.read(episodesListProvider(args)).value?.source;
+    final canQueue = !ref.read(securityPrefsProvider).incognitoMode &&
+        matched?.matchedMedia != null && episodeSource == matched?.sourceInfo;
     AppSheet.show(
       context: sheetContext,
       title: '$_unitLabel ${_formatNumber(episode.number)}',
       child: AppCardGroup(
         padding: EdgeInsets.zero,
         children: [
+          if (canQueue)
+            AppCardSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              onTap: () async {
+                sheetContext.pop();
+                final added = await ref.read(mediaQueueProvider.notifier).add(
+                  widget.media, episode, episodeSource!, matched!.matchedMedia!.id,
+                );
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(added ? 'Added to Up next' : 'Already queued')),
+                );
+              },
+              child: const Row(
+                children: [
+                  Icon(Icons.playlist_add_rounded),
+                  SizedBox(width: 14),
+                  Expanded(child: Text('Add to Up next')),
+                ],
+              ),
+            ),
           AppCardSurface(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             onTap: () {

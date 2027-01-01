@@ -12,16 +12,16 @@ import 'package:shonenx/features/settings/presentation/widgets/raw_config_overri
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 
 class MediaKitAdvancedSettings extends ConsumerWidget {
-  const MediaKitAdvancedSettings({super.key});
+  const MediaKitAdvancedSettings({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(mediaKitPrefsProvider);
     final notifier = ref.read(mediaKitPrefsProvider.notifier);
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      child: Column(
+    final content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SettingsSection(
@@ -317,7 +317,12 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
         ],
-      ),
     );
+    return embedded
+        ? content
+        : SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: content,
+          );
   }
 }

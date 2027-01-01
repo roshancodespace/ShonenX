@@ -7,6 +7,7 @@ import 'package:shonenx/features/downloads/domain/download_folders.dart';
 import 'package:shonenx/features/downloads/providers/download_prefs_provider.dart';
 import 'package:shonenx/shared/models/unified_episode.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/models/media_identity.dart';
 import 'package:shonenx/source_engine/utils/media_type_extensions.dart';
 
 final downloadedDiskEpisodesProvider =
@@ -146,6 +147,7 @@ class DownloadMetadataStore {
     final existingIds = (data['ids'] is Map)
         ? Map<String, dynamic>.from(data['ids'] as Map)
         : <String, dynamic>{};
+    existingIds.addAll(media.externalIds.toMap());
     if (media.providerId != null && media.providerId!.isNotEmpty) {
       existingIds[media.providerId!] = media.id.toString();
     } else {
@@ -210,6 +212,7 @@ class DownloadMetadataStore {
     final existingIds = (data['ids'] is Map)
         ? Map<String, dynamic>.from(data['ids'] as Map)
         : <String, dynamic>{};
+    existingIds.addAll(media.externalIds.toMap());
     if (media.providerId != null && media.providerId!.isNotEmpty) {
       existingIds[media.providerId!] = media.id.toString();
     } else {
@@ -285,6 +288,43 @@ class DownloadMetadataStore {
     } on FormatException {
       return false;
     }
+  }
+
+  static Future<({String path, String? title, String? episodeId, String? sourceId})?> findVerifiedDownloadedUnit({
+    required String rootPath,
+    required UnifiedMedia media,
+    required double number,
+    required int? season,
+    required Set<String> excludedPaths,
+  }) async {
+    final matches = <({String path, String? title, String? episodeId, String? sourceId})>[];
+    await for (final base in _findMediaDirectories(rootPath, media)) {
+      final dir = season == null
+          ? base
+          : Directory(p.join(base.path, DownloadFolders.seasonFolderName(season)!));
+      final metadata = await readFolderMetadata(dir);
+      if (metadata == null) continue;
+      final sameOrigin = media.detailsRef != null &&
+          metadata.origin == media.detailsRef;
+      if (!sameOrigin && !verifiedMediaIdsMatch(
+        media.type.id,
+        media.externalIds.toMap(),
+        MediaExternalIds.fromMap(metadata.ids).toMap(),
+      )) continue;
+      for (final item in metadata.episodesByFileName.values) {
+        if (item.number != number ||
+            p.basename(item.fileName) != item.fileName) continue;
+        final path = p.join(dir.path, item.fileName);
+        if (excludedPaths.any((excluded) =>
+            p.equals(p.normalize(excluded), p.normalize(path)))) continue;
+        final kind = await FileSystemEntity.type(path, followLinks: false);
+        if (kind == FileSystemEntityType.file ||
+            (!media.type.usesAnimeSources && kind == FileSystemEntityType.directory)) {
+          matches.add((path: path, title: item.title, episodeId: item.episodeId, sourceId: item.sourceId));
+        }
+      }
+    }
+    return matches.length == 1 ? matches.single : null;
   }
 
   static Future<Set<double>> readDownloadedEpisodeNumbers({

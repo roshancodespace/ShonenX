@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shonenx/shared/providers/storage_provider.dart';
+import 'package:shonenx/shared/providers/security_prefs_provider.dart';
+import 'package:shonenx/shared/models/performance_profile.dart';
 import 'package:shonenx/shared/utils/debounced_preference_writer.dart';
 
 enum ReaderDirection {
@@ -206,6 +208,32 @@ class ReaderPrefState {
     );
   }
 
+  PerformanceProfile get performanceProfile {
+    for (final profile in PerformanceProfile.presets) {
+      final value = withPerformanceProfile(profile);
+      if (value.preloadPagesCount == preloadPagesCount &&
+          value.imageQuality == imageQuality) return profile;
+    }
+    return PerformanceProfile.custom;
+  }
+
+  ReaderPrefState withPerformanceProfile(PerformanceProfile profile) =>
+      switch (profile) {
+        PerformanceProfile.efficient => copyWith(
+          preloadPagesCount: 1,
+          imageQuality: ReaderImageQuality.dataSaver,
+        ),
+        PerformanceProfile.balanced => copyWith(
+          preloadPagesCount: 3,
+          imageQuality: ReaderImageQuality.balanced,
+        ),
+        PerformanceProfile.performance => copyWith(
+          preloadPagesCount: 6,
+          imageQuality: ReaderImageQuality.high,
+        ),
+        PerformanceProfile.custom => this,
+      };
+
   Map<String, dynamic> toJson() => {
     'direction': direction.name,
     'backgroundColor': backgroundColor.name,
@@ -269,7 +297,12 @@ class ReaderPrefState {
 }
 
 class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
-  static const _key = 'reader_preferences';
+  ReaderPrefsNotifier([this.mediaKey]);
+
+  final String? mediaKey;
+  String get _key => mediaKey == null
+      ? 'reader_preferences'
+      : 'reader_preferences:$mediaKey';
   late DebouncedPreferenceWriter _writer;
 
   SharedPreferences get _storage => ref.read(sharedPreferencesProvider);
@@ -279,13 +312,19 @@ class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
     final storage = _storage;
     _writer = DebouncedPreferenceWriter(storage, _key);
     ref.onDispose(_writer.flush);
+    final defaults = mediaKey == null
+        ? const ReaderPrefState()
+        : ref.watch(readerPrefsProvider);
     final json = storage.getString(_key);
     if (json != null) {
       try {
-        return ReaderPrefState.fromJson(jsonDecode(json));
+        return ReaderPrefState.fromJson({
+          ...defaults.toJson(),
+          ...Map<String, dynamic>.from(jsonDecode(json) as Map),
+        });
       } catch (_) {}
     }
-    return const ReaderPrefState();
+    return defaults;
   }
 
   void updateDirection(ReaderDirection direction) {
@@ -373,16 +412,38 @@ class ReaderPrefsNotifier extends Notifier<ReaderPrefState> {
     _saveDb();
   }
 
-  void reset() {
-    _writer.cancel();
-    _storage.remove(_key);
-    state = const ReaderPrefState();
+  void applyPerformanceProfile(PerformanceProfile profile) {
+    state = state.withPerformanceProfile(profile);
+    _saveDb();
   }
 
-  void _saveDb() => _writer.schedule(jsonEncode(state.toJson()));
+  void reset() {
+    _writer.cancel();
+    if (mediaKey == null || !ref.read(securityPrefsProvider).incognitoMode) {
+      _storage.remove(_key);
+    }
+    state = mediaKey == null
+        ? const ReaderPrefState()
+        : ref.read(readerPrefsProvider);
+  }
+
+  void _saveDb() {
+    final values = state.toJson();
+    if (mediaKey != null) {
+      if (ref.read(securityPrefsProvider).incognitoMode) return;
+      final defaults = ref.read(readerPrefsProvider).toJson();
+      values.removeWhere((key, value) => defaults[key] == value);
+    }
+    _writer.schedule(jsonEncode(values));
+  }
 }
 
 final readerPrefsProvider =
     NotifierProvider.autoDispose<ReaderPrefsNotifier, ReaderPrefState>(
+      ReaderPrefsNotifier.new,
+    );
+
+final titleReaderPrefsProvider = NotifierProvider.autoDispose
+    .family<ReaderPrefsNotifier, ReaderPrefState, String>(
       ReaderPrefsNotifier.new,
     );

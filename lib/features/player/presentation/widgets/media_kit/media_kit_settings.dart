@@ -2,6 +2,7 @@ import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/features/player/domain/media_kit_prefs.dart';
+import 'package:shonenx/shared/models/performance_profile.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/mpv_shader_settings.dart';
 import 'package:shonenx/shared/utils/text_file_picker.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
@@ -88,6 +89,24 @@ class MediaKitAdvancedSettings extends ConsumerWidget {
           SettingsSection(
             title: context.t.player.buffering2,
             children: [
+              SettingsDropdownTile<PerformanceProfile>(
+                icon: Icons.speed_outlined,
+                title: 'Performance profile',
+                value: prefs.performanceProfile,
+                items: [
+                  for (final profile in PerformanceProfile.values)
+                    DropdownMenuItem(
+                    value: profile,
+                    enabled: profile != PerformanceProfile.custom,
+                    child: Text(profile.label),
+                  ),
+                ],
+                onChanged: (profile) {
+                  if (profile != null) {
+                    notifier.updatePrefs(prefs.withPerformanceProfile(profile));
+                  }
+                },
+              ),
               SettingsDropdownTile<Duration>(
                 icon: Icons.speed_rounded,
                 title: context.t.player.minPreBuffer,

@@ -11,6 +11,7 @@ import 'reader_theme_info.dart';
 
 class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String mediaTitle;
+  final String? mediaKey;
   final num? episodeNumber;
   final String? chapterLabel;
   final ReaderThemeInfo themeInfo;
@@ -22,6 +23,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ReaderAppBar({
     super.key,
     required this.mediaTitle,
+    this.mediaKey,
     this.episodeNumber,
     this.chapterLabel,
     required this.themeInfo,
@@ -140,7 +142,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                         context: context,
                         title: context.t.reader.settings,
                         adaptiveFloating: true,
-                        child: const ReaderSettingsContent(),
+                        subtitle: mediaKey == null ? null : mediaTitle,
+                        child: ReaderSettingsContent(mediaKey: mediaKey),
                       ),
                     ),
                   ],

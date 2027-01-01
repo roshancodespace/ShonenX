@@ -1,3 +1,4 @@
+import 'package:shonenx/shared/models/performance_profile.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -156,6 +157,36 @@ class MediaKitPrefs {
     this.gamma = 0,
     this.hue = 0,
   });
+
+  PerformanceProfile get performanceProfile {
+    for (final profile in PerformanceProfile.presets) {
+      final value = withPerformanceProfile(profile);
+      if (value.minBuffer == minBuffer &&
+          value.maxBuffer == maxBuffer &&
+          value.enableLowLatency == enableLowLatency) return profile;
+    }
+    return PerformanceProfile.custom;
+  }
+
+  MediaKitPrefs withPerformanceProfile(PerformanceProfile profile) =>
+      switch (profile) {
+        PerformanceProfile.efficient => copyWith(
+          minBuffer: const Duration(seconds: 3),
+          maxBuffer: const Duration(seconds: 15),
+          enableLowLatency: false,
+        ),
+        PerformanceProfile.balanced => copyWith(
+          minBuffer: const Duration(seconds: 5),
+          maxBuffer: const Duration(seconds: 30),
+          enableLowLatency: false,
+        ),
+        PerformanceProfile.performance => copyWith(
+          minBuffer: const Duration(seconds: 10),
+          maxBuffer: const Duration(seconds: 60),
+          enableLowLatency: false,
+        ),
+        PerformanceProfile.custom => this,
+      };
 
   MediaKitPrefs copyWith({
     VideoEnhancementPreset? enhancement,

@@ -208,7 +208,10 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = ref.watch(novelReaderPrefsProvider);
+    final mediaKey = media?.detailsRef == null ? null : media!.storageKey;
+    final prefs = ref.watch(mediaKey == null
+        ? novelReaderPrefsProvider
+        : titleNovelReaderPrefsProvider(mediaKey));
     final theme = Theme.of(context);
     final (background, foreground) = switch (prefs.theme) {
       NovelTheme.system => (
@@ -264,7 +267,10 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
             onPressed: () => AppSheet.show(
               context: context,
               title: context.t.reader.readingSettings,
-              child: const SingleChildScrollView(child: NovelReaderSettings()),
+              subtitle: mediaKey == null ? null : media?.title.getPreferedTitle,
+              child: SingleChildScrollView(
+                child: NovelReaderSettings(mediaKey: mediaKey),
+              ),
             ),
           ),
           const SizedBox(width: 8),

@@ -105,6 +105,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _appImmersive = false;
   bool _replacingWithReader = false;
 
+  String? get _mediaKey {
+    final media = switch (widget.mode) {
+      ReaderModeOnline(:final media) => media,
+      ReaderModeOffline(:final media) => media,
+    };
+    return media?.detailsRef == null ? null : media!.storageKey;
+  }
+
+  NotifierProvider<ReaderPrefsNotifier, ReaderPrefState> get _readerPreferences => _mediaKey == null
+      ? readerPrefsProvider
+      : titleReaderPrefsProvider(_mediaKey!);
+
   ReaderModeOnline? get _onlineMode =>
       widget.mode is ReaderModeOnline ? widget.mode as ReaderModeOnline : null;
 
@@ -197,7 +209,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   void _tryEnableWakelock() {
     try {
-      if (ref.read(readerPrefsProvider).keepScreenOn) {
+      if (ref.read(_readerPreferences).keepScreenOn) {
         WakelockPlus.enable().catchError((_) {});
       }
     } catch (_) {}
@@ -229,7 +241,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _pagedAutoScrollTimer?.cancel();
     _pagedAutoScrollTimer = null;
     if (!_autoScrollEnabled || _autoScrollPaused) return;
-    final prefs = ref.read(readerPrefsProvider);
+    final prefs = ref.read(_readerPreferences);
     if (prefs.direction == ReaderDirection.webtoon) return;
 
     final intervalMs = (4000 / prefs.autoScrollSpeed).round().clamp(800, 16000);
@@ -268,7 +280,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   bool _onKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
-    final prefs = ref.read(readerPrefsProvider);
+    final prefs = ref.read(_readerPreferences);
     final state = ref.read(readerProvider(widget.mode));
     final key = event.logicalKey;
     if (isDesktopWindow &&
@@ -481,7 +493,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(readerProvider(widget.mode));
-    final prefs = ref.watch(readerPrefsProvider);
+    final prefs = ref.watch(_readerPreferences);
     final themeInfo = _getThemeInfo(prefs.backgroundColor);
 
     ref.listen(
@@ -543,6 +555,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 duration: const Duration(milliseconds: 250),
                 opacity: state.showOverlay ? 1.0 : 0.0,
                 child: ReaderAppBar(
+                  mediaKey: _mediaKey,
                   mediaTitle: switch (widget.mode) {
                     ReaderModeOnline(:final media) =>
                       media.title.getPreferedTitle,
@@ -623,13 +636,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 onTogglePause: _toggleAutoScrollPause,
                 onDecrease: () {
                   ref
-                      .read(readerPrefsProvider.notifier)
+                      .read(_readerPreferences.notifier)
                       .updateAutoScrollSpeed(prefs.autoScrollSpeed - 0.25);
                   _syncPagedAutoScrollTimer();
                 },
                 onIncrease: () {
                   ref
-                      .read(readerPrefsProvider.notifier)
+                      .read(_readerPreferences.notifier)
                       .updateAutoScrollSpeed(prefs.autoScrollSpeed + 0.25);
                   _syncPagedAutoScrollTimer();
                 },

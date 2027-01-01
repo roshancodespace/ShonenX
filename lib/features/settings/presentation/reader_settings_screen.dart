@@ -5,6 +5,7 @@ import 'package:shonenx/features/reader/providers/reader_prefs_provider.dart';
 import 'package:shonenx/features/reader/novel/novel_reader_prefs.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/models/performance_profile.dart';
 
 class ReaderSettingsScreen extends StatelessWidget {
   const ReaderSettingsScreen({super.key});
@@ -19,19 +20,33 @@ class ReaderSettingsScreen extends StatelessWidget {
 }
 
 class ReaderSettingsContent extends ConsumerWidget {
-  const ReaderSettingsContent({super.key});
+  const ReaderSettingsContent({super.key, this.mediaKey});
+
+  final String? mediaKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final readerPrefs = ref.watch(readerPrefsProvider);
-    final prefsNotifier = ref.read(readerPrefsProvider.notifier);
+    final provider = mediaKey == null
+        ? readerPrefsProvider
+        : titleReaderPrefsProvider(mediaKey!);
+    final readerPrefs = ref.watch(provider);
+    final prefsNotifier = ref.read(provider.notifier);
     final t = context.t;
 
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 50),
       children: [
-        const NovelReaderSettings(),
+        if (mediaKey == null) const NovelReaderSettings(),
+        if (mediaKey != null)
+          SettingsSection(
+            title: t.reader.readingSettings,
+            child: SettingsActionTile(
+              icon: Icons.restore,
+              title: t.settings.resetDefaults,
+              onTap: prefsNotifier.reset,
+            ),
+          ),
         SettingsSection(
           title: 'Manga · ${t.settings.display}',
           children: [
@@ -176,6 +191,22 @@ class ReaderSettingsContent extends ConsumerWidget {
         SettingsSection(
           title: context.t.settings.mangaImageLoading,
           children: [
+            SettingsDropdownTile<PerformanceProfile>(
+              icon: Icons.speed_outlined,
+              title: 'Performance profile',
+              value: readerPrefs.performanceProfile,
+              items: [
+                for (final profile in PerformanceProfile.values)
+                  DropdownMenuItem(
+                    value: profile,
+                    enabled: profile != PerformanceProfile.custom,
+                    child: Text(profile.label),
+                  ),
+              ],
+              onChanged: (profile) {
+                if (profile != null) prefsNotifier.applyPerformanceProfile(profile);
+              },
+            ),
             SettingsDropdownTile<ReaderImageQuality>(
               icon: Icons.high_quality_outlined,
               title: context.t.settings.imageQuality,
@@ -252,15 +283,26 @@ class ReaderSettingsContent extends ConsumerWidget {
 }
 
 class NovelReaderSettings extends ConsumerWidget {
-  const NovelReaderSettings({super.key});
+  const NovelReaderSettings({super.key, this.mediaKey});
+
+  final String? mediaKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(novelReaderPrefsProvider);
-    final notifier = ref.read(novelReaderPrefsProvider.notifier);
+    final provider = mediaKey == null
+        ? novelReaderPrefsProvider
+        : titleNovelReaderPrefsProvider(mediaKey!);
+    final prefs = ref.watch(provider);
+    final notifier = ref.read(provider.notifier);
     return SettingsSection(
       title: context.t.settings.novelReadingAppearance,
       children: [
+        if (mediaKey != null)
+          SettingsActionTile(
+            icon: Icons.restore,
+            title: context.t.settings.resetDefaults,
+            onTap: notifier.resetTitle,
+          ),
         SettingsDropdownTile<NovelTheme>(
           icon: Icons.palette_outlined,
           title: context.t.settings.theme,

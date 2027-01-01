@@ -57,7 +57,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     if (count == null) return cat.description;
     return '${cat.description} • $count ${cat == BackupCategory.notifications
         ? "subscriptions"
-        : cat == BackupCategory.appPreferences
+        : cat.isPreferences
         ? "settings"
         : "items"}';
   }

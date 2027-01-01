@@ -17,11 +17,18 @@ bool _activeDownload(DownloadTask task) =>
     task.status == DownloadStatus.downloading ||
     task.status == DownloadStatus.failed;
 
-final taskActivityCountProvider = Provider.autoDispose<int>((ref) =>
-    ref.watch(downloadTasksProvider.select((state) =>
-        state.value?.where(_activeDownload).length ?? 0)) +
-    ref.watch(trackingQueueProvider.select((updates) => updates.length)) +
-    ref.watch(extensionOperationCountProvider));
+final taskActivityCountProvider = Provider.autoDispose<int>((ref) {
+  final downloads = ref.watch(
+    downloadTasksProvider.select<int>(
+      (state) => state.value?.where(_activeDownload).length ?? 0,
+    ),
+  );
+  final updates = ref.watch(
+    trackingQueueProvider.select<int>((updates) => updates.length),
+  );
+  final operations = ref.watch(extensionOperationCountProvider);
+  return downloads + updates + operations;
+});
 
 class TaskActivityButton extends ConsumerWidget {
   const TaskActivityButton({super.key});

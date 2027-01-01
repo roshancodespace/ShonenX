@@ -216,7 +216,11 @@ class _TvEpisodeShelfState extends ConsumerState<TvEpisodeShelf> {
                         Row(
                           children: [
                             Text(
-                              isManga ? 'Chapters' : 'Episodes',
+                              isManga
+                                  ? context.t.details.chapters
+                                  : widget.media.type == MediaType.MOVIE
+                                  ? context.t.details.watchNow
+                                  : context.t.details.episodes,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 19,

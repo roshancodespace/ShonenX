@@ -217,7 +217,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
         secondaryTitle.trim().toLowerCase() !=
             displayMedia.title.getPreferedTitle.trim().toLowerCase();
 
-    final countLabel = isManga
+    final countLabel = displayMedia.type == MediaType.MOVIE
+        ? null
+        : isManga
         ? (displayMedia.chapters != null
               ? '${displayMedia.chapters} chs'
               : null)
@@ -801,8 +803,10 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen>
               tabs: [
                 Tab(text: context.t.details.about),
                 Tab(
-                  text: widget.mediaType == MediaType.MANGA
+                  text: isManga
                       ? context.t.details.chapters
+                      : displayMedia.type == MediaType.MOVIE
+                      ? context.t.details.watchNow
                       : context.t.details.episodes,
                 ),
               ],
@@ -891,7 +895,7 @@ class _TrackerAppBarButton extends ConsumerWidget {
         } else if (isTrackerLinked || tracker.type == TrackerType.local) {
           if (listItem != null) {
             label =
-                '${media.type == MediaType.MANGA ? "Ch" : "Ep"} ${listItem.progress.toInt()} • ${listItem.status.getLocalizedLabelForMedia(context, media.type)}';
+                '${(media.type == MediaType.MANGA || media.type == MediaType.NOVEL) ? "Ch" : "Ep"} ${listItem.progress.toInt()} • ${listItem.status.getLocalizedLabelForMedia(context, media.type)}';
             icon = Icons.bookmark_added;
           } else {
             label = 'Add to ${tracker.type.displayName}';

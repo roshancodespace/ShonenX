@@ -14,7 +14,9 @@ import 'package:shonenx/shared/widgets/app_snackbar.dart';
 import 'package:shonenx/shared/widgets/smart_image.dart';
 
 class SubtitleSettingsSheet extends ConsumerStatefulWidget {
-  const SubtitleSettingsSheet({super.key});
+  const SubtitleSettingsSheet({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<SubtitleSettingsSheet> createState() =>
@@ -39,10 +41,7 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
     );
     final isLandscapePhone = r.isLandscape && r.height < 520;
 
-    return AppSheet(
-      title: context.t.player.subtitlePreferences,
-      contentPadding: EdgeInsets.zero,
-      actionItems: [
+    final actions = [
         AppActionItem(
           icon: _showLivePreview
               ? Icons.visibility_rounded
@@ -60,11 +59,35 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
             AppSnackbar.info(context, 'Subtitle settings reset');
           },
         ),
+    ];
+    final settings = <Widget>[
+      if (isLandscapePhone) ...[
+        _buildPresetsStrip(prefs, notifier, horizontalPadding: 0),
+        const SizedBox(height: 12),
       ],
-      child: Column(
+      ..._buildActiveTabContent(prefs, notifier),
+    ];
+    final content = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.embedded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(
+                    context.t.player.subtitlePreferences,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  )),
+                  AppActionButtonGroup(
+                    height: 36,
+                    variant: AppActionGroupVariant.surface,
+                    items: actions,
+                  ),
+                ],
+              ),
+            ),
           if (_showLivePreview)
             Padding(
               padding: EdgeInsets.fromLTRB(
@@ -101,22 +124,32 @@ class _SubtitleSettingsSheetState extends ConsumerState<SubtitleSettingsSheet> {
           ],
           _buildTabStrip(),
           const SizedBox(height: 4),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
+          if (widget.embedded)
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
-              children: [
-                if (isLandscapePhone) ...[
-                  _buildPresetsStrip(prefs, notifier, horizontalPadding: 0),
-                  const SizedBox(height: 12),
-                ],
-                ..._buildActiveTabContent(prefs, notifier),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: settings,
+              ),
+            )
+          else
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                children: settings,
+              ),
             ),
-          ),
         ],
-      ),
     );
+    return widget.embedded
+        ? content
+        : AppSheet(
+            title: context.t.player.subtitlePreferences,
+            contentPadding: EdgeInsets.zero,
+            actionItems: actions,
+            child: content,
+          );
   }
 
   Widget _buildPresetsStrip(

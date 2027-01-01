@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/i18n/generated/translations.g.dart';
-import 'package:shonenx/core/router/app_navigator.dart';
+import 'package:shonenx/features/settings/presentation/gesture_customization_screen.dart';
 import 'package:shonenx/features/player/domain/aniskip_prefs.dart';
 import 'package:shonenx/features/player/presentation/widgets/better_player/better_player_settings.dart';
 import 'package:shonenx/features/player/presentation/widgets/media_kit/media_kit_settings.dart';
@@ -20,13 +20,14 @@ import 'package:shonenx/features/settings/presentation/widgets/subtitle_translat
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/models/video_server.dart';
 import 'package:shonenx/core/utils/stream_cleaner.dart';
-import 'package:shonenx/shared/widgets/app_sheet.dart';
+import 'package:shonenx/shared/widgets/app_chip.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
 
 import 'package:shonenx/shared/widgets/app_text_field.dart';
 
 enum _PlayerSettingsCategory {
+  current,
   playback,
   appearance,
   subtitles,
@@ -34,19 +35,36 @@ enum _PlayerSettingsCategory {
   engine,
 }
 
-class PlayerSettingsScreen extends ConsumerStatefulWidget {
-  const PlayerSettingsScreen({super.key}) : _category = null;
-  const PlayerSettingsScreen._(this._category);
-
-  final _PlayerSettingsCategory? _category;
+class PlayerSettingsScreen extends StatelessWidget {
+  const PlayerSettingsScreen({super.key});
 
   @override
-  ConsumerState<PlayerSettingsScreen> createState() =>
-      _PlayerSettingsScreenState();
+  Widget build(BuildContext context) => AppScaffold(
+    title: context.t.settings.player,
+    body: const PlayerSettingsPanel(),
+  );
 }
 
-class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
+class PlayerSettingsPanel extends ConsumerStatefulWidget {
+  const PlayerSettingsPanel({
+    super.key,
+    this.currentPlayback,
+    this.showEnhancements,
+  });
+
+  final Widget? currentPlayback;
+  final bool? showEnhancements;
+
+  @override
+  ConsumerState<PlayerSettingsPanel> createState() =>
+      _PlayerSettingsPanelState();
+}
+
+class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
   MediaType? _scope;
+  late _PlayerSettingsCategory _category = widget.currentPlayback != null
+      ? _PlayerSettingsCategory.current
+      : _PlayerSettingsCategory.playback;
 
   @override
   Widget build(BuildContext context) {
@@ -61,64 +79,21 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
       playerPrefs.defaultQuality,
     );
     final strings = context.t;
-    final category = widget._category;
+    final canEnhance =
+        !Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit;
     final categories = [
-      (
-        _PlayerSettingsCategory.playback,
-        Icons.play_circle_outline,
-        strings.player.playback,
-        'Defaults, autoplay, skips and PiP',
-      ),
-      (
-        _PlayerSettingsCategory.appearance,
-        Icons.dashboard_customize_outlined,
-        'Appearance & controls',
-        'Layouts, gestures and shortcuts',
-      ),
-      (
-        _PlayerSettingsCategory.subtitles,
-        Icons.subtitles_outlined,
-        'Audio & subtitles',
-        'Subtitle style and translation',
-      ),
-      if (!Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit)
-        (
-          _PlayerSettingsCategory.enhancements,
-          Icons.auto_awesome_outlined,
-          'Enhancement',
-          'Video scaling and audio processing',
-        ),
-      (
-        _PlayerSettingsCategory.engine,
-        Icons.memory_rounded,
-        strings.player.videoEngineSection,
-        'Decoding and advanced configuration',
-      ),
+      if (widget.currentPlayback != null)
+        (_PlayerSettingsCategory.current, 'Now playing'),
+      (_PlayerSettingsCategory.playback, 'Defaults'),
+      (_PlayerSettingsCategory.subtitles, 'Subtitles'),
+      (_PlayerSettingsCategory.appearance, 'Controls'),
+      if (widget.showEnhancements ?? canEnhance)
+        (_PlayerSettingsCategory.enhancements, 'Enhancement'),
+      (_PlayerSettingsCategory.engine, 'Engine'),
     ];
-    if (category == null) {
-      return AppScaffold(
-        title: strings.settings.player,
-        body: ListView(
-          children: [
-            SettingsGroup(
-              children: [
-                for (final item in categories)
-                  SettingsNavTile(
-                    icon: item.$2,
-                    title: item.$3,
-                    subtitle: item.$4,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PlayerSettingsScreen._(item.$1),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
+    final category = categories.any((item) => item.$1 == _category)
+        ? _category
+        : _PlayerSettingsCategory.playback;
 
     void updateProfile(String key, Object value, VoidCallback updateGlobal) {
       final scope = _scope;
@@ -129,11 +104,13 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
       }
     }
 
-    return AppScaffold(
-      title: categories.firstWhere((item) => item.$1 == category).$3,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 50),
+    final content = ListView(
+      key: ValueKey(category),
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: 16),
         children: [
+          if (category == _PlayerSettingsCategory.current)
+            widget.currentPlayback!,
           if (category == _PlayerSettingsCategory.appearance)
             SettingsSection(
               title: 'Appearance',
@@ -149,7 +126,7 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
                 SettingsNavTile(
                   icon: Icons.gesture_rounded,
                   title: strings.player.gestureArea,
-                  onTap: () => context.pushSettingsPlayerGestures(),
+                  onTap: () => GestureCustomizationScreen.show(context),
                 ),
                 if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
                   SettingsNavTile(
@@ -161,12 +138,11 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
             ),
           if (category == _PlayerSettingsCategory.enhancements)
             const EnhancementSettings(),
-          if (category == _PlayerSettingsCategory.engine)
+          if (category == _PlayerSettingsCategory.engine && Platform.isAndroid)
             SettingsSection(
               title: strings.player.videoEngineSection,
               children: [
-                if (Platform.isAndroid)
-                  SettingsDropdownTile<PlayerType>(
+                SettingsDropdownTile<PlayerType>(
                     icon: Icons.play_circle_outline,
                     title: strings.player.videoEngineSection,
                     value: playerPrefs.playerType,
@@ -184,32 +160,14 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
                       if (value != null) prefsNotifier.changePlayer(value);
                     },
                   ),
-                if (!Platform.isAndroid ||
-                    playerPrefs.playerType == PlayerType.mediakit)
-                  SettingsActionTile(
-                    icon: Icons.tune_rounded,
-                    title: 'MPV configuration',
-                    onTap: () => AppSheet.show(
-                      context: context,
-                      title: 'MPV configuration',
-                      child: const MediaKitAdvancedSettings(),
-                    ),
-                  )
-                else
-                  SettingsActionTile(
-                    icon: Icons.tune_rounded,
-                    title: strings.settings.advancedSettings,
-                    onTap: () => AppSheet.show(
-                      context: context,
-                      title: strings.player.betterPlayerTitle,
-                      child: const SingleChildScrollView(
-                        child: BetterPlayerSettingsContent(),
-                      ),
-                    ),
-                  ),
-                if (Platform.isAndroid) const _AndroidMpvEngineStatusTile(),
+                const _AndroidMpvEngineStatusTile(),
               ],
             ),
+          if (category == _PlayerSettingsCategory.engine)
+            if (!Platform.isAndroid || playerPrefs.playerType == PlayerType.mediakit)
+              const MediaKitAdvancedSettings(embedded: true)
+            else
+              const BetterPlayerSettingsContent(),
           if (category == _PlayerSettingsCategory.playback)
             SettingsSection(
               title: strings.player.playbackDefaultsSection,
@@ -596,35 +554,45 @@ class _PlayerSettingsScreenState extends ConsumerState<PlayerSettingsScreen> {
                   ),
               ],
             ),
-          if (category == _PlayerSettingsCategory.subtitles)
-            SettingsSection(
-              title: strings.player.subtitlePreferences,
+          if (category == _PlayerSettingsCategory.subtitles) ...[
+            SettingsGroup(
               children: [
-                SettingsActionTile(
-                  icon: Icons.subtitles_rounded,
-                  title: strings.player.subtitlePreferences,
-                  subtitle: strings.player.subtitlePreferencesSubtitle,
-                  onTap: () {
-                    AppSheet.showContent(
-                      context: context,
-                      useRootNavigator: false,
-                      maxWidth: double.infinity,
-                      builder: (context) => const SubtitleSettingsSheet(),
-                    );
-                  },
-                ),
                 SettingsActionTile(
                   icon: Icons.translate_rounded,
                   title: strings.player.subtitleTranslation,
-                  subtitle: strings.player.subtitleTranslationSubtitle,
-                  onTap: () {
-                    SubtitleTranslationSettingsSheet.show(context);
-                  },
+                  onTap: () => SubtitleTranslationSettingsSheet.show(context),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            const SubtitleSettingsSheet(embedded: true),
+          ],
         ],
-      ),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in categories)
+                AppChip(
+                  label: item.$2,
+                  selected: category == item.$1,
+                  showCheckmark: false,
+                  showBorder: false,
+                  onSelected: (_) => setState(() => _category = item.$1),
+                ),
+            ],
+          ),
+        ),
+        Flexible(child: content),
+      ],
     );
   }
 

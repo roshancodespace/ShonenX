@@ -152,7 +152,6 @@ class TopControls extends ConsumerWidget {
           context,
           engine: engine,
           controller: controller,
-          state: playerState,
           showQuality: showQuality,
           onComments: showComments ? onComments : null,
           showQuickActions: isCompact,

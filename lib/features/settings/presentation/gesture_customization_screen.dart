@@ -9,9 +9,21 @@ import 'package:shonenx/features/player/providers/player_prefs_provider.dart';
 import 'package:shonenx/features/settings/presentation/widgets/settings_ui_components.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/app_sheet.dart';
 
 class GestureCustomizationScreen extends ConsumerStatefulWidget {
-  const GestureCustomizationScreen({super.key});
+  const GestureCustomizationScreen({super.key, this.asSheet = false});
+
+  final bool asSheet;
+
+  static void show(BuildContext context) {
+    AppSheet.showContent<void>(
+      context: context,
+      maxWidth: 650,
+      maxHeightFactor: 0.93,
+      builder: (_) => const GestureCustomizationScreen(asSheet: true),
+    );
+  }
 
   @override
   ConsumerState<GestureCustomizationScreen> createState() =>
@@ -28,10 +40,7 @@ class _GestureCustomizationScreenState
     final prefs = ref.watch(playerPrefsProvider.select((p) => p.gesturePrefs));
     final notifier = ref.read(playerPrefsProvider.notifier);
 
-    return AppScaffold(
-      title: context.t.settings.gestureControls,
-      subtitle: context.t.settings.adjustAndPreviewPlayerGestures,
-      body: LayoutBuilder(
+    final content = LayoutBuilder(
         builder: (context, constraints) {
           final previewHeight = math.min(constraints.maxHeight * 0.4, 300.0);
 
@@ -86,7 +95,18 @@ class _GestureCustomizationScreenState
             ],
           );
         },
-      ),
+    );
+
+    if (widget.asSheet) {
+      return AppSheet(
+        title: context.t.settings.gestureControls,
+        child: content,
+      );
+    }
+    return AppScaffold(
+      title: context.t.settings.gestureControls,
+      subtitle: context.t.settings.adjustAndPreviewPlayerGestures,
+      body: content,
     );
   }
 }

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:shonenx/i18n/generated/translations.g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shonenx/core/network/source_request_failure.dart';
+import 'package:shonenx/source_engine/providers/source_health_provider.dart';
 import 'package:shonenx/features/extensions/models/unified_source.dart';
 import 'package:shonenx/features/extensions/providers/extensions_provider.dart';
 import 'package:shonenx/features/settings/presentation/source_settings_sheet.dart';
@@ -384,6 +386,8 @@ class ExtensionTile extends ConsumerWidget {
                     opacity: isEnabled ? 0.82 : 0.45,
                   ),
                 ],
+                if (isInstalled && isEnabled && !source.isInbuilt && source.sourceInfo != null)
+                  _SourceHealthLabel(source.sourceInfo!),
               ],
             ),
           ),
@@ -754,6 +758,8 @@ class _ExtensionVariantRow extends ConsumerWidget {
                     opacity: isEnabled ? 0.8 : 0.45,
                   ),
                 ],
+                if (isInstalled && isEnabled && !source.isInbuilt && source.sourceInfo != null)
+                  _SourceHealthLabel(source.sourceInfo!),
               ],
             ),
           ),
@@ -817,6 +823,49 @@ class _ExtensionVariantRow extends ConsumerWidget {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _SourceHealthLabel extends ConsumerWidget {
+  const _SourceHealthLabel(this.source);
+  final SourceInfo source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final health = ref.watch(sourceHealthProvider.select(
+      (values) => values[sourceHealthKey(source)],
+    ));
+    final colors = Theme.of(context).colorScheme;
+    final label = health == null
+        ? 'Not used yet'
+        : switch (health.failure) {
+            null => 'Last request succeeded',
+            SourceRequestFailureKind.verificationRequired => 'Verification required',
+            SourceRequestFailureKind.accessDenied => 'Access denied',
+            SourceRequestFailureKind.network => 'Connection failed',
+            SourceRequestFailureKind.unknown => 'Last request failed',
+          };
+    return Tooltip(
+      message: health == null
+          ? label
+          : '${health.operation} · ${health.checkedAt.toLocal()}',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            color: health == null
+                ? colors.onSurfaceVariant
+                : health.failure == null
+                ? colors.primary
+                : colors.error,
+          ),
+        ),
       ),
     );
   }

@@ -1,3 +1,6 @@
+import 'package:shonenx/features/tracking/providers/tracking_queue_provider.dart';
+import 'package:shonenx/features/tracking/providers/tracker_profile_provider.dart';
+import 'package:shonenx/features/tracking/engine/sync_engine.dart';
 import 'dart:io';
 
 import 'package:shonenx/shared/widgets/smart_image.dart';
@@ -194,12 +197,67 @@ class _TrackingSettingsScreenState
     final prefs = ref.watch(trackingPrefsProvider);
     final authTokens = ref.watch(authTokensProvider).value ?? {};
     final allTrackers = ref.watch(availableTrackersProvider);
+    final pending = ref.watch(trackingQueueProvider).values.toList();
+    final failures = ref.watch(syncErrorsProvider);
 
     return AppScaffold(
       title: t.tracking.syncTitle,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 50),
         children: [
+          if (pending.isNotEmpty)
+            SettingsSection(
+              title: t.settings.dataSync,
+              children: [
+                SettingsActionTile(
+                  icon: Icons.sync_rounded,
+                  title: '${pending.length} pending updates',
+                  subtitle: '${pending.where((update) => failures.containsKey(update.key)).length} failed',
+                  onTap: () => AppSheet.show(
+                    context: context,
+                    title: t.settings.dataSync,
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final updates = ref.watch(trackingQueueProvider).values;
+                        final errors = ref.watch(syncErrorsProvider);
+                        final accounts = ref.watch(trackerProfileProvider);
+                        final preferences = ref.watch(trackingPrefsProvider);
+                        String status(TrackingUpdate update) {
+                          if (accounts[update.tracker]?.id != update.accountId) {
+                            return 'Account unavailable';
+                          }
+                          if (!preferences.isTrackerEnabled(update.tracker)) {
+                            return 'Tracker disabled';
+                          }
+                          return errors[update.key] ?? 'Pending';
+                        }
+                        return ListView(
+                          shrinkWrap: true,
+                          children: [
+                            if (updates.isEmpty)
+                              ListTile(title: Text(t.common.done)),
+                            for (final update in updates)
+                              ListTile(
+                                title: Text(update.media.title.getPreferedTitle),
+                                subtitle: Text(
+                                  '${update.tracker.displayName} · ${status(update)}',
+                                ),
+                              ),
+                            if (updates.isNotEmpty)
+                              SettingsActionTile(
+                                icon: Icons.refresh,
+                                title: t.common.retry,
+                                onTap: () => ref.read(syncEngineProvider).retryPending(),
+                              ),
+                          ],
+                        );
+                      },
+
+                    ),
+                  ),
+                ),
+              ],
+            ),
           SettingsSection(
             title: t.settings.general,
             children: [

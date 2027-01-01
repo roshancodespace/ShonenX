@@ -9,6 +9,7 @@ class NovelSourceAdapter extends ReadingSourceAdapter implements NovelSource {
     required super.sourceInfo,
     required super.source,
     required super.session,
+    super.onRequest,
   });
 
   @override
@@ -17,12 +18,12 @@ class NovelSourceAdapter extends ReadingSourceAdapter implements NovelSource {
   @override
   Future<String> getChapterText(UnifiedEpisode chapter) {
     final separator = chapter.id.lastIndexOf('|');
-    return session.getChapterText(
+    return observeRequest('Chapter', () => session.getChapterText(
       fw.MediaEpisode(
         url: separator < 0 ? chapter.id : chapter.id.substring(0, separator),
         name: chapter.title ?? 'Chapter ${chapter.number}',
         number: chapter.number,
       ),
-    );
+    ));
   }
 }

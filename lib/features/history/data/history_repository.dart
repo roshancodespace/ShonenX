@@ -1,6 +1,7 @@
 import 'package:isar_community/isar.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
+import 'package:shonenx/shared/models/media_identity.dart';
 
 class HistoryRepository {
   final Isar _isar;
@@ -78,8 +79,20 @@ class HistoryRepository {
         .mediaTypeEqualTo(mediaType)
         .sortByLastUpdatedDesc()
         .distinctByMediaId()
-        .limit(limit)
-        .watch(fireImmediately: true);
+        .limit(limit * 3)
+        .watch(fireImmediately: true)
+        .map((entries) {
+          final groups = mediaIdentityGroups(entries.map((entry) => (
+            type: entry.mediaType,
+            key: entry.mediaId,
+            externalIds: entry.externalIds.toMap(),
+          )));
+          final seen = <MediaIdentityKey>{};
+          return entries.where((entry) {
+            final key = (entry.mediaType, entry.mediaId);
+            return seen.add(groups[key] ?? key);
+          }).take(limit).toList();
+        });
   }
 
   Future<List<HistoryEntry>> allForMedia(String mediaId) =>

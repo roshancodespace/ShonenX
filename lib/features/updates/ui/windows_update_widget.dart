@@ -127,9 +127,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
     _previewProgressSub = null;
     final driver = _previewFrameDriver;
     _previewFrameDriver = null;
-    if (driver != null && !driver.isDisposed) {
-      driver.dispose();
-    }
+    driver?.dispose();
     _httpClient?.close();
 
     try {
@@ -168,13 +166,13 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
       // Preview mode animates the download with a frame-driven controller
       // instead of a 70 ms timer (~14 wakeups/sec); the simulation still
       // lasts ~14 s.
-      _previewFrameDriver = AnimationController(
-        vsync: _vsync,
+      final driver = AnimationController(
+        vsync: this,
         duration: const Duration(seconds: 14),
       )..forward();
-      _previewFrameDriver!.addStatusListener((status) {
+      _previewFrameDriver = driver;
+      driver.addStatusListener((status) {
         if (status != AnimationStatus.completed) return;
-        final driver = _previewFrameDriver;
         _previewFrameDriver = null;
         driver.dispose();
         if (!mounted) return;
@@ -186,7 +184,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
               'Installer launched! Please exit ShonenX to finish installation.';
         });
       });
-      _previewProgressSub = _previewFrameDriver!.stream.listen((_) {
+      _previewProgressSub = driver.stream.listen((_) {
         _progressListeners.forEach((listener) => listener());
       });
       _progressListeners.add(_updatePreviewProgress);

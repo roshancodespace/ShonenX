@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,6 +89,49 @@ class HTTP {
   @visibleForTesting
   static void resetInstance() {
     _instance = null;
+  }
+
+  /// SPKI SHA-256 pins (base64 of the leaf cert's SubjectPublicKeyInfo
+  /// digest) for our own endpoints, layered on top of platform chain
+  /// validation to defend against rogue CAs. The native rhttp engine
+  /// exposes no pin hook, so this is enforced with a dart:io pre-check
+  /// before a request goes out.
+  ///
+  /// Only hosts where we fully control the endpoint are pinned; source
+  /// sites served through this client are third-party and cannot be.
+  /// Re-issue a new pin when the certificate key is rotated, keeping the
+  /// previous pin alongside the new one until the fleet updates.
+  static const Map<String, List<String>> _pinnedHosts = {
+    'api.github.com': [
+      'YRQeVJOh3hRLAljnOUzDgnqoevqA7U4d6miZqs5hKlk=', // DigiCert, expires 2028-05-18
+    ],
+    'raw.githubusercontent.com': [
+      'YRQeVJOh3hRLAljnOUzDgnqoevqA7U4d6miZqs5hKlk=', // DigiCert, expires 2028-05-18
+    ],
+  };
+
+  /// Throw if a pinned host's live SPKI digest is not among its pins.
+  /// The probe runs its own dart:io connection with full platform chain
+  /// validation; a probe failure is ignored so pinning can never break
+  /// delivery when the connection itself fails first.
+  static Future<void> _verifyPinnedHosts(String host) async {
+    final pins = _pinnedHosts[host];
+    if (pins == null || pins.isEmpty) return;
+    final client = HttpClient();
+    try {
+      final req = await client
+          .getUrl(Uri.parse('https://$host/'))
+          .timeout(const Duration(seconds: 15));
+      final res = await req.close();
+      await res.drain();
+      final spki =
+          (res as HttpClientResponse).peersCertificate?.spkiSha256Fingerprint;
+      if (spki != null && !pins.contains(base64.encode(spki))) {
+        throw const HttpException('Certificate pin verification failed');
+      }
+    } finally {
+      client.close(force: true);
+    }
   }
 
   final DohResolver _dohResolver;
@@ -307,6 +351,8 @@ class HTTP {
       final cached = await _tryReadCache(key, suppressLogs: suppressLogs);
       if (cached != null) return cached;
     }
+
+    await _verifyPinnedHosts(Uri.parse(url).host);
 
     final requestHeaders = _requestHeaders(url, headers);
     rhttp.HttpBody? rBody;

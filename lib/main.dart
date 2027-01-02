@@ -143,7 +143,7 @@ void main(List<String> args) async {
             as SharedPreferences;
     log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
-    SessionManager().initWithPrefs(sharedPreference);
+    unawaited(SessionManager().loadSessions());
     if (Platform.isAndroid) {
       unawaited(logPreviousAndroidExit(sharedPreference));
     }

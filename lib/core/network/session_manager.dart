@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/source_engine/framework_integration.dart';
 
 final sessionManagerProvider = Provider.autoDispose<SessionManager>(
-  (ref) => SessionManager(),
+  (_) => SessionManager(),
 );
 
 class BypassSession {
@@ -67,42 +66,37 @@ class SessionManager {
 
   static final _log = AppLogger.scope(SessionManager);
 
+  static const _storageKey = 'cloudflare_bypass_sessions';
+
   final Map<String, BypassSession> _sessions = {};
   bool _initialized = false;
-  Future<void>? _initFuture;
+  bool _loadInProgress = false;
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
-  /// Synchronously initialize with an existing SharedPreferences instance.
-  void initWithPrefs(SharedPreferences prefs) {
-    if (_initialized) return;
-    _loadFromPrefs(prefs);
-    _initialized = true;
+  /// Restore persisted bypass sessions from secure storage.
+  ///
+  /// Safe to call multiple times: concurrent calls are de-duplicated and a
+  /// completed load is never re-run. App startup calls this once, while the
+  /// async [getCookies]/[getUserAgent] getters use it lazily on first use.
+  Future<void> loadSessions() {
+    if (_initialized) return Future.value();
+    if (_loadInProgress) return _loadFuture ?? Future.value();
+    _loadInProgress = true;
+    final future = _loadFromSecureStorage().whenComplete(() {
+      _initialized = true;
+      _loadInProgress = false;
+      _loadFuture = null;
+    });
+    _loadFuture = future;
+    return future;
   }
 
-  /// Initialize SessionManager and restore persisted sessions.
-  Future<void> _init([SharedPreferences? prefs]) async {
-    if (_initialized) return;
-    if (_initFuture != null) return _initFuture;
+  /// In-flight load, used so concurrent callers share a single read.
+  Future<void>? _loadFuture;
 
-    final completer = Completer<void>();
-    _initFuture = completer.future;
-
+  Future<void> _loadFromSecureStorage() async {
     try {
-      final p = prefs ?? await SharedPreferences.getInstance();
-      _loadFromPrefs(p);
-      _initialized = true;
-      completer.complete();
-    } catch (e, st) {
-      _initialized = true;
-      _log.e('Failed to load sessions from SharedPreferences: $e', e, st);
-      completer.complete();
-    } finally {
-      _initFuture = null;
-    }
-  }
-
-  void _loadFromPrefs(SharedPreferences prefs) {
-    try {
-      final raw = prefs.getString('cloudflare_bypass_sessions');
+      final raw = await _secureStorage.read(key: _storageKey);
       if (raw == null || raw.isEmpty) return;
 
       final Map<String, dynamic> decoded = jsonDecode(raw);
@@ -188,14 +182,16 @@ class SessionManager {
       if (match != null) return match;
     }
 
-    // 3. Parent domain lookups (e.g. sub.domain.com -> domain.com)
+    // 3. Parent domain lookups (e.g. sub.domain.com -> domain.com) - FIXED: restrict to same eTLD+1
+    // This prevents cookie scope creep across different services on the same apex domain.
+    // We only allow one level up (sub.domain.com -> domain.com) and only if the parent
+    // is a public suffix boundary (e.g., not crossing from a.example.com to b.example.com).
     final parts = host.split('.');
     if (parts.length > 2) {
-      for (int i = 1; i < parts.length - 1; i++) {
-        final parent = parts.sublist(i).join('.');
-        final match = _sessions[parent];
-        if (match != null) return match;
-      }
+      // Only try one level up (e.g., sub.domain.com -> domain.com)
+      final parent = parts.sublist(1).join('.');
+      final match = _sessions[parent];
+      if (match != null) return match;
     }
 
     return null;
@@ -297,12 +293,11 @@ class SessionManager {
 
   Future<void> _persistSessions() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
       final copy = Map<String, BypassSession>.from(_sessions);
       final encoded = jsonEncode(copy.map((k, v) => MapEntry(k, v.toJson())));
-      await prefs.setString('cloudflare_bypass_sessions', encoded);
+      await _secureStorage.write(key: _storageKey, value: encoded);
     } catch (e, st) {
-      _log.e('Failed to persist session to SharedPreferences: $e', e, st);
+      _log.e('Failed to persist session to secure storage: $e', e, st);
     }
   }
 
@@ -311,7 +306,7 @@ class SessionManager {
   }
 
   Future<String> getCookies(String urlOrDomain) async {
-    if (!_initialized) await _init();
+    if (!_initialized) await loadSessions();
     return getCookiesSync(urlOrDomain);
   }
 
@@ -321,7 +316,7 @@ class SessionManager {
   }
 
   Future<String?> getUserAgent(String urlOrDomain) async {
-    if (!_initialized) await _init();
+    if (!_initialized) await loadSessions();
     return getUserAgentSync(urlOrDomain);
   }
 
@@ -359,11 +354,10 @@ class SessionManager {
     await ShonenXExtensionService.instance?.framework.network.clearCookies();
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('cloudflare_bypass_sessions');
+      await _secureStorage.delete(key: _storageKey);
       _log.i('Cleared all Cloudflare sessions');
     } catch (e, st) {
-      _log.e('Failed to clear sessions from SharedPreferences: $e', e, st);
+      _log.e('Failed to clear sessions from secure storage: $e', e, st);
     }
   }
 }

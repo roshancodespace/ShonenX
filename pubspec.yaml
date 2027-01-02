@@ -72,6 +72,7 @@ dependencies:
   slang_flutter: ^4.19.0
   local_auth: ^3.0.1
   crypto: ^3.0.3
+  cryptography: ^2.9.0
   flutter_device_apps: ^2.1.0
   better_player_plus: ^1.0.8
   webview_all: ^1.5.5

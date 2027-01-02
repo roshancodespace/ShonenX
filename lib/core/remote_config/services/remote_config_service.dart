@@ -1,13 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:encrypt/encrypt.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shonenx/core/remote_config/models/remote_config.dart';
 import 'package:shonenx/features/updates/models/app_version.dart';
 import 'package:shonenx/core/utils/app_logger.dart';
 import 'package:shonenx/core/utils/env.dart';
+import 'package:cryptography/cryptography.dart';
 
 /// Exception thrown when remote config operations fail.
 /// This includes signature verification failures, version mismatches,
@@ -58,7 +59,7 @@ class RemoteConfigService {
 
   /// Verifies the Ed25519 signature of the remote config payload.
   /// Returns the parsed JSON if verification succeeds, throws otherwise.
-  Map<String, dynamic> _verifyAndParseConfig(String jsonStr) {
+  Future<Map<String, dynamic>> _verifyAndParseConfig(String jsonStr) async {
     final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
 
     // Extract signature from the payload
@@ -73,14 +74,14 @@ class RemoteConfigService {
     final payloadBytes = utf8.encode(encoder.convert(jsonMap));
 
     // Verify signature
-    if (!_verifySignature(payloadBytes, signatureB64)) {
+    if (!await _verifySignature(payloadBytes, signatureB64)) {
       throw const RemoteConfigException('Invalid signature for remote config');
     }
 
     return jsonMap;
   }
 
-  bool _verifySignature(Uint8List payload, String signatureB64) {
+  Future<bool> _verifySignature(Uint8List payload, String signatureB64) async {
     try {
       final publicKeyBytes = base64Decode(_publicKeyBase64);
       if (publicKeyBytes.length != 32) {
@@ -94,9 +95,10 @@ class RemoteConfigService {
         return false;
       }
 
-      final publicKey = PublicKey(publicKeyBytes);
-      final signer = Signer(SigningAlgorithm.ed25519);
-      return signer.verify(payload, signatureBytes, publicKey: publicKey);
+      final algorithm = Ed25519();
+      final publicKey = SimplePublicKey(publicKeyBytes, type: KeyPairType.ed25519);
+      final signature = Signature(signatureBytes, publicKey: publicKey);
+      return await algorithm.verify(payload, signature: signature);
     } catch (e, st) {
       _log.e('Signature verification error', e, st);
       return false;
@@ -149,7 +151,7 @@ class RemoteConfigService {
     final jsonStr = response.body;
 
     // Verify signature and parse
-    final verifiedJson = _verifyAndParseConfig(jsonStr);
+    final verifiedJson = await _verifyAndParseConfig(jsonStr);
 
     // Parse the verified config
     final parsedConfig = RemoteConfig.fromJson(verifiedJson);

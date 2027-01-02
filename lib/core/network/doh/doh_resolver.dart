@@ -183,21 +183,21 @@ class DohResolver {
   /// Re-checks which hosts were last warmed more than [recheckAfter] ago and
   /// prefetches them. Call from idle-time hooks (e.g. app resume).
   void warmup({Duration recheckAfter = const Duration(hours: 12)}) {
-    unawaited(
-      Future(() async {
-        final now = DateTime.now();
-        final stale = warmupHosts
-            .where(
-              (host) => now.difference(_warmupFinished[host] ??
-                      const DateTime(0)) >=
-                  recheckAfter,
-            )
-            .toList();
-        if (stale.isNotEmpty) {
-          await prefetch(stale);
-        }
-      })(),
-    );
+    unawaited(_warmupImpl(recheckAfter));
+  }
+
+  Future<void> _warmupImpl(Duration recheckAfter) async {
+    final now = DateTime.now();
+    final baseline = DateTime.fromMillisecondsSinceEpoch(0);
+    final stale = warmupHosts
+        .where(
+          (host) => now.difference(_warmupFinished[host] ?? baseline) >=
+              recheckAfter,
+        )
+        .toList();
+    if (stale.isNotEmpty) {
+      await prefetch(stale);
+    }
   }
 
   Future<List<String>> _executeResolve(String host) async {

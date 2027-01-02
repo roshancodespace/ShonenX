@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import 'package:crypto/pbkdf2.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
@@ -159,7 +158,7 @@ class SecurityService {
       salt,
       _pbkdf2Iterations,
       _pbkdf2KeyLength,
-      macAlgorithm: Hmac.sha256,
+      hmac: Hmac(sha256, salt), // HMAC-SHA256
     );
     return base64Encode(key);
   }

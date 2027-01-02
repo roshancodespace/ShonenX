@@ -26,6 +26,11 @@ class Env {
   static const MANGABAKA_CLIENT_ID = String.fromEnvironment('MANGABAKA_CLIENT_ID');
   static const MANGABAKA_CLIENT_SECRET = String.fromEnvironment('MANGABAKA_CLIENT_SECRET');
 
+  // Remote config signature verification
+  static const REMOTE_CONFIG_PUBLIC_KEY = String.fromEnvironment(
+    'REMOTE_CONFIG_PUBLIC_KEY',
+  );
+
   // helpers
   static List<String> get ANILIST_CLIENT_ID_LIST =>
       ANILIST_CLIENT_ID.split('|');

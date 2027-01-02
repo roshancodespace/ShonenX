@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shonenx/core/remote_config/providers/remote_config_provider.dart';
+import 'package:shonenx/core/remote_config/services/remote_config_service.dart';
 import 'package:shonenx/core/remote_config/ui/remote_config_ui.dart';
 import 'package:shonenx/core/router/app_router.dart';
 import 'package:shonenx/core/router/app_navigator.dart';
@@ -28,14 +29,41 @@ Future<void> runNavStartupTasks(
           .refreshSeasonReminders(),
     );
   }
-  try {
-    final config = await ref.read(remoteConfigStateProvider.future);
-    if (config != null && !config.applicationEnabled) return;
-  } catch (_) {}
-  if (!isMounted()) return;
 
   final navContext = rootNavigatorKey.currentContext;
   if (navContext == null || !navContext.mounted) return;
+
+  try {
+    final config = await ref.read(remoteConfigStateProvider.future);
+    if (config != null && !config.applicationEnabled) {
+      if (navContext.mounted) {
+        await RemoteConfigUI.showApplicationDisabledSheet(navContext);
+      }
+      return;
+    }
+  } on RemoteConfigException catch (e) {
+    AppLogger.w('NavStartup', 'Remote config error during startup: $e');
+    // If it's a version mismatch, show the update sheet
+    if (e.message.contains('version') || e.message.contains('Version')) {
+      if (navContext.mounted) {
+        await RemoteConfigUI.showUpdateSheet(
+          navContext,
+          minimumVersion: e.message,
+          onDownload: () {
+            // Download action handled by the sheet
+          },
+        );
+      }
+    } else if (e.message.contains('disabled')) {
+      if (navContext.mounted) {
+        await RemoteConfigUI.showApplicationDisabledSheet(navContext);
+      }
+    }
+    return;
+  } catch (e, st) {
+    AppLogger.e('NavStartup', 'Unexpected error during remote config fetch', e, st);
+  }
+  if (!isMounted()) return;
 
   // 1. Check GitHub Release Updates
   try {

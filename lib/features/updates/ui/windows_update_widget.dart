@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:shonenx/i18n/generated/translations.g.dart';
+import 'package:flutter/animation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -47,7 +48,12 @@ class WindowsUpdateWidget extends StatefulWidget {
   State<WindowsUpdateWidget> createState() => _WindowsUpdateWidgetState();
 }
 
-class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
+class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
+    with TickerProviderStateMixin {
+  final Set<void Function()> _progressListeners = {};
+  AnimationController? _previewFrameDriver;
+  StreamSubscription<double>? _previewProgressSub;
+  VoidCallback? _previewListener;
   ReleaseAsset? _bestAsset;
   bool _isLoadingAsset = true;
   bool _isDownloading = false;
@@ -60,7 +66,19 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
   bool _installerLaunched = false;
   String? _errorMessage;
   http.Client? _httpClient;
-  Timer? _previewTimer;
+  void _updatePreviewProgress() {
+    final driver = _previewFrameDriver;
+    if (driver == null || !mounted) return;
+    setState(() {
+      _progress = driver.value;
+      final mbReceived = (_bestAsset!.size / (1024 * 1024) * _progress)
+          .toStringAsFixed(1);
+      final percent = (_progress * 100).toInt();
+      final total = (_bestAsset!.size / (1024 * 1024)).toStringAsFixed(1);
+      _statusMessage =
+          'Downloading: $mbReceived MB / $total MB ($percent%)';
+    });
+  }
 
   @override
   void initState() {
@@ -106,7 +124,17 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
 
   Future<void> _cancelDownload() async {
     _isCancelled = true;
-    _previewTimer?.cancel();
+    await _previewProgressSub?.cancel();
+    _previewProgressSub = null;
+    final driver = _previewFrameDriver;
+    _previewFrameDriver = null;
+    if (driver != null) {
+      if (_previewListener != null) {
+        driver.removeListener(_previewListener!);
+      }
+      driver.dispose();
+      _previewListener = null;
+    }
     _httpClient?.close();
 
     try {
@@ -142,30 +170,31 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget> {
     });
 
     if (widget.isPreview) {
-      final totalBytes = _bestAsset!.size;
-      final mbTotal = (totalBytes / (1024 * 1024));
-
-      _previewTimer = Timer.periodic(const Duration(milliseconds: 70), (timer) {
-        if (!mounted || _isCancelled) {
-          timer.cancel();
-          return;
-        }
+      // Preview mode animates the download with a frame-driven controller
+      // instead of a 70 ms timer (~14 wakeups/sec); the simulation still
+      // lasts ~14 s.
+      final driver = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 14),
+      )..forward();
+      _previewFrameDriver = driver;
+      driver.addStatusListener((status) {
+        if (status != AnimationStatus.completed) return;
+        _previewFrameDriver = null;
+        driver.dispose();
+        if (!mounted) return;
         setState(() {
-          _progress += 0.04;
-          if (_progress >= 1.0) {
-            _progress = 1.0;
-            _isDownloading = false;
-            _installerLaunched = true;
-            _statusMessage = 'Installer launched! Please exit ShonenX to finish installation.';
-            timer.cancel();
-          } else {
-            final mbReceived = (mbTotal * _progress).toStringAsFixed(1);
-            final percent = (_progress * 100).toInt();
-            _statusMessage =
-                'Downloading: $mbReceived MB / ${mbTotal.toStringAsFixed(1)} MB ($percent%)';
-          }
+          _progress = 1.0;
+          _isDownloading = false;
+          _installerLaunched = true;
+          _statusMessage =
+              'Installer launched! Please exit ShonenX to finish installation.';
         });
       });
+      // AnimationController uses addListener, not a stream property
+      _previewListener = () => _progressListeners.forEach((l) => l());
+      driver.addListener(_previewListener!);
+      _progressListeners.add(_updatePreviewProgress);
       return;
     }
 

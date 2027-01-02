@@ -41,6 +41,9 @@ final _trackingSyncLifecycleProvider = Provider<void>((ref) {
     if (!ref.mounted || !foreground || ref.read(trackingQueueProvider).isEmpty)
       return;
     unawaited(ref.read(syncEngineProvider).retryPending());
+    // Retry only while the queue still has work; stop the timer as soon as
+    // it drains instead of letting it fire every 2 minutes forever.
+    if (ref.read(trackingQueueProvider).isEmpty) timer?.cancel();
   }
 
   void schedule() {

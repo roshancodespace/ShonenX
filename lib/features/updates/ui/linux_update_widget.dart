@@ -62,7 +62,7 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
   final List<String> _logs = [];
   final ScrollController _scrollController = ScrollController();
   Process? _process;
-  Timer? _previewTimer;
+  int _previewGeneration = 0;
   StreamSubscription<String>? _stdoutSub;
   StreamSubscription<String>? _stderrSub;
 
@@ -179,6 +179,38 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
     }
   }
 
+  Future<void> _runPreviewStep(int generation, int step) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted || _isCancelled || generation != _previewGeneration) return;
+    step++;
+    setState(() {
+      if (step == 1) {
+        _downloadProgress = 0.25;
+        _statusMessage = 'Downloading update (25%)...';
+        _addLog('[*] Downloading: 25.0%');
+      } else if (step == 2) {
+        _downloadProgress = 0.65;
+        _statusMessage = 'Downloading update (65%)...';
+        _updateOrAddLog('[*] Downloading: 65.0%');
+      } else if (step == 3) {
+        _downloadProgress = 1.0;
+        _statusMessage = 'Extracting update bundle...';
+        _updateOrAddLog('[*] Downloading: 100.0%');
+        _addLog('[*] Extracting update bundle...');
+      } else if (step == 4) {
+        _statusMessage = 'Updating executable symlink...';
+        _addLog('[*] Symlinking ShonenX executable...');
+      } else {
+        _isUpdating = false;
+        _updateSuccess = true;
+        _statusMessage = 'Update complete! Restart ShonenX to apply.';
+        _addLog('[+] Update finished successfully. Ready to restart.');
+        return;
+      }
+    });
+    await _runPreviewStep(generation, step);
+  }
+
   Future<void> _startUpdate() async {
     if (_isUpdating) return;
     widget.onDownloadStarted?.call();
@@ -197,41 +229,12 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
 
     if (widget.isPreview) {
       _addLog('[*] Updating to $targetVersion (simulated preview)...');
-      int step = 0;
-      _previewTimer = Timer.periodic(const Duration(milliseconds: 250), (
-        timer,
-      ) {
-        if (!mounted || _isCancelled) {
-          timer.cancel();
-          return;
-        }
-        step++;
-        setState(() {
-          if (step == 1) {
-            _downloadProgress = 0.25;
-            _statusMessage = 'Downloading update (25%)...';
-            _addLog('[*] Downloading: 25.0%');
-          } else if (step == 2) {
-            _downloadProgress = 0.65;
-            _statusMessage = 'Downloading update (65%)...';
-            _updateOrAddLog('[*] Downloading: 65.0%');
-          } else if (step == 3) {
-            _downloadProgress = 1.0;
-            _statusMessage = 'Extracting update bundle...';
-            _updateOrAddLog('[*] Downloading: 100.0%');
-            _addLog('[*] Extracting update bundle...');
-          } else if (step == 4) {
-            _statusMessage = 'Updating executable symlink...';
-            _addLog('[*] Symlinking ShonenX executable...');
-          } else if (step >= 5) {
-            timer.cancel();
-            _isUpdating = false;
-            _updateSuccess = true;
-            _statusMessage = 'Update complete! Restart ShonenX to apply.';
-            _addLog('[+] Update finished successfully. Ready to restart.');
-          }
-        });
-      });
+      // The preview simulation advances through five ~250 ms steps with a
+      // self-rescheduling delay loop instead of a periodic timer: each
+      // reschedule re-checks mounted/_isCancelled, so a cancelled or
+      // disposed widget simply stops rescheduling.
+      final generation = ++_previewGeneration;
+      unawaited(_runPreviewStep(generation, 0));
       return;
     }
 
@@ -314,7 +317,9 @@ class _LinuxUpdateWidgetState extends State<LinuxUpdateWidget> {
 
   Future<void> _cancelUpdate() async {
     _isCancelled = true;
-    _previewTimer?.cancel();
+    // In-flight preview steps notice the flag when they next reschedule and
+    // stop; the generation bump below covers a re-armed _startUpdate call.
+    _previewGeneration++;
 
     // 1. Immediately detach stream listeners
     await _stdoutSub?.cancel();

@@ -29,21 +29,25 @@ Future<void> runNavStartupTasks(
           .refreshSeasonReminders(),
     );
   }
+
+  final navContext = rootNavigatorKey.currentContext;
+  if (navContext == null || !navContext.mounted) return;
+
   try {
     final config = await ref.read(remoteConfigStateProvider.future);
     if (config != null && !config.applicationEnabled) {
-      if (navContext?.mounted == true) {
-        await RemoteConfigUI.showApplicationDisabledSheet(navContext!);
+      if (navContext.mounted) {
+        await RemoteConfigUI.showApplicationDisabledSheet(navContext);
       }
       return;
     }
   } on RemoteConfigException catch (e) {
-    _log.w('Remote config error during startup: $e');
+    AppLogger.w('NavStartup', 'Remote config error during startup: $e');
     // If it's a version mismatch, show the update sheet
     if (e.message.contains('version') || e.message.contains('Version')) {
-      if (navContext?.mounted == true) {
+      if (navContext.mounted) {
         await RemoteConfigUI.showUpdateSheet(
-          navContext!,
+          navContext,
           minimumVersion: e.message,
           onDownload: () {
             // Download action handled by the sheet
@@ -51,18 +55,15 @@ Future<void> runNavStartupTasks(
         );
       }
     } else if (e.message.contains('disabled')) {
-      if (navContext?.mounted == true) {
-        await RemoteConfigUI.showApplicationDisabledSheet(navContext!);
+      if (navContext.mounted) {
+        await RemoteConfigUI.showApplicationDisabledSheet(navContext);
       }
     }
     return;
   } catch (e, st) {
-    _log.e('Unexpected error during remote config fetch', e, st);
+    AppLogger.e('NavStartup', 'Unexpected error during remote config fetch', e, st);
   }
   if (!isMounted()) return;
-
-  final navContext = rootNavigatorKey.currentContext;
-  if (navContext == null || !navContext.mounted) return;
 
   // 1. Check GitHub Release Updates
   try {

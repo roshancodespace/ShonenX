@@ -82,9 +82,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 
   Future<void> _initializeApp() async {
-    final stopwatch = Stopwatch()..start();
-    final requiredReadingTime = _calculateReadingTime(_currentQuote.quote);
-
     try {
       await AppInit.setupBridge(ref);
     } catch (e) {
@@ -97,24 +94,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         );
       }
     } finally {
-      stopwatch.stop();
-      final elapsedMs = stopwatch.elapsedMilliseconds;
-      final remainingMs = requiredReadingTime - elapsedMs;
-
-      if (remainingMs > 0) {
-        await Future.delayed(Duration(milliseconds: remainingMs));
-      }
-
+      // Navigate immediately after AppInit completes — no artificial quote-reading delay.
       if (mounted) {
         setState(() {
           _status = 'Ready';
         });
 
         final onboardingComplete = ref.read(onboardingProvider);
+        // Fire-and-forget update check — don't block routing.
         if (onboardingComplete) {
-          await ref
+          ref
               .read(privacyPolicyAcceptedProvider.notifier)
-              .fetchAndCheckUpdates(timeout: const Duration(seconds: 3));
+              .fetchAndCheckUpdates(
+                  timeout: const Duration(seconds: 10))
+              .catchError((_) {});
         }
         if (mounted &&
             onboardingComplete &&

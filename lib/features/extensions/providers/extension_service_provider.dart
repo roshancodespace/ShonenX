@@ -539,11 +539,11 @@ class ExtensionAdapter {
     await fwInstance.storage.clear();
     for (final engine in fwInstance.engines.supported) {
       try {
-        unawaited(engine.fetchAvailable(forceRefresh: true));
-      } catch (e) {
+        await engine.fetchAvailable(forceRefresh: true);
+      } catch (e, st) {
         _log
             .child('resetExtensionPreferencesAndCache')
-            .w('Re-fetch failed for ${engine.id}: $e');
+            .e('Re-fetch failed for ${engine.id}', e, st);
       }
     }
   }

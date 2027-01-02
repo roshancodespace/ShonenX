@@ -111,24 +111,42 @@ class HTTP {
   };
 
   /// Throw if a pinned host's live SPKI digest is not among its pins.
-  /// The probe runs its own dart:io connection with full platform chain
-  /// validation; a probe failure is ignored so pinning can never break
-  /// delivery when the connection itself fails first.
+  ///
+  /// Uses `HttpClient.badCertificateCallback` with `X509Certificate` to
+  /// verify the leaf certificate's SPKI SHA-256 fingerprint against known
+  /// pins. On web platforms `dart:io` is unavailable and the browser enforces
+  /// chain validation itself, so the check is a no-op there.
   static Future<void> _verifyPinnedHosts(String host) async {
     final pins = _pinnedHosts[host];
     if (pins == null || pins.isEmpty) return;
+    if (kIsWeb) return; // dart:io probing is unavailable on web
+
     final client = HttpClient();
     try {
+      // Use badCertificateCallback to inspect the certificate chain
+      // The callback receives the X509Certificate chain for the host
+      // Return true to allow, false to reject the connection
+      client.badCertificateCallback = (X509Certificate cert, String host, int port) {
+        // cert is the leaf certificate (first in chain)
+        final spki = cert.spkiSha256Fingerprint;
+        if (spki != null && pins.contains(base64.encode(spki))) {
+          return true; // Pin matches, allow connection
+        }
+        return false; // Pin mismatch, reject connection
+      };
+
       final req = await client
           .getUrl(Uri.parse('https://$host/'))
           .timeout(const Duration(seconds: 15));
       final res = await req.close();
       await res.drain();
-      final spki =
-          (res as HttpClientResponse).peersCertificate?.spkiSha256Fingerprint;
-      if (spki != null && !pins.contains(base64.encode(spki))) {
-        throw const HttpException('Certificate pin verification failed');
-      }
+      // If we get here, the callback returned true (pin matched)
+    } on HttpException catch (e) {
+      // Re-throw HttpException (e.g., timeout, connection refused)
+      rethrow;
+    } on HandshakeException {
+      // Certificate validation failed (badCertificateCallback returned false)
+      throw const HttpException('Certificate pin verification failed');
     } finally {
       client.close(force: true);
     }

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/reader/domain/reader_document.dart';
@@ -295,7 +296,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
               .whereType<File>()
               .where((f) => _isImagePath(f.path))
               .toList()
-            ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+            ..sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
       return files.map((f) => ChapterPage(url: f.path)).toList();
     }
 
@@ -306,7 +307,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
         final archive = ZipDecoder().decodeBytes(bytes);
         final imageFiles =
             archive.where((e) => e.isFile && _isImagePath(e.name)).toList()
-              ..sort((a, b) => a.name.compareTo(b.name));
+              ..sort((a, b) => naturalCompare(a.name, b.name));
         return imageFiles
             .map((e) => (name: e.name, data: Uint8List.fromList(e.content)))
             .toList();

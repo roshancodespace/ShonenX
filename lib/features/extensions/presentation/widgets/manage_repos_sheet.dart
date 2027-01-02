@@ -192,9 +192,11 @@ class _ManageReposSheetState extends ConsumerState<ManageReposSheet> {
       return;
     }
 
-    final parsedUrl = ExtensionAdapter.normalizeRepoUrl(url, engine.id);
-    if (parsedUrl.isEmpty) {
-      _showSnackBar('Invalid repository URL.', isError: true);
+    String parsedUrl;
+    try {
+      parsedUrl = ExtensionAdapter.normalizeRepoUrl(url, engine.id);
+    } on FormatException catch (e) {
+      _showSnackBar('Invalid repository URL: ${e.message}', isError: true);
       return;
     }
 

@@ -146,7 +146,12 @@ class _ExtensionBatchTabState extends ConsumerState<ExtensionBatchTab>
     final engine = _framework.engines.require(engineId);
     List<ExtensionSource> sources;
     if (_fromRepo) {
-      final url = ExtensionAdapter.normalizeRepoUrl(_repo.text, engineId);
+      String url;
+      try {
+        url = ExtensionAdapter.normalizeRepoUrl(_repo.text, engineId);
+      } on FormatException catch (e) {
+        throw FormatException('Invalid repository URL: ${e.message}');
+      }
       final uri = Uri.tryParse(url);
       if (uri == null ||
           !uri.hasAuthority ||

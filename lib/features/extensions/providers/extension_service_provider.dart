@@ -96,7 +96,9 @@ class ExtensionAdapter {
 
   static String normalizeRepoUrl(String input, String engineId) {
     var url = input.trim();
-    if (url.isEmpty) return url;
+    if (url.isEmpty) {
+      throw FormatException('Repository URL cannot be empty');
+    }
 
     if (url.startsWith('https://github.com/') &&
         (url.contains('/blob/') || url.contains('/tree/'))) {
@@ -114,11 +116,7 @@ class ExtensionAdapter {
       engine,
     );
     if (registered != null && registered.isConfigurable) {
-      try {
-        return registered.normalizeRepositoryUrl(url);
-      } on FormatException {
-        return '';
-      }
+      return registered.normalizeRepositoryUrl(url);
     }
 
     if (!url.startsWith('http://') &&

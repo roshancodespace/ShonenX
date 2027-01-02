@@ -393,7 +393,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
           if (await pageFile.exists() && await pageFile.length() > 0) {
             totalBytes += await pageFile.length();
           } else {
-            final reqHeaders = _buildPageHeaders(cleanUrl, headers);
+            final reqHeaders = await _buildPageHeaders(cleanUrl, headers);
             final resp = await fetchWithRetry(cleanUrl, reqHeaders);
             if (isStopped()) return;
             await pageFile.writeAsBytes(resp.bodyBytes, flush: true);
@@ -424,7 +424,16 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       }
 
       if (isStopped()) return;
-      await repository.deleteTask(dbTaskId);
+      // Mark task as completed instead of deleting to preserve history
+      final completedTask = await repository.getTaskById(dbTaskId);
+      if (completedTask != null) {
+        completedTask.status = DownloadStatus.completed;
+        completedTask.progress = 1.0;
+        completedTask.errorReason = null;
+        // Ensure byte counts reflect final state
+        completedTask.downloadedBytes = completedTask.totalBytes;
+        await repository.putTask(completedTask);
+      }
       if (!operationRef.mounted) return;
       operationRef.invalidate(offlineDownloadsProvider);
       _lastNotifiedPct.remove(dbTaskId);
@@ -448,14 +457,14 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     }
   }
 
-  static Map<String, String> _buildPageHeaders(
+  static Future<Map<String, String>> _buildPageHeaders(
     String cleanUrl,
     Map<String, String> baseHeaders,
-  ) {
+  ) async {
     final sessionManager = SessionManager();
-    final cookies = sessionManager.getCookiesSync(cleanUrl);
+    final cookies = await sessionManager.getCookies(cleanUrl);
     final userAgent =
-        sessionManager.getUserAgentSync(cleanUrl) ??
+        await sessionManager.getUserAgent(cleanUrl) ??
         NetworkConfig.globalUserAgent;
     return {
       'User-Agent': userAgent,
@@ -783,7 +792,15 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
             await notif.showDownloadFailed(id: dbTaskId, title: title);
             return;
           }
-          await repository.deleteTask(dbTaskId);
+          // Mark task as completed instead of deleting to preserve history
+          final completedTask = await repository.getTaskById(dbTaskId);
+          if (completedTask != null) {
+            completedTask.status = DownloadStatus.completed;
+            completedTask.progress = 1.0;
+            completedTask.errorReason = null;
+            completedTask.downloadedBytes = completedTask.totalBytes;
+            await repository.putTask(completedTask);
+          }
           if (!operationRef.mounted) return;
           operationRef.invalidate(offlineDownloadsProvider);
           _cleanupJob(dbTaskId, job.id);

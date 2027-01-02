@@ -97,7 +97,19 @@ class _AddonConfigureSheetState extends ConsumerState<AddonConfigureSheet> {
       } else {
         final service = ShonenXExtensionService.instance;
         if (service == null) return;
-        final normalized = engine.normalizeRepositoryUrl(_urlController.text);
+        String normalized;
+        try {
+          normalized = engine.normalizeRepositoryUrl(_urlController.text);
+        } on FormatException catch (e) {
+          if (mounted) {
+            SnackbarUtils.show(
+              context,
+              'Invalid repository URL: ${e.message}',
+              isError: true,
+            );
+          }
+          return;
+        }
         await engine.addRepository(
           normalized,
           mediaTypes: {widget.source.mediaType},

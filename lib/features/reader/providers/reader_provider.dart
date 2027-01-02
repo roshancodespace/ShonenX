@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:shonenx/features/downloads/providers/offline_downloads_provider.dart';
 import 'package:shonenx/features/history/domain/models/history_entry.dart';
 import 'package:shonenx/features/history/providers/history_provider.dart';
 import 'package:shonenx/features/reader/domain/reader_document.dart';
@@ -286,6 +287,44 @@ class ReaderNotifier extends Notifier<ReaderState> {
         lower.endsWith('.gif');
   }
 
+  static int naturalCompare(String a, String b) {
+    // Compare digit-runs numerically and the rest alphabetically so "page2"
+    // sorts before "page10".
+    int segmentA = 0, segmentB = 0;
+    while (segmentA < a.length && segmentB < b.length) {
+      final aChar = a.codeUnitAt(segmentA);
+      final bChar = b.codeUnitAt(segmentB);
+      if (aChar < 48 || aChar > 57 || bChar < 48 || bChar > 57) {
+        if (aChar != bChar) {
+          return aChar - bChar;
+        }
+        segmentA++;
+        segmentB++;
+      } else {
+        // Read the full digit run from each string.
+        int aNum = 0;
+        while (segmentA < a.length &&
+            a.codeUnitAt(segmentA) >= 48 &&
+            a.codeUnitAt(segmentA) <= 57) {
+          aNum = aNum * 10 + (a.codeUnitAt(segmentA) - 48);
+          segmentA++;
+        }
+        int bNum = 0;
+        while (segmentB < b.length &&
+            b.codeUnitAt(segmentB) >= 48 &&
+            b.codeUnitAt(segmentB) <= 57) {
+          bNum = bNum * 10 + (b.codeUnitAt(segmentB) - 48);
+          segmentB++;
+        }
+        if (aNum != bNum) {
+          return aNum - bNum;
+        }
+      }
+    }
+    // One string is a prefix of the other (or they're equal); length wins.
+    return a.length - b.length;
+  }
+
   static Future<List<ChapterPage>> _loadOfflinePages(String path) async {
     final type = FileSystemEntity.typeSync(path);
     if (type == FileSystemEntityType.directory) {
@@ -295,7 +334,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
               .whereType<File>()
               .where((f) => _isImagePath(f.path))
               .toList()
-            ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+            ..sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
       return files.map((f) => ChapterPage(url: f.path)).toList();
     }
 
@@ -306,7 +345,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
         final archive = ZipDecoder().decodeBytes(bytes);
         final imageFiles =
             archive.where((e) => e.isFile && _isImagePath(e.name)).toList()
-              ..sort((a, b) => a.name.compareTo(b.name));
+              ..sort((a, b) => naturalCompare(a.name, b.name));
         return imageFiles
             .map((e) => (name: e.name, data: Uint8List.fromList(e.content)))
             .toList();

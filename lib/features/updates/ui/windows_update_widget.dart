@@ -128,7 +128,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
     _previewProgressSub = null;
     final driver = _previewFrameDriver;
     _previewFrameDriver = null;
-    if (driver != null && !driver.isDisposed) {
+    if (driver != null) {
       if (_previewListener != null) {
         driver.removeListener(_previewListener!);
       }

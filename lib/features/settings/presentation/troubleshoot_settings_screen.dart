@@ -29,8 +29,12 @@ import 'package:shonenx/shared/providers/storage_provider.dart';
 import 'package:shonenx/shared/widgets/app_sheet.dart';
 import 'package:shonenx/shared/widgets/app_dialog.dart';
 import 'package:shonenx/shared/widgets/app_scaffold.dart';
+import 'package:shonenx/shared/widgets/confirmation_bottom_sheet.dart';
+import 'package:shonenx/source_engine/framework_integration.dart';
 import 'package:shonenx/source_engine/utils/source_invalidation.dart';
 import 'package:shonenx/shared/widgets/app_progress_indicator.dart';
+import 'package:shonenx_extension_runtime/shonenx_extension_runtime.dart'
+    as fw;
 
 class _CleanupItem {
   final String id;
@@ -380,6 +384,116 @@ class _TroubleshootSettingsScreenState
         );
       }
     }
+  }
+
+  Future<void> _openForceDeleteExtensionSheet() async {
+    final service = await ShonenXExtensionService.ensureInitialized();
+    List<fw.ExtensionSource> installed;
+    try {
+      installed = await service.refreshInstalledSources();
+    } catch (_) {
+      installed = service.installedSources;
+    }
+    if (!mounted) return;
+
+    final sorted = List<fw.ExtensionSource>.of(installed)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    await AppSheet.show<void>(
+      context: context,
+      title: 'Force Delete Extension',
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          if (sorted.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'No installed extensions found.',
+                textAlign: TextAlign.center,
+                style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            );
+          }
+
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.55,
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: sorted.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                final source = sorted[index];
+                final cs = Theme.of(sheetContext).colorScheme;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: Icon(
+                    Icons.extension_outlined,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    source.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${source.engineId} · ${source.lang.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Force delete ${source.name}',
+                    icon: Icon(Icons.delete_forever_rounded, color: cs.error),
+                    onPressed: () {
+                      ConfirmationBottomSheet.show(
+                        sheetContext,
+                        title: 'Force delete ${source.name}?',
+                        message:
+                            'This tries a normal uninstall first, then removes '
+                            'only this extension\'s local files and cached '
+                            'entry if uninstall fails.\n\n'
+                            'Your other extensions won\'t be touched.',
+                        confirmText: 'Force delete',
+                        isDestructive: true,
+                        onConfirm: () async {
+                          final result =
+                              await service.forceDeleteSource(source);
+                          ref.invalidateAllSources();
+                          if (sheetContext.mounted) {
+                            setSheetState(() {
+                              sorted.removeWhere(
+                                (s) => s.uniqueKey == source.uniqueKey,
+                              );
+                            });
+                          }
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              content: Text(
+                                result.hasErrors
+                                    ? 'Partially deleted ${source.name}: '
+                                          '${result.remainingErrors.join('; ')}'
+                                    : result.usedFallback
+                                    ? 'Force deleted ${source.name}'
+                                    : 'Uninstalled ${source.name}',
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _uninstallAllExtensions() async {
@@ -1287,6 +1401,14 @@ class _TroubleshootSettingsScreenState
                       title: tr.troubleshoot.clearAllReposTitle,
                       subtitle: tr.troubleshoot.clearAllReposSubtitle,
                       onTap: _clearAllExtensionRepos,
+                    ),
+                    SettingsActionTile(
+                      icon: Icons.delete_forever_rounded,
+                      isDestructive: true,
+                      title: 'Force Delete Extension',
+                      subtitle:
+                          'Remove a single stuck extension without uninstalling everything',
+                      onTap: _openForceDeleteExtensionSheet,
                     ),
                     SettingsActionTile(
                       icon: Icons.extension_off_rounded,

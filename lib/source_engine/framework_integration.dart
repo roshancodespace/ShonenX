@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:rhttp/rhttp.dart' as rhttp;
 import 'package:shonenx/core/network/doh/doh_resolver.dart';
 
@@ -468,6 +470,165 @@ class ShonenXExtensionService {
     }
   }
 
+  /// Attempts a normal uninstall of [source], and if that fails, falls back to
+  /// targeted local cleanup of its artifacts and cached catalog entries for
+  /// that engine only.
+  Future<ForceDeleteResult> forceDeleteSource(ExtensionSource source) async {
+    Object? originalError;
+    try {
+      await framework.uninstall(source);
+      _installedCache = _installedCache
+          .where((s) => s.uniqueKey != source.uniqueKey)
+          .toList();
+      try {
+        await refreshInstalledSources(engineId: source.engineId);
+      } catch (e) {
+        _log.w('Post-uninstall refresh failed for ${source.engineId}: $e');
+      }
+      return ForceDeleteResult(
+        sourceName: source.name,
+        usedFallback: false,
+      );
+    } catch (e) {
+      originalError = e;
+      _log.w(
+        'Standard uninstall failed for ${source.name} (${source.engineId}); '
+        'falling back to force delete: $e',
+      );
+    }
+
+    final remainingErrors = <String>[];
+    var removedFiles = 0;
+    var removedCatalogEntries = 0;
+
+    final candidates = _collectDeletionCandidates(source);
+
+    // 1. Delete matching artifact files strictly inside extensions/<engineId>/
+    final engineDir = Directory(
+      p.join(framework.rootDirectory.path, 'extensions', source.engineId),
+    );
+    if (await engineDir.exists() && candidates.isNotEmpty) {
+      try {
+        await for (final entity in engineDir.list(followLinks: false)) {
+          if (entity is! File) continue;
+          final base = p.basename(entity.path);
+          final stem = p.basenameWithoutExtension(base);
+          if (!candidates.contains(base) && !candidates.contains(stem)) {
+            continue;
+          }
+          try {
+            await entity.delete();
+            removedFiles++;
+          } catch (e) {
+            remainingErrors.add('Could not delete $base: $e');
+          }
+        }
+      } catch (e) {
+        remainingErrors.add('Could not scan ${source.engineId} folder: $e');
+      }
+    }
+
+    // 2. Remove stale entries from engine installed catalog caches.
+    for (final suffix in const ['installed', 'installed_meta']) {
+      final key = 'catalog_${source.engineId}_$suffix';
+      try {
+        final raw = await framework.storage.getString(key);
+        if (raw == null || raw.isEmpty) continue;
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) continue;
+        final filtered = <dynamic>[];
+        var dropped = 0;
+        for (final item in decoded) {
+          if (item is Map && _catalogEntryMatchesSource(item, source, candidates)) {
+            dropped++;
+          } else {
+            filtered.add(item);
+          }
+        }
+        if (dropped > 0) {
+          await framework.storage.setString(key, jsonEncode(filtered));
+          removedCatalogEntries += dropped;
+        }
+      } catch (e) {
+        remainingErrors.add('Could not clean cache $suffix: $e');
+      }
+    }
+
+    // 3. Clear disabled flag if present (best-effort).
+    try {
+      await framework.setSourceEnabled(source, true);
+    } catch (_) {}
+
+    // 4. Update in-memory cache and try refreshing from the engine.
+    _installedCache = _installedCache
+        .where((s) => s.uniqueKey != source.uniqueKey)
+        .toList();
+    try {
+      await refreshInstalledSources(engineId: source.engineId);
+    } catch (e) {
+      _log.w('Post-force-delete refresh failed for ${source.engineId}: $e');
+    }
+
+    return ForceDeleteResult(
+      sourceName: source.name,
+      usedFallback: true,
+      removedFiles: removedFiles,
+      removedCatalogEntries: removedCatalogEntries,
+      originalError: originalError,
+      remainingErrors: remainingErrors,
+    );
+  }
+
+  Set<String> _collectDeletionCandidates(ExtensionSource source) {
+    final result = <String>{};
+    void add(Object? value) {
+      final s = value?.toString().trim();
+      if (s == null || s.isEmpty) return;
+      if (s.contains('/') || s.contains('\\') || s == '.' || s == '..') return;
+      result.add(s);
+      final stem = p.basenameWithoutExtension(s);
+      if (stem.isNotEmpty && stem != '.' && stem != '..') {
+        result.add(stem);
+      }
+    }
+
+    add(source.id);
+    add(source.metadata['pkgName']);
+    add(source.metadata['apkName']);
+    add(source.metadata['jarName']);
+    add(source.metadata['internalName']);
+    add(source.metadata['sourceId']);
+    return result;
+  }
+
+  bool _catalogEntryMatchesSource(
+    Map<dynamic, dynamic> entry,
+    ExtensionSource source,
+    Set<String> candidates,
+  ) {
+    final id = entry['id']?.toString();
+    if (id != null &&
+        (id == source.id || 'cs_$id' == source.id || candidates.contains(id))) {
+      return true;
+    }
+    final meta = entry['metadata'];
+    if (meta is Map) {
+      for (final field in const [
+        'pkgName',
+        'apkName',
+        'jarName',
+        'internalName',
+        'sourceId',
+      ]) {
+        final val = meta[field]?.toString();
+        if (val != null && val.isNotEmpty && candidates.contains(val)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   Future<void> dispose() async {
     _initFuture = null;
     if (identical(_instance, this)) {
@@ -479,6 +640,27 @@ class ShonenXExtensionService {
       _jsHttpClient?.close();
     }
   }
+}
+
+/// Summary of a [ShonenXExtensionService.forceDeleteSource] attempt.
+class ForceDeleteResult {
+  final String sourceName;
+  final bool usedFallback;
+  final int removedFiles;
+  final int removedCatalogEntries;
+  final Object? originalError;
+  final List<String> remainingErrors;
+
+  const ForceDeleteResult({
+    required this.sourceName,
+    required this.usedFallback,
+    this.removedFiles = 0,
+    this.removedCatalogEntries = 0,
+    this.originalError,
+    this.remainingErrors = const [],
+  });
+
+  bool get hasErrors => remainingErrors.isNotEmpty;
 }
 
 /// Riverpod provider exposing [ShonenXExtensionService] once initialized.

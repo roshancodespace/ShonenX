@@ -75,6 +75,8 @@ class ReaderNotifier extends Notifier<ReaderState> {
 
   ReaderNotifier(this.arg);
 
+  Directory getTemporaryDirectory() => Directory.systemTemp;
+
   @override
   ReaderState build() {
     final startPage = switch (arg) {

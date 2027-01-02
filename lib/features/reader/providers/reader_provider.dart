@@ -311,7 +311,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
         final archive = ZipDecoder().decodeBytes(bytes);
         final dir = Directory(
           p.join(
-            getTemporaryDirectory().path,
+            Directory.systemTemp.path,
             'shonenx_cbz_${p.basename(path)}.${path.hashCode.toRadixString(36)}',
           ),
         )..createSync(recursive: true);

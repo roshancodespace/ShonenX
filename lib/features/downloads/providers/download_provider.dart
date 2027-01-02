@@ -27,8 +27,7 @@ import 'package:shonenx/features/downloads/providers/offline_downloads_provider.
 import 'package:shonenx/features/downloads/utils/download_url_helper.dart';
 import 'package:shonenx/core/network/stream_server/stream_server.dart';
 import 'package:shonenx/core/network/stream_server/hls/hls_stream.dart';
-
-import 'package:byte_me/byte_me.dart' as bm;
+import 'package:shonenx/features/downloads/services/download_transport.dart';
 
 export 'package:shonenx/features/downloads/domain/download_repository.dart'
     show downloadRepositoryProvider;
@@ -46,7 +45,7 @@ final downloadManagerProvider =
 
 class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
   static final _log = AppLogger.scope('DownloadManager');
-  late bm.ByteMe _manager;
+  late DownloadTransport _manager;
   final Set<String> _trackedJobs = {};
   final Map<int, int> _lastNotifiedPct = {};
   final Map<int, DateTime> _lastDbWriteTime = {};
@@ -67,9 +66,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     final prefs = await buildRef.read(downloadPrefsProvider.future);
     if (!buildRef.mounted) return this;
 
-    final manager = bm.ByteMe(
-      maxConcurrentDownloads: prefs.concurrentDownloads,
-    );
+    final manager = DownloadTransport.concurrent(prefs.concurrentDownloads);
     _manager = manager;
     buildRef.onDispose(() {
       for (final subscription in [
@@ -627,13 +624,13 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     }
     _trackedJobs.add(jobId);
 
-    bm.DownloadTask job;
+    DownloadJob job;
     if (isHLS) {
       final isBuiltin = prefs.remuxerPreference == RemuxerPreference.builtin;
 
       final subTracks = task.subtitles
           .map(
-            (s) => bm.SubtitleTrack(
+            (s) => SubtitleTrack(
               url: s.url,
               language: s.language,
               title: s.label,
@@ -649,8 +646,8 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
         maxConcurrentSegments: prefs.concurrentSegments,
         headers: task.headersMap,
         remuxer: isBuiltin
-            ? bm.MkvRemuxer(subtitles: subTracks)
-            : bm.FfmpegRemuxer(subtitles: subTracks),
+            ? MkvRemuxerOptions(subtitles: subTracks)
+            : FfmpegRemuxerOptions(subtitles: subTracks),
         // A persisted estimate is not the size of the complete HLS stream.
       );
     } else {
@@ -665,7 +662,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     _listenToJob(task.id, job);
   }
 
-  void _listenToJob(int dbTaskId, bm.DownloadTask job) {
+  void _listenToJob(int dbTaskId, DownloadJob job) {
     final operationRef = ref;
     final repository = repo;
     final notif = NotificationService.instance;
@@ -687,7 +684,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
     }
 
     Future<void> handleProgress(
-      bm.DownloadProgress progress,
+      DownloadJobProgress progress,
       DateTime now,
     ) async {
       if (!operationRef.mounted) return;
@@ -744,7 +741,7 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       enqueueWrite(() => handleProgress(progress, now));
     });
 
-    Future<void> handleStatus(bm.DownloadStatus status) async {
+    Future<void> handleStatus(DownloadJobStatus status) async {
       if (!operationRef.mounted) return;
       final task = await repository.getTaskById(dbTaskId);
       if (task == null || !operationRef.mounted) return;
@@ -754,19 +751,19 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
           : 'Episode ${task.episodeNumber}';
 
       switch (status) {
-        case bm.DownloadStatus.queued:
+        case DownloadJobStatus.queued:
           task.status = DownloadStatus.pending;
           task.errorReason = null;
           break;
-        case bm.DownloadStatus.downloading:
+        case DownloadJobStatus.downloading:
           task.status = DownloadStatus.downloading;
           task.errorReason = null;
           break;
-        case bm.DownloadStatus.paused:
+        case DownloadJobStatus.paused:
           task.status = DownloadStatus.paused;
           await notif.cancelDownloadNotification(dbTaskId);
           break;
-        case bm.DownloadStatus.completed:
+        case DownloadJobStatus.completed:
           final output = File(task.savePath);
           final size = await output.exists() ? await output.length() : 0;
           final expected = job.progress.totalBytes;
@@ -793,12 +790,12 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
             filePath: task.savePath,
           );
           return;
-        case bm.DownloadStatus.failed:
+        case DownloadJobStatus.failed:
           task.status = DownloadStatus.failed;
           task.errorReason = job.error ?? 'Download failed. Tap to retry.';
           await notif.showDownloadFailed(id: dbTaskId, title: title);
           break;
-        case bm.DownloadStatus.cancelled:
+        case DownloadJobStatus.cancelled:
           task.status = DownloadStatus.canceled;
           await notif.cancelDownloadNotification(dbTaskId);
           break;
@@ -809,25 +806,25 @@ class DownloadManagerNotifier extends AsyncNotifier<DownloadManagerNotifier> {
       await repository.putTask(task);
       if (!operationRef.mounted) return;
 
-      if (status == bm.DownloadStatus.failed ||
-          status == bm.DownloadStatus.cancelled) {
+      if (status == DownloadJobStatus.failed ||
+          status == DownloadJobStatus.cancelled) {
         _cleanupJob(dbTaskId, job.id);
       }
     }
 
-    void enqueueStatus(bm.DownloadStatus status) {
+    void enqueueStatus(DownloadJobStatus status) {
       if (terminalQueued) return;
       terminalQueued =
-          status == bm.DownloadStatus.completed ||
-          status == bm.DownloadStatus.failed ||
-          status == bm.DownloadStatus.cancelled;
+          status == DownloadJobStatus.completed ||
+          status == DownloadJobStatus.failed ||
+          status == DownloadJobStatus.cancelled;
       enqueueWrite(() => handleStatus(status));
     }
 
     _statusSubs[dbTaskId] = job.statusStream.listen(enqueueStatus);
     // ByteMe may reuse a handle whose terminal status belongs to a prior run.
     // Its next actual status event is authoritative for this queued attempt.
-    if (job.status == bm.DownloadStatus.downloading) enqueueStatus(job.status);
+    if (job.status == DownloadJobStatus.downloading) enqueueStatus(job.status);
   }
 
   void _cleanupJob(int dbTaskId, String jobId) {

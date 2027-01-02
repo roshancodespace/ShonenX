@@ -180,6 +180,9 @@ class _Translations$common$hi extends Translations$common$en {
 	@override String get screenshot => 'स्क्रीनशॉट';
 	@override String get logOut => 'लॉग आउट';
 	@override String get privacyPolicy => 'गोपनीयता नीति';
+	@override String get acceptContinue => 'स्वीकार करें और आगे बढ़ें';
+	@override String get notNow => 'अभी नहीं';
+	@override String get whyWeNeedThis => 'हमें इसकी ज़रूरत क्यों है?';
 }
 
 // Path: home
@@ -1569,6 +1572,27 @@ class _Translations$calendar$hi extends Translations$calendar$en {
 	// Translations
 	@override String get filters => 'फ़िल्टर';
 	@override String get next => 'आगे';
+	@override String get today2 => 'आज';
+	@override String get airing => 'लाइव';
+	@override String get nextWeek => 'अगला हफ़्ता';
+	@override String get previousWeek => 'पिछला हफ़्ता';
+	@override String get noReleasesScheduled => 'कोई रिलीज़ निर्धारित नहीं';
+	@override String get calendarSource => 'कैलेंडर स्रोत';
+	@override String get airingCalendar => 'एयरिंग कैलेंडर';
+	@override String get thisWeek2 => 'इस हफ़्ते';
+	@override String get hideAired => 'चालू बत छुपाएँ';
+	@override String get failedToLoadSchedule => 'सूची लोड नहीं हो सकी';
+	@override String get noCompatibleMediaTypes => 'कोई संगत मीडिया प्रकार नहीं';
+	@override String get searchAnimeRelease => 'एनिमे रिलीज़ खोजें...';
+	@override String get nothingMatchesCurrentFiltersDay => 'इस दिन के लिए आपके वर्तमान फ़िल्टर से कुछ भी मेल नहीं खाता। दूसरा दिन आज़माएँ या फ़िल्टर बदलें।';
+	@override String get chooseAnotherCalendarProviderEnable => 'दूसरा कैलेंडर प्रदाता चुनें या किसी समर्थित मीडिया प्रकार को सक्षम करें।';
+	@override String get countdownNow => 'अभी';
+	@override String get countdownAired => 'बत हो चुका';
+	@override String countdownInDays({required Object d}) => '${d} दिनों में';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => '${h} घंटे ${m} मिनट में';
+	@override String countdownInMinutes({required Object m}) => '${m} मिनट में';
+	@override String countdownMinutesAgo({required Object m}) => '${m} मिनट पहले';
+	@override String countdownHoursAgo({required Object h}) => '${h} घंटे पहले';
 }
 
 // Path: comments

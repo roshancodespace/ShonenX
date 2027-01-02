@@ -409,6 +409,21 @@ class Translations$common$en {
 	/// en: 'Reset All'
 	String get resetAll => 'Reset All';
 
+	/// Accept and agree to the terms on the onboarding dialog
+	///
+	/// en: 'Accept & Continue'
+	String get acceptContinue => 'Accept & Continue';
+
+	/// Defer a recommendation until later without accepting
+	///
+	/// en: 'Not now'
+	String get notNow => 'Not now';
+
+	/// Explain why a permission or step is required
+	///
+	/// en: 'Why we need this'
+	String get whyWeNeedThis => 'Why we need this';
+
 	/// en: 'Download'
 	String get download => 'Download';
 
@@ -429,15 +444,6 @@ class Translations$common$en {
 
 	/// en: 'Privacy Policy'
 	String get privacyPolicy => 'Privacy Policy';
-
-	/// en: 'Accept & Continue'
-	String get acceptContinue => 'Accept & Continue';
-
-	/// en: 'Why we need this'
-	String get whyWeNeedThis => 'Why we need this';
-
-	/// en: 'Not now'
-	String get notNow => 'Not now';
 }
 
 // Path: home
@@ -6658,6 +6664,41 @@ class Translations$calendar$en {
 
 	/// en: 'Choose another calendar provider or enable a supported media type.'
 	String get chooseAnotherCalendarProviderEnable => 'Choose another calendar provider or enable a supported media type.';
+
+	/// Countdown badge when an episode is airing right now
+	///
+	/// en: 'Now'
+	String get countdownNow => 'Now';
+
+	/// Badge shown when an episode has aired more than 24 hours ago
+	///
+	/// en: 'Aired'
+	String get countdownAired => 'Aired';
+
+	/// Countdown for an episode airing in {d} days
+	///
+	/// en: 'in {d}d'
+	String countdownInDays({required Object d}) => 'in ${d}d';
+
+	/// Countdown for an episode airing in {h}h {m}m
+	///
+	/// en: 'in {h}h {m}m'
+	String countdownInHoursMinutes({required Object h, required Object m}) => 'in ${h}h ${m}m';
+
+	/// Countdown for an episode airing in {m} minutes
+	///
+	/// en: 'in {m}m'
+	String countdownInMinutes({required Object m}) => 'in ${m}m';
+
+	/// Badge for an episode that aired {m} minutes ago
+	///
+	/// en: '{m}m ago'
+	String countdownMinutesAgo({required Object m}) => '${m}m ago';
+
+	/// Badge for an episode that aired {h} hours ago
+	///
+	/// en: '{h}h ago'
+	String countdownHoursAgo({required Object h}) => '${h}h ago';
 }
 
 // Path: onboarding

@@ -180,6 +180,9 @@ class _Translations$common$ja extends Translations$common$en {
 	@override String get screenshot => 'スクリーンショット';
 	@override String get logOut => 'ログアウト';
 	@override String get privacyPolicy => 'プライバシーポリシー';
+	@override String get acceptContinue => '同意して続ける';
+	@override String get notNow => 'あとで';
+	@override String get whyWeNeedThis => 'なぜ必要ですか？';
 }
 
 // Path: home
@@ -1562,6 +1565,27 @@ class _Translations$calendar$ja extends Translations$calendar$en {
 	// Translations
 	@override String get filters => 'フィルター';
 	@override String get next => '次へ';
+	@override String get today2 => '今日';
+	@override String get airing => '放送中';
+	@override String get nextWeek => '来週';
+	@override String get previousWeek => '先週';
+	@override String get noReleasesScheduled => '予定なし';
+	@override String get calendarSource => 'カレンダーソース';
+	@override String get airingCalendar => '放送カレンダー';
+	@override String get thisWeek2 => '今週';
+	@override String get hideAired => '既放送を隠す';
+	@override String get failedToLoadSchedule => 'スケジュールを読み込めませんでした';
+	@override String get noCompatibleMediaTypes => '対応するメディアタイプがありません';
+	@override String get searchAnimeRelease => 'アニメの放送を検索...';
+	@override String get nothingMatchesCurrentFiltersDay => 'この日の条件に合致する作品がありません。別の日、または条件を変更してください。';
+	@override String get chooseAnotherCalendarProviderEnable => '別のカレンダープロバイダーを選択するか、対応メディアタイプを有効にしてください。';
+	@override String get countdownNow => '現在';
+	@override String get countdownAired => '前回 放送済み';
+	@override String countdownInDays({required Object d}) => '${d}日後';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => '${h}時間${m}分後';
+	@override String countdownInMinutes({required Object m}) => '${m}分後';
+	@override String countdownMinutesAgo({required Object m}) => '${m}分前';
+	@override String countdownHoursAgo({required Object h}) => '${h}時間前';
 }
 
 // Path: comments

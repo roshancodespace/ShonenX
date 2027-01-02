@@ -180,6 +180,9 @@ class _Translations$common$de extends Translations$common$en {
 	@override String get screenshot => 'Screenshot';
 	@override String get logOut => 'Abmelden';
 	@override String get privacyPolicy => 'Datenschutzrichtlinie';
+	@override String get acceptContinue => 'Akzeptieren & fortfahren';
+	@override String get notNow => 'Später';
+	@override String get whyWeNeedThis => 'Warum wir das brauchen';
 }
 
 // Path: home
@@ -1569,6 +1572,27 @@ class _Translations$calendar$de extends Translations$calendar$en {
 	// Translations
 	@override String get filters => 'FILTER';
 	@override String get next => 'WEITER';
+	@override String get today2 => 'HEUTE';
+	@override String get airing => 'LÄUFT';
+	@override String get nextWeek => 'Nächste Woche';
+	@override String get previousWeek => 'Vorherige Woche';
+	@override String get noReleasesScheduled => 'Keine geplanten Releases';
+	@override String get calendarSource => 'Kalenderquelle';
+	@override String get airingCalendar => 'Sende-Kalender';
+	@override String get thisWeek2 => 'Diese Woche';
+	@override String get hideAired => 'Gesendetes ausblenden';
+	@override String get failedToLoadSchedule => 'Kalender konnte nicht geladen werden';
+	@override String get noCompatibleMediaTypes => 'Keine kompatiblen Medientypen';
+	@override String get searchAnimeRelease => 'Anime-Release suchen...';
+	@override String get nothingMatchesCurrentFiltersDay => 'Für diesen Tag gibt es nichts, das deinen aktuellen Filtern entspricht. Wähle einen anderen Tag oder passe die Filter an.';
+	@override String get chooseAnotherCalendarProviderEnable => 'Wähle einen anderen Kalenderanbieter oder aktiviere einen unterstützten Medientyp.';
+	@override String get countdownNow => 'Jetzt';
+	@override String get countdownAired => 'Zuvor gesendet';
+	@override String countdownInDays({required Object d}) => 'in ${d} T';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => 'in ${h} h ${m} min';
+	@override String countdownInMinutes({required Object m}) => 'in ${m} min';
+	@override String countdownMinutesAgo({required Object m}) => 'vor ${m} min';
+	@override String countdownHoursAgo({required Object h}) => 'vor ${h} h';
 }
 
 // Path: comments

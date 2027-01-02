@@ -86,7 +86,10 @@
     "comments": "التعليقات",
     "screenshot": "لقطة شاشة",
     "logOut": "تسجيل الخروج",
-    "privacyPolicy": "سياسة الخصوصية"
+    "privacyPolicy": "سياسة الخصوصية",
+    "acceptContinue": "قبول ومتابعة",
+    "notNow": "ليس الآن",
+    "whyWeNeedThis": "لماذا نحتاج إلى هذا؟"
   },
   "home": {
     "continueWatching": "متابعة المشاهدة",
@@ -1217,7 +1220,28 @@
   },
   "calendar": {
     "filters": "عوامل التصفية",
-    "next": "التالي"
+    "next": "التالي",
+    "today2": "اليوم",
+    "airing": "جارٍ البث",
+    "nextWeek": "الأسبوع القادم",
+    "previousWeek": "الأسبوع الماضي",
+    "noReleasesScheduled": "لا توجد إصدارات مجدولة",
+    "calendarSource": "مصدر التقويم",
+    "airingCalendar": "تقويم البث",
+    "thisWeek2": "هذا الأسبوع",
+    "hideAired": "إخفاء المُذاع",
+    "failedToLoadSchedule": "فشل تحميل الجدول",
+    "noCompatibleMediaTypes": "لا توجد أنواع وسائط متوافقة",
+    "searchAnimeRelease": "بحث عن إصدار أنمي...",
+    "nothingMatchesCurrentFiltersDay": "لا شيء يطابق الفلاتر الحالية لهذا اليوم. جرّب يومًا آخر أو عدّل الفلاتر.",
+    "chooseAnotherCalendarProviderEnable": "اختر مزوّد تقويم آخر أو فعّل نوع وسائط مدعوم.",
+    "countdownNow": "الآن",
+    "countdownAired": "مُذاع سابقًا",
+    "countdownInDays": "بعد {d} يوم",
+    "countdownInHoursMinutes": "بعد {h} س و{m} د",
+    "countdownInMinutes": "بعد {m} د",
+    "countdownMinutesAgo": "منذ {m} د",
+    "countdownHoursAgo": "منذ {h} س"
   },
   "comments": {
     "loadMore": "تحميل المزيد",

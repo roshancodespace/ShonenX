@@ -97,6 +97,8 @@ android/app/build/
 
 *.js
 *.py
+# Repository tooling scripts are tracked even though *.py ignores them.
+!scripts/*.py
 *.zip
 *.flatpak
 *.AppImage

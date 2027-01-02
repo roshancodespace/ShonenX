@@ -86,7 +86,10 @@
     "comments": "टिप्पणियाँ",
     "screenshot": "स्क्रीनशॉट",
     "logOut": "लॉग आउट",
-    "privacyPolicy": "गोपनीयता नीति"
+    "privacyPolicy": "गोपनीयता नीति",
+    "acceptContinue": "स्वीकार करें और आगे बढ़ें",
+    "notNow": "अभी नहीं",
+    "whyWeNeedThis": "हमें इसकी ज़रूरत क्यों है?"
   },
   "home": {
     "continueWatching": "देखना जारी रखें",
@@ -1195,7 +1198,28 @@
   },
   "calendar": {
     "filters": "फ़िल्टर",
-    "next": "आगे"
+    "next": "आगे",
+    "today2": "आज",
+    "airing": "लाइव",
+    "nextWeek": "अगला हफ़्ता",
+    "previousWeek": "पिछला हफ़्ता",
+    "noReleasesScheduled": "कोई रिलीज़ निर्धारित नहीं",
+    "calendarSource": "कैलेंडर स्रोत",
+    "airingCalendar": "एयरिंग कैलेंडर",
+    "thisWeek2": "इस हफ़्ते",
+    "hideAired": "चालू बत छुपाएँ",
+    "failedToLoadSchedule": "सूची लोड नहीं हो सकी",
+    "noCompatibleMediaTypes": "कोई संगत मीडिया प्रकार नहीं",
+    "searchAnimeRelease": "एनिमे रिलीज़ खोजें...",
+    "nothingMatchesCurrentFiltersDay": "इस दिन के लिए आपके वर्तमान फ़िल्टर से कुछ भी मेल नहीं खाता। दूसरा दिन आज़माएँ या फ़िल्टर बदलें।",
+    "chooseAnotherCalendarProviderEnable": "दूसरा कैलेंडर प्रदाता चुनें या किसी समर्थित मीडिया प्रकार को सक्षम करें।",
+    "countdownNow": "अभी",
+    "countdownAired": "बत हो चुका",
+    "countdownInDays": "{d} दिनों में",
+    "countdownInHoursMinutes": "{h} घंटे {m} मिनट में",
+    "countdownInMinutes": "{m} मिनट में",
+    "countdownMinutesAgo": "{m} मिनट पहले",
+    "countdownHoursAgo": "{h} घंटे पहले"
   },
   "comments": {
     "loadMore": "और लोड करें",

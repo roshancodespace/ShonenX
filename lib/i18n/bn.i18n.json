@@ -86,7 +86,10 @@
     "comments": "মন্তব্য",
     "screenshot": "স্ক্রিনশট",
     "logOut": "লগ আউট",
-    "privacyPolicy": "গোপনীয়তা নীতি"
+    "privacyPolicy": "গোপনীয়তা নীতি",
+    "acceptContinue": "স্বীকার করুন এবং চালিয়ে যান",
+    "notNow": "এখন না",
+    "whyWeNeedThis": "এর কারণ কী?"
   },
   "home": {
     "continueWatching": "দেখা চালিয়ে যান",
@@ -1195,7 +1198,28 @@
   },
   "calendar": {
     "filters": "ফিল্টার",
-    "next": "পরবর্তী"
+    "next": "পরবর্তী",
+    "today2": "আজ",
+    "airing": "এয়ারিং হচ্ছে",
+    "nextWeek": "পরের সপ্তাহ",
+    "previousWeek": "গত সপ্তাহ",
+    "noReleasesScheduled": "কোনো রিলিজ নির্ধারিত নেই",
+    "calendarSource": "ক্যালেন্ডার উৎস",
+    "airingCalendar": "এয়ারিং ক্যালেন্ডার",
+    "thisWeek2": "এই সপ্তাহ",
+    "hideAired": "বত্ন করা লুকান",
+    "failedToLoadSchedule": "সূচি লোড ব্যর্থ",
+    "noCompatibleMediaTypes": "কোন সামঞ্জস্যপূর্ণ মিডিয়া ধরন নেই",
+    "searchAnimeRelease": "অ্যানিমে রিলিজ খুঁজুন...",
+    "nothingMatchesCurrentFiltersDay": "আজকের জন্য আপনার বর্তমান ফিল্টারের সাথে কিছু মেলেনি। অন্য দিন চেষ্টা করুন বা ফিল্টার বদলান।",
+    "chooseAnotherCalendarProviderEnable": "অন্য ক্যালেন্ডার প্রদানকারী বাছুন অথবা একটি সাপোর্টেড মিডিয়া ধরন চালু করুন।",
+    "countdownNow": "এখন",
+    "countdownAired": "বত্ন হয়েছে",
+    "countdownInDays": "{d} দিনের মধ্যে",
+    "countdownInHoursMinutes": "{h} ঘণ্টা {m} মিনিটের মধ্যে",
+    "countdownInMinutes": "{m} মিনিটের মধ্যে",
+    "countdownMinutesAgo": "{m} মিনিট আগে",
+    "countdownHoursAgo": "{h} ঘণ্টা আগে"
   },
   "comments": {
     "loadMore": "আরও লোড করুন",

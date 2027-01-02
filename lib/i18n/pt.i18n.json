@@ -86,7 +86,10 @@
     "comments": "Comentários",
     "screenshot": "Captura de ecrã",
     "logOut": "Terminar sessão",
-    "privacyPolicy": "Política de privacidade"
+    "privacyPolicy": "Política de privacidade",
+    "acceptContinue": "Aceitar e continuar",
+    "notNow": "Agora não",
+    "whyWeNeedThis": "Por que precisamos disso"
   },
   "home": {
     "continueWatching": "Continuar assistindo",
@@ -1195,7 +1198,28 @@
   },
   "calendar": {
     "filters": "FILTROS",
-    "next": "SEGUINTE"
+    "next": "SEGUINTE",
+    "today2": "HOJE",
+    "airing": "NO AR",
+    "nextWeek": "Próxima semana",
+    "previousWeek": "Semana anterior",
+    "noReleasesScheduled": "Sem lançamentos agendados",
+    "calendarSource": "Fonte do calendário",
+    "airingCalendar": "Calendário de exibição",
+    "thisWeek2": "Esta semana",
+    "hideAired": "Ocultar exibidos",
+    "failedToLoadSchedule": "Falha ao carregar a programação",
+    "noCompatibleMediaTypes": "Nenhum tipo de mídia compatível",
+    "searchAnimeRelease": "Buscar lançamento de anime...",
+    "nothingMatchesCurrentFiltersDay": "Nada corresponde aos seus filtros atuais para este dia. Tente outro dia ou ajuste os filtros.",
+    "chooseAnotherCalendarProviderEnable": "Escolha outro provedor de calendário ou ative um tipo de mídia suportado.",
+    "countdownNow": "Agora",
+    "countdownAired": "Exibido antes",
+    "countdownInDays": "em {d} d",
+    "countdownInHoursMinutes": "em {h} h {m} min",
+    "countdownInMinutes": "em {m} min",
+    "countdownMinutesAgo": "há {m} min",
+    "countdownHoursAgo": "há {h} h"
   },
   "comments": {
     "loadMore": "Carregar mais",

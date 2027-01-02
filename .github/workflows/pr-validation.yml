@@ -43,6 +43,13 @@ jobs:
           git diff --exit-code -- lib/i18n/generated
           test -z "$(git status --porcelain -- lib/i18n/generated)"
 
+      # Advisory locale-parity gate (audit #281): reports per-namespace
+      # translation gaps against the recorded baseline. The script always
+      # exits 0, so this never blocks a PR; it only surfaces REGRESSED
+      # locales (missing more keys than the baseline) in the logs.
+      - name: Locale parity check (advisory)
+        run: python3 scripts/check_locale_parity.py
+
       - name: Static analysis
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
 

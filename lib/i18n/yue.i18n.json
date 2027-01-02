@@ -86,7 +86,10 @@
     "comments": "留言",
     "screenshot": "螢幕截圖",
     "logOut": "登出",
-    "privacyPolicy": "私隱政策"
+    "privacyPolicy": "私隱政策",
+    "acceptContinue": "接受並繼續",
+    "notNow": "而家唔好",
+    "whyWeNeedThis": "點解需要呢個？"
   },
   "home": {
     "continueWatching": "繼續睇",
@@ -1188,7 +1191,28 @@
   },
   "calendar": {
     "filters": "篩選",
-    "next": "下一步"
+    "next": "下一步",
+    "today2": "今日",
+    "airing": "播出緊",
+    "nextWeek": "下週",
+    "previousWeek": "上週",
+    "noReleasesScheduled": "冇任何發布排期",
+    "calendarSource": "月曆來源",
+    "airingCalendar": "播出月曆",
+    "thisWeek2": "呢週",
+    "hideAired": "隱藏已播出",
+    "failedToLoadSchedule": "載入排程失敗",
+    "noCompatibleMediaTypes": "冇任何兼顧嘅媒體類型",
+    "searchAnimeRelease": "搜尋動畫發布...",
+    "nothingMatchesCurrentFiltersDay": "今日冇任何內容符合而家嘅篩選。試下另一日或者調整篩選。",
+    "chooseAnotherCalendarProviderEnable": "揀另一個月曆供應商，或者啟用受支持嘅媒體類型。",
+    "countdownNow": "而家",
+    "countdownAired": "上回 播出過",
+    "countdownInDays": "{d} 日後",
+    "countdownInHoursMinutes": "{h} 小時 {m} 分後",
+    "countdownInMinutes": "{m} 分後",
+    "countdownMinutesAgo": "{m} 分前",
+    "countdownHoursAgo": "{h} 小時前"
   },
   "comments": {
     "loadMore": "載入更多",

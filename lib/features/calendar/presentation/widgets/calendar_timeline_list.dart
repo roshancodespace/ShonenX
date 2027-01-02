@@ -235,7 +235,7 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
     final timeStr = entry.airingAt != null
         ? DateFormat('HH:mm').format(entry.airingAt!)
         : (entry.broadcastTime ?? '--:--');
-    final countdown = isLive ? 'LIVE' : _countdownString(entry);
+    final countdown = isLive ? 'LIVE' : _countdownString(context, entry);
     final posterRadius = (uiRoundness * 0.55).clamp(6.0, 14.0);
     final bannerUrl = entry.bannerUrl ?? entry.coverUrl;
 
@@ -524,21 +524,34 @@ class _CalendarTimelineListState extends ConsumerState<CalendarTimelineList> {
     );
   }
 
-  String _countdownString(CalendarEntry entry) {
+  String _countdownString(BuildContext context, CalendarEntry entry) {
     final timeUntil = entry.timeUntilAiring;
     if (timeUntil != null) {
-      if (timeUntil.inDays > 0) return 'in ${timeUntil.inDays}d';
-      if (timeUntil.inHours > 0) {
-        return 'in ${timeUntil.inHours}h ${timeUntil.inMinutes % 60}m';
+      if (timeUntil.inDays > 0) {
+        return context.t.calendar.countdownInDays(d: timeUntil.inDays);
       }
-      if (timeUntil.inMinutes > 0) return 'in ${timeUntil.inMinutes}m';
-      return 'Now';
+      if (timeUntil.inHours > 0) {
+        return context.t.calendar.countdownInHoursMinutes(
+          h: timeUntil.inHours,
+          m: timeUntil.inMinutes % 60,
+        );
+      }
+      if (timeUntil.inMinutes > 0) {
+        return context.t.calendar.countdownInMinutes(m: timeUntil.inMinutes);
+      }
+      return context.t.calendar.countdownNow;
     }
     if (entry.isAired && entry.airingAt != null) {
       final ago = DateTime.now().difference(entry.airingAt!);
-      if (ago.inHours < 1) return '${ago.inMinutes.clamp(1, 59)}m ago';
-      if (ago.inHours < 24) return '${ago.inHours}h ago';
-      return 'Aired';
+      if (ago.inHours < 1) {
+        return context.t.calendar.countdownMinutesAgo(
+          m: ago.inMinutes.clamp(1, 59),
+        );
+      }
+      if (ago.inHours < 24) {
+        return context.t.calendar.countdownHoursAgo(h: ago.inHours);
+      }
+      return context.t.calendar.countdownAired;
     }
     return '';
   }

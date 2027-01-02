@@ -86,7 +86,10 @@
     "comments": "コメント",
     "screenshot": "スクリーンショット",
     "logOut": "ログアウト",
-    "privacyPolicy": "プライバシーポリシー"
+    "privacyPolicy": "プライバシーポリシー",
+    "acceptContinue": "同意して続ける",
+    "notNow": "あとで",
+    "whyWeNeedThis": "なぜ必要ですか？"
   },
   "home": {
     "continueWatching": "続きから再生",
@@ -1188,7 +1191,28 @@
   },
   "calendar": {
     "filters": "フィルター",
-    "next": "次へ"
+    "next": "次へ",
+    "today2": "今日",
+    "airing": "放送中",
+    "nextWeek": "来週",
+    "previousWeek": "先週",
+    "noReleasesScheduled": "予定なし",
+    "calendarSource": "カレンダーソース",
+    "airingCalendar": "放送カレンダー",
+    "thisWeek2": "今週",
+    "hideAired": "既放送を隠す",
+    "failedToLoadSchedule": "スケジュールを読み込めませんでした",
+    "noCompatibleMediaTypes": "対応するメディアタイプがありません",
+    "searchAnimeRelease": "アニメの放送を検索...",
+    "nothingMatchesCurrentFiltersDay": "この日の条件に合致する作品がありません。別の日、または条件を変更してください。",
+    "chooseAnotherCalendarProviderEnable": "別のカレンダープロバイダーを選択するか、対応メディアタイプを有効にしてください。",
+    "countdownNow": "現在",
+    "countdownAired": "前回 放送済み",
+    "countdownInDays": "{d}日後",
+    "countdownInHoursMinutes": "{h}時間{m}分後",
+    "countdownInMinutes": "{m}分後",
+    "countdownMinutesAgo": "{m}分前",
+    "countdownHoursAgo": "{h}時間前"
   },
   "comments": {
     "loadMore": "さらに読み込む",

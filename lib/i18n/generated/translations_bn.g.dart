@@ -180,6 +180,9 @@ class _Translations$common$bn extends Translations$common$en {
 	@override String get screenshot => 'স্ক্রিনশট';
 	@override String get logOut => 'লগ আউট';
 	@override String get privacyPolicy => 'গোপনীয়তা নীতি';
+	@override String get acceptContinue => 'স্বীকার করুন এবং চালিয়ে যান';
+	@override String get notNow => 'এখন না';
+	@override String get whyWeNeedThis => 'এর কারণ কী?';
 }
 
 // Path: home
@@ -1569,6 +1572,27 @@ class _Translations$calendar$bn extends Translations$calendar$en {
 	// Translations
 	@override String get filters => 'ফিল্টার';
 	@override String get next => 'পরবর্তী';
+	@override String get today2 => 'আজ';
+	@override String get airing => 'এয়ারিং হচ্ছে';
+	@override String get nextWeek => 'পরের সপ্তাহ';
+	@override String get previousWeek => 'গত সপ্তাহ';
+	@override String get noReleasesScheduled => 'কোনো রিলিজ নির্ধারিত নেই';
+	@override String get calendarSource => 'ক্যালেন্ডার উৎস';
+	@override String get airingCalendar => 'এয়ারিং ক্যালেন্ডার';
+	@override String get thisWeek2 => 'এই সপ্তাহ';
+	@override String get hideAired => 'বত্ন করা লুকান';
+	@override String get failedToLoadSchedule => 'সূচি লোড ব্যর্থ';
+	@override String get noCompatibleMediaTypes => 'কোন সামঞ্জস্যপূর্ণ মিডিয়া ধরন নেই';
+	@override String get searchAnimeRelease => 'অ্যানিমে রিলিজ খুঁজুন...';
+	@override String get nothingMatchesCurrentFiltersDay => 'আজকের জন্য আপনার বর্তমান ফিল্টারের সাথে কিছু মেলেনি। অন্য দিন চেষ্টা করুন বা ফিল্টার বদলান।';
+	@override String get chooseAnotherCalendarProviderEnable => 'অন্য ক্যালেন্ডার প্রদানকারী বাছুন অথবা একটি সাপোর্টেড মিডিয়া ধরন চালু করুন।';
+	@override String get countdownNow => 'এখন';
+	@override String get countdownAired => 'বত্ন হয়েছে';
+	@override String countdownInDays({required Object d}) => '${d} দিনের মধ্যে';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => '${h} ঘণ্টা ${m} মিনিটের মধ্যে';
+	@override String countdownInMinutes({required Object m}) => '${m} মিনিটের মধ্যে';
+	@override String countdownMinutesAgo({required Object m}) => '${m} মিনিট আগে';
+	@override String countdownHoursAgo({required Object h}) => '${h} ঘণ্টা আগে';
 }
 
 // Path: comments

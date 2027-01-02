@@ -180,6 +180,9 @@ class _Translations$common$ar extends Translations$common$en {
 	@override String get screenshot => 'لقطة شاشة';
 	@override String get logOut => 'تسجيل الخروج';
 	@override String get privacyPolicy => 'سياسة الخصوصية';
+	@override String get acceptContinue => 'قبول ومتابعة';
+	@override String get notNow => 'ليس الآن';
+	@override String get whyWeNeedThis => 'لماذا نحتاج إلى هذا؟';
 }
 
 // Path: home
@@ -1591,6 +1594,27 @@ class _Translations$calendar$ar extends Translations$calendar$en {
 	// Translations
 	@override String get filters => 'عوامل التصفية';
 	@override String get next => 'التالي';
+	@override String get today2 => 'اليوم';
+	@override String get airing => 'جارٍ البث';
+	@override String get nextWeek => 'الأسبوع القادم';
+	@override String get previousWeek => 'الأسبوع الماضي';
+	@override String get noReleasesScheduled => 'لا توجد إصدارات مجدولة';
+	@override String get calendarSource => 'مصدر التقويم';
+	@override String get airingCalendar => 'تقويم البث';
+	@override String get thisWeek2 => 'هذا الأسبوع';
+	@override String get hideAired => 'إخفاء المُذاع';
+	@override String get failedToLoadSchedule => 'فشل تحميل الجدول';
+	@override String get noCompatibleMediaTypes => 'لا توجد أنواع وسائط متوافقة';
+	@override String get searchAnimeRelease => 'بحث عن إصدار أنمي...';
+	@override String get nothingMatchesCurrentFiltersDay => 'لا شيء يطابق الفلاتر الحالية لهذا اليوم. جرّب يومًا آخر أو عدّل الفلاتر.';
+	@override String get chooseAnotherCalendarProviderEnable => 'اختر مزوّد تقويم آخر أو فعّل نوع وسائط مدعوم.';
+	@override String get countdownNow => 'الآن';
+	@override String get countdownAired => 'مُذاع سابقًا';
+	@override String countdownInDays({required Object d}) => 'بعد ${d} يوم';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => 'بعد ${h} س و${m} د';
+	@override String countdownInMinutes({required Object m}) => 'بعد ${m} د';
+	@override String countdownMinutesAgo({required Object m}) => 'منذ ${m} د';
+	@override String countdownHoursAgo({required Object h}) => 'منذ ${h} س';
 }
 
 // Path: comments

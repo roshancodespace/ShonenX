@@ -180,6 +180,9 @@ class _Translations$common$yue extends Translations$common$en {
 	@override String get screenshot => '螢幕截圖';
 	@override String get logOut => '登出';
 	@override String get privacyPolicy => '私隱政策';
+	@override String get acceptContinue => '接受並繼續';
+	@override String get notNow => '而家唔好';
+	@override String get whyWeNeedThis => '點解需要呢個？';
 }
 
 // Path: home
@@ -1562,6 +1565,27 @@ class _Translations$calendar$yue extends Translations$calendar$en {
 	// Translations
 	@override String get filters => '篩選';
 	@override String get next => '下一步';
+	@override String get today2 => '今日';
+	@override String get airing => '播出緊';
+	@override String get nextWeek => '下週';
+	@override String get previousWeek => '上週';
+	@override String get noReleasesScheduled => '冇任何發布排期';
+	@override String get calendarSource => '月曆來源';
+	@override String get airingCalendar => '播出月曆';
+	@override String get thisWeek2 => '呢週';
+	@override String get hideAired => '隱藏已播出';
+	@override String get failedToLoadSchedule => '載入排程失敗';
+	@override String get noCompatibleMediaTypes => '冇任何兼顧嘅媒體類型';
+	@override String get searchAnimeRelease => '搜尋動畫發布...';
+	@override String get nothingMatchesCurrentFiltersDay => '今日冇任何內容符合而家嘅篩選。試下另一日或者調整篩選。';
+	@override String get chooseAnotherCalendarProviderEnable => '揀另一個月曆供應商，或者啟用受支持嘅媒體類型。';
+	@override String get countdownNow => '而家';
+	@override String get countdownAired => '上回 播出過';
+	@override String countdownInDays({required Object d}) => '${d} 日後';
+	@override String countdownInHoursMinutes({required Object h, required Object m}) => '${h} 小時 ${m} 分後';
+	@override String countdownInMinutes({required Object m}) => '${m} 分後';
+	@override String countdownMinutesAgo({required Object m}) => '${m} 分前';
+	@override String countdownHoursAgo({required Object h}) => '${h} 小時前';
 }
 
 // Path: comments

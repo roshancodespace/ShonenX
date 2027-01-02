@@ -8,6 +8,7 @@ import 'package:shonenx/shared/models/ui_style_enums.dart';
 import 'package:shonenx/shared/models/unified_media.dart';
 import 'package:shonenx/features/discovery/presentation/widgets/cards/media_card.dart';
 import 'package:shonenx/shared/providers/ui_prefs_provider.dart';
+import 'package:shonenx/i18n/generated/translations.g.dart';
 
 class CalendarAiringCard extends ConsumerWidget {
   final CalendarEntry entry;
@@ -46,22 +47,27 @@ class CalendarAiringCard extends ConsumerWidget {
     String countdownStr = '';
     if (timeUntil != null) {
       if (timeUntil.inDays > 0) {
-        countdownStr = 'in ${timeUntil.inDays}d';
+        countdownStr = context.t.calendar.countdownInDays(d: timeUntil.inDays);
       } else if (timeUntil.inHours > 0) {
-        countdownStr = 'in ${timeUntil.inHours}h ${timeUntil.inMinutes % 60}m';
+        countdownStr = context.t.calendar.countdownInHoursMinutes(
+          h: timeUntil.inHours,
+          m: timeUntil.inMinutes % 60,
+        );
       } else if (timeUntil.inMinutes > 0) {
-        countdownStr = 'in ${timeUntil.inMinutes}m';
+        countdownStr = context.t.calendar.countdownInMinutes(m: timeUntil.inMinutes);
       } else {
-        countdownStr = 'Now';
+        countdownStr = context.t.calendar.countdownNow;
       }
     } else if (isAired && entry.airingAt != null) {
       final ago = DateTime.now().difference(entry.airingAt!);
       if (ago.inHours < 1) {
-        countdownStr = '${ago.inMinutes.clamp(1, 59)}m ago';
+        countdownStr = context.t.calendar.countdownMinutesAgo(
+          m: ago.inMinutes.clamp(1, 59),
+        );
       } else if (ago.inHours < 24) {
-        countdownStr = '${ago.inHours}h ago';
+        countdownStr = context.t.calendar.countdownHoursAgo(h: ago.inHours);
       } else {
-        countdownStr = 'Aired';
+        countdownStr = context.t.calendar.countdownAired;
       }
     }
 

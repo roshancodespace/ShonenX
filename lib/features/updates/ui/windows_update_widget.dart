@@ -173,13 +173,13 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
       // Preview mode animates the download with a frame-driven controller
       // instead of a 70 ms timer (~14 wakeups/sec); the simulation still
       // lasts ~14 s.
-      _previewFrameDriver = AnimationController(
+      final driver = AnimationController(
         vsync: this,
         duration: const Duration(seconds: 14),
       )..forward();
-      _previewFrameDriver!.addStatusListener((status) {
+      _previewFrameDriver = driver;
+      driver.addStatusListener((status) {
         if (status != AnimationStatus.completed) return;
-        final driver = _previewFrameDriver;
         _previewFrameDriver = null;
         driver.dispose();
         if (!mounted) return;
@@ -193,7 +193,7 @@ class _WindowsUpdateWidgetState extends State<WindowsUpdateWidget>
       });
       // AnimationController uses addListener, not a stream property
       _previewListener = () => _progressListeners.forEach((l) => l());
-      _previewFrameDriver!.addListener(_previewListener!);
+      driver.addListener(_previewListener!);
       _progressListeners.add(_updatePreviewProgress);
       return;
     }

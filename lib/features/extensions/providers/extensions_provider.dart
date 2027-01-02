@@ -262,10 +262,58 @@ class ExtensionsController extends Notifier<Set<String>> {
             _invalidateSourcesIfMounted();
           },
           onError: (e) {
+            if (!context.mounted) return;
+            _showForceDeleteFallbackSheet(context, service, ext, source.name, e);
+          },
+        );
+      },
+    );
+  }
+
+  void _showForceDeleteFallbackSheet(
+    BuildContext context,
+    ShonenXExtensionService service,
+    fw.ExtensionSource ext,
+    String displayName,
+    Object error,
+  ) {
+    ConfirmationBottomSheet.show(
+      context,
+      title: 'Force delete $displayName?',
+      message:
+          'Normal uninstall failed:\n$error\n\n'
+          'Force delete removes only this extension\'s local files and cached '
+          'entry without affecting your other extensions. If a file is locked '
+          'by the runtime, restart ShonenX and try again.',
+      confirmText: 'Force delete',
+      isDestructive: true,
+      onConfirm: () async {
+        await _runTrackedOperation(
+          processingKeys: [ext.id],
+          action: () async {
+            final result = await service.forceDeleteSource(ext);
+            _invalidateSourcesIfMounted();
+            if (!context.mounted) return;
+            if (result.hasErrors) {
+              _notify(
+                context,
+                'Force delete partially completed for $displayName: '
+                '${result.remainingErrors.join('; ')}',
+                AppSnackbarType.error,
+              );
+            } else {
+              _notify(
+                context,
+                'Force deleted $displayName',
+                AppSnackbarType.success,
+              );
+            }
+          },
+          onError: (e) {
             if (context.mounted) {
               _notify(
                 context,
-                'Failed to uninstall ${source.name}: $e',
+                'Force delete failed for $displayName: $e',
                 AppSnackbarType.error,
               );
             }

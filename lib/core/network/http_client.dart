@@ -51,6 +51,9 @@ class HTTP {
        _client = rhttp.RhttpClient.createSync(
          settings: rhttp.ClientSettings(
            throwOnStatusCode: false,
+           // Enable keep-alive so the Rust client keeps pooled connections
+           // idle for 90s and reuses them across concurrent source requests
+           // instead of paying a fresh TCP+TLS handshake per batch.
            userAgent:
                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
            tlsSettings: rhttp.TlsSettings(
@@ -59,6 +62,7 @@ class HTTP {
            timeoutSettings: const rhttp.TimeoutSettings(
              timeout: Duration(seconds: 30),
              connectTimeout: Duration(seconds: 15),
+             keepAliveTimeout: Duration(seconds: 90),
            ),
            dnsSettings: rhttp.DnsSettings.dynamic(
              resolver: (host) =>
@@ -561,7 +565,11 @@ class HTTP {
   }
 }
 
-final httpClientProvider = Provider.autoDispose<HTTP>((ref) {
+// The HTTP instance is a process-lifetime singleton: each HTTP(...) call
+// returns the shared underlying client, so closing it on provider disposal
+// would kill in-flight and later requests app-wide. Use a plain Provider
+// (not autoDispose) to make that a no-op disposal honest.
+final httpClientProvider = Provider<HTTP>((ref) {
   final cacheManager = ref.watch(cacheManagerProvider);
   return HTTP(cacheManager: cacheManager);
 });

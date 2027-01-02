@@ -143,6 +143,9 @@ void main(List<String> args) async {
             as SharedPreferences;
     log.i('AppInit and SharedPreferences ready in ${sw.elapsedMilliseconds}ms');
     DohResolver.instance.init(sharedPreference);
+    // Resolve known domains off the critical path so first requests to
+    // them hit the cache instead of waiting on a live DoH lookup.
+    DohResolver.instance.warmup();
     SessionManager().initWithPrefs(sharedPreference);
     if (Platform.isAndroid) {
       unawaited(logPreviousAndroidExit(sharedPreference));

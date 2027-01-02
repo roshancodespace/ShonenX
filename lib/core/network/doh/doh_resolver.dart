@@ -44,6 +44,7 @@ class DohResolver {
   final HttpClient _httpClient;
   final DohCache _cache;
   final Map<String, Future<List<String>>> _inFlightLookups = {};
+  final Map<String, DateTime> _warmupFinished = {};
 
   DohProvider _currentProvider = DohProvider.cloudflare;
   DohProvider get currentProvider => _currentProvider;
@@ -141,6 +142,64 @@ class DohResolver {
     }
   }
 
+  static const Duration _perLookupTimeout = Duration(milliseconds: 1200);
+
+  /// Hosts resolved ahead of use so first-request latency on the critical
+  /// path is a cache hit. Add new domains here when they start to matter.
+  static const List<String> warmupHosts = [
+    'api.tvmaze.com',
+    'api.themoviedb.org',
+    'image.tmdb.org',
+    'cdn.cloudflare.st',
+    'cloudflare-dns.com',
+  ];
+
+  /// Resolves [hosts] in the background (deduped against in-flight work via
+  /// [resolve]) and records the finished lookups in [_warmupFinished] so a
+  /// host that was warmed but whose record expired can be re-warmed.
+  Future<void> prefetch(List<String> hosts) async {
+    final warmed = await Future.wait(
+      hosts.map(
+        (host) async {
+          try {
+            final result = await resolve(host);
+            _warmupFinished[host] = DateTime.now();
+            return result.isNotEmpty;
+          } catch (_) {
+            // Best effort: the system lookup inside resolve() already
+            // degrades gracefully, so this only guards against the
+            // unexpected.
+            return false;
+          }
+        },
+      ),
+    );
+    final ok = warmed.where((w) => w).length;
+    if (ok > 0) {
+      _log.i('DoH prefetch warmed $ok of ${hosts.length} hosts');
+    }
+  }
+
+  /// Re-checks which hosts were last warmed more than [recheckAfter] ago and
+  /// prefetches them. Call from idle-time hooks (e.g. app resume).
+  void warmup({Duration recheckAfter = const Duration(hours: 12)}) {
+    unawaited(
+      Future(() async {
+        final now = DateTime.now();
+        final stale = warmupHosts
+            .where(
+              (host) => now.difference(_warmupFinished[host] ??
+                      const DateTime(0)) >=
+                  recheckAfter,
+            )
+            .toList();
+        if (stale.isNotEmpty) {
+          await prefetch(stale);
+        }
+      })(),
+    );
+  }
+
   Future<List<String>> _executeResolve(String host) async {
     if (!_currentProvider.isDoh) {
       return await _systemLookup(host);
@@ -158,38 +217,41 @@ class DohResolver {
     return await _systemLookup(host);
   }
 
+  /// Queries the provider's primary and secondary DoH endpoints in parallel
+  /// (capped by [_perLookupTimeout] each, so worst case is ~1.2s, not the old
+  /// 3.5s + 3.5s serial chain) and returns the first non-empty answer.
   Future<List<String>> _queryDohWithFailover(
     String host,
     DohProvider provider,
   ) async {
-    try {
-      final res = await _queryDohEndpoint(
-        host: host,
-        endpoint: provider.primaryUrl,
-        hostHeader: provider.hostHeader,
-        acceptHeader: provider.acceptHeader,
-      ).timeout(const Duration(milliseconds: 3500));
+    final endpoints = [
+      (url: provider.primaryUrl, host: provider.hostHeader, accept: provider.acceptHeader),
+      if (provider.secondaryUrl.isNotEmpty)
+        (url: provider.secondaryUrl, host: provider.hostHeader, accept: provider.acceptHeader),
+    ];
 
-      if (res.isNotEmpty) return res;
-    } catch (e) {
-      _log.w('Primary DoH endpoint failed for $host: $e. Trying secondary...');
-    }
-
-    if (provider.secondaryUrl.isNotEmpty) {
-      try {
-        final res = await _queryDohEndpoint(
+    final attempts = <Future<List<String>>>[
+      for (final e in endpoints)
+        _queryDohEndpoint(
           host: host,
-          endpoint: provider.secondaryUrl,
-          hostHeader: provider.hostHeader,
-          acceptHeader: provider.acceptHeader,
-        ).timeout(const Duration(milliseconds: 3500));
+          endpoint: e.url,
+          hostHeader: e.host,
+          acceptHeader: e.accept,
+        ).timeout(_perLookupTimeout),
+    ];
 
-        if (res.isNotEmpty) return res;
-      } catch (e) {
-        _log.w('Secondary DoH endpoint failed for $host: $e');
-      }
+    final results = await Future.wait<Object>(
+      attempts.map(
+        (f) => f.then(
+          (ips) => ips,
+          onError: (Object _) => const <String>[],
+        ),
+      ),
+    );
+
+    for (final ips in results.cast<List<String>>()) {
+      if (ips.isNotEmpty) return ips;
     }
-
     return const [];
   }
 
